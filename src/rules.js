@@ -1,11 +1,11 @@
-// rules.js —— 規則表：紙、十筆、四章（零維序章、一維、二維、三維）、字（筆順字典、成字的招）、敵、合字、關、八胞、成就、悟、難度
+// rules.js —— 規則表：紙、十筆、五章（零維序章、一維、二維、三維、四維樣板）、字（筆順字典、成字的招）、敵、合字、關、八胞、四維、成就、悟、難度
 // 筆順一律照教育部《常用國字標準字體筆順》（台灣），並只收「繁簡一體」、而且兩岸筆順與筆畫名稱都一樣的字：
 // 玩家寫來禦敵的字跟顯示語言（繁、簡）無關，誰來寫都是同一個字、同一個筆順（見 docs/SPEC.md §2.3）。
 (function () {
   'use strict';
   const R = {};
 
-  R.VERSION = '0.3';
+  R.VERSION = '0.4';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -30,22 +30,29 @@
   R.BASIC = ['H', 'S', 'P', 'D', 'N'];                                     // 一維只開這五筆
   R.STROKE_W = 0.8;   // 筆的粗細（判定用的寬）
 
-  // ---------- 四章：零維（序章）、一維、二維、三維 ----------
+  // ---------- 五章：零維（序章）、一維、二維、三維、四維（樣板） ----------
+  // 每一章寫到後來，世界自己合起來，圍出下一維：點寫成「一」就是線；線首尾相連成圈，圈圍出一面；紙摺成正方體，圍出一個體；八個胞合成超正方體，圍出四維。
   R.DIMS = {
-    0: { name: '零維', place: '點', chapter: '序章', en: '0D · The Point', strokes: 10, lore: '只有一個點。先認得十種筆畫的樣子，再學怎麼照筆順把筆寫成字。', loreEn: 'Only a point. Learn the ten strokes, then the order to write them.' },
-    1: { name: '一維', place: '線', chapter: '第一章', en: '1D · The Line', strokes: 5, lore: '世界只有一條線。敵從左右兩頭來，擋在最前面的那一個，就是你要寫的字。', loreEn: 'The world is a single line. Write the character of the enemy in front.' },
-    2: { name: '二維', place: '面', chapter: '第二章', en: '2D · The Page', strokes: 10, lore: '線展開成一張紙：上下左右都能走了，十種筆畫全開。紙有正面、有背面，還有只剩一面的莫比烏斯環。', loreEn: 'The line unfolds into a page: front, back, and a Möbius strip with only one side.' },
-    3: { name: '三維', place: '體', chapter: '第三章', en: '3D · The Solid', strokes: 10, lore: '紙立了起來，你走進一個正方體。空白鍵向前，B 後退。它只是超正方體的八個胞之一。', loreEn: 'You step into a cube: one of the eight cells of a tesseract. Space: forward. B: back.' },
+    0: { name: '零維', place: '點', chapter: '序章', en: '0D · The Point', strokes: 10, lore: '只有一個點。先認得十種筆畫的樣子，再學怎麼照筆順把筆寫成字；最後寫下一個「一」，點就拉成了線。', loreEn: 'Only a point. Learn the ten strokes and their order; write 一 and the point becomes a line.' },
+    1: { name: '一維', place: '線', chapter: '第一章', en: '1D · The Line', strokes: 5, lore: '世界只有一條線。敵從左右兩頭來，擋在最前面的那一個，就是你要寫的字。寫著寫著，線會彎起來、首尾相連。', loreEn: 'The world is a single line. Write the character of the enemy in front. As you go, the line curls until its ends meet.' },
+    2: { name: '二維', place: '面', chapter: '第二章', en: '2D · The Page', strokes: 10, lore: '圈圍出一張紙：上下左右都能走了，十種筆畫全開。紙有正面、背面，還有只剩一面的莫比烏斯環；紙上慢慢浮出摺痕。', loreEn: 'The closed circle becomes a page: front, back and a Möbius strip. Fold lines slowly appear.' },
+    3: { name: '三維', place: '體', chapter: '第三章', en: '3D · The Solid', strokes: 10, lore: '紙沿著摺痕摺成一個正方體，你在裡面。空白鍵向前，B 後退。它只是超正方體的八個胞之一。', loreEn: 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Space: forward. B: back.' },
+    4: { name: '四維', place: '超體', chapter: '第四章', en: '4D · The Hypersolid (prototype)', strokes: 10, lore: '八個胞合成超正方體，你走進它的裡面。多了一個方向 w：按住 Q，空白鍵與 B 就從前後換成 w 的內外。', loreEn: 'The eight cells close into a tesseract and you step inside. Hold Q: Space and B move along w instead of forward and back.' },
   };
-  // 成就：寫完一章（或穿過紙背）就得一個；記在 xieyi.zhan.ach
+  // 成就：寫完一章、穿過紙背、三維裡六個方向走得熟就得一個；記在 xieyi.zhan.ach
+  // 三維的兩個（眼觀六路、耳聽八方）是使用者定的；四維樣板的「心領神會」接著眼、耳往下走：四維看不見也聽不到，只能用心推。
   R.ACH = {
-    '由點及線': { en: 'From Point to Line', desc: '寫完序章：認得十筆，會照筆順把筆寫成字' },
-    '由線及面': { en: 'From Line to Plane', desc: '寫完第一章：一條線上，左右禦敵' },
+    '由點及線': { en: 'From Point to Line', desc: '寫完序章：寫「永」熟悉漢字，補上「九九歸一」的「一」，點拉成了線' },
+    '由線及面': { en: 'From Line to Plane', desc: '寫完第一章：線首尾相連成圈，圍出一面' },
     '力透紙背': { en: 'Through the Page', desc: '寫穿紙的正面，到了背面' },
-    '由面及體': { en: 'From Plane to Solid', desc: '在莫比烏斯環上打散塗，寫完第二章' },
-    '八胞歸一': { en: 'Eight Cells as One', desc: '寫完超正方體的八個胞，寫完第三章' },
+    '由面及體': { en: 'From Plane to Solid', desc: '在莫比烏斯環上打散塗，寫完第二章：紙摺成正方體' },
+    '眼觀六路': { en: 'Eyes on Six Roads', desc: '三維裡上下左右前後六個方向，各在交手時走滿 25 格' },
+    '耳聽八方': { en: 'Ears to Eight Quarters', desc: '寫完超正方體的八個胞，寫完第三章' },
+    '心領神會': { en: 'Grasped by the Mind', desc: '寫完第四章（四維樣板）：看不見的那一維，用心推出來' },
   };
-  R.ACH_ORDER = ['由點及線', '由線及面', '力透紙背', '由面及體', '八胞歸一'];
+  R.ACH_ORDER = ['由點及線', '由線及面', '力透紙背', '由面及體', '眼觀六路', '耳聽八方', '心領神會'];
+  R.ACH_OLD = { '八胞歸一': '耳聽八方' };   // v0.3 的名字
+  R.SIX = { each: 25 };   // 眼觀六路：六個方向各走滿幾格（有敵在場時才算）
 
   // ---------- 筆順字典：玩家寫得出的每一個字 ----------
   // 用 g0v zh-stroke-data（依教育部標準字體）逐字核對過；都是繁簡一體、兩岸筆順相同的字。
@@ -131,7 +138,7 @@
     '子': { dim: 2, name: '錯字', hp: 90, spd: 3.2, r: 0.56, touch: 6, dmg: 13, cd: 1.3, ink: 10, act: 'lunge' },
     '巾': { dim: 2, name: '錯字', hp: 120, spd: 1.1, r: 0.62, touch: 6, dmg: 14, cd: 2.8, ink: 11, act: 'cross' },
     '夕': { dim: 2, name: '錯字', hp: 150, spd: 1.3, r: 0.66, touch: 8, dmg: 15, cd: 3.4, ink: 12, act: 'ring' },
-    '塗': { dim: 3, name: '塗', hp: 1100, spd: 0.8, r: 1.5, touch: 10, ink: 0, act: 'boss', fling: 8 },
+    '塗': { dim: 3, name: '塗', hp: 1000, spd: 0.8, r: 1.5, touch: 10, ink: 0, act: 'boss', fling: 6 },
   };
   // 兩個敵碰在一起、湊得成字就合（敵的升維）：鍵是兩個字照 Unicode 排好接起來
   R.MERGE = { '一丨': '十', '丿乀': '人', '一人': '大', '一十': '土' };
@@ -175,6 +182,16 @@
     rewardAfter: [1, 3, 5],   // 寫完第二、四、六個胞後悟一門筆法（三維不出字）
   };
 
+  // ---------- 四維（樣板） ----------
+  // 超正方體的內部：x、y、z、w 各 14 格。畫面是你所在那個 w 的三維截面（就是一個正方體）；別的 w 上的敵畫成影子（偏紅是 w 小、偏藍是 w 大）。
+  // 筆只打你這一張紙、而且同一個 w 上的敵（|Δz| ≤ 1、|Δw| ≤ wSlice）；寫字搆得到任何 w。按住 Q，空白／B 改走 w。
+  R.HYPER = {
+    N: 14, wSlice: 1.0, wSpeed: 4.5, ghost: 7,
+    float: { wspd: 0.8 }, dot: { wspd: 1.6 },
+    level: { name: '超體', nat: '樣板', en: 'Hypersolid', twist: '4d', lore: '超正方體的裡面。紅影在 w 小的那邊、藍影在 w 大的那邊；按住 Q 用空白／B 走過去。', waves: [{ float: 4, dots: 3 }, { float: 4, shoot: 2, dots: 4 }, { boss: true }] },
+    boss: { hp: 300, shields: 3, every: 4.4, volley: 3, spawn: 12, spawnN: 1, sweep: 13, sweepSpd: 4, hole: 5, regrow: 14 },
+  };
+
   R.LOOP = { hp: 0.35, dmg: 0.2, count: 0.25, spd: 0.08 };   // 續卷：每多一卷，敵的命、傷、數目、快各加這麼多
 
   // ---------- 悟 ----------
@@ -203,9 +220,9 @@
   // 難度指數＝「傷害壓力」：同一雙手，要打的總量 × 挨打的頻率 ÷ 自己回得多快 —— 命 × 傷 × 數目 × 快 ÷（墨回 × 回命），以困難為 100。
   // 一般 64、簡單 35，約是每筆 0.18、0.28、0.5 息三種手速的倒數比（5.6 : 3.6 : 2）：三種人在各自的難度下吃的苦頭差不多（docs/SPEC.md §2.13、§10）。
   R.DIFF = {
-    easy: { name: '簡單', foeHp: 0.85, foeDmg: 0.82, count: 0.97, spd: 0.95, inkRegen: 1, heal: 1, desc: '難度 35：給一筆要想半秒的人。敵的命八成五、傷八成二、快九成五。' },
-    normal: { name: '一般', foeHp: 1.1, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, desc: '難度 64：照筆陣圖寫。' },
-    hard: { name: '困難', foeHp: 1.25, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, desc: '難度 100：敵的命與傷多兩成五、數目多一成、快近一成。' },
+    easy: { name: '簡單', foeHp: 0.85, foeDmg: 0.82, count: 0.97, spd: 0.95, inkRegen: 1, heal: 1, desc: '難度 38：給一筆要想半秒的人。敵的命八成五、傷八成二、快九成五。' },
+    normal: { name: '一般', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, desc: '難度 68：照筆陣圖寫。' },
+    hard: { name: '困難', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, desc: '難度 100：敵的命多一成五、傷多兩成五、數目多一成、快近一成。' },
   };
   R.pressure = (d) => d.foeHp * d.foeDmg * d.count * d.spd / (d.inkRegen * d.heal);
   R.diffIndex = (k) => Math.round(100 * R.pressure(R.DIFF[k]) / R.pressure(R.DIFF.hard));
@@ -224,6 +241,7 @@
   for (const k in R.MERGE) if (!R.FOES[R.MERGE[k]]) throw new Error('合字不存在：' + k);
   for (const t in R.FOES) if (R.FOES[t].dim === 2 && !R.SEQ[t]) throw new Error('錯字要寫得出：' + t);
   for (const c of R.SPACE.chars4 + R.SPACE.chars5) if (!R.SEQ[c]) throw new Error('三維的字要寫得出：' + c);
+  for (const n of R.ACH_ORDER) if (!R.ACH[n]) throw new Error('成就沒有說明：' + n);
   for (const c of R.SPACE.chars4) if (R.SEQ[c].length !== 4) throw new Error('三維的浮字要四筆：' + c);
   for (const c of R.SPACE.chars5) if (R.SEQ[c].length !== 5) throw new Error('三維的射墨字與字盾要五筆：' + c);
 

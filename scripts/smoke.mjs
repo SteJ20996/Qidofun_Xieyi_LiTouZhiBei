@@ -36,13 +36,15 @@ const HELPERS = `
     const quietLine = () => { if (g.dim !== 1) g.enterDim(1, { tutorial: false }); g.tutor = null; g.state = 'play'; g.line.introT = 1e9; g.line.queue = []; g.line.stall = 0; g.line.k = 0; g.line.target = null; g.line.face = 1; reset(); g.p.x = R.W / 2; };
     // 三維：清場、凍結出陣（cell：第幾個胞）
     const quietSpace = (cell) => { if (g.dim !== 3 || (cell !== undefined && g.space.i !== cell)) { g.dim = 3; g.run.dim = 3; g.enterLevel(cell || 0); } ZHAN.ui.closePanel(); g.state = 'play'; g.space.introT = 1e9; g.space.queue = []; g.space.orbs = []; g.space.sheets = []; g.space.bolts = []; g.space.fires = []; g.space.wind = [0, 0]; g.space.windT = 1e9; g.space.boltT = 1e9; g.space.fireT = 1e9; reset(); g.p.x = R.SPACE.X / 2; g.p.y = R.SPACE.Y / 2; g.p.z = 3; };
+    // 四維：清場、凍結出陣，人在 w 的正中
+    const quietHyper = () => { if (g.dim !== 4) { g.dim = 4; g.run.dim = 4; g.run.page = 0; g.enterLevel(0); } ZHAN.ui.closePanel(); g.state = 'play'; g.space.introT = 1e9; g.space.queue = []; g.space.orbs = []; g.space.sheets = []; g.space.boltT = 1e9; g.space.fireT = 1e9; reset(); g.p.x = R.SPACE.X / 2; g.p.y = R.SPACE.Y / 2; g.p.z = 3; g.p.w = R.HYPER.N / 2; };
     const put = (t, x, y) => { const e = FOES.spawn(g, t, x, y, {}); e.spawnT = 0; return e; };
     const S = (code) => { g.p.strokeCd = 0; g.stroke(code); };
     const casts = []; g.on('cast', (c) => casts.push(c));
     const zh = []; g.on('zheng', (c) => zh.push(c));
     const toasts = []; g.on('toast', (o) => toasts.push(o.s));
     const achs = []; g.on('ach', (n) => achs.push(n));
-    return { g, R, checks, ok, sleep, until, quiet, quietLine, quietSpace, put, S, casts, zh, toasts, achs };
+    return { g, R, checks, ok, sleep, until, quiet, quietLine, quietSpace, quietHyper, put, S, casts, zh, toasts, achs };
   })();`;
 async function run(name, fn, arg) {
   try { const r = await page.evaluate(fn, arg); merge(r); }
@@ -63,7 +65,12 @@ merge(await page.evaluate(() => {
   const R = ZHAN.R, I = ZHAN_INPUT, TS = SPACE.TESS;
   ok('start page: 力透紙背 / Through the Page, series, no rare 矟, an English line', document.querySelector('#start h1').textContent === '力透紙背' && /Through the Page/.test(document.querySelector('#start .entitle').textContent) && /寫意.*第三部/.test(document.querySelector('#start .series').textContent) && !/矟/.test(document.getElementById('start').textContent) && /You are 人/.test(document.querySelector('#start p.en:not(.entitle)').textContent));
   ok('no saved run on a clean slate: continue hidden', document.getElementById('btn-cont').classList.contains('hidden'));
-  ok('five achievements, all still locked', document.querySelectorAll('#achrow .ach').length === 5 && !document.querySelector('#achrow .ach.on'));
+  ok('seven achievements, all still locked', document.querySelectorAll('#achrow .ach').length === 7 && R.ACH_ORDER.join() === '由點及線,由線及面,力透紙背,由面及體,眼觀六路,耳聽八方,心領神會' && !document.querySelector('#achrow .ach.on'));
+  ok('the old 八胞歸一 is read as 耳聽八方', R.ACH_OLD['八胞歸一'] === '耳聽八方');
+  ok('第四章 (4D) is a prototype level with a 四維樣板 button on the start page', R.DIMS[4].chapter === '第四章' && !!R.HYPER.level && R.HYPER.ghost > R.HYPER.wSlice && !!document.getElementById('btn-4d'));
+  ok('brush: every stroke is a calligraphic outline (head, body, turns, tail; no NaN)', R.STROKE_ORDER.filter(c => !R.STROKES[c].dot).every(c => { const sh = BRUSH.shape(c, R.STROKES[c].path.map(([a, b]) => [a * 100, b * 100]), 20, 1, 3); return sh.polys.length >= (BRUSH.PARTS[c].length > 1 ? 4 : 1) && sh.polys.every(P => P.length > 3 && P.every(q => isFinite(q[0]) && isFinite(q[1]))); }) && BRUSH.shape('H', [[0, 0], [100, 0]], 20).polys.length === 3);
+  ok('brush: stroke icons are filled brush shapes, not polylines', ['H', 'Z', 'J', 'N'].every(c => { const h = ZHAN.ui.strokeSvg(c); return /fill="currentColor"/.test(h) && !/polyline/.test(h); }));
+  ok('the cube net (one row of four, one above and below) fits on the page', (() => { const N = ZHAN.render.NET(); return N.x0 >= 0 && N.x0 + 4 * N.s <= R.W + 1e-9 && 3 * N.s <= R.H + 1e-9; })());
   ok('difficulty index: hard 100, normal 60–70, easy 35–40', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') >= 35 && R.diffIndex('easy') <= 40, [R.diffIndex('easy'), R.diffIndex('normal')]);
   ok('the difficulty buttons show the index', ['easy', 'normal', 'hard'].every(k => document.querySelector('[data-diff="' + k + '"]').textContent.indexOf(String(R.diffIndex(k))) >= 0));
   ok('chapters: prologue + 1D one level + 2D three (front, back, Möbius) + 3D eight cells', R.DIMS[0].chapter === '序章' && R.PAGES.length === 3 && R.PAGES[1].mirror && R.PAGES[2].mobius && R.SPACE.CELLS.length === 8);
@@ -125,21 +132,28 @@ await run('prologue', async () => {
   S('P'); ok('…and wait for that stroke’s key', g.pro.ok);
   goto(s => s.kind === 'rule' && s.ch === '十');
   ok('rule steps draw the character in a 米字格', !!document.querySelector('#pro-vis svg.pg'));
-  S('S'); ok('writing 十 starting with 豎: corrected, back to the first stroke', g.pro.k === 0 && toasts.some(s => /第1筆是橫/.test(s)));
-  S('H'); S('S'); ok('先橫後豎: 1 then 2 writes 十', g.pro.ok && T.zh.indexOf('十') >= 0);
+  const lit = () => [...document.querySelectorAll('#strokebar .sk.next')].map(b => b.dataset.code).join('');
+  await sleep(80);
+  ok('guided: only the next stroke’s key is lit, the other nine dim', document.getElementById('strokebar').classList.contains('guide') && lit() === 'H');
+  S('S'); ok('writing 十 starting with 豎: told which key is lit, nothing to start over', g.pro.k === 0 && toasts.some(s => /第1筆是橫/.test(s) && /亮著/.test(s)));
+  S('H'); await sleep(80); ok('…after 1, the light moves to 2 and the stroke row marks the current stroke', g.pro.k === 1 && lit() === 'S' && !!document.querySelector('#pro-vis .seq.guide i.cur') && /press the lit key: 2/.test(document.getElementById('pro-hint').textContent));
+  S('P'); ok('a wrong key in the middle keeps what you wrote (序章是教)', g.pro.k === 1);
+  S('S'); ok('先橫後豎: 1 then 2 writes 十', g.pro.ok && T.zh.indexOf('十') >= 0);
   goto(s => s.ch === '上');
   S('S'); S('H'); S('H'); ok('the exception 上: 2 1 1', g.pro.ok);
   goto(s => s.ch === '永');
   for (const c of 'DJWPN') S(c);
-  ok('the last step: 永 written with 4 9 0 3 5', g.pro.ok);
-  await until(() => g.state === 'ascend', 4000);
-  ok('prologue done: achievement 由點及線, waiting to stretch into a line', g.state === 'ascend' && achs.indexOf('由點及線') >= 0 && !!Game.achs()['由點及線']);
+  ok('永 written with 4 9 0 3 5', g.pro.ok);
+  await until(() => PROLOGUE.step(g) && PROLOGUE.step(g).kind === 'one', 3000);
+  ok('the last step: complete the idiom 九九歸一 by writing 一', PROLOGUE.step(g).ch === '一' && /九九歸/.test(document.getElementById('pro-vis').textContent) && /九九歸一/.test(document.getElementById('pro-zh').textContent));
+  S('H');
+  await until(() => g.state === 'shift' || g.dim === 1, 3000);
+  ok('prologue done: achievement 由點及線, and the point stretches into a line by itself', (g.state === 'shift' && g.shift.to === 1 || g.dim === 1) && achs.indexOf('由點及線') >= 0 && !!Game.achs()['由點及線']);
   ok('the achievement card pops up', !document.getElementById('achpop').classList.contains('hidden') && /由點及線/.test(document.getElementById('achpop-name').textContent));
   return T.checks.splice(0);
 });
 await shot('05-prologue-done');
-await page.keyboard.press('Space');
-await page.waitForTimeout(900);
+await page.waitForTimeout(500);
 await shot('06-shift01');
 await page.waitForFunction(() => ZHAN.game.dim === 1 && ZHAN.game.state === 'play', null, { timeout: 5000 });
 await page.waitForTimeout(300);
@@ -206,6 +220,11 @@ await run('line', async () => {
   ok('the front enemy hurts you when it reaches you', p.hp < p.hpMax);
   ok('no ink armor in 一維: the full hit lands', Math.abs(p.hpMax - p.hp - R.LINE.hit * g.foeMul('dmg')) < 0.01 || p.hp <= p.hpMax - R.LINE.hit, p.hp);
   ok('you cannot walk through an enemy', p.x <= f1.x - R.LINE.stop + 0.01);
+  const r = ZHAN.render, k0 = L.killed;
+  L.killed = Math.round(L.total / 2); ok('the line curls as you clear it: half done, half a circle', Math.abs(r.curlTarget(g) - 0.5) < 0.05);
+  const a0 = r.lineAt(0, 1), a1 = r.lineAt(R.W, 1), am = r.lineAt(R.W / 2, 1);
+  ok('…and fully cleared, its two ends meet: a closed circle (the page will come from inside it)', Math.hypot(a0[0] - a1[0], a0[1] - a1[1]) < 1 && Math.abs(am[0] - a0[0]) < 1 && am[1] > a0[1]);
+  L.killed = k0;
   return T.checks.splice(0);
 });
 await page.evaluate(() => { T.quietLine(); const g = T.g; LINE.spawnOne(g, '人', 1, { x: g.p.x + 3.5, form: 0, still: true }); LINE.spawnOne(g, '十', 1, { x: g.p.x + 5, form: 0, still: true }); LINE.spawnOne(g, '丿', -1, { x: g.p.x - 4, form: 0, still: true }); T.S('P'); });
@@ -414,6 +433,12 @@ await run('space', async () => {
   // 澤
   quietSpace(6); const dot = SPACE.spawn(g, 'dot', { x: p.x - 1, y: p.y - 1, z: p.z, form: 0 }); dot.hp = dot.hpMax = 1000; S('P');
   ok('兌: the mirror cell turns 撇 into the other diagonal', dot.hp < 1000);
+  // 眼觀六路：交手時六個方向各走滿
+  quietSpace(0); g.space.wave = 0; SPACE.spawn(g, 'float', { ch: '中', x: 2, y: 2, z: 12, form: 0 }).hp = 1e9;
+  g.run.six = [R.SIX.each - 0.05, R.SIX.each, R.SIX.each, R.SIX.each, R.SIX.each, R.SIX.each]; p.x = 5;
+  ok('眼觀六路 not yet: one direction is short', !Game.hasAch('眼觀六路'));
+  g.keyDown('KeyD'); await sleep(250); g.keyUp('KeyD');
+  ok('…walk right while fighting and all six are full: 眼觀六路', Game.hasAch('眼觀六路'));
   // 乾：塗與四面字盾
   quietSpace(7); g.space.introT = 0.01;
   await until(() => g.boss, 3000);
@@ -429,8 +454,58 @@ await run('space', async () => {
   ok('shields down: strokes hurt 塗', B.hp < hp0);
   g.hitFoe(B, 1e7, {});
   await until(() => g.state === 'win', 4000);
-  ok('塗 falls in the last cell: 卷終, achievement 八胞歸一', g.state === 'win' && !!Game.achs()['八胞歸一']);
-  ok('the save points at the next 卷, back in 一維', (() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); return s.loop === 1 && s.dim === 1; })());
+  await until(() => g.state === 'ascend', 4000);
+  ok('塗 falls in the last cell: 三維寫完, achievement 耳聽八方, waiting to ascend', g.state === 'ascend' && !!Game.achs()['耳聽八方']);
+  ok('the save points at 第四章', (() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); return s.loop === 0 && s.dim === 4; })());
+  return T.checks.splice(0);
+});
+await shot('12b-ascend34');
+
+// ============ H2. 四維（樣板） ============
+await run('hyper', async () => {
+  const { g, R, ok, sleep, until, zh, S } = T, H = R.HYPER;
+  g.ascendGo();
+  ok('Space: the eight cells close into a tesseract (shift to 四維)', g.state === 'shift' && g.shift.to === 4);
+  await until(() => g.state === 'play' && g.dim === 4, 7000);
+  ok('第四章 begins inside the hypersolid, at the middle of w, with its card', g.dim === 4 && Math.abs(g.p.w - H.N / 2) < 0.01 && !document.getElementById('dimcard').classList.contains('hidden') && /Q/.test(document.getElementById('dimcard-body').textContent));
+  T.quietHyper();
+  const p = g.p, z0 = p.z, w0 = p.w;
+  g.keyDown('KeyQ'); g.keyDown('Space'); await sleep(400); g.keyUp('Space'); g.keyUp('KeyQ');
+  ok('hold Q: Space moves along w, not forward', p.w > w0 + 0.8 && Math.abs(p.z - z0) < 0.01, [p.w, p.z]);
+  const w1 = p.w; g.keyDown('KeyQ'); g.keyDown('KeyB'); await sleep(300); g.keyUp('KeyB'); g.keyUp('KeyQ');
+  ok('…and B moves back along w', p.w < w1 - 0.5, p.w);
+  const z1 = p.z; g.keyDown('Space'); await sleep(300); g.keyUp('Space');
+  ok('without Q, Space is forward again', p.z > z1 + 0.5);
+  T.quietHyper();
+  const same = SPACE.spawn(g, 'float', { ch: '中', x: p.x + 1.5, y: p.y, z: p.z + 0.4, w: p.w, form: 0 }), other = SPACE.spawn(g, 'float', { ch: '月', x: p.x - 1.5, y: p.y, z: p.z + 0.4, w: p.w + 3, form: 0 });
+  same.hp = same.hpMax = 1000; other.hp = other.hpMax = 1000;
+  S('H'); ok('a stroke hits the enemy on your sheet and your w', same.hp < 1000);
+  ok('…but not one three steps away in w (only its ghost is here)', other.hp === 1000);
+  ok('the ghost is in sight and can be written', SPACE.seen(g, other) && SPACE.targets(g).indexOf(other) >= 0);
+  g.buf = []; S('P'); S('J'); S('H'); S('H');
+  await until(() => !other.live, 2000);
+  ok('writing 月 reaches across w and corrects it', !other.live && zh.indexOf('月') >= 0);
+  const far = SPACE.spawn(g, 'float', { ch: '木', x: p.x, y: p.y, z: p.z + 3, w: Math.min(H.N, p.w + H.ghost + 1), form: 0 });
+  ok('beyond the ghost range in w nothing is seen', !SPACE.seen(g, far) || Math.abs(far.w - p.w) <= H.ghost);
+  T.quietHyper();
+  g.space.sheets.push({ axis: 'w', w: p.w + 0.6, dir: -1, speed: 4, hole: [p.x - 1.5, p.y - 1.5, p.x + 1.5, p.y + 1.5], z0: p.z - 1.5, z1: p.z + 1.5, warn: 0, dmg: 30, hit: false });
+  await sleep(600); ok('a sweep along w passes you by inside the gold box', p.hp === p.hpMax);
+  T.quietHyper();
+  g.space.sheets.push({ axis: 'w', w: p.w + 0.6, dir: -1, speed: 4, hole: [0, 0, 2, 2], z0: 0, z1: 2, warn: 0, dmg: 30, hit: false });
+  await until(() => p.hp < p.hpMax, 1500); ok('…and hurts you outside it', p.hp < p.hpMax);
+  T.quietHyper(); g.space.wave = g.space.def.waves.length - 2; g.space.introT = 0.01;   // 下一陣就是塗
+  await until(() => g.boss, 3000);
+  const B = g.boss; B.atkT = 1e9; B.sweepT = 1e9; B.spawnCd = 1e9;
+  await until(() => B.shields.every(s => s.spawnT <= 0) && B.spawnT <= 0, 3000);
+  await sleep(100);
+  ok('塗 in 四維: its shields sit at different w', new Set(B.shields.map(s => Math.round(s.w))).size >= 2, B.shields.map(s => s.w));
+  for (const s of B.shields.slice()) { g.buf = []; for (const c of s.seq) S(c); g.tryCommit(true); await sleep(80); }
+  await until(() => B.shields.length === 0, 3000);
+  ok('writing each shield’s character breaks it, whatever its w', B.shields.length === 0);
+  g.hitFoe(B, 1e7, {});
+  await until(() => g.state === 'win', 4000);
+  ok('塗 falls in the hypersolid: 卷終, achievement 心領神會', g.state === 'win' && !!Game.achs()['心領神會']);
+  ok('九九歸一: the save points at the next 卷, back on the line', (() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); return s.loop === 1 && s.dim === 1; })() && /九九歸一/.test(document.getElementById('win-text').textContent));
   return T.checks.splice(0);
 });
 await page.waitForTimeout(1300);
@@ -560,6 +635,15 @@ await page.waitForTimeout(300);
 await page.click('#pro-skip');
 await page.waitForTimeout(300);
 ok('跳過序章: straight to 第一章, no achievement, and the line tutorial teaches the keys', await page.evaluate(() => ZHAN.game.dim === 1 && !Game.achs()['由點及線'] && ZHAN.game.tutor && ZHAN.game.tutor.steps.some(s => s.basics)));
+
+ok('an old save with 八胞歸一 counts as 耳聽八方', await page.evaluate(() => { localStorage.setItem('xieyi.zhan.ach', JSON.stringify({ '八胞歸一': { t: 1 } })); const r = !!Game.achs()['耳聽八方'] && Game.hasAch('耳聽八方'); localStorage.removeItem('xieyi.zhan.ach'); return r; }));
+await page.evaluate(() => { ZHAN.ui.goHome(); });
+await page.click('#btn-4d');
+await page.waitForTimeout(400);
+ok('四維樣板 on the start page drops you into 第四章 with its card', await page.evaluate(() => ZHAN.game.dim === 4 && ZHAN.game.state === 'play' && !document.getElementById('dimcard').classList.contains('hidden')));
+await page.keyboard.press('Enter');
+await page.waitForTimeout(1200);
+await shot('21b-4d');
 
 // 窄螢幕
 await page.setViewportSize({ width: 390, height: 844 });

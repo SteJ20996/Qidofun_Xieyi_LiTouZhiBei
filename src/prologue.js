@@ -1,5 +1,6 @@
 // prologue.js —— 序章 · 零維 · 點：世界只有一個點。教十種筆畫的樣子（從哪裡起筆、往哪裡收）、同一筆的不同樣子、
-// 筆順的大規則與例外，最後把筆合成字、寫一個「永」。寫完得成就「由點及線」，點拉長成一條線，進第一章。可以跳過。
+// 筆順的大規則與例外，把筆合成字、寫一個「永」熟悉漢字；最後補上成語「九九歸一」的「一」——點拉長成一條線，得成就「由點及線」，進第一章。可以跳過。
+// 每一步只亮該按的那一鍵（十筆列與筆順列），其餘黯淡；寫錯不必從頭，停在那一筆再按。
 // 例字一律繁簡一體；筆形與筆順照教育部標準字體（用 g0v zh-stroke-data 的軌跡核對過，資料本身不放進遊戲）。
 (function () {
   'use strict';
@@ -7,6 +8,7 @@
 
   // 示意的字形：每一筆 [代號, 點, 點…]，座標 0–1（自己畫的簡化，不是字型）。寫對一筆，米字格裡就畫上那一筆。
   const GLYPHS = {
+    '一': [['H', [0.1, 0.5], [0.9, 0.47]]],
     '十': [['H', [0.15, 0.45], [0.85, 0.42]], ['S', [0.5, 0.1], [0.5, 0.9]]],
     '人': [['P', [0.48, 0.15], [0.42, 0.45], [0.12, 0.82]], ['N', [0.45, 0.45], [0.66, 0.7], [0.9, 0.79]]],
     '三': [['H', [0.28, 0.25], [0.7, 0.22]], ['H', [0.33, 0.5], [0.64, 0.47]], ['H', [0.12, 0.78], [0.88, 0.74]]],
@@ -63,6 +65,8 @@
     { kind: 'write', ch: '木', wait: 'write', zh: '把筆合起來：橫、豎、撇、捺，就是「木」。', en: 'Put strokes together: horizontal, vertical, left-falling, right-falling make 木 (tree).' },
     { kind: 'write', ch: '本', wait: 'write', zh: '字可以再加筆：「木」底下添一短橫，就是「本」（根本）。', en: 'Characters grow by adding strokes: 木 plus a short horizontal at the root is 本 (root).' },
     { kind: 'write', ch: '永', wait: 'write', zh: '「永字八法」：相傳一個「永」字藏著書法的八種筆法。今天算五筆，古人把橫折鉤、橫撇再拆開，就是八個動作。寫一個「永」。', en: '"Eight principles of 永": this character is said to hold the eight basic brush techniques. Today it counts as five strokes; split the turns apart and you get eight motions. Write 永.' },
+    // 出零維：寫永熟悉漢字，補上「九九歸一」的一進入下一章（「九」的第二筆是橫折彎鉤、「歸」簡體作「归」，都不在十筆與繁簡一體之內，只看不寫）
+    { kind: 'one', ch: '一', wait: 'write', zh: '最後一筆：補上成語「九九歸一」的「一」。這原是算盤上的口訣，算來算去又回到原處，比喻歸根到底。點拉長了就是線；走完四個維度，也會回到這一條線。', en: 'One last stroke: complete the idiom 九九歸一, "nine nines return to one", an old abacus rhyme: however far you count, you come back to where you began. Write 一 (one). The point stretches into a line, and after four dimensions you will return to this line.' },
   ];
 
   const PROLOGUE = {
@@ -92,10 +96,10 @@
         const seq = R.SEQ[st.ch];
         if (code === seq[P.k]) {
           P.k++; g.buf = seq.slice(0, P.k).split(''); g.emit('buf');
-          if (P.k >= seq.length) { P.ok = true; P.auto = 1.3; SFX.zheng(); g.emit('zheng', st.ch); }
-        } else {
-          g.emit('toast', { s: '「' + st.ch + '」的第' + (P.k + 1) + '筆是' + R.STROKES[seq[P.k]].name + '（' + R.STROKES[seq[P.k]].key + '），從頭再寫', k: 'red' });
-          P.k = 0; g.buf = []; g.emit('buf'); SFX.fizzle();
+          if (P.k >= seq.length) { P.ok = true; P.auto = st.kind === 'one' ? 0.5 : 1.3; SFX.zheng(); g.emit('zheng', st.ch); }
+        } else {   // 序章是教，寫錯不必從頭：停在這一筆，亮著的那一鍵才是
+          g.emit('toast', { s: '「' + st.ch + '」的第' + (P.k + 1) + '筆是' + R.STROKES[seq[P.k]].name + '，按亮著的 ' + R.STROKES[seq[P.k]].key, k: 'red' });
+          g.emit('locked', seq[P.k]); SFX.fizzle();
         }
         g.emit('prologue', PROLOGUE.view(g));
       }
@@ -110,8 +114,8 @@
       const seq = R.SEQ[st.ch];
       return [{ ch: st.ch, seq, k: g.pro.k, foe: true }];
     },
-    // 寫完：得「由點及線」，等你按空白鍵讓點拉成線
-    finish(g) { g.pro.done = true; g.buf = []; g.emit('buf'); g.emit('prologue', null); g.dimClear(); },
+    // 寫完「一」：得「由點及線」，點直接拉成線（不必再按空白鍵）
+    finish(g) { g.pro.done = true; g.buf = []; g.emit('buf'); g.emit('prologue', null); g.dimClear(); g.ascendGo(); },
     // 跳過：不得成就，直接進第一章
     skip(g) { if (!g.pro) return; g.pro = null; g.emit('prologue', null); g.enterDim(1, { tutorial: !Game.tutorialDone() }); },
   };

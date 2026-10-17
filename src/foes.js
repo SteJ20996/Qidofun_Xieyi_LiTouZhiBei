@@ -201,7 +201,7 @@
         const spots = [[p.x, p.y]];
         for (let i = 0; i < 2; i++) spots.push([g.clampX(p.x + U.rand(-3, 3), 1), U.clamp(p.y + U.rand(-3, 3), 1, R.H - 1)]);
         for (const [x, y] of spots) g.hz.push({ kind: 'pool', side, x, y, r: 1.3, warn: 1.0, t: 0, life: 5, dmg: 9 * 0.25, tick: 0, hit: new Set(), seed: (Math.random() * 1e9) | 0 });
-      } else if (act === 'fling') {   // 甩墨：八團墨朝四面飛
+      } else if (act === 'fling') {   // 甩墨：幾團墨（fling）朝四面飛
         const a0 = e.flingA !== undefined ? e.flingA : Math.random() * Math.PI, n = e.d.fling || 8;
         for (let i = 0; i < n; i++) { const a = a0 + i * Math.PI * 2 / n; g.hz.push({ kind: 'blob', side, x: e.x, y: e.y, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5, r: 0.35, range: 16, dmg: 10, warn: 0, t: 0, hit: new Set() }); }
         SFX.fling();

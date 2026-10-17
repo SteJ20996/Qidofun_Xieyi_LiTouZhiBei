@@ -1,8 +1,9 @@
-// 自動對打：一個照規則打的機器人，快轉跑完整卷（一維 → 二維三關 → 三維八胞；序章不打），量每一關花多久、掉多少命、死在哪裡。調數值時用。
+// 自動對打：一個照規則打的機器人，快轉跑完整卷（一維 → 二維三關 → 三維八胞 → 四維樣板；序章不打），量每一關花多久、掉多少命、死在哪裡。調數值時用。
 // 機器人寫字的速度像人：每筆隔 gap 息，每筆有 err 的機會寫錯（預設 0.28 息、4%）。
 //   一維：面向較近的那一邊，照最前面那個字的筆順寫。
 //   二維：躲紅線紅圈墨池飛墨、離開散筆的線、找降維的缺口；眼前有錯字就寫它的字（正字），否則挑打得到最多敵的那一筆；墨多時寫大（識了太就寫太）。
 //   三維：躲飛墨、落雷、火；鑽降維紙與山的洞；寫最近那個敵的字；墨點與露出來的塗就對齊深度用筆打。
+//   四維：同三維；要打墨點或塗時先按住 Q 對齊 w；沿 w 壓過來的降維就躲進金色方盒子。
 // 用法：先 `python3 -m http.server 8123`，再 `NODE_PATH=$(npm root -g) node scripts/autoplay.mjs [局數] [難度] [每筆幾息] [寫錯機率] [從第幾維起] [url]`
 // 環境變數 GOD=1：不死，每次挨打後命補滿，只記「該掉多少命」——拿來量難度指數（同一雙手在三種難度下各挨多少傷）。
 import { createRequire } from 'node:module';
@@ -112,11 +113,14 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
     for (const o of sp.orbs) { const dz0 = o.z - p.z; if (dz0 > -1 && dz0 < 4 && Math.hypot(o.x - p.x, o.y - p.y) < 1.4) { dx += Math.sign(p.x - o.x || 1) * 2; dy += Math.sign(p.y - o.y || 1); danger = true; } }
     for (const s of sp.sheets) { if (s.z - p.z < 8 && s.z > p.z - 1) { const cx = (s.hole[0] + s.hole[2]) / 2, cy = (s.hole[1] + s.hole[3]) / 2; dx += U.clamp(cx - p.x, -2, 2) * 2; dy += U.clamp(cy - p.y, -2, 2) * 2; danger = true; } }
     for (const b of sp.bolts) if (b.warn > 0 && Math.hypot(b.x - p.x, b.y - p.y) < b.r + 0.8) { const [nx, ny] = U.norm(p.x - b.x || 0.1, p.y - b.y); dx += nx * 3; dy += ny * 3; danger = true; }
+    // 四維：沿 w 壓過來的降維——走進金色方盒子（x、y、z 都要對準）
+    const hy = g.dim === 4; let dw = 0;
+    if (hy) for (const s of sp.sheets) if (s.axis === 'w' && !s.passed && Math.abs(s.w - p.w) < 9) { const cx = (s.hole[0] + s.hole[2]) / 2, cy = (s.hole[1] + s.hole[3]) / 2, cz = (s.z0 + s.z1) / 2; dx += U.clamp(cx - p.x, -2, 2) * 2; dy += U.clamp(cy - p.y, -2, 2) * 2; dz = U.clamp(cz - p.z, -1, 1); danger = true; }
     let fireDz = 0;
     for (const f of sp.fires) if (p.z > f.z0 - 0.6 && p.z < f.z1 + 0.6) { fireDz = (p.z - f.z0 < f.z1 - p.z && f.z0 > 0.8) || f.z1 > S.Z - 2.5 ? -1 : 1; danger = true; }
     const live = g.foes.filter(e => e.live && e.spawnT <= 0 && !e.doomed);
     const melee = live.filter(e => e.kind === 'dot' || (e.kind === 'boss' && !e.shields.length)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z))[0];
-    if (!danger && melee) { dz = U.clamp(melee.z - p.z, -1, 1); const d = Math.hypot(melee.x - p.x, melee.y - p.y); if (d > 1.6) { dx += (melee.x - p.x) / d; dy += (melee.y - p.y) / d; } }
+    if (!danger && melee) { dz = U.clamp(melee.z - p.z, -1, 1); if (hy) dw = U.clamp((melee.w || 0) - p.w, -1, 1); const d = Math.hypot(melee.x - p.x, melee.y - p.y); if (d > 1.6) { dx += (melee.x - p.x) / d; dy += (melee.y - p.y) / d; } }
     if (!danger && !melee && !SPACE.targets(g).length && live.some(e => !SPACE.seen(g, e))) dz = 1;   // 水氣裡看不見：往前走
     if (fireDz) dz = fireDz;
     // 山：要穿牆就先走到洞口
@@ -125,8 +129,9 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
     for (const e of live) if (e.kind === 'float' && Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < 2.2 && !fireDz) { dz -= 1; }
     if (def.wind && !danger) { dx -= sp.wind[0] * 0.3; dy -= sp.wind[1] * 0.3; }
     keys(dx, dy);
-    g.keys.delete('Space'); g.keys.delete('KeyB');
-    if (dz > 0.3) g.keys.add('Space'); else if (dz < -0.3) g.keys.add('KeyB');
+    g.keys.delete('Space'); g.keys.delete('KeyB'); g.keys.delete('KeyQ');
+    if (hy && Math.abs(dw) > 0.4 && Math.abs(dz) < 0.6) { g.keys.add('KeyQ'); g.keys.add(dw > 0 ? 'Space' : 'KeyB'); }   // 先對齊 w（按住 Q）
+    else if (dz > 0.3) g.keys.add('Space'); else if (dz < -0.3) g.keys.add('KeyB');
     if (B.wait > 0 || p.strokeCd > 0) return;
     if (B.plan.length) { write(B.plan.shift()); return; }
     if (g.boss && !g.boss.shields.length && SPACE.hittable(g, g.boss)) { g.stroke(['H', 'S', 'Z', 'W'][Math.floor(Math.random() * 4)]); B.wait = gap * 0.6; return; }   // 塗露出來了：先打它
@@ -165,7 +170,7 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
 
 for (const r of result) {
   console.log(r.result.padEnd(10), 'time', String(r.time).padStart(4), 's  正字', String(r.zheng).padStart(3), ' 斃敵', String(r.kills).padStart(3), ' 成字', String(r.casts).padStart(3), ' 共掉命', r.total, r.bossLeft ? '（死時塗剩 ' + r.bossLeft + '）' : '');
-  console.log('           ', r.dims.map(d => ['', '一維', '二維', '三維'][d.dim] + (d.page >= 0 ? '·' + (d.page + 1) : '') + ' ' + d.t + 's −' + d.hp + (process.env.SRC === '1' && d.src ? '[' + d.src + ']' : '')).join(' · '));
+  console.log('           ', r.dims.map(d => ['', '一維', '二維', '三維', '四維'][d.dim] + (d.page >= 0 ? '·' + (d.page + 1) : '') + ' ' + d.t + 's −' + d.hp + (process.env.SRC === '1' && d.src ? '[' + d.src + ']' : '')).join(' · '));
 }
 const wins = result.filter(r => r.result === 'win').length;
 const avg = Math.round(result.reduce((s, r) => s + r.total, 0) / result.length);
