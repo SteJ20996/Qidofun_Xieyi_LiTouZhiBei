@@ -1,4 +1,5 @@
 // foes.js —— 二維（紙面）的敵：墨點、散筆（只沿自己那條線衝）、錯字、塗（頭目）；合字；文正過來之後替人打
+// 紙背（mirror）：散筆的軸左右相反（丿看起來是捺）；莫比烏斯環（mob）：沒有左右的邊，出生在人的兩側。
 (function () {
   'use strict';
   const U = window.U, R = window.R;
@@ -10,7 +11,8 @@
       o = o || {};
       const d = R.FOES[t], p = g.p;
       if (x === null || x === undefined) {
-        if (d.dim === 3) { x = R.W / 2; y = 2.4; }
+        if (d.dim === 3) { x = g.mob ? p.x + 9 : R.W / 2; y = 2.4; }
+        else if (g.mob) { x = p.x + (Math.random() < 0.5 ? -1 : 1) * U.rand(9, 14); y = U.rand(1, R.H - 1); }
         else {
           let best = null;
           for (let i = 0; i < 24; i++) {
@@ -30,7 +32,8 @@
         slowT: 0, rootT: 0, stunT: 0, fearT: 0, kx: 0, ky: 0, flash: 0, touchCd: 0,
         ally: false, allyT: 0, merge: null, mate: 0, wob: Math.random() * 10, dir: 1, traveled: 0,
       };
-      if (d.dim === 1) e.u = axisU(d.axis);
+      if (d.dim === 1) { e.u = axisU(d.axis); if (g.mirror) { e.u = [-e.u[0], e.u[1]]; e.mirror = true; } }
+      else if (g.mirror) e.mirror = true;
       if (d.dim === 3) { e.atkT = 2.2; e.atkI = 0; e.sweepT = 4; e.phase = 1; g.boss = e; }
       g.foes.push(e);
       return e;
@@ -68,8 +71,8 @@
       const decay = Math.exp(-8 * fdt); e.kx *= decay; e.ky *= decay;
       if (e.merge) { FOES.mergeStep(g, e, fdt); FOES.bound(g, e); return; }
       if (e.stunT > 0) { if (e.st === 'wind' || e.st === 'charge' || e.st === 'lunge') { FOES.interrupt(g, e); e.st = 'rest'; e.stT = 0.4; } FOES.bound(g, e); return; }
-      const tg = FOES.target(g, e);
-      const spd = d.spd * (e.slowT > 0 ? 0.6 : 1);
+      const tg = FOES.target(g, e), K = g.foeMul('spd');
+      const spd = d.spd * K * (e.slowT > 0 ? 0.6 : 1);
       let mx = 0, my = 0;
       if (e.fearT > 0 && !e.ally) { [mx, my] = U.norm(e.x - g.p.x, e.y - g.p.y); }
       else if (d.dim === 0) [mx, my] = FOES.dot(g, e, tg);
@@ -77,7 +80,7 @@
       else if (d.dim === 2) [mx, my] = FOES.glyph(g, e, tg, fdt);
       else [mx, my] = FOES.boss(g, e, tg, fdt);
       if (e.rootT > 0) { mx = 0; my = 0; }
-      const fast = e.st === 'charge' ? d.charge : e.st === 'lunge' ? 9 : spd;
+      const fast = e.st === 'charge' ? d.charge * K : e.st === 'lunge' ? 9 * K : spd;
       e.x += mx * fast * fdt; e.y += my * fast * fdt;
       FOES.bound(g, e);
       // 碰到人（或分身）就傷；衝與撲另算，在各自的狀態裡
@@ -88,8 +91,9 @@
     // 不出紙、碰土牆；散筆衝進土牆就暈
     bound(g, e) {
       const m = e.r * 0.6;
-      if (e.st === 'charge' && (e.x < m || e.y < m || e.x > R.W - m || e.y > R.H - m)) { e.st = 'rest'; e.stT = 0.9; }
-      e.x = U.clamp(e.x, m, R.W - m); e.y = U.clamp(e.y, m, R.H - m);
+      if (e.st === 'charge' && (e.y < m || e.y > R.H - m || (!g.mob && (e.x < m || e.x > R.W - m)))) { e.st = 'rest'; e.stT = 0.9; }
+      if (!g.mob) e.x = U.clamp(e.x, m, R.W - m);
+      e.y = U.clamp(e.y, m, R.H - m);
       for (const s of g.sp) if (s.kind === 'wall' && g.pushOut(e, s) && e.st === 'charge') {
         e.st = 'rest'; e.stT = 0.6; e.stunT = s.stun; g.hitFoe(e, s.dmg, {}); g.text('暈', e.x, e.y - 0.6);
       }
@@ -131,8 +135,9 @@
       if (d.act === 'cross') {
         if (e.st === 'wind') { e.stT -= fdt; if (e.stT <= 0) { e.st = 'rest'; e.stT = 0.3; } return [0, 0]; }
         if (e.cd <= 0 && dist < 11) {
-          e.st = 'wind'; e.stT = 0.8; e.cd = d.cd;
-          g.hz.push({ kind: 'line', side, owner: e, ax: 0, ay: e.y, bx: R.W, by: e.y, w: 0.7, warn: 0.8, t: 0, life: 0.15, dmg: d.dmg, hit: new Set(), boom: true });
+          e.st = 'wind'; e.stT = 0.8; e.cd = d.cd / g.foeMul('spd');
+          const x0 = g.mob ? e.x - 13 : 0, x1 = g.mob ? e.x + 13 : R.W;
+          g.hz.push({ kind: 'line', side, owner: e, ax: x0, ay: e.y, bx: x1, by: e.y, w: 0.7, warn: 0.8, t: 0, life: 0.15, dmg: d.dmg, hit: new Set(), boom: true });
           g.hz.push({ kind: 'line', side, owner: e, ax: e.x, ay: 0, bx: e.x, by: R.H, w: 0.7, warn: 0.8, t: 0, life: 0.15, dmg: d.dmg, hit: new Set() });
           return [0, 0];
         }
@@ -147,13 +152,13 @@
           if (e.stT <= 0) { e.st = 'rest'; e.stT = 0.5; }
           return e.lv;
         }
-        if (e.cd <= 0 && dist < 2.6) { e.st = 'wind'; e.stT = 0.35; e.cd = d.cd; e.lv = [nx, ny]; return [0, 0]; }
+        if (e.cd <= 0 && dist < 2.6) { e.st = 'wind'; e.stT = 0.35; e.cd = d.cd / g.foeMul('spd'); e.lv = [nx, ny]; return [0, 0]; }
         return [nx, ny];
       }
       if (d.act === 'ring') {
         if (e.st === 'wind') { e.stT -= fdt; if (e.stT <= 0) { e.st = 'rest'; e.stT = 0.5; } return [0, 0]; }
         if (e.cd <= 0 && dist < 5) {
-          e.st = 'wind'; e.stT = 0.8; e.cd = d.cd;
+          e.st = 'wind'; e.stT = 0.8; e.cd = d.cd / g.foeMul('spd');
           g.hz.push({ kind: 'ring', side, owner: e, x: e.x, y: e.y, R: 4, w: 0.7, warn: 0.8, t: 0, life: 0.55, dmg: d.dmg, hit: new Set(), boom: true });
           return [0, 0];
         }
@@ -169,16 +174,18 @@
       if (ph !== e.phase) { e.phase = ph; e.sweepT = Math.min(e.sweepT, 2.5); g.emit('toast', { s: ph === 2 ? '塗要降維了：找那道缺口' : '塗急了：橫豎都會掃', k: 'red' }); }
       e.atkT -= fdt;
       if (e.atkT <= 0) {
-        e.atkT = ph === 1 ? 2.6 : 2.1;
-        const cyc = ['smear', 'fling', 'spawn', 'smear', 'dots', 'fling'];
-        FOES.bossAct(g, e, cyc[e.atkI++ % cyc.length]);
+        e.atkT = (ph === 1 ? 2.6 : 2.1) / g.foeMul('spd');
+        const cyc = ['smear', 'fling', 'spawn', 'smear', 'dots', 'fling'], act = cyc[e.atkI++ % cyc.length];
+        if (act === 'fling') { e.flingT = 0.6; e.flingA = Math.random() * Math.PI; }   // 甩墨先蓄勢：塗泛紅、畫出要飛的方向，看得到就閃得掉
+        else FOES.bossAct(g, e, act);
       }
+      if (e.flingT > 0) { e.flingT -= fdt; if (e.flingT <= 0) FOES.bossAct(g, e, 'fling'); }
       if (ph >= 2) {
         e.sweepT -= fdt;
         if (e.sweepT <= 0) {
-          const vert = ph === 3 && (e.sweeps = (e.sweeps || 0) + 1) % 2 === 0;
-          e.sweepT = ph === 3 ? 9 : 11;
-          const span = vert ? R.H : R.W, gw = 3.2, g0 = U.rand(0.5, span - gw - 0.5);
+          const vert = !g.mob && ph === 3 && (e.sweeps = (e.sweeps || 0) + 1) % 2 === 0;   // 環上只有橫掃（沒有左右的邊可以從頭掃到尾）
+          e.sweepT = (ph === 3 ? 9 : 11) / g.foeMul('spd');
+          const span = vert ? R.H : R.W, gw = 3.2, g0 = g.mob ? p.x + U.rand(-8, 5) : U.rand(0.5, span - gw - 0.5);
           g.hz.push({ kind: 'sweep', side: 'foe', axis: vert ? 'v' : 'h', pos: -0.4, speed: vert ? R.W / 4.5 : R.H / 3.4, gap: [g0, g0 + gw], dmg: 30, warn: 1.4, t: 0, hit: new Set(), boom: true });
           SFX.sweep();
         }
@@ -192,16 +199,16 @@
       const p = g.p, side = 'foe';
       if (act === 'smear') {   // 塗抹：三團墨池，先在地上畫出紅圈
         const spots = [[p.x, p.y]];
-        for (let i = 0; i < 2; i++) spots.push([U.clamp(p.x + U.rand(-3, 3), 1, R.W - 1), U.clamp(p.y + U.rand(-3, 3), 1, R.H - 1)]);
+        for (let i = 0; i < 2; i++) spots.push([g.clampX(p.x + U.rand(-3, 3), 1), U.clamp(p.y + U.rand(-3, 3), 1, R.H - 1)]);
         for (const [x, y] of spots) g.hz.push({ kind: 'pool', side, x, y, r: 1.3, warn: 1.0, t: 0, life: 5, dmg: 9 * 0.25, tick: 0, hit: new Set(), seed: (Math.random() * 1e9) | 0 });
-      } else if (act === 'fling') {   // 甩墨：十團墨朝四面飛
-        const a0 = Math.random() * Math.PI;
-        for (let i = 0; i < 10; i++) { const a = a0 + i * Math.PI / 5; g.hz.push({ kind: 'blob', side, x: e.x, y: e.y, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5, r: 0.35, range: 16, dmg: 10, warn: 0, t: 0, hit: new Set() }); }
+      } else if (act === 'fling') {   // 甩墨：八團墨朝四面飛
+        const a0 = e.flingA !== undefined ? e.flingA : Math.random() * Math.PI, n = e.d.fling || 8;
+        for (let i = 0; i < n; i++) { const a = a0 + i * Math.PI * 2 / n; g.hz.push({ kind: 'blob', side, x: e.x, y: e.y, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5, r: 0.35, range: 16, dmg: 10, warn: 0, t: 0, hit: new Set() }); }
         SFX.fling();
       } else if (act === 'spawn') {
-        if (g.hostiles().length < 14) for (let i = 0; i < 3; i++) { const a = Math.random() * Math.PI * 2; FOES.spawn(g, U.pick(['一', '丨', '丿', '乀']), U.clamp(e.x + Math.cos(a) * 2.2, 1, R.W - 1), U.clamp(e.y + Math.sin(a) * 2.2, 1, R.H - 1), { merged: true }); }
+        if (g.hostiles().length < 14) for (let i = 0; i < 3; i++) { const a = Math.random() * Math.PI * 2; FOES.spawn(g, U.pick(['一', '丨', '丿', '乀']), g.clampX(e.x + Math.cos(a) * 2.2, 1), U.clamp(e.y + Math.sin(a) * 2.2, 1, R.H - 1), { merged: true }); }
       } else if (act === 'dots') {
-        if (g.hostiles().length < 16) for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; FOES.spawn(g, '丶', U.clamp(e.x + Math.cos(a) * 1.8, 1, R.W - 1), U.clamp(e.y + Math.sin(a) * 1.8, 1, R.H - 1), { merged: true }); }
+        if (g.hostiles().length < 16) for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; FOES.spawn(g, '丶', g.clampX(e.x + Math.cos(a) * 1.8, 1), U.clamp(e.y + Math.sin(a) * 1.8, 1, R.H - 1), { merged: true }); }
       }
     },
 
@@ -209,8 +216,8 @@
     interrupt(g, e) { g.hz = g.hz.filter(h => !(h.owner === e && h.warn > 0)); if (e.st === 'wind') { e.st = 'rest'; e.stT = 0.4; } },
 
     // ---------- 合字 ----------
-    canMerge(g) { return g.run && g.dim === 2 && (g.run.page >= 1 || g.run.loop > 0); },
-    mateOf(g, e) {   // 附近四格內湊得成字的同伴（合字從二維第二頁「合」起才有）
+    canMerge(g) { return g.run && g.dim === 2 && (g.run.page >= 1 || g.wave >= 2 || g.run.loop > 0); },   // 正面第三陣起才合（續卷每一陣都合）
+    mateOf(g, e) {   // 附近四格內湊得成字的同伴
       if (!FOES.canMerge(g) || e.ally || e.merge) return null;
       let best = null, bd = 4;
       for (const o of g.foes) {

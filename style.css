@@ -1,4 +1,4 @@
-/* 升維之戰 —— 介面樣式：宣紙、墨、硃砂印（色票與面板沿用「寫意」系列） */
+/* 力透紙背 —— 介面樣式：宣紙、墨、硃砂印（色票與面板沿用「寫意」系列） */
 :root {
   --paper: #efe5cf; --paper-2: #e6d9bd; --ink: #1c1a17; --ink-2: #4a4238; --dim: #8a7f6c; --red: #b4392a; --red-2: #8f2c20; --gold: #c49634;
   --font: "LXGW WenKai TC", "BiauKai", "DFKai-SB", "標楷體", "Kaiti TC", "Noto Serif TC", "WenQuanYi Zen Hei", serif;
@@ -228,4 +228,49 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 .card .seq { justify-content: center; } .card .seq i .sv { width: 24px; height: 24px; }
 @media (prefers-reduced-motion: reduce) { #strokebar .sk.next, #ascend button { animation: none; } }
 #book-list { display: block; }
+/* 序章（零維）：一步一步教十筆、變體、筆順 */
+#prologue { position: absolute; left: 50%; top: calc(110px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); background: rgba(255,250,238,.96); border: 2px solid var(--ink); box-shadow: 6px 6px 0 rgba(28,26,23,.12); padding: 10px 18px 14px; z-index: 5; }
+#prologue .coach-top { display: flex; gap: 12px; align-items: center; }
+#prologue .coach-top #pro-title { flex: 1; color: var(--red-2); font-family: var(--font); }
+#prologue button { font: 15px var(--font); padding: 4px 14px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 3px; cursor: pointer; }
+#prologue button.ghost { background: transparent; color: var(--ink-2); border-color: rgba(28,26,23,.4); font-size: 13px; }
+#pro-vis { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; margin: 8px 0 4px; min-height: 120px; }
+#pro-zh { font: 18px/1.55 var(--font); margin: 4px 0; }
+#prologue p.en { margin: 2px 0; }
+#prologue .coach-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.pv { width: 120px; height: 120px; color: var(--ink); background: rgba(255,250,238,.8); border: 1px solid rgba(180,57,42,.25); }
+.pv.sm { width: 76px; height: 76px; }
+.pv .ghost { color: rgba(28,26,23,.14); }
+.pv .start { fill: var(--red); opacity: .85; }
+.pv .arrow { fill: var(--red); }
+.pv path.drawn, .pg path.drawn { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pro-draw .6s ease forwards; }
+.pv path.drawn[fill="currentColor"] { stroke-dasharray: none; animation: pro-fade .5s ease forwards; }
+@keyframes pro-draw { to { stroke-dashoffset: 0; } }
+@keyframes pro-fade { from { opacity: 0; } to { opacity: 1; } }
+.pg { width: 132px; height: 132px; color: var(--ink); background: #fffaf0; }
+.pg .grid { fill: none; stroke: rgba(180,57,42,.35); stroke-width: 1; stroke-dasharray: 3 3; }
+.pg rect.grid { stroke-dasharray: none; stroke-width: 1.5; }
+.pg .todo { color: rgba(28,26,23,.12); }
+.pg .next { color: var(--red); stroke-dasharray: .06 .05; opacity: .8; }
+.pg .done { color: var(--ink); }
+.pcol { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pcol .nm { font: 20px var(--font); } .pcol .nm small { display: block; font: 12px var(--ui); color: var(--ink-2); text-align: center; }
+.pcol .exs { display: flex; gap: 2px; }
+.kc.ok { border-color: var(--red); color: var(--red); }
+.var { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 8px; border: 1px solid rgba(28,26,23,.2); background: rgba(255,250,238,.7); }
+.var b { font: 16px var(--font); color: var(--red-2); }
+.bigdot { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 10px rgba(28,26,23,.06), 0 0 0 22px rgba(28,26,23,.03); animation: next-pulse 1.4s ease-in-out infinite; }
+.bigch.mirror { display: inline-block; transform: scaleX(-1); }
+@media (max-width: 1099px) { #prologue { top: auto; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); } }
+
+/* 成就 */
+#achpop { position: absolute; right: 18px; top: calc(140px + env(safe-area-inset-top, 0px)); display: flex; gap: 12px; align-items: center; background: rgba(255,250,238,.97); border: 2px solid var(--red); padding: 10px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.15); z-index: 6; animation: achpop 3.6s ease forwards; pointer-events: none !important; max-width: 340px; }
+@keyframes achpop { 0% { opacity: 0; transform: translateY(-10px); } 10% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
+.achseal { font: 22px/1.1 var(--font); color: #fffaf0; background: var(--red); padding: 8px 6px; writing-mode: vertical-rl; letter-spacing: .1em; border-radius: 3px; }
+.achrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 10px; }
+.achrow .ach { font: 15px var(--font); padding: 3px 9px; border: 1.5px dashed rgba(28,26,23,.35); color: rgba(28,26,23,.45); border-radius: 3px; }
+.achrow .ach.on { border: 1.5px solid var(--red); background: var(--red); color: #fffaf0; }
+.panel .entitle { font-size: 18px; letter-spacing: .2em; margin: 4px 0 0; }
+.diffrow button small { font: 12px var(--ui); opacity: .7; margin-left: 4px; }
+@media (prefers-reduced-motion: reduce) { .pv path.drawn, .pg path.drawn { animation: none; stroke-dashoffset: 0; } .bigdot { animation: none; } #achpop { animation: none; } }
 @media (max-width: 720px) { #strokebar { top: calc(150px + env(safe-area-inset-top, 0px)); gap: 3px; } #strokebar .sk { width: 34px; height: 46px; } #strokebar .sk .n { display: none; } #strokebar .sk .sv { width: 22px; height: 22px; } }

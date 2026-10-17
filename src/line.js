@@ -15,7 +15,7 @@
     },
     // 一陣：幾個字、從哪邊來、多快（難度與續卷加乘）
     build(g, w) {
-      const n = Math.max(1, Math.round(w.n * g.foeMul('count'))), k = g.D().line * (1 + 0.12 * g.run.loop), out = [];
+      const n = Math.max(1, Math.round(w.n * g.foeMul('count'))), k = g.foeMul('spd'), out = [];
       for (let i = 0; i < n; i++) out.push({ ch: w.chars[Math.floor(Math.random() * w.chars.length)], side: w.sides === 'R' ? 1 : (Math.random() < 0.5 ? -1 : 1), spd: U.rand(w.spd[0], w.spd[1]) * k, every: w.every / Math.sqrt(k) });
       return out;
     },

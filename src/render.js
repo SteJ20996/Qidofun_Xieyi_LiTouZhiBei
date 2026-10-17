@@ -1,4 +1,5 @@
-// render.js —— 水墨渲染：宣紙、米字格、十筆的筆觸、字、敵的墨、一維的線、升維的轉場（三維的畫法在 space.js）
+// render.js —— 水墨渲染：宣紙、米字格、十筆的筆觸、字、敵的墨、零維的點、一維的線、二維的紙（正面、背面、莫比烏斯環）、
+// 各種轉場（點拉成線、線展開成紙、力透紙背、紙條扭成環、紙立起來、超正方體翻胞）；三維的畫法在 space.js。
 (function () {
   'use strict';
   const U = window.U, R = window.R;
@@ -9,7 +10,7 @@
 
   class Renderer {
     constructor(canvas) {
-      this.cv = canvas; this.ctx = canvas.getContext('2d');
+      this.cv = canvas; this.ctx = canvas.getContext('2d'); this.camX = 0;
       this.paper = this.makePaper();
       this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);   // 少動：不晃畫面
       this.resize();
@@ -28,10 +29,10 @@
       this.T = Math.max(14, Math.min((this.w - side * 2) / R.W, (this.h - top - bottom) / R.H));
       this.ox = (this.w - R.W * this.T) / 2; this.oy = top + Math.max(0, (this.h - top - bottom - R.H * this.T) / 2);
     }
-    sx(x) { return this.ox + x * this.T; }
+    sx(x) { return this.ox + (x - this.camX) * this.T; }   // camX：莫比烏斯環上鏡頭跟著人左右捲
     sy(y) { return this.oy + y * this.T; }
     // 螢幕座標 → 紙上的格（測試與滑鼠用）
-    toWorld(px, py) { return [(px - this.ox) / this.T, (py - this.oy) / this.T]; }
+    toWorld(px, py) { return [(px - this.ox) / this.T + this.camX, (py - this.oy) / this.T]; }
 
     makePaper() {
       const S = 512, c = document.createElement('canvas'); c.width = c.height = S;
@@ -92,6 +93,11 @@
     glyph(ctx, ch, x, y, size, color) {
       ctx.font = Math.round(size) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = color; ctx.fillText(L(ch), x, y + size * 0.04);
+    }
+    // 鏡像的字：mx = −1 左右相反（紙背、澤），my = −1 上下顛倒（莫比烏斯環的另一份）
+    glyphM(ctx, ch, x, y, size, color, mx, my) {
+      if (mx === 1 && my === 1) { this.glyph(ctx, ch, x, y, size, color); return; }
+      ctx.save(); ctx.translate(x, y); ctx.scale(mx, my); this.glyph(ctx, ch, 0, 0, size, color); ctx.restore();
     }
     // 筆的代號 → 以 (x, y) 為中點、長 len 像素的一筆
     strokeAt(ctx, code, x, y, len, w, rgb, alpha, seed, prog) {
@@ -156,9 +162,11 @@
       ctx.fillStyle = 'rgba(90,70,40,0.07)'; ctx.fillRect(0, 0, this.w, this.h);   // 桌面比紙暗一點
       const p = g.p;
       if (!p) return;
+      this.camX = g.mob && !(g.state === 'shift') ? p.x - R.W / 2 : 0;
       ctx.save();
       if (g.shake > 0 && !this.still) ctx.translate((Math.random() - 0.5) * g.shake * 14, (Math.random() - 0.5) * g.shake * 14);
       if (g.state === 'shift' && g.shift) this.drawShift(ctx, g, now);
+      else if (g.dim === 0) this.drawPoint(ctx, g, now);
       else if (g.dim === 1) this.drawLine(ctx, g, now);
       else if (g.dim === 3) SPACE.draw(this, g);
       else this.draw2D(ctx, g, now);
@@ -180,8 +188,9 @@
     }
     draw2D(ctx, g, now) {
       const T = this.T;
-      this.sheet(ctx);
-      const m = 0.4 * T; ctx.beginPath(); ctx.rect(this.ox - m, this.oy - m, R.W * T + 2 * m, R.H * T + 2 * m); ctx.clip();
+      if (g.mob) this.band(ctx, g, now); else this.sheet(ctx, g.mirror);
+      const m = 0.4 * T; ctx.save(); ctx.beginPath(); ctx.rect(this.ox - m, this.oy - m, R.W * T + 2 * m, R.H * T + 2 * m); ctx.clip();
+      if (g.mirror) this.bleed(ctx, g, 1);
       this.hazardsUnder(ctx, g);
       this.spells(ctx, g, now);
       this.inkMarks(ctx, g);
@@ -190,6 +199,30 @@
       this.shots(ctx, g);
       this.hazardsOver(ctx, g, now);
       this.playerDraw(ctx, g, now);
+      this.fxDraw(ctx, g);
+      ctx.restore();
+      if (g.mob) this.mobiusMini(ctx, g, now);
+    }
+    // 紙背：正面寫過的筆透過來，左右相反、淡淡的
+    bleed(ctx, g, alpha) {
+      const T = this.T, tr = g.trace && g.trace.length ? g.trace : null; if (!tr) return;
+      ctx.save(); ctx.translate(this.sx(R.W / 2), 0); ctx.scale(-1, 1); ctx.translate(-this.sx(R.W / 2), 0);
+      for (const m of tr) {
+        if (m.pts) this.brushPoly(ctx, m.code, m.pts.map(([a, b]) => [this.sx(a), this.sy(b)]), R.STROKE_W * T, 1, '90,80,70', 0.1 * alpha, m.seed);
+        else this.dotBrush(ctx, this.sx(m.x), this.sy(m.y), m.fx, m.fy, m.r * T * 0.8, '90,80,70', 0.1 * alpha);
+      }
+      ctx.restore();
+    }
+
+    // ---------- 零維：一個點 ----------
+    drawPoint(ctx, g, now) {
+      const T = this.T, cx = this.sx(R.W / 2), cy = this.sy(PROLOGUE.Y);
+      ctx.save(); ctx.globalAlpha = 0.22; this.sheet(ctx); ctx.restore();
+      this.inkMarks(ctx, g);
+      const r = (0.32 + 0.05 * Math.sin(now * 3)) * T;
+      const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 4); halo.addColorStop(0, 'rgba(' + INK + ',0.12)'); halo.addColorStop(1, 'rgba(' + INK + ',0)');
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, r * 4, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(' + INK + ',0.95)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
       this.fxDraw(ctx, g);
     }
 
@@ -231,10 +264,19 @@
       ctx.closePath(); ctx.fill();
     }
 
-    // ---------- 升維的轉場 ----------
+    // ---------- 轉場 ----------
     drawShift(ctx, g, now) {
       const sh = g.shift, k = U.smooth(sh.t / sh.T), T = this.T, cx = this.sx(R.W / 2), cy = this.sy(R.LINE.y);
-      if (sh.to === 2) {   // 線展開成紙
+      if (sh.kind === 'flip') { this.shiftFlip(ctx, g, sh.t / sh.T, now); return; }
+      if (sh.kind === 'mobius') { this.shiftMobius(ctx, g, sh.t / sh.T, now); return; }
+      if (sh.kind === 'tess' || sh.kind === 'cell') { this.shiftTess(ctx, g, sh.t / sh.T, now, sh.kind === 'tess'); return; }
+      if (sh.to === 1) {   // 點落到中間，拉成一條線
+        ctx.save(); ctx.globalAlpha = 0.22; this.sheet(ctx); ctx.restore();
+        const dk = U.smooth(Math.min(1, sh.t / sh.T * 2.5)), dy = this.sy(U.lerp(PROLOGUE.Y, R.LINE.y, dk)), sk = U.smooth(U.clamp((sh.t / sh.T - 0.35) / 0.65, 0, 1));
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(Math.max(0.015, sk), 1); ctx.translate(-cx, -cy); if (sk > 0) this.worldLine(ctx, cy, 0.85); ctx.restore();
+        if (sk < 0.3) { ctx.fillStyle = 'rgba(' + INK + ',' + (1 - sk / 0.3) + ')'; ctx.beginPath(); ctx.arc(cx, dy, 0.35 * T, 0, 7); ctx.fill(); }
+        this.glyph(ctx, '人', cx, cy, 1.3 * T, 'rgba(' + INK + ',' + U.clamp((k - 0.6) / 0.4, 0, 1) + ')');
+      } else if (sh.to === 2) {   // 線展開成紙
         ctx.save(); ctx.translate(cx, cy); ctx.scale(1, Math.max(0.02, k)); ctx.translate(-cx, -cy); this.sheet(ctx); ctx.restore();
         this.worldLine(ctx, cy, 0.8 * (1 - k));
         this.glyph(ctx, '人', this.sx(g.p.x), this.sy(g.p.y), 1.3 * T, 'rgba(' + INK + ',1)');
@@ -242,11 +284,125 @@
         SPACE.draw(this, g, { back: U.lerp(90, R.SPACE.camBack, k), empty: true });
       }
     }
-
-    // 紙：淺一點的宣紙、雙線的邊、米字格
-    sheet(ctx) {
-      const T = this.T, x0 = this.ox, y0 = this.oy, W = R.W * T, H = R.H * T;
+    // 力透紙背：一筆重墨壓下去、透過紙；紙翻過來，背面看得到正面透過來的反字
+    shiftFlip(ctx, g, u, now) {
+      const T = this.T, cx = this.sx(R.W / 2), cy = this.sy(R.H / 2), f = U.clamp((u - 0.32) / 0.46, 0, 1), sx = Math.cos(Math.PI * U.smooth(f));
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(Math.abs(sx) < 0.02 ? 0.02 : sx, 1 - 0.06 * Math.sin(Math.PI * f)); ctx.translate(-cx, -cy);
+      const back = sx < 0;
+      this.sheet(ctx, back);
+      // 正面寫過的筆（翻過來時，負的縮放自然讓它左右相反）
+      for (const m of g.trace || []) {
+        const al = back ? 0.12 + 0.1 * (1 - f) : 0.5;
+        if (m.pts) this.brushPoly(ctx, m.code, m.pts.map(([a, b]) => [this.sx(a), this.sy(b)]), R.STROKE_W * T, 1, back ? '90,80,70' : INK, al, m.seed);
+        else this.dotBrush(ctx, this.sx(m.x), this.sy(m.y), m.fx, m.fy, m.r * T * 0.8, back ? '90,80,70' : INK, al);
+      }
+      // 一筆重墨：先落下，再暈開、透過去
+      const drop = U.clamp(u / 0.3, 0, 1), rr = (0.6 + 5 * U.smooth(drop)) * T;
+      if (!back || u > 0.78) {
+        const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
+        const a = back ? 0.35 * (1 - U.clamp((u - 0.78) / 0.22, 0, 1) * 0.6) : 0.75;
+        gr.addColorStop(0, 'rgba(' + INK + ',' + a + ')'); gr.addColorStop(0.55, 'rgba(' + INK + ',' + a * 0.5 + ')'); gr.addColorStop(1, 'rgba(' + INK + ',0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7); ctx.fill();
+      }
+      if (!back && drop < 1) this.brush(ctx, 'S', cx, cy - (1 - drop) * 4 * T, cx, cy + 0.6 * T, 0.9 * T, 1, INK, 0.9, 77);
+      ctx.restore();
+      if (u > 0.82) this.glyph(ctx, '人', cx, cy, 1.3 * T, 'rgba(' + INK + ',' + U.clamp((u - 0.82) / 0.18, 0, 1) + ')');
+    }
+    // 紙條扭半圈、頭尾接起來：莫比烏斯環
+    shiftMobius(ctx, g, u, now) {
+      const T = this.T, cx = this.sx(R.W / 2), cy = this.sy(R.H / 2);
+      ctx.save(); ctx.globalAlpha = 0.25 * (1 - u); this.sheet(ctx, true); ctx.restore();
+      const k = U.smooth(U.clamp((u - 0.1) / 0.75, 0, 1));
+      this.mobiusMesh(ctx, cx, cy, Math.min(R.W, R.H * 1.6) * T * 0.36, k, { spin: 0.4 * Math.sin(u * 2.2), alpha: 1 });
+    }
+    // 超正方體：轉 90 度，下一個胞翻到裡面來；reveal：第一次，從那個正方體長出整個超正方體
+    shiftTess(ctx, g, u, now, reveal) {
+      const T = this.T, cx = this.sx(R.W / 2), cy = this.sy(R.H / 2), ts = g.tess, TS = SPACE.TESS;
+      if (!ts) return;
+      const k = U.smooth(U.clamp((u - (reveal ? 0.35 : 0.1)) / (reveal ? 0.55 : 0.8), 0, 1));
+      const M = TS.mul(TS.rot(ts.b, ts.th * k), ts.from);
+      const done = Array.from({ length: ts.to }, (_, i) => i);
+      const size = Math.min(R.W, R.H) * T * 0.2 * (reveal ? U.lerp(0.7, 1, U.smooth(Math.min(1, u / 0.35))) : 1);
+      TS.draw(this, ctx, cx, cy, size, M, { cur: k > 0.5 ? ts.to : ts.to - 1, done: k > 0.5 ? done : done.slice(0, -1), spin: 0.5 + now * 0.15, labels: true, reveal: reveal ? U.clamp(u / 0.35, 0, 1) : 1 });
+    }
+    // 莫比烏斯環的網格：t = 0 是攤平的紙條，t = 1 是扭了半圈、頭尾相接的環。dots：[{x, y, col, r}]（展開紙條上的座標）
+    // 環上的點：φ 走一圈（2π）回到同一處，但寬的方向 n 反過來——(x + L, y) 與 (x, H − y) 是同一點
+    mobiusMesh(ctx, cx, cy, size, t, o) {
+      o = o || {};
+      const L = R.MOBIUS.L, w = 0.32, Rm = 1, spin = o.spin || 0, tilt = 0.5;
+      const pt = (phi, v) => {
+        const rh = [Math.sin(phi), 0, Math.cos(phi)];
+        const n = [Math.sin(phi / 2) * rh[0], Math.cos(phi / 2), Math.sin(phi / 2) * rh[2]];
+        const m = [Rm * rh[0] + v * w * n[0], v * w * n[1], Rm * rh[2] + v * w * n[2]];
+        const f = [phi / Math.PI * 1.6, v * w, Rm];
+        let x = U.lerp(f[0], m[0], t), y = U.lerp(f[1], m[1], t), z = U.lerp(f[2], m[2], t);
+        [x, z] = [x * Math.cos(spin) + z * Math.sin(spin), -x * Math.sin(spin) + z * Math.cos(spin)];
+        [y, z] = [y * Math.cos(tilt) - z * Math.sin(tilt), y * Math.sin(tilt) + z * Math.cos(tilt)];
+        const k = 4 / (4 - z);
+        return [cx + x * k * size, cy - y * k * size, z];
+      };
+      const N = 64, quads = [];
+      for (let i = 0; i < N; i++) {
+        const a = -Math.PI + (i / N) * Math.PI * 2, b = -Math.PI + ((i + 1) / N) * Math.PI * 2;
+        const q = [pt(a, -1), pt(b, -1), pt(b, 1), pt(a, 1)];
+        quads.push({ q, z: (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4, i });
+      }
+      quads.sort((A, B) => A.z - B.z);
+      const al = o.alpha === undefined ? 1 : o.alpha;
+      for (const Q of quads) {
+        const q = Q.q, sh = 0.82 + 0.18 * Math.cos(Q.i / N * Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + Math.round(250 * sh) + ',' + Math.round(242 * sh) + ',' + Math.round(222 * sh) + ',' + 0.92 * al + ')';
+        ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let j = 1; j < 4; j++) ctx.lineTo(q[j][0], q[j][1]); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(' + RED + ',' + 0.12 * al + ')'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.strokeStyle = 'rgba(' + INK + ',' + 0.75 * al + ')'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); ctx.lineTo(q[1][0], q[1][1]); ctx.moveTo(q[2][0], q[2][1]); ctx.lineTo(q[3][0], q[3][1]); ctx.stroke();
+      }
+      for (const d of o.dots || []) {
+        const phi = 2 * Math.PI * d.x / L - Math.PI, v = (0.5 - d.y / R.H) * 2, q = pt(phi, v);
+        ctx.fillStyle = 'rgba(' + d.col + ',1)'; ctx.beginPath(); ctx.arc(q[0], q[1], d.r || 3.5, 0, 7); ctx.fill();
+      }
+    }
+    // 莫比烏斯環上，右上角畫一個小環：你（紅）與塗（墨）在環上的哪裡
+    mobiusMini(ctx, g, now) {
+      const W = 150, H = 96, x0 = this.w - W - 16, y0 = Math.max(108, this.oy - 4);
+      ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
+      ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
+      this.glyph(ctx, '莫比烏斯環', x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
+      const dots = [];
+      if (g.boss) dots.push({ x: g.boss.x, y: g.boss.y, col: FOE, r: 4 });
+      dots.push({ x: g.p.x, y: g.p.y, col: RED, r: 3.5 });
+      this.mobiusMesh(ctx, x0 + W / 2, y0 + H / 2 + 8, 40, 1, { spin: 0.35, alpha: 0.95, dots });
+    }
+    // 莫比烏斯環：一條沒有左右邊的紙帶，鏡頭跟著人捲；上下兩條邊其實是同一條（走一圈，上邊就成了下邊）
+    band(ctx, g, now) {
+      const T = this.T, x0 = this.ox, y0 = this.oy, W = R.W * T, H = R.H * T, L = R.MOBIUS.L, c0 = this.camX;
       ctx.fillStyle = 'rgba(255,250,238,0.55)'; ctx.fillRect(x0, y0, W, H);
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, W, H); ctx.clip();
+      ctx.strokeStyle = 'rgba(' + RED + ',0.10)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = Math.ceil(c0 / 2) * 2; i < c0 + R.W + 2; i += 2) { ctx.moveTo(this.sx(i), y0); ctx.lineTo(this.sx(i), y0 + H); }
+      for (let j = 2; j < R.H; j += 2) { ctx.moveTo(x0, y0 + j * T); ctx.lineTo(x0 + W, y0 + j * T); }
+      ctx.stroke();
+      // 接縫：紙條頭尾黏起來的那一道
+      for (let k = Math.ceil((c0 - 1) / L); k * L < c0 + R.W + 1; k++) {
+        const X = this.sx(k * L);
+        ctx.strokeStyle = 'rgba(' + GOLD + ',0.5)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X, y0); ctx.lineTo(X, y0 + H); ctx.stroke(); ctx.setLineDash([]);
+        this.glyph(ctx, '接', X + 10, y0 + 12, 12, 'rgba(' + GOLD + ',0.8)');
+      }
+      ctx.restore();
+      // 上下兩條邊：顏色沿著環慢慢變，走一圈（L 格）上邊的顏色正好變成下邊的
+      const col = (x) => { const c = 0.5 + 0.5 * Math.cos(Math.PI * x / L); return [Math.round(180 * c + 60 * (1 - c)), Math.round(57 * c + 100 * (1 - c)), Math.round(42 * c + 150 * (1 - c))]; };
+      for (let x = Math.floor(c0); x < c0 + R.W; x += 0.5) {
+        const A = this.sx(Math.max(x, c0)), B = this.sx(Math.min(x + 0.5, c0 + R.W));
+        const top = col(x), bot = col(x + L);
+        ctx.strokeStyle = 'rgba(' + top.join(',') + ',0.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(A, y0 - 3); ctx.lineTo(B, y0 - 3); ctx.stroke();
+        ctx.strokeStyle = 'rgba(' + bot.join(',') + ',0.8)'; ctx.beginPath(); ctx.moveTo(A, y0 + H + 3); ctx.lineTo(B, y0 + H + 3); ctx.stroke();
+      }
+    }
+
+    // 紙：淺一點的宣紙、雙線的邊、米字格；back：紙背，顏色深一點
+    sheet(ctx, back) {
+      const T = this.T, x0 = this.ox, y0 = this.oy, W = R.W * T, H = R.H * T;
+      ctx.fillStyle = back ? 'rgba(232,220,196,0.75)' : 'rgba(255,250,238,0.55)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = 'rgba(' + RED + ',0.10)'; ctx.lineWidth = 1;
       ctx.beginPath();
       for (let i = 2; i < R.W; i += 2) { ctx.moveTo(x0 + i * T, y0); ctx.lineTo(x0 + i * T, y0 + H); }
@@ -293,7 +449,7 @@
           ctx.fillStyle = 'rgba(' + FOE + ',0.85)'; ctx.beginPath(); ctx.arc(this.sx(h.x), this.sy(h.y), h.r * T, 0, 7); ctx.fill();
           ctx.fillStyle = 'rgba(' + FOE + ',0.25)'; ctx.beginPath(); ctx.arc(this.sx(h.x - h.vx * 0.06), this.sy(h.y - h.vy * 0.06), h.r * T * 0.8, 0, 7); ctx.fill();
         } else if (h.kind === 'sweep') {
-          const horiz = h.axis === 'h', span = horiz ? R.W : R.H;
+          const horiz = h.axis === 'h', x0 = this.camX - 1, span = horiz ? this.camX + R.W + 1 : R.H;
           const seg = (a0, a1, pos, wpx, col, al) => {
             if (a1 <= a0) return;
             if (horiz) this.brush(ctx, 'H', this.sx(a0), this.sy(pos), this.sx(a1), this.sy(pos), wpx, 1, col, al, 31);
@@ -305,12 +461,13 @@
           else ctx.fillRect(this.sx(0), this.sy(h.gap[0]), R.W * T, (h.gap[1] - h.gap[0]) * T);
           if (h.warn > 0) {
             ctx.strokeStyle = 'rgba(' + RED + ',' + pulse + ')'; ctx.lineWidth = 3; ctx.setLineDash([10, 6]); ctx.beginPath();
-            if (horiz) { ctx.moveTo(this.sx(0), this.sy(0.2)); ctx.lineTo(this.sx(R.W), this.sy(0.2)); } else { ctx.moveTo(this.sx(0.2), this.sy(0)); ctx.lineTo(this.sx(0.2), this.sy(R.H)); }
+            if (horiz) { ctx.moveTo(this.sx(x0), this.sy(0.2)); ctx.lineTo(this.sx(span), this.sy(0.2)); } else { ctx.moveTo(this.sx(0.2), this.sy(0)); ctx.lineTo(this.sx(0.2), this.sy(R.H)); }
             ctx.stroke(); ctx.setLineDash([]);
           } else {
-            seg(0, h.gap[0], h.pos, 0.75 * T, FOE, 0.9); seg(h.gap[1], span, h.pos, 0.75 * T, FOE, 0.9);
+            const a0 = horiz ? x0 : 0;
+            seg(a0, h.gap[0], h.pos, 0.75 * T, FOE, 0.9); seg(h.gap[1], span, h.pos, 0.75 * T, FOE, 0.9);
             ctx.fillStyle = 'rgba(' + FOE + ',0.06)';   // 掃過的地方留一層淡墨
-            if (horiz) ctx.fillRect(this.sx(0), this.sy(0), R.W * T, Math.max(0, h.pos) * T); else ctx.fillRect(this.sx(0), this.sy(0), Math.max(0, h.pos) * T, R.H * T);
+            if (horiz) ctx.fillRect(this.ox, this.sy(0), R.W * T, Math.max(0, h.pos) * T); else ctx.fillRect(this.sx(0), this.sy(0), Math.max(0, h.pos) * T, R.H * T);
           }
         }
       }
@@ -419,17 +576,24 @@
             ctx.strokeStyle = 'rgba(' + RED + ',' + (0.35 + 0.35 * Math.sin(now * 24)) + ')'; ctx.lineWidth = 0.6 * T; ctx.lineCap = 'butt';
             ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + u[0] * e.dir * L0 * T, y + u[1] * e.dir * L0 * T); ctx.stroke();
           }
-          if (e.st === 'charge') for (let i = 1; i <= 3; i++) this.strokeAt(ctx, d.axis, x - e.u[0] * e.dir * i * 0.35 * T, y - e.u[1] * e.dir * i * 0.35 * T, 1.4 * T, 0.32 * T, rgb, 0.15, 0);
-          this.strokeAt(ctx, d.axis, x, y, 1.4 * T, 0.34 * T, windup ? RED : rgb, al, e.id * 7 + 1);
+          const mx = e.mirror ? -1 : 1, my = e.flip ? -1 : 1;   // 紙背左右相反、環的另一份上下顛倒：筆形跟著翻（軸早已翻好）
+          if (e.st === 'charge') for (let i = 1; i <= 3; i++) { const X0 = x - e.u[0] * e.dir * i * 0.35 * T, Y0 = y - e.u[1] * e.dir * i * 0.35 * T; ctx.save(); ctx.translate(X0, Y0); ctx.scale(mx, my); this.strokeAt(ctx, d.axis, 0, 0, 1.4 * T, 0.32 * T, rgb, 0.15, 0); ctx.restore(); }
+          ctx.save(); ctx.translate(x, y); ctx.scale(mx, my); this.strokeAt(ctx, d.axis, 0, 0, 1.4 * T, 0.34 * T, windup ? RED : rgb, al, e.id * 7 + 1); ctx.restore();
         } else {
           const size = (d.dim === 3 ? 3.2 : e.t === '大' ? 1.65 : 1.45) * T;
           if (d.dim === 3) this.scribble(ctx, x, y, e.r * T * 1.25, now, e.id);
-          this.glyph(ctx, e.t, x, y, size, windup ? 'rgba(' + RED + ',' + al + ')' : 'rgba(' + rgb + ',' + al + ')');
+          if (d.dim === 3 && e.flingT > 0) {   // 甩墨的蓄勢：八道紅虛線，墨會沿著飛
+            const n = d.fling || 8, a0 = e.flingA || 0;
+            ctx.strokeStyle = 'rgba(' + RED + ',' + (0.4 + 0.3 * Math.sin(now * 20)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.beginPath();
+            for (let i = 0; i < n; i++) { const a = a0 + i * Math.PI * 2 / n; ctx.moveTo(x + Math.cos(a) * e.r * T, y + Math.sin(a) * e.r * T); ctx.lineTo(x + Math.cos(a) * 6 * T, y + Math.sin(a) * 6 * T); }
+            ctx.stroke(); ctx.setLineDash([]);
+          }
+          this.glyphM(ctx, e.t, x, y, size, windup || e.flingT > 0 ? 'rgba(' + RED + ',' + al + ')' : 'rgba(' + rgb + ',' + al + ')', e.mirror ? -1 : 1, e.flip ? -1 : 1);
           if (!ally && d.dim === 2) {   // 錯字：一道塗改的紅
             ctx.strokeStyle = 'rgba(' + RED + ',0.45)'; ctx.lineWidth = 2; ctx.beginPath();
             ctx.moveTo(x - size * 0.42, y + size * 0.1); ctx.quadraticCurveTo(x, y - size * 0.25, x + size * 0.42, y - size * 0.05); ctx.stroke();
           }
-          if (!ally && d.dim === 2 && U.dist(e.x, e.y, p.x, p.y) <= R.MATCH_R && R.SEQ[e.t]) this.hint(ctx, R.SEQ[e.t], x, y - size * 0.62 - 4, Math.max(10, 0.36 * T), g.hintK(e), 0.95);   // 寫得到它：頭上一排筆順
+          if (!ally && d.dim === 2 && U.dist(e.x, e.y, p.x, p.y) <= (g.mirror ? 6 : R.MATCH_R) && R.SEQ[e.t]) this.hint(ctx, R.SEQ[e.t], x, y - size * 0.62 - 4, Math.max(10, 0.36 * T), g.hintK(e), 0.95);   // 寫得到它：頭上一排筆順
           if (ally) {
             ctx.strokeStyle = 'rgba(' + GOLD + ',0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, size * 0.58, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, e.allyT / 10)); ctx.stroke();
           }

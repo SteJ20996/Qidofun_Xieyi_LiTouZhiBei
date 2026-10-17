@@ -1,4 +1,5 @@
-// tutor.js —— 教程：在一維那條線上一步一步教。「人」是什麼、1 到 0 各是哪一筆、筆怎麼照筆順組成字、怎麼轉向。
+// tutor.js —— 一維的教程：在那條線上一步一步教。「人」是什麼、1 到 0 各是哪一筆、筆怎麼照筆順組成字、怎麼轉向。
+// 寫過序章（得了「由點及線」）就跳過講按鍵的那幾步（basics），只教一維怎麼打。
 // 每一步中英並列（中文跟著繁簡設定轉；英文給不讀中文的人），能做的事一律用按鍵與筆形圖示示範，不靠讀懂長句。
 (function () {
   'use strict';
@@ -7,12 +8,12 @@
   // wait：'next'（按繼續）、'stroke:X'（寫那一筆）、'zheng'（正一個字）、'zheng2'（正兩個字）
   const STEPS = [
     { id: 'you', point: 'player', zh: '這個字是「人」：就是你。', en: 'This character, 人 (rén, "person"), is you.', vis: { glyph: '人' }, wait: 'next' },
-    { id: 'bar', zh: '畫面上方是十種筆畫：鍵盤 1 到 0，一個鍵寫一種。一維只開前五種。', en: 'The bar at the top shows ten strokes: keys 1 to 0, one stroke per key. On the Line, only 1–5 are open.', vis: { bar: true }, wait: 'next' },
-    { id: 'k1', zh: '按 1：寫一筆「橫」。', en: 'Press 1: a horizontal stroke (橫).', vis: { keys: 'H' }, wait: 'stroke:H' },
-    { id: 'k2', zh: '按 2：豎。', en: 'Press 2: vertical (豎).', vis: { keys: 'S' }, wait: 'stroke:S' },
-    { id: 'k3', zh: '按 3：撇。', en: 'Press 3: left-falling (撇).', vis: { keys: 'P' }, wait: 'stroke:P' },
-    { id: 'k4', zh: '按 4：點。', en: 'Press 4: dot (點).', vis: { keys: 'D' }, wait: 'stroke:D' },
-    { id: 'k5', zh: '按 5：捺。', en: 'Press 5: right-falling (捺).', vis: { keys: 'N' }, wait: 'stroke:N' },
+    { id: 'bar', basics: true, zh: '畫面上方是十種筆畫：鍵盤 1 到 0，一個鍵寫一種。一維只開前五種。', en: 'The bar at the top shows ten strokes: keys 1 to 0, one stroke per key. On the Line, only 1–5 are open.', vis: { bar: true }, wait: 'next' },
+    { id: 'k1', basics: true, zh: '按 1：寫一筆「橫」。', en: 'Press 1: a horizontal stroke (橫).', vis: { keys: 'H' }, wait: 'stroke:H' },
+    { id: 'k2', basics: true, zh: '按 2：豎。', en: 'Press 2: vertical (豎).', vis: { keys: 'S' }, wait: 'stroke:S' },
+    { id: 'k3', basics: true, zh: '按 3：撇。', en: 'Press 3: left-falling (撇).', vis: { keys: 'P' }, wait: 'stroke:P' },
+    { id: 'k4', basics: true, zh: '按 4：點。', en: 'Press 4: dot (點).', vis: { keys: 'D' }, wait: 'stroke:D' },
+    { id: 'k5', basics: true, zh: '按 5：捺。', en: 'Press 5: right-falling (捺).', vis: { keys: 'N' }, wait: 'stroke:N' },
     { id: 'shi', zh: '筆照順序寫在一起，就成了字。右邊來了一個「十」：先按 1（一），再按 2（丨）。', en: 'Strokes in the right order make a character. 十 (ten) is on your right: press 1, then 2.', vis: { ch: '十' }, wait: 'zheng',
       setup(g) { LINE.turn(g, 1); LINE.spawnOne(g, '十', 1, { x: Math.min(R.W - 1, g.p.x + 5.5), still: true, form: 0.3 }); } },
     { id: 'ren', zh: '敵也會從左邊來。先按 ← 轉向左邊，再寫「人」：3（丿）、5（乀）。', en: 'Enemies come from the left too. Press ← to face left, then write 人: 3, then 5.', vis: { turn: -1, ch: '人' }, wait: 'zheng',
@@ -29,17 +30,17 @@
       g.on('stroke', (c) => TUTOR.event(g, 'stroke', c));
       g.on('zheng', (c) => TUTOR.event(g, 'zheng', c));
     },
-    start(g) { g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0 }; TUTOR.next(g); },
+    start(g) { const steps = Game.hasAch('由點及線') ? STEPS.filter(s => !s.basics) : STEPS; g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps }; TUTOR.next(g); },
     next(g) {
       const T = g.tutor; if (!T) return;
       T.i++; T.count = 0;
-      const st = STEPS[T.i];
+      const st = T.steps[T.i];
       if (!st) { TUTOR.finish(g); return; }
       T.step = st; T.point = st.point || null; T.wait = st.wait;
       if (st.setup) st.setup(g);
       g.emit('tutor', TUTOR.view(g));
     },
-    view(g) { const T = g.tutor; if (!T || !T.step) return null; return { i: T.i, n: STEPS.length, step: T.step, canNext: T.wait === 'next' }; },
+    view(g) { const T = g.tutor; if (!T || !T.step) return null; return { i: T.i, n: T.steps.length, step: T.step, canNext: T.wait === 'next' }; },
     advance(g) { if (g.tutor && g.tutor.wait === 'next') { SFX.learn(); TUTOR.next(g); } },
     event(g, kind, v) {
       const T = g.tutor; if (!T || !T.wait) return;

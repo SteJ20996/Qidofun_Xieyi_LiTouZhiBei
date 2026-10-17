@@ -1,4 +1,4 @@
-// ui.js —— 開機、主迴圈、按鍵與滑鼠、HUD（命墨維、十筆列、狀態、筆跡欄、字列）、教程框、升維提示、各個面板
+// ui.js —— 開機、主迴圈、按鍵與滑鼠、HUD（命墨維、十筆列、狀態、筆跡欄、字列）、序章面板、教程框、升維提示、成就、各個面板
 (function () {
   'use strict';
   const U = window.U, R = window.R, P = R.P;
@@ -9,11 +9,15 @@
     if (n < 20) return '十' + (n % 10 ? NUM[n % 10] : '');
     return NUM[Math.floor(n / 10)] + '十' + (n % 10 ? NUM[n % 10] : '');
   }
-  const dimName = (d) => R.DIMS[d].name + ' · ' + R.DIMS[d].place;
+  const dimName = (d) => R.DIMS[d].chapter + ' · ' + R.DIMS[d].name + ' · ' + R.DIMS[d].place;
+  function levelName(dim, page) {
+    if (dim === 2 && R.PAGES[page]) return R.PAGES[page].name;
+    if (dim === 3 && R.SPACE.CELLS[page]) { const c = R.SPACE.CELLS[page]; return '第' + cn(page + 1) + '胞 · ' + c.name + ' · ' + c.nat; }
+    return '';
+  }
   function where(loop, dim, page) {
-    let s = '卷' + cn(loop + 1) + ' · ' + dimName(dim);
-    if (dim === 2) s += ' · 第' + cn(page + 1) + '頁 · ' + R.PAGES[page].name;
-    return s;
+    const lv = levelName(dim, page);
+    return '卷' + cn(loop + 1) + ' · ' + dimName(dim) + (lv ? ' · ' + lv : '');
   }
   // 一筆的圖示（SVG）：照 R.STROKES 的筆形畫，不靠字型，筆畫字元缺字也不怕
   function strokeSvg(code) {
@@ -31,7 +35,7 @@
   const game = new Game();
   const render = new Renderer($('world'));
   TUTOR.attach(game);
-  const ui = { panel: null, pauseOpen: false, lastSig: '', bufSig: '', cardSeen: {}, statSig: '', barSig: '' };
+  const ui = { panel: null, pauseOpen: false, lastSig: '', bufSig: '', cardSeen: {}, statSig: '', barSig: '', proSig: '' };
 
   // ---------- 面板 ----------
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -43,34 +47,40 @@
   function bestText(b) {
     if (!b.reach) return '';
     const loop = Math.floor(b.reach / 100), dim = Math.floor((b.reach % 100) / 10), page = b.reach % 10;
-    return '最遠：' + where(loop, dim || 1, page) + (b.wins ? ' · 卷終 ' + b.wins + ' 次' : '');
+    return '最遠：' + where(loop, dim, page) + (b.wins ? ' · 卷終 ' + b.wins + ' 次' : '');
   }
   function renderStart() {
     const s = Game.savedRun();
     show('cont-card', !!s); show('btn-cont', !!s);
     if (s) $('cont-body').textContent = where(s.loop, s.dim, s.page) + (s.reward ? '（待識字）' : '') + ' · ' + R.DIFF[s.diff].name + ' · 識字 ' + s.learned.length + ' · 命 ' + Math.round(s.hp) + ' · 斃敵 ' + s.kills;
     $('best').textContent = bestText(Game.best());
-    document.querySelectorAll('[data-diff]').forEach(x => x.classList.toggle('on', x.dataset.diff === game.diff));
+    document.querySelectorAll('[data-diff]').forEach(x => { x.classList.toggle('on', x.dataset.diff === game.diff); x.innerHTML = R.DIFF[x.dataset.diff].name + ' <small>' + R.diffIndex(x.dataset.diff) + '</small>'; });
     $('diff-desc').textContent = R.DIFF[game.diff].desc;
+    renderAchRow();
+  }
+  // 成就：五顆印，得了的是紅印，沒得的是虛線框
+  function renderAchRow() {
+    const got = Game.achs();
+    $('achrow').innerHTML = '<span class="dim small">成就</span>' + R.ACH_ORDER.map(n => '<span class="ach' + (got[n] ? ' on' : '') + '" title="' + R.ACH[n].desc + ' · ' + R.ACH[n].en + '">' + n + '</span>').join('');
   }
   function goHome() {
     setPause(false); closePanel();
     if (game.state === 'play') game.saveRun(game.dim === 2 ? {} : { page: 0 });
     game.state = 'start'; game.tutor = null;
-    ['hud', 'dead', 'win', 'reward', 'dimcard'].forEach(id => show(id, false)); show('start', true);
+    ['hud', 'dead', 'win', 'reward', 'dimcard', 'prologue'].forEach(id => show(id, false)); show('start', true);
     renderStart();
   }
-  function begin(cont, tut) {
+  // opts：{ prologue: 從序章開始, tutorial: 一維教程 }
+  function begin(cont, opts) {
     SFX.init();
     ['start', 'dead', 'win', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
     ui.cardSeen = {}; ui.panel = null;
     if (cont) { if (!game.continueRun()) game.newRun(game.diff); }
-    else game.newRun(game.diff, tut === undefined ? undefined : { tutorial: tut });
+    else game.newRun(game.diff, opts || {});
     if (params.get('learn') === 'all') game.run.learned = Object.keys(R.CHARS);
     const dim = parseInt(params.get('dim'), 10), pg = parseInt(params.get('page'), 10);
-    if (!cont && (dim === 2 || dim === 3)) { game.tutor = null; ui.cardSeen[dim] = params.get('card') !== '1'; game.enterDim(dim, { page: pg > 0 ? pg : 0 }); }
-    else if (!cont && pg > 0) { game.tutor = null; game.enterDim(2, { page: pg }); }
-    ui.bufSig = ''; ui.lastSig = ''; ui.barSig = ''; buildStrokebar(); renderBrush(); renderCopybook();
+    if (!cont && (dim === 1 || dim === 2 || dim === 3)) { game.tutor = null; ui.cardSeen[dim] = params.get('card') !== '1'; game.enterDim(dim, { page: pg > 0 ? pg : 0, tutorial: false }); }
+    ui.bufSig = ''; ui.lastSig = ''; ui.barSig = ''; ui.proSig = ''; buildStrokebar(); renderBrush(); renderCopybook();
   }
 
   // ---------- 十筆列 ----------
@@ -89,14 +99,15 @@
   function syncStrokebar() {
     let next = null;
     if (game.tutor && game.tutor.wait && game.tutor.wait.indexOf('stroke:') === 0) next = game.tutor.wait.slice(7);
+    else if (game.dim === 0 && game.pro && PROLOGUE.step(game) && !game.pro.ok) { const st = PROLOGUE.step(game); next = st.wait === 'key' ? st.code : st.wait === 'write' ? R.SEQ[st.ch][game.pro.k] : null; }
     else if (game.dim === 1 && game.line && game.line.target) next = game.line.target.seq[game.line.k] || null;
-    const sig = game.dim + '|' + next + '|' + game.state;
+    const sig = game.dim + '|' + next + '|' + game.state + '|' + (game.pro ? game.pro.i + '.' + game.pro.k : '');
     if (sig === ui.barSig) return; ui.barSig = sig;
     for (const b of $('strokebar').children) {
       const c = b.dataset.code;
       b.classList.toggle('lock', !game.strokeOpen(c));
       b.classList.toggle('next', c === next);
-      b.title = '鍵 ' + R.STROKES[c].key + '：' + R.STROKES[c].name + '（' + R.STROKES[c].en + '）' + (game.strokeOpen(c) ? ' · ' + R.STROKES[c].trait : ' · 升維後開放');
+      b.title = '鍵 ' + R.STROKES[c].key + '：' + R.STROKES[c].name + '（' + R.STROKES[c].en + '）' + (game.strokeOpen(c) ? ' · ' + R.STROKES[c].trait : ' · 到第二章才開');
     }
   }
   function flashKey(code, cls) {
@@ -108,6 +119,7 @@
   // ---------- 事件 ----------
   game.on('page', (info) => {
     const start = info.wave === 0 && (info.dim === 2 ? game.wave < 0 : info.dim === 1 ? game.line.wave < 0 : game.space.wave < 0);
+    if (start && !ui.cardSeen['L' + info.dim + '.' + info.page]) { ui.cardSeen['L' + info.dim + '.' + info.page] = true; if (showLevelCard(info.dim, info.page)) return; }
     if (start) {
       $('banner-title').textContent = where(info.loop, info.dim, info.page);
       $('banner-lore').textContent = info.lore;
@@ -124,29 +136,45 @@
   game.on('cast', (ch) => { toast('成字 · ' + ch, 'gold'); renderBrush(); });
   game.on('reward', (offers) => renderReward(offers));
   game.on('tutor', (v) => renderCoach(v));
+  game.on('prologue', (v) => renderPrologue(v));
+  game.on('ach', (n) => {
+    $('achpop-name').textContent = n; $('achpop-desc').textContent = R.ACH[n].desc; $('achpop-en').textContent = R.ACH[n].en;
+    const a = $('achpop'); a.classList.add('hidden'); void a.offsetWidth; a.classList.remove('hidden');
+    clearTimeout(ui.achT); ui.achT = setTimeout(() => a.classList.add('hidden'), 3600);
+    SFX.win();
+  });
   game.on('ascend', (o) => {
     $('ascend-title').textContent = dimName(o.from) + ' · 寫完了';
-    $('ascend-sub').textContent = '升維 → ' + dimName(o.to) + (o.to === 2 ? '：十種筆畫全開' : '：紙立起來，走進紙裡');
+    $('ascend-sub').textContent = '升維 → ' + dimName(o.to) + ['', '：點拉成一條線', '：十種筆畫全開', '：紙立起來，走進一個正方體'][o.to];
     show('ascend', true);
   });
+  const SHIFT_TEXT = {
+    flip: ['力透紙背', '一筆寫穿了紙：翻到背面，正面的字透過來，都是反的。'],
+    mobius: ['莫比烏斯環', '紙條扭半圈、頭尾接起來：正面與背面原來是同一面。'],
+    tess: ['超正方體', '這個正方體只是超正方體的八個胞之一。轉過四維，下一個胞翻到裡面來。'],
+    cell: ['換一個胞', '在四維裡轉九十度：下一個胞翻到你所在的地方。'],
+  };
   game.on('shift', (sh) => {
     show('ascend', false);
-    $('banner-title').textContent = '升維 · ' + dimName(sh.to);
-    $('banner-lore').textContent = R.DIMS[sh.to].lore;
+    const tx = sh.kind === 'dim' ? ['升維 · ' + dimName(sh.to), R.DIMS[sh.to].lore] : [SHIFT_TEXT[sh.kind][0] + (sh.kind === 'cell' || sh.kind === 'tess' ? ' · ' + levelName(3, sh.page) : ''), SHIFT_TEXT[sh.kind][1]];
+    $('banner-title').textContent = tx[0];
+    $('banner-lore').textContent = tx[1];
     const b = $('banner'); b.classList.add('hidden'); void b.offsetWidth; b.classList.remove('hidden');
-    clearTimeout(ui.bannerT); ui.bannerT = setTimeout(() => b.classList.add('hidden'), 2400);
+    clearTimeout(ui.bannerT); ui.bannerT = setTimeout(() => b.classList.add('hidden'), Math.max(2400, sh.T * 1000));
   });
   game.on('dim', (d) => {
     show('ascend', false); ui.barSig = ''; ui.lastSig = ''; ui.statSig = '';
     renderKeys(d);
-    if (d >= 2 && !ui.cardSeen[d]) { ui.cardSeen[d] = true; showDimCard(d); }
+    show('prologue', d === 0 && !!game.pro);
+    if (d >= 2 && !ui.cardSeen[d]) { ui.cardSeen[d] = true; ui.cardSeen['L' + d + '.0'] = true; showDimCard(d); }
   });
   game.on('dead', (s) => {
     $('dead-text').textContent = '「人」散成一撇一捺，落在紙上。寫到' + where(s.loop, s.dim, s.page) + '（' + s.diff + '），正字 ' + s.zheng + ' 個，斃敵 ' + s.kills + '，成字 ' + s.casts + ' 回，識字 ' + s.learned + ' 個，歷時 ' + s.time + ' 息。';
     setTimeout(() => { if (game.state === 'dead') show('dead', true); }, 900);
+    show('prologue', false);
   });
   game.on('win', (s) => {
-    $('win-text').textContent = '塗散了。一條線、一張紙、一個空間，都寫完了：卷' + cn(s.loop + 1) + '（' + s.diff + '）正字 ' + s.zheng + ' 個，斃敵 ' + s.kills + '，成字 ' + s.casts + ' 回，識字 ' + s.learned + ' 個，歷時 ' + s.time + ' 息。';
+    $('win-text').textContent = '塗散了。一個點、一條線、一張紙與它的背面、一個莫比烏斯環、超正方體的八個胞，都寫完了：卷' + cn(s.loop + 1) + '（' + s.diff + '）正字 ' + s.zheng + ' 個，斃敵 ' + s.kills + '，成字 ' + s.casts + ' 回，識字 ' + s.learned + ' 個，歷時 ' + s.time + ' 息。';
     setTimeout(() => { if (game.state === 'win') show('win', true); }, 1200);
   });
 
@@ -180,23 +208,96 @@
     const ex = (ch) => '<span class="ex"><span class="bigch sm">' + ch + '</span>' + seqHtml(R.SEQ[ch]) + '</span>';
     if (d === 2) {
       $('dimcard-kicker').textContent = '升維 · ' + dimName(2);
-      $('dimcard-title').textContent = '線展開成一張紙';
+      $('dimcard-title').textContent = '線展開成一張紙 · 正面';
       $('dimcard-body').innerHTML =
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／方向鍵：上下左右都能走了。<span class="en" data-noconv>Move up, down, left and right.</span></p>' +
         '<p>十種筆畫全開，多了五種：' + ['T', 'G', 'Z', 'J', 'W'].map(c => '<span class="kc"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>' + R.STROKES[c].name).join('　') + '<span class="en" data-noconv>Keys 6–0 open five more strokes.</span></p>' +
         '<p>每一筆以你為中心擺開，打那條線（或那一折）上的敵。<span class="en" data-noconv>Each stroke strikes along its own shape, centered on you.</span></p>' +
         '<p>字要三筆起。你識得三個字，寫出來就是招（耗墨）：</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
-        '<p>錯字頭上有它的筆順：寫出它的字，它就正了（不耗墨）。<span class="en" data-noconv>Write the character shown on an enemy to correct it.</span></p>';
+        '<p>錯字頭上有它的筆順：寫出它的字，它就正了（不耗墨）。<span class="en" data-noconv>Write the character shown on an enemy to correct it.</span></p>' +
+        '<p class="dim small">這一章三關：正面、背面（力透紙背）、莫比烏斯環（塗在這裡）。<span class="en" data-noconv>Three levels: front, back, and a Möbius strip.</span></p>';
     } else {
       $('dimcard-kicker').textContent = '升維 · ' + dimName(3);
-      $('dimcard-title').textContent = '紙立起來，你走進紙裡';
+      $('dimcard-title').textContent = '紙立起來，你走進一個正方體';
       $('dimcard-body').innerHTML =
         '<p>方向鍵（<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>）照舊<b>上下左右</b>；<kbd>空白</kbd>向前，<kbd>B</kbd>後退。<span class="en" data-noconv>Arrows/WASD: up, down, left, right. Space: forward. B: back.</span></p>' +
         '<p>筆只打<b>你這一張紙</b>（前後一格）上的敵：被紅圈圈著的就是。<span class="en" data-noconv>Strokes only hit enemies on your own sheet (circled in red).</span></p>' +
         '<p>遠處的敵身上是四、五筆的字：寫出來，字會飛過去正了它。<span class="en" data-noconv>Write a distant enemy’s character and it flies to correct it.</span></p><div class="exrow">' + ex('中') + ex('月') + ex('水') + '</div>' +
-        '<p>右下角的俯視圖看得出誰在多深。塗有字盾：寫掉三個盾，它才露出來。它的降維是一整張紙壓過來，躲進那個金色的洞。</p>';
+        '<p>右下角的俯視圖看得出誰在多深。這一章八關：先是這個正方體，之後……寫完再說。</p>';
     }
     openPanel('dimcard');
+  }
+  // 章裡新的一關：紙背、莫比烏斯環、超正方體的第二個胞（其餘的胞用橫幅的一句話就夠）
+  function showLevelCard(dim, page) {
+    const ex = (ch, m) => '<span class="ex"><span class="bigch sm' + (m ? ' mirror' : '') + '">' + ch + '</span>' + seqHtml(R.SEQ[ch]) + '</span>';
+    let kicker = '', title = '', body = '';
+    if (dim === 2 && page === 1) {
+      kicker = '第二章 · 第二關'; title = '背面：力透紙背';
+      body = '<p>正面的墨透到背面來，敵身上的字都是<b>反的</b>（左右相反）。讀出它是什麼字，照常寫正它。<span class="en" data-noconv>Enemies bleeding through from the front are mirror images. Read them and write the real character.</span></p>' +
+        '<div class="exrow">' + ex('口', true) + ex('子', true) + ex('刃', true) + '</div>' +
+        '<p>散筆也反了：「丿」在背面看起來是「＼」，要用<b>捺</b>（5）才打得到它那條線；「乀」反過來要用撇（3）。<span class="en" data-noconv>Stray strokes are mirrored too: a 丿 now lies like a 捺, so strike it with key 5.</span></p>' +
+        '<p class="dim small">背面讀字靠自己：筆順提示只在近處（六格內）才出現。</p>';
+    } else if (dim === 2 && page === 2) {
+      kicker = '第二章 · 第三關'; title = '莫比烏斯環';
+      body = '<p>紙條扭半圈、頭尾接起來：<b>只剩一面、一條邊</b>。這一關沒有左右的邊，畫面跟著你捲。<span class="en" data-noconv>A strip with a half twist: one side, one edge, no left or right border.</span></p>' +
+        '<p>往一個方向一直走，走一圈（三十二格）會回到原處，但<b>上下顛倒</b>；從另一頭繞過來的敵，字也是倒的。右上角的小環標著你與塗在哪裡。<span class="en" data-noconv>Walk one lap and you return upside down; enemies coming around the loop appear flipped.</span></p>' +
+        '<p class="dim small">塗命剩一半起會降維：一條墨線從上往下掃，只留一道金色缺口。</p>';
+    } else if (dim === 3 && page === 1) {
+      kicker = '第三章 · 超正方體'; title = '八個胞';
+      body = '<p>剛才那個正方體，是<b>超正方體</b>（四維的正方體，正八胞體）的一個胞。超正方體由八個正方體圍成，就像正方體由六個正方形圍成。<span class="en" data-noconv>That cube was one cell of a tesseract, which is bounded by eight cubes the way a cube is bounded by six squares.</span></p>' +
+        '<p>其餘七個胞一個一個寫過去。每個胞照先天八卦取名，各有變化：雷、水、山、風、火、澤（鏡像），最外面的乾（天）是塗。右下角的超正方體標著你在哪一個胞。<span class="en" data-noconv>Seven more cells to go, each with its own twist. The tesseract map shows where you are.</span></p>';
+    } else return false;
+    $('dimcard-kicker').textContent = kicker; $('dimcard-title').textContent = title; $('dimcard-body').innerHTML = body;
+    openPanel('dimcard');
+    return true;
+  }
+
+  // ---------- 序章面板 ----------
+  function svgPath(v, cls) {
+    let h = v.fill ? '<path class="' + cls + '" d="' + v.d + '" fill="currentColor"/>' : '<path class="' + cls + '" pathLength="1" d="' + v.d + '" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>';
+    if (v.dot) h += '<circle cx="' + v.dot[0] + '" cy="' + v.dot[1] + '" r="' + v.dot[2] + '" fill="currentColor"/>';
+    return h;
+  }
+  // 一筆放大：起筆處一個圈、收筆處一個箭頭，看得出往哪裡寫
+  function bigStroke(code, drawn) {
+    const st = R.STROKES[code];
+    if (st.dot) return '<svg class="pv" viewBox="0 0 100 100"><path class="' + (drawn ? 'drawn' : 'ghost') + '" d="' + PROLOGUE.V.shortD.d + '" fill="currentColor" transform="translate(-8,-6) scale(1.2)"/></svg>';
+    const pts = st.path.map(([a, b]) => [50 + a * 76, 50 + b * 76]), d = 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L');
+    const [ax, ay] = pts[pts.length - 2], [bx, by] = pts[pts.length - 1], ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+    return '<svg class="pv" viewBox="0 0 100 100"><path class="ghost" d="' + d + '" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>' +
+      (drawn ? '<path class="drawn" pathLength="1" d="' + d + '" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>' : '') +
+      '<circle class="start" cx="' + pts[0][0] + '" cy="' + pts[0][1] + '" r="5"/><path class="arrow" d="M0 -6 L12 0 L0 6 Z" transform="translate(' + bx + ',' + by + ') rotate(' + ang + ')"/></svg>';
+  }
+  // 米字格裡的字：寫好的筆是墨，下一筆是紅虛線，其餘淡淡的
+  function gridChar(ch, k) {
+    const G = PROLOGUE.GLYPHS[ch]; if (!G) return '';
+    let h = '<svg class="pg" viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" class="grid"/><path class="grid" d="M2 2 L98 98 M98 2 L2 98 M50 2 L50 98 M2 50 L98 50"/>';
+    G.forEach((sk, i) => {
+      const code = sk[0], pts = sk.slice(1).map(([a, b]) => [a * 100, b * 100]);
+      const d = 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L');
+      const cls = i < k ? (i === k - 1 ? 'drawn' : 'done') : i === k ? 'next' : 'todo';
+      h += code === 'D' ? '<path class="' + cls + '" pathLength="1" d="' + d + '" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/>' : '<path class="' + cls + '" pathLength="1" d="' + d + '" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>';
+    });
+    return h + '</svg>';
+  }
+  function renderPrologue(v) {
+    if (!v) { show('prologue', false); ui.barSig = ''; return; }
+    show('prologue', true);
+    const st = v.step;
+    $('pro-step').textContent = '序章 ' + (v.i + 1) + '／' + v.n;
+    $('pro-title').textContent = st.kind === 'stroke' ? '十筆的樣子' : st.kind === 'variant' ? '同一筆，不同樣子 · ' + st.title : st.kind === 'rule' ? '筆順 · ' + st.rule : st.kind === 'write' ? '把筆合成字' : '零維 · 點';
+    $('pro-zh').textContent = st.zh; $('pro-en').textContent = st.en;
+    let h = '';
+    const key = (c) => '<span class="kc big' + (v.ok ? ' ok' : '') + '"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>';
+    if (st.kind === 'intro') h = '<span class="bigdot"></span>';
+    else if (st.kind === 'stroke') h = bigStroke(st.code, v.ok) + '<div class="pcol">' + key(st.code) + '<span class="nm">' + R.STROKES[st.code].name + '<small data-noconv>' + R.STROKES[st.code].en + '</small></span><span class="exs">' + st.ex.split('').map(c => '<span class="bigch sm">' + c + '</span>').join('') + '</span></div>';
+    else if (st.kind === 'variant') h = st.items.map(it => '<div class="var"><svg class="pv sm" viewBox="0 0 100 100">' + svgPath(it[1], 'drawn') + '</svg><b>' + it[0] + '</b><span class="bigch sm">' + it[2] + '</span><span class="dim small">' + it[3] + '</span></div>').join('') + '<div class="pcol">' + key(st.code) + '<span class="dim small">都按 ' + R.STROKES[st.code].key + '</span></div>';
+    else h = gridChar(st.ch, v.k) + '<div class="pcol"><span class="bigch">' + st.ch + '</span>' + seqHtml(R.SEQ[st.ch], v.k) + '</div>';
+    $('pro-vis').innerHTML = h;
+    const canNext = st.wait === 'next' || v.ok;
+    $('pro-row').classList.toggle('hidden', !canNext);
+    $('pro-hint').textContent = st.wait === 'next' ? 'Enter' : '';
+    ui.barSig = '';
   }
 
   // ---------- 筆跡欄、字列 ----------
@@ -232,7 +333,8 @@
   }
   function renderReward(offers) {
     show('reward', true);
-    $('reward-title').textContent = where(game.run.loop, 2, game.run.page) + ' · 寫完';
+    $('reward-title').textContent = where(game.run.loop, game.dim, game.run.page) + ' · 寫完';
+    $('reward-sub').innerHTML = (game.dim === 3 ? '悟一門筆法：' : '識一個字，或悟一門筆法：') + '三選一。點一張，或按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。';
     const box = $('reward-cards'); box.innerHTML = '';
     offers.forEach((o, i) => {
       const d = document.createElement('div'); d.className = 'card';
@@ -259,16 +361,16 @@
     const g2 = sec('二維的招', 'The Page: your spells (3+ strokes)');
     const all = Object.keys(R.CHARS).sort((a, b) => (learned.has(b) - learned.has(a)) || R.SEQ[a].length - R.SEQ[b].length);
     for (const ch of all) item(g2, ch, R.CHARS[ch].desc + (learned.has(ch) ? '（耗墨 ' + R.cost(R.SEQ[ch], xin) + '）' : '（未識）'), learned.has(ch) ? '' : 'unknown');
-    const g3 = sec('三維的字', 'The Space: enemy characters');
-    const s3 = new Set([...R.SPACE.waves[0].chars, ...R.SPACE.waves[1].shootChars]);
-    for (const ch of s3) item(g3, ch, R.seqNames(R.SEQ[ch]), '');
+    const g3 = sec('三維的字', 'The Solid: enemy characters (4–5 strokes)');
+    for (const ch of R.SPACE.chars4 + R.SPACE.chars5) item(g3, ch, R.seqNames(R.SEQ[ch]), '');
   }
   function renderHelp() {
     const box = $('help-strokes'); if (box.children.length) return;
     box.innerHTML = '<div class="strokegrid">' + R.STROKE_ORDER.map(c => { const s = R.STROKES[c]; return '<div class="st"><span class="kc big"><b>' + s.key + '</b>' + strokeSvg(c) + '</span><div><b>' + s.name + '</b> <small class="en" data-noconv>' + s.en + '</small><br><span class="small">' + s.trait + '</span><br><span class="dim small">' + s.lore + '</span></div></div>'; }).join('') + '</div>';
   }
   function renderKeys(d) {
-    $('keys').innerHTML = d === 1 ? '<kbd>←</kbd><kbd>→</kbd> 轉向與走 · <kbd>1</kbd>–<kbd>5</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
+    $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>Enter</kbd> 繼續 · <kbd>H</kbd> 筆陣圖 · <kbd>Esc</kbd> 暫停'
+      : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> 轉向與走 · <kbd>1</kbd>–<kbd>5</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>J</kbd>＋方向 前五筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
         : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>空白</kbd> 向前 · <kbd>B</kbd> 後退 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖';
   }
@@ -279,7 +381,8 @@
   function hud() {
     const p = game.p; if (!p || game.state === 'start') return;
     setP($('hp-fill'), p.hp / p.hpMax); setT($('hp-num'), Math.ceil(p.hp) + '／' + p.hpMax);
-    $('ink-bar').classList.toggle('hidden', game.dim === 1);
+    $('ink-bar').classList.toggle('hidden', game.dim <= 1);
+    $('bars').classList.toggle('hidden', game.dim === 0);
     setP($('ink-fill'), p.ink / p.inkMax); setP($('jade-fill'), p.jade / p.inkMax);
     setT($('ink-num'), Math.floor(p.ink) + '／' + p.inkMax + (p.jade > 0 ? ' 玉' + Math.ceil(p.jade) : ''));
     setP($('wei-fill'), p.wei / 100);
@@ -290,12 +393,13 @@
     let waves = 0, wave = 0, foes = 0;
     if (game.dim === 1 && game.line) { waves = game.line.waves.length; wave = game.line.wave; foes = game.foes.length; }
     else if (game.dim === 2 && game.run) { waves = R.PAGES[game.run.page].waves.length; wave = game.wave; foes = game.hostiles().length; }
-    else if (game.dim === 3 && game.space) { waves = R.SPACE.waves.length; wave = game.space.wave; foes = game.foes.filter(e => e.live && e.kind !== 'shield').length; }
-    const sig = game.run.loop + '|' + game.dim + '|' + game.run.page + '|' + wave + '|' + foes + '|' + game.run.diff;
+    else if (game.dim === 3 && game.space) { waves = game.space.def.waves.length; wave = game.space.wave; foes = game.foes.filter(e => e.live && e.kind !== 'shield').length; }
+    const sig = game.run.loop + '|' + game.dim + '|' + game.run.page + '|' + wave + '|' + foes + '|' + game.run.diff + '|' + (game.pro ? game.pro.i : '');
     if (ui.statSig !== sig) {
       ui.statSig = sig;
       const dots = Array.from({ length: waves }, (_, i) => '<i' + (i <= wave ? ' class="on"' : '') + '>●</i>').join('');
-      $('status').innerHTML = '<b>' + where(game.run.loop, game.dim, game.run.page) + '</b><br><span class="waves">陣 ' + dots + '</span> · 敵 ' + foes + ' · ' + R.DIFF[game.run.diff].name;
+      const lv = levelName(game.dim, game.run.page), here = '卷' + cn(game.run.loop + 1) + ' · ' + R.DIMS[game.dim].chapter + ' · ' + (lv || R.DIMS[game.dim].name + ' · ' + R.DIMS[game.dim].place);
+      $('status').innerHTML = '<b>' + here + '</b><br>' + (game.dim === 0 ? '<span class="dim">' + (game.pro && game.pro.i < PROLOGUE.STEPS.length ? '第 ' + (game.pro.i + 1) + '／' + PROLOGUE.STEPS.length + ' 步' : '序章寫完') + '</span>' : '<span class="waves">陣 ' + dots + '</span> · 敵 ' + foes + ' · ' + R.DIFF[game.run.diff].name + ' ' + R.diffIndex(game.run.diff));
     }
     const b = game.boss;
     show('bossbar', !!b);
@@ -303,8 +407,9 @@
     const bt = Math.round(render.oy + 8) + 'px', tt = Math.round(render.oy + (b ? 44 : 10)) + 'px';
     if ($('bossbar').style.top !== bt) $('bossbar').style.top = bt;
     if ($('toasts').style.top !== tt) $('toasts').style.top = tt;
+    if (game.pro && $('prologue').classList.contains('hidden') === false && window.innerWidth >= 1100) { const pt = Math.round(render.sy(5.4)) + 'px'; if ($('prologue').style.top !== pt) $('prologue').style.top = pt; }
     if (game.tutor && window.innerWidth >= 1100) { const ct = Math.round(render.sy(R.LINE.y) + 1.1 * render.T) + 'px'; if ($('coach').style.top !== ct) $('coach').style.top = ct; }
-    const gb = $('gapbar'); if (gb) setP(gb, game.dim === 1 ? 0 : game.bufT / (P.gap + 0.15 * game.boon('心正')));
+    const gb = $('gapbar'); if (gb) setP(gb, game.dim <= 1 ? 0 : game.bufT / (P.gap + 0.15 * game.boon('心正')));
     syncStrokebar();
     renderCopybook();
     renderBrush();
@@ -325,7 +430,7 @@
     if (ui.panel === 'dimcard') { if (c === 'Enter' || c === 'Space' || c === 'Escape') closePanel(); return; }
     if (game.tutor && !ui.panel && !ui.pauseOpen && c === 'Enter') { TUTOR.advance(game); return; }
     if (game.state === 'reward' && !ui.panel) { if (/^Digit[1-3]$/.test(c)) game.choose(+c.slice(-1) - 1); else if (c === 'Tab') { renderBook(); openPanel('book'); } return; }
-    if (game.state === 'dead') { if (c === 'Enter' && !$('dead').classList.contains('hidden')) begin(false, false); return; }
+    if (game.state === 'dead') { if (c === 'Enter' && !$('dead').classList.contains('hidden')) begin(false, { prologue: false, tutorial: false }); return; }
     if (game.state === 'win') { if (c === 'Enter' && !$('win').classList.contains('hidden')) { show('win', false); game.nextLoop(); } return; }
     if (c === 'Escape') { if (ui.panel) closePanel(); else setPause(!ui.pauseOpen); return; }
     if (c === 'KeyP') { if (!ui.panel) setPause(!ui.pauseOpen); return; }
@@ -349,7 +454,9 @@
   $('btn-new').addEventListener('click', () => begin(false));
   $('btn-cont').addEventListener('click', () => begin(true));
   $('cont-card').addEventListener('click', () => begin(true));
-  $('btn-tut').addEventListener('click', () => begin(false, true));
+  $('btn-pro').addEventListener('click', () => begin(false, { prologue: true }));
+  $('pro-skip').addEventListener('click', () => PROLOGUE.skip(game));
+  $('pro-next').addEventListener('click', () => PROLOGUE.advance(game));
   $('btn-help').addEventListener('click', () => { renderHelp(); openPanel('help'); });
   $('help-close').addEventListener('click', closePanel);
   $('book-close').addEventListener('click', closePanel);
@@ -359,7 +466,7 @@
   $('pause-resume').addEventListener('click', () => setPause(false));
   $('pause-help').addEventListener('click', () => { renderHelp(); openPanel('help'); });
   $('pause-home').addEventListener('click', goHome);
-  $('dead-again').addEventListener('click', () => begin(false, false));
+  $('dead-again').addEventListener('click', () => begin(false, { prologue: false, tutorial: false }));
   $('dead-home').addEventListener('click', goHome);
   $('win-next').addEventListener('click', () => { show('win', false); game.nextLoop(); });
   $('win-home').addEventListener('click', goHome);
@@ -380,8 +487,8 @@
   renderStart();
   buildStrokebar();
   if (params.get('diff') && R.DIFF[params.get('diff')]) game.diff = params.get('diff');
-  if (params.get('autostart') === '1') begin(false, params.get('tut') === '1');
+  if (params.get('autostart') === '1') begin(false, { prologue: params.get('pro') === '1', tutorial: params.get('tut') === '1' });
   requestAnimationFrame(frame);
 
-  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, goHome, begin, renderBook, toast, cn, where, strokeSvg } };
+  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, goHome, begin, renderBook, toast, cn, where, strokeSvg, levelName } };
 })();

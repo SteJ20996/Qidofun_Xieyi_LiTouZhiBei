@@ -1,9 +1,10 @@
-// 自動對打：一個照規則打的機器人，快轉跑完整卷（一維 → 二維 → 三維），量每一維花多久、掉多少命、死在哪裡。調數值時用。
+// 自動對打：一個照規則打的機器人，快轉跑完整卷（一維 → 二維三關 → 三維八胞；序章不打），量每一關花多久、掉多少命、死在哪裡。調數值時用。
 // 機器人寫字的速度像人：每筆隔 gap 息，每筆有 err 的機會寫錯（預設 0.28 息、4%）。
 //   一維：面向較近的那一邊，照最前面那個字的筆順寫。
 //   二維：躲紅線紅圈墨池飛墨、離開散筆的線、找降維的缺口；眼前有錯字就寫它的字（正字），否則挑打得到最多敵的那一筆；墨多時寫大（識了太就寫太）。
-//   三維：躲飛墨、鑽降維紙的洞；寫最近那個敵的字；墨點與露出來的塗就對齊深度用筆打。
+//   三維：躲飛墨、落雷、火；鑽降維紙與山的洞；寫最近那個敵的字；墨點與露出來的塗就對齊深度用筆打。
 // 用法：先 `python3 -m http.server 8123`，再 `NODE_PATH=$(npm root -g) node scripts/autoplay.mjs [局數] [難度] [每筆幾息] [寫錯機率] [從第幾維起] [url]`
+// 環境變數 GOD=1：不死，每次挨打後命補滿，只記「該掉多少命」——拿來量難度指數（同一雙手在三種難度下各挨多少傷）。
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
@@ -13,6 +14,7 @@ const runs = parseInt(process.argv[2] || '4', 10), diff = process.argv[3] || 'no
 const gap = parseFloat(process.argv[4] || '0.28'), err = parseFloat(process.argv[5] || '0.04');
 const startDim = parseInt(process.argv[6] || '1', 10);
 const url = (process.argv[7] || 'http://127.0.0.1:8123/index.html').replace(/\?.*$/, '');
+const god = process.env.GOD === '1';
 const browser = await pw.chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
@@ -20,7 +22,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(url, { waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN, null, { timeout: 15000 });
 
-const result = await page.evaluate(async ({ runs, diff, gap, err, startDim }) => {
+const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god }) => {
   const g = ZHAN.game, R = ZHAN.R, U = window.U, out = [];
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const B = { plan: [], wait: 0 };
@@ -74,6 +76,11 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim }) =>
       else if (h.kind === 'blob') { const d = near(p, h); if (d < 2) { const sp = Math.hypot(h.vx, h.vy) || 1; dx += -h.vy / sp; dy += h.vx / sp; danger = true; } }
       else if (h.kind === 'sweep') { const along = h.axis === 'h' ? p.x : p.y, c = (h.gap[0] + h.gap[1]) / 2; if (Math.abs(along - c) > 0.9) { if (h.axis === 'h') dx += Math.sign(c - p.x) * 3; else dy += Math.sign(c - p.y) * 3; danger = true; } }
     }
+    if (g.boss && g.boss.flingT > 0) {   // 塗要甩墨：站到兩道之間，或閃
+      const b = g.boss, n = b.d.fling || 8, a = Math.atan2(p.y - b.y, p.x - b.x), step = Math.PI * 2 / n;
+      const k = Math.round((a - b.flingA) / step), off = U.angDiff(a, b.flingA + k * step), dd = near(p, b);
+      if (dd < 7 && Math.abs(off) * dd < 0.9) { const s = off >= 0 ? 1 : -1; dx += -Math.sin(a) * s * 3; dy += Math.cos(a) * s * 3; danger = true; if (p.dashCd <= 0 && b.flingT < 0.25) g.dash(); }
+    }
     for (const e of foes) if (e.d.dim === 1 && (e.st === 'wind' || e.st === 'charge')) { const n = [-e.u[1], e.u[0]], perp = (p.x - e.x) * n[0] + (p.y - e.y) * n[1]; if (Math.abs(perp) < 1.1) { dx += n[0] * Math.sign(perp || 1) * 2; dy += n[1] * Math.sign(perp || 1) * 2; danger = true; } }
     let nearest = null, nd = 1e9;
     for (const e of foes) { const d = near(p, e); if (d < nd) { nd = d; nearest = e; } }
@@ -82,7 +89,8 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim }) =>
       const reach = ['H', 'S', 'P', 'N', 'D'].some(c => hits(c) > 0);
       if (nd < want - 0.5) { dx -= ux; dy -= uy; } else if (!reach || nd > want + 1.2) { dx += ux; dy += uy; }
     }
-    if (p.x < 1.5) dx += 0.8; if (p.x > R.W - 1.5) dx -= 0.8; if (p.y < 1.5) dy += 0.8; if (p.y > R.H - 1.5) dy -= 0.8;
+    if (!g.mob) { if (p.x < 1.5) dx += 0.8; if (p.x > R.W - 1.5) dx -= 0.8; }
+    if (p.y < 1.5) dy += 0.8; if (p.y > R.H - 1.5) dy -= 0.8;
     keys(dx, dy);
     if (danger && p.dashCd <= 0 && Math.random() < 0.08) g.dash();
     if (B.wait > 0 || p.strokeCd > 0) return;
@@ -99,15 +107,23 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim }) =>
   }
   // ---------- 三維 ----------
   function bot3() {
-    const p = g.p, sp = g.space;
+    const p = g.p, sp = g.space, S = R.SPACE, def = sp.def;
     let dx = 0, dy = 0, dz = 0, danger = false;
     for (const o of sp.orbs) { const dz0 = o.z - p.z; if (dz0 > -1 && dz0 < 4 && Math.hypot(o.x - p.x, o.y - p.y) < 1.4) { dx += Math.sign(p.x - o.x || 1) * 2; dy += Math.sign(p.y - o.y || 1); danger = true; } }
     for (const s of sp.sheets) { if (s.z - p.z < 8 && s.z > p.z - 1) { const cx = (s.hole[0] + s.hole[2]) / 2, cy = (s.hole[1] + s.hole[3]) / 2; dx += U.clamp(cx - p.x, -2, 2) * 2; dy += U.clamp(cy - p.y, -2, 2) * 2; danger = true; } }
+    for (const b of sp.bolts) if (b.warn > 0 && Math.hypot(b.x - p.x, b.y - p.y) < b.r + 0.8) { const [nx, ny] = U.norm(p.x - b.x || 0.1, p.y - b.y); dx += nx * 3; dy += ny * 3; danger = true; }
+    let fireDz = 0;
+    for (const f of sp.fires) if (p.z > f.z0 - 0.6 && p.z < f.z1 + 0.6) { fireDz = (p.z - f.z0 < f.z1 - p.z && f.z0 > 0.8) || f.z1 > S.Z - 2.5 ? -1 : 1; danger = true; }
     const live = g.foes.filter(e => e.live && e.spawnT <= 0 && !e.doomed);
     const melee = live.filter(e => e.kind === 'dot' || (e.kind === 'boss' && !e.shields.length)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z))[0];
     if (!danger && melee) { dz = U.clamp(melee.z - p.z, -1, 1); const d = Math.hypot(melee.x - p.x, melee.y - p.y); if (d > 1.6) { dx += (melee.x - p.x) / d; dy += (melee.y - p.y) / d; } }
-    // 有敵貼太近就往後退一點
-    for (const e of live) if (e.kind === 'float' && Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < 2.2) { dz -= 1; }
+    if (!danger && !melee && !SPACE.targets(g).length && live.some(e => !SPACE.seen(g, e))) dz = 1;   // 水氣裡看不見：往前走
+    if (fireDz) dz = fireDz;
+    // 山：要穿牆就先走到洞口
+    if (def.walls && Math.abs(dz) > 0.3) for (const w of def.walls) if ((w.z - p.z) * dz > 0 && Math.abs(w.z - p.z) < 1.5 && !SPACE.inHole(p, w.hole)) { const hx = (w.hole[0] + w.hole[2]) / 2, hy = (w.hole[1] + w.hole[3]) / 2; dx = U.clamp(hx - p.x, -1, 1) * 2; dy = U.clamp(hy - p.y, -1, 1) * 2; }
+    // 有敵貼太近就往後退一點；風吹偏了就往回走
+    for (const e of live) if (e.kind === 'float' && Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < 2.2 && !fireDz) { dz -= 1; }
+    if (def.wind && !danger) { dx -= sp.wind[0] * 0.3; dy -= sp.wind[1] * 0.3; }
     keys(dx, dy);
     g.keys.delete('Space'); g.keys.delete('KeyB');
     if (dz > 0.3) g.keys.add('Space'); else if (dz < -0.3) g.keys.add('KeyB');
@@ -122,15 +138,17 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim }) =>
 
   for (let r = 0; r < runs; r++) {
     localStorage.removeItem('xieyi.zhan.run');
-    g.newRun(diff, { tutorial: false });
-    if (startDim > 1) g.enterDim(startDim);
+    g.newRun(diff, { prologue: false, tutorial: false });
+    if (startDim > 1) g.enterDim(startDim, { tutorial: false });
     const dims = []; let dt0 = 0, hurtHp = 0, steps = 0, loopT = 0;
-    const hurt0 = g.hurt.bind(g); g.hurt = (d, s) => { const h = g.p.hp, res = hurt0(d, s); hurtHp += Math.max(0, h - g.p.hp); return res; };
-    const mark = () => { dims.push({ dim: g.dim, page: g.dim === 2 ? g.run.page : -1, t: Math.round(dt0), hp: Math.round(hurtHp) }); dt0 = 0; hurtHp = 0; };
+    let total = 0;
+    let src = {};
+    const hurt0 = g.hurt.bind(g); g.hurt = (d, s) => { const h = g.p.hp, res = hurt0(d, s); const lost = Math.max(0, h - g.p.hp); hurtHp += lost; total += lost; src[s] = (src[s] || 0) + lost; if (god) g.p.hp = g.p.hpMax; return res; };
+    const mark = () => { dims.push({ dim: g.dim, page: g.dim >= 2 ? g.run.page : -1, t: Math.round(dt0), hp: Math.round(hurtHp), src: Object.entries(src).map(([k, v]) => k + Math.round(v)).join(' ') }); dt0 = 0; hurtHp = 0; src = {}; };
     while (steps < 60 * 60 * 40) {
       if (g.state === 'reward') { mark(); choose(); continue; }
       if (g.state === 'ascend') { mark(); g.ascendGo(); continue; }
-      if (g.state === 'shift') { g.paused = false; g.update(1 / 30); continue; }
+      if (g.state === 'shift') { if (dt0 > 0.5) mark(); g.paused = false; g.update(1 / 30); continue; }
       if (g.state === 'win' || g.state === 'dead') { mark(); break; }
       g.paused = false;
       for (let i = 0; i < 4; i++) { g.update(1 / 60); steps++; dt0 += 1 / 60; B.wait -= 1 / 60; }
@@ -139,16 +157,17 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim }) =>
       if (++loopT % 300 === 0) await new Promise((res) => setTimeout(res, 0));
     }
     g.hurt = hurt0; B.plan = [];
-    out.push({ result: g.state === 'win' ? 'win' : g.state === 'dead' ? 'dead@' + g.dim + (g.dim === 2 ? '.' + (g.run.page + 1) : '') : 'timeout@' + g.dim, time: Math.round(g.run.time), zheng: g.run.zheng, kills: g.run.kills, casts: g.run.casts, dims });
+    out.push({ result: g.state === 'win' ? 'win' : g.state === 'dead' ? 'dead@' + g.dim + (g.dim >= 2 ? '.' + (g.run.page + 1) : '') : 'timeout@' + g.dim + '.' + (g.run.page + 1), time: Math.round(g.run.time), zheng: g.run.zheng, kills: g.run.kills, casts: g.run.casts, dims, total: Math.round(total), bossLeft: g.state === 'dead' && g.boss ? Math.round(100 * g.boss.hp / g.boss.hpMax) + '%' + (g.boss.shields && g.boss.shields.length ? '盾' + g.boss.shields.length : '') : '' });
   }
   g.state = 'start';
   return out;
-}, { runs, diff, gap, err, startDim });
+}, { runs, diff, gap, err, startDim, god });
 
 for (const r of result) {
-  console.log(r.result.padEnd(10), 'time', String(r.time).padStart(4), 's  正字', String(r.zheng).padStart(3), ' 斃敵', String(r.kills).padStart(3), ' 成字', String(r.casts).padStart(3));
-  console.log('           ', r.dims.map(d => ['', '一維', '二維', '三維'][d.dim] + (d.page >= 0 ? '·' + (d.page + 1) : '') + ' ' + d.t + 's 命−' + d.hp).join(' · '));
+  console.log(r.result.padEnd(10), 'time', String(r.time).padStart(4), 's  正字', String(r.zheng).padStart(3), ' 斃敵', String(r.kills).padStart(3), ' 成字', String(r.casts).padStart(3), ' 共掉命', r.total, r.bossLeft ? '（死時塗剩 ' + r.bossLeft + '）' : '');
+  console.log('           ', r.dims.map(d => ['', '一維', '二維', '三維'][d.dim] + (d.page >= 0 ? '·' + (d.page + 1) : '') + ' ' + d.t + 's −' + d.hp + (process.env.SRC === '1' && d.src ? '[' + d.src + ']' : '')).join(' · '));
 }
 const wins = result.filter(r => r.result === 'win').length;
-console.log(`\n${diff}（每筆 ${gap} 息、寫錯 ${err * 100}%）: ${wins}/${result.length} 寫完一卷` + (errors.length ? '\nerrors: ' + errors.join(' | ') : ''));
+const avg = Math.round(result.reduce((s, r) => s + r.total, 0) / result.length);
+console.log(`\n${diff}（每筆 ${gap} 息、寫錯 ${err * 100}%${god ? '、不死' : ''}）: ${wins}/${result.length} 寫完一卷 · 平均共掉命 ${avg}` + (errors.length ? '\nerrors: ' + errors.join(' | ') : ''));
 await browser.close();

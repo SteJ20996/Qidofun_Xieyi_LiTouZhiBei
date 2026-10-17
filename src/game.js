@@ -1,9 +1,9 @@
-// game.js —— 主迴圈、三維的流程（線 → 面 → 體）、輸入、人、十筆、提筆成字與正字、墨甲、二維的頁與陣、識字、存檔
-// 一維在 line.js、三維在 space.js；二維（紙面）的戰鬥在這裡與 foes.js。
+// game.js —— 主迴圈、四章的流程（點 → 線 → 面 → 體）與章裡的關、輸入、人、十筆、提筆成字與正字、墨甲、二維的關與陣、識字、成就、存檔
+// 序章在 prologue.js、一維在 line.js、三維在 space.js；二維（紙面：正面、背面、莫比烏斯環）的戰鬥在這裡與 foes.js。
 (function () {
   'use strict';
   const U = window.U, R = window.R, P = R.P;
-  const RUN_KEY = 'xieyi.zhan.run', BEST_KEY = 'xieyi.zhan.best', DIFF_KEY = 'xieyi.zhan.diff', TUT_KEY = 'xieyi.zhan.tut';
+  const RUN_KEY = 'xieyi.zhan.run', BEST_KEY = 'xieyi.zhan.best', DIFF_KEY = 'xieyi.zhan.diff', TUT_KEY = 'xieyi.zhan.tut', ACH_KEY = 'xieyi.zhan.ach';
   const store = {
     get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 私密視窗存不了也照玩 */ } },
@@ -39,7 +39,7 @@
 
   class Game {
     constructor() {
-      this.state = 'start';     // start | play | reward | ascend（等你升維）| shift（升維途中）| dead | win
+      this.state = 'start';     // start | play | reward | ascend（一章寫完，等你升維）| shift（轉場：升維、翻到紙背、扭成環、換一個胞）| dead | win
       this.paused = false;
       this.keys = new Set();
       this.diff = store.get(DIFF_KEY) || 'normal';
@@ -56,44 +56,63 @@
       this.t = 0; this.shake = 0; this.hitStop = 0; this.slowT = 0; this.slowK = 1;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 0;
       this.mergeTick = 0; this.nextId = 1; this.drag = null;
-      this.boss = null; this.line = null; this.space = null;
+      this.boss = null; this.line = null; this.space = null; this.pro = null;
     }
 
     // ---------- 一局 ----------
+    // opts.prologue：從序章（零維）開始；沒給就看序章寫過沒有。opts.tutorial：一維的教程
     newRun(diff, opts) {
+      opts = opts || {};
       this.diff = diff || this.diff; store.set(DIFF_KEY, this.diff);
       this.reset(); this.keys.clear();
-      this.run = { v: 2, diff: this.diff, loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [] };
+      this.run = { v: 3, diff: this.diff, loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [] };
       this.makePlayer();
-      const tut = opts && opts.tutorial !== undefined ? opts.tutorial : !Game.tutorialDone();
-      this.enterDim(1, { tutorial: tut });
+      const pro = opts.prologue !== undefined ? opts.prologue : !Game.hasAch('由點及線');
+      const tut = opts.tutorial !== undefined ? opts.tutorial : !Game.tutorialDone();
+      this.enterDim(pro ? 0 : 1, { tutorial: tut });
     }
     continueRun() {
       let s = store.get(RUN_KEY); if (!s) return false;
       s = Game.migrate(s); if (!s) return false;
       this.diff = s.diff; this.reset();
       this.run = s; this.makePlayer(); this.p.hp = Math.min(this.p.hpMax, s.hp);
-      if (s.dim === 2 && s.reward) { this.dim = 2; this.p.ink = this.p.inkMax; this.showReward(); }
-      else this.enterDim(s.dim, { page: s.page });
+      if (s.reward && s.dim >= 2) { this.dim = s.dim; this.p.ink = this.p.inkMax; if (s.dim === 3) this.p.z = R.SPACE.startZ; this.showReward(); }
+      else this.enterDim(s.dim, { page: s.page, tutorial: false });
       return true;
     }
-    // v0.1 的存檔只有二維：讀進來就從二維第一頁開始，識過的字裡還收的留著
+    // 舊存檔：v0.1 只有二維 → 二維第一關；v0.2 的二維四頁 → 三關（筆、合 → 正面，字 → 背面，塗 → 莫比烏斯環），三維 → 第一個胞
     static migrate(s) {
       if (!s) return null;
-      if (s.v === 2) return s;
+      if (s.v === 3) return s;
+      if (s.v === 2) {
+        const o = Object.assign({}, s, { v: 3 });
+        if (s.dim === 2) o.page = s.page >= 3 ? 2 : s.page >= 2 ? 1 : 0;
+        if (s.dim === 3) o.page = 0;
+        o.reward = false;
+        return o;
+      }
       if (s.v !== 1) return null;
       const learned = R.START_CHARS.slice();
       for (const c of s.learned || []) if (R.CHARS[c] && learned.indexOf(c) < 0) learned.push(c);
-      return { v: 2, diff: s.diff || 'normal', loop: s.loop || 0, dim: 2, page: 0, learned, boons: s.boons || {}, kills: s.kills || 0, casts: s.casts || 0, zheng: 0, time: s.time || 0, hp: s.hp || P.hp, seen: s.seen || [] };
+      return { v: 3, diff: s.diff || 'normal', loop: s.loop || 0, dim: 2, page: 0, learned, boons: s.boons || {}, kills: s.kills || 0, casts: s.casts || 0, zheng: 0, time: s.time || 0, hp: s.hp || P.hp, seen: s.seen || [] };
     }
     static savedRun() { return Game.migrate(store.get(RUN_KEY)); }
     static best() { return store.get(BEST_KEY) || { reach: 0, wins: 0, loop: 0 }; }
     static tutorialDone() { return !!store.get(TUT_KEY); }
     static setTutorialDone() { store.set(TUT_KEY, 1); }
+    static achs() { return store.get(ACH_KEY) || {}; }
+    static hasAch(n) { return !!Game.achs()[n]; }
+    // 得一個成就（得過就不再報）
+    award(n) {
+      const a = Game.achs(); if (a[n] || !R.ACH[n]) return false;
+      a[n] = { t: Date.now(), diff: this.run ? this.run.diff : this.diff }; store.set(ACH_KEY, a);
+      this.emit('ach', n);
+      return true;
+    }
     saveRun(over) { if (this.run) { this.run.hp = U.r4(this.p.hp); store.set(RUN_KEY, Object.assign({}, this.run, over || {})); } }
     clearRun() { store.del(RUN_KEY); }
-    // 最遠：卷 × 100 ＋ 維 × 10 ＋ 頁
-    reachNo() { return this.run.loop * 100 + this.dim * 10 + (this.dim === 2 ? this.run.page : 0); }
+    // 最遠：卷 × 100 ＋ 維 × 10 ＋ 關
+    reachNo() { return this.run.loop * 100 + this.dim * 10 + (this.dim >= 2 ? this.run.page : 0); }
     recordBest() {
       const b = Game.best(), n = this.reachNo();
       if (n > (b.reach || 0)) b.reach = n;
@@ -106,6 +125,7 @@
       const d = this.D(), L = this.run ? this.run.loop : 0;
       if (kind === 'hp') return d.foeHp * (1 + R.LOOP.hp * L);
       if (kind === 'dmg') return d.foeDmg * (1 + R.LOOP.dmg * L);
+      if (kind === 'spd') return d.spd * (1 + R.LOOP.spd * L);
       return d.count * (1 + R.LOOP.count * L);
     }
 
@@ -119,54 +139,96 @@
       };
     }
 
-    // ---------- 三維的流程 ----------
+    // ---------- 四章的流程 ----------
+    // 進一章：零維序章、一維一關、二維三關、三維八個胞
     enterDim(d, opts) {
       opts = opts || {};
-      this.keys.clear();   // 換一維，按著的鍵意思都變了（一維的左右是轉向，三維的空白是向前）
+      this.keys.clear();   // 換一章，按著的鍵意思都變了（一維的左右是轉向，三維的空白是向前）
       this.dim = d; this.run.dim = d;
-      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.bufT = 0; this.queued = null;
-      this.boss = null; this.shift = null; this.slowT = 0;
-      const p = this.p; p.wei = 0; p.flatT = 0; p.leap = null; p.rush = null; p.dashT = 0; p.trail = null;
-      p.ink = d >= 2 ? p.inkMax : 0;   // 一維沒有墨：只靠寫對
-      if (d === 1) { LINE.start(this, opts); this.state = 'play'; this.saveRun({ dim: 1, page: 0 }); }
-      else if (d === 2) this.startPage(opts.page || 0);
-      else { SPACE.start(this, opts); this.state = 'play'; this.saveRun({ dim: 3, page: 0 }); }
+      this.pro = null; this.line = null; this.space = null;
+      if (d === 2 && !(opts.page > 0)) this.trace = [];
+      this.enterLevel(opts.page || 0, opts);
       this.emit('dim', d);
     }
-    // 這一維寫完了：維滿，等你按空白鍵升維
+    // 進這一章的第幾關
+    enterLevel(i, opts) {
+      opts = opts || {};
+      const d = this.dim;
+      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.bufT = 0; this.queued = null;
+      this.boss = null; this.shift = null; this.slowT = 0;
+      const p = this.p; p.wei = d >= 2 ? p.wei : 0; p.flatT = 0; p.leap = null; p.rush = null; p.dashT = 0; p.trail = null;
+      if (d <= 1) p.ink = 0;   // 序章與一維沒有墨：只靠寫對
+      this.run.page = i;
+      if (d === 0) { PROLOGUE.start(this); this.state = 'play'; this.saveRun({ dim: 0, page: 0 }); }
+      else if (d === 1) { LINE.start(this, opts); this.state = 'play'; this.saveRun({ dim: 1, page: 0 }); }
+      else if (d === 2) this.startPage(i);
+      else { p.ink = p.inkMax; SPACE.start(this, i); this.state = 'play'; this.saveRun({ dim: 3, page: i, reward: false }); }
+    }
+    // 這一章寫完了：得成就、維滿，等你按空白鍵升維（三維寫完就是卷終）
     dimClear() {
       if (this.state !== 'play') return;
       const p = this.p;
       p.wei = 100; p.hp = Math.min(p.hpMax, p.hp + P.ascendHeal);
+      this.award(['由點及線', '由線及面', '由面及體', '八胞歸一'][this.dim]);
       this.recordBest();
       if (this.dim >= 3) { this.win(); return; }
       this.state = 'ascend';
-      this.saveRun({ dim: this.dim + 1, page: 0, reward: false });   // 這時關掉，下次從下一維開始
+      this.saveRun({ dim: this.dim + 1, page: 0, reward: false });   // 這時關掉，下次從下一章開始
       this.emit('ascend', { from: this.dim, to: this.dim + 1 });
       SFX.clear();
     }
     ascendGo() {
       if (this.state !== 'ascend') return false;
-      this.state = 'shift'; this.shift = { from: this.dim, to: this.dim + 1, t: 0, T: 1.8 };
+      this.state = 'shift'; this.shift = { kind: 'dim', from: this.dim, to: this.dim + 1, t: 0, T: this.dim === 0 ? 2.2 : 1.8 };
       this.keys.clear();
       SFX.ascend();
       this.emit('shift', this.shift);
       return true;
     }
+    // 章裡換關的轉場：flip（力透紙背，翻到紙背）、mobius（紙條扭成環）、tess（看出正方體是超正方體的一個胞）、cell（換一個胞）
+    levelShift(kind, page) {
+      const T = { flip: 3.2, mobius: 3.4, tess: 4.6, cell: 2.2 }[kind] || 2;
+      this.state = 'shift'; this.shift = { kind, from: this.dim, to: this.dim, page, t: 0, T };
+      this.keys.clear();
+      if (kind === 'flip') this.award('力透紙背');
+      if (kind === 'tess' || kind === 'cell') SPACE.roll(this, page);
+      SFX.ascend();
+      this.emit('shift', this.shift);
+    }
+    afterShift() {
+      const sh = this.shift;
+      if (sh.kind === 'dim') this.enterDim(sh.to, { tutorial: sh.to === 1 && !Game.tutorialDone() });   // 寫完序章進一維：還沒學過就教
+      else { this.enterLevel(sh.page); this.emit('level', { dim: this.dim, page: sh.page }); }
+    }
+    // 三維：一個胞寫完
+    cellClear() {
+      if (this.state !== 'play') return;
+      const i = this.run.page, last = i >= R.SPACE.CELLS.length - 1;
+      if (last) { this.dimClear(); return; }
+      const p = this.p, hk = this.D().heal || 1;
+      p.hp = Math.min(p.hpMax, p.hp + P.clearHeal * hk);
+      if (i + 1 === R.SPACE.CELLS.length - 1) p.hp = Math.min(p.hpMax, p.hp + P.bossHeal * hk);
+      this.recordBest();
+      SFX.clear();
+      if (R.SPACE.rewardAfter.indexOf(i) >= 0) { this.run.reward = true; this.saveRun({ dim: 3, page: i, reward: true }); this.showReward(); }
+      else { this.saveRun({ dim: 3, page: i + 1, reward: false }); this.levelShift(i === 0 ? 'tess' : 'cell', i + 1); }
+    }
 
-    // ---------- 二維：頁 ----------
+    // ---------- 二維：關 ----------
     startPage(i) {
       this.run.page = i;
       this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.buf = []; this.bufT = 0; this.boss = null;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 1.6;
       const p = this.p; p.x = R.W / 2; p.y = R.H / 2; p.ink = p.inkMax;
-      this.state = 'play'; this.saveRun({ dim: 2, reward: false });
+      this.state = 'play'; this.saveRun({ dim: 2, page: i, reward: false });
       this.emit('page', this.pageInfo());
     }
     pageInfo() {
       const pg = R.PAGES[this.run.page];
       return { loop: this.run.loop, dim: 2, page: this.run.page, name: pg.name, lore: pg.lore, waves: pg.waves.length, wave: Math.max(0, this.wave), boss: !!pg.boss };
     }
+    get mob() { return this.dim === 2 && !!this.run && !!R.PAGES[this.run.page] && !!R.PAGES[this.run.page].mobius; }       // 莫比烏斯環
+    get mirror() { return this.dim === 2 && !!this.run && !!R.PAGES[this.run.page] && !!R.PAGES[this.run.page].mirror; }   // 紙背
     hostiles() { return this.foes.filter(e => !e.ally && e.live); }
 
     nextWave() {
@@ -190,7 +252,7 @@
         this.pageDone = true;
         this.after(1.0, () => this.pageClear());
       }
-      // 維：這一維寫到哪裡（塗那一頁照塗剩多少命）
+      // 維：這一章寫到哪裡（塗那一關照塗剩多少命）
       const n = R.PAGES.length;
       let k = (this.run.page + (this.wave + 1) / pg.waves.length) / n;
       if (pg.boss) k = (this.run.page + (this.boss ? 1 - this.boss.hp / this.boss.hpMax : this.wave >= 0 ? 1 : 0)) / n;
@@ -204,7 +266,7 @@
       p.hp = Math.min(p.hpMax, p.hp + P.clearHeal * hk);
       this.recordBest();
       if (this.run.page + 1 === R.PAGES.length - 1) p.hp = Math.min(p.hpMax, p.hp + P.bossHeal * hk);
-      this.run.reward = true; this.saveRun();   // 停在三選一時關掉，下次讀進來先選（三張重抽）
+      this.run.reward = true; this.saveRun({ reward: true });   // 停在三選一時關掉，下次讀進來先選（三張重抽）
       this.showReward();
       SFX.clear();
     }
@@ -213,10 +275,11 @@
       this.state = 'reward';
       this.emit('reward', this.offers);
     }
-    // 三選一：多半是兩個字一個悟
+    // 三選一：二維多半是兩個字一個悟；三維只出悟（三維用不到招）
     makeOffers() {
       const learned = new Set(this.run.learned), pg = this.run.page;
-      const maxTier = pg < 1 ? 1 : pg < 2 ? 2 : 3;
+      if (this.dim === 3) return U.shuffle(Object.keys(R.BOONS).filter(n => this.boon(n) < R.BOONS[n].max)).slice(0, 3).map(name => ({ kind: 'boon', name }));
+      const maxTier = pg < 1 ? 2 : 3;
       let pool = Object.keys(R.CHARS).filter(c => !learned.has(c) && R.CHARS[c].tier <= maxTier);
       if (pool.length < 2) pool = Object.keys(R.CHARS).filter(c => !learned.has(c));
       U.shuffle(pool);
@@ -238,12 +301,15 @@
       }
       this.offers = null; this.run.reward = false;
       SFX.learn();
-      this.startPage(this.run.page + 1);
+      const next = this.run.page + 1;
+      this.saveRun({ page: next, reward: false });
+      if (this.dim === 3) this.levelShift(this.run.page === 0 ? 'tess' : 'cell', next);
+      else this.levelShift(next === 1 ? 'flip' : 'mobius', next);
     }
     win() {
       this.state = 'win';
       const b = Game.best(); b.wins = (b.wins || 0) + 1; store.set(BEST_KEY, b);
-      store.set(RUN_KEY, Object.assign({}, this.run, { dim: 1, page: 0, loop: this.run.loop + 1, reward: false, hp: this.p.hpMax }));   // 讀檔就是下一卷
+      store.set(RUN_KEY, Object.assign({}, this.run, { dim: 1, page: 0, loop: this.run.loop + 1, reward: false, hp: this.p.hpMax }));   // 讀檔就是下一卷（不再寫序章）
       this.emit('win', this.summary());
       SFX.win();
     }
@@ -275,6 +341,7 @@
     keyDown(code) {
       if (this.state === 'ascend' && (code === 'Space' || code === 'Enter' || code === 'KeyL')) { this.ascendGo(); return; }
       if (this.state !== 'play' || this.paused) return;
+      if (this.dim === 0) { const k0 = strokeFromKey(code); if (k0) this.stroke(k0); else if (code === 'Enter' || code === 'Space') PROLOGUE.advance(this); return; }
       if (DIRS[code]) { this.keys.add(code); if (this.dim === 1) LINE.turn(this, DIRS[code][0]); return; }
       if (this.dim === 3 && (code === 'Space' || code === 'KeyB')) { this.keys.add(code); return; }
       const k = strokeFromKey(code);
@@ -290,7 +357,7 @@
       if (!d || this.state !== 'play' || this.paused) return;
       this.stroke(strokeFromDrag(sx - d.sx, sy - d.sy));
     }
-    strokeOpen(code) { return this.dim >= 2 || R.BASIC.indexOf(code) >= 0; }
+    strokeOpen(code) { return this.dim !== 1 || R.BASIC.indexOf(code) >= 0; }
 
     // ---------- 十筆 ----------
     strokeLen(code) { return (R.STROKES[code].len || 0) * (1 + 0.2 * this.boon('長鋒')); }
@@ -302,7 +369,8 @@
       const s = R.STROKES[code];
       p.strokeCd = P.strokeCd * (s.quick || 1);
       SFX.stroke(code);
-      if (this.dim === 1) LINE.stroke(this, code);
+      if (this.dim === 0) PROLOGUE.stroke(this, code);
+      else if (this.dim === 1) LINE.stroke(this, code);
       else if (this.dim === 3) SPACE.stroke(this, code);
       else this.stroke2D(code);
       this.emit('stroke', code);
@@ -325,6 +393,8 @@
       }
       mark.t = 0; mark.seed = (Math.random() * 1e9) | 0;
       this.marks.push(mark);
+      // 正面寫下的筆，到了背面會透過來（反的）
+      if (this.run.page === 0 && this.trace) { this.trace.push({ code, pts: mark.pts, x: mark.x, y: mark.y, fx: mark.fx, fy: mark.fy, r: mark.r, seed: mark.seed }); if (this.trace.length > 90) this.trace.shift(); }
       this.pushBuf(code);
     }
     pushBuf(code) {
@@ -354,6 +424,7 @@
       return 0;
     }
     candidates() {   // 給筆跡欄：寫得出的字裡，哪些跟目前的筆跡對得上、寫到第幾筆
+      if (this.dim === 0) return PROLOGUE.candidates(this);
       if (this.dim === 1) return LINE.candidates(this);
       const out = [], b = this.buf.join(''), seen = new Set();
       for (const [seq, o] of this.matchTable()) {
@@ -366,7 +437,7 @@
       return out;
     }
     tryCommit(final) {
-      if (!this.buf.length || this.dim === 1) return;
+      if (!this.buf.length || this.dim <= 1) return;
       const table = this.matchTable(), b = this.buf.join('');
       let best = null, alive = false;
       for (let i = 0; i < b.length && !best; i++) if (table.has(b.slice(i))) best = b.slice(i);
@@ -425,7 +496,7 @@
 
     // ---------- 閃 ----------
     dash() {
-      const p = this.p; if (!p || p.dashCd > 0 || p.leap || p.rush || p.flatT > 0) return;
+      const p = this.p; if (!p || this.dim === 0 || p.dashCd > 0 || p.leap || p.rush || p.flatT > 0) return;
       const [ix, iy] = this.inputDir();
       if (this.dim === 1) { const dx = ix || -this.line.face; p.dashDir = [Math.sign(dx), 0, 0]; }
       else if (this.dim === 3) { const iz = this.inputDepth(); const n = ix || iy || iz ? (() => { const l = Math.hypot(ix, iy, iz); return [ix / l, iy / l, iz / l]; })() : [0, 0, -1]; p.dashDir = n; }
@@ -474,7 +545,7 @@
     discHit(x, y, r, dmg, o) { for (const e of this.foes.slice()) if (!e.ally && e.live && U.dist(e.x, e.y, x, y) <= r + e.r) this.hitFoe(e, dmg, Object.assign({}, o)); }
     invuln() { const p = this.p; return p.iframe > 0 || p.noT > 0 || !!p.leap || !!p.rush || !!(this.tutor && this.tutor.safe); }
     hurt(dmg, src) {
-      const p = this.p; if (this.state !== 'play' || this.invuln()) return false;
+      const p = this.p; if (this.state !== 'play' || this.dim === 0 || this.invuln()) return false;
       dmg *= this.foeMul('dmg');
       if (p.jade > 0) { const a = Math.min(p.jade, dmg); p.jade -= a; dmg -= a; }
       if (dmg > 0 && p.ink > 0 && this.dim >= 2) { const a = Math.min(p.ink, dmg * P.inkArmor); p.ink -= a; dmg -= a; }
@@ -492,7 +563,7 @@
       if (this.paused) return;
       if (this.state === 'shift') {
         this.shift.t += dt; this.decor(dt);
-        if (this.shift.t >= this.shift.T) { const to = this.shift.to; this.enterDim(to, { tutorial: false }); }
+        if (this.shift.t >= this.shift.T) this.afterShift();
         return;
       }
       if (this.state !== 'play') { if (this.state === 'ascend' || this.state === 'reward') this.decor(dt); return; }
@@ -500,7 +571,8 @@
       this.t += dt; this.run.time += dt;
       if (this.tutor) TUTOR.update(this, dt);
       this.tick(dt);
-      if (this.dim === 1) LINE.update(this, dt);
+      if (this.dim === 0) PROLOGUE.update(this, dt);
+      else if (this.dim === 1) LINE.update(this, dt);
       else if (this.dim === 3) SPACE.update(this, dt);
       else this.update2D(dt);
       this.decor(dt);
@@ -523,6 +595,7 @@
       this.slowT = Math.max(0, this.slowT - dt);
       const fdt = dt * (this.slowT > 0 ? this.slowK : 1);
       for (const e of this.foes.slice()) if (e.live) FOES.update(this, e, fdt, dt);
+      if (this.mob) this.wrapAll();
       FOES.separate(this);
       this.mergeTick -= dt; if (this.mergeTick <= 0) { this.mergeTick = 0.4; FOES.checkMerges(this); }
       this.updateHazards(fdt);
@@ -571,8 +644,10 @@
         this.marks.push({ code: 'feibai', ax: T.ax, ay: T.ay, bx: p.x, by: p.y, t: 0, life: 1.2, seed: (Math.random() * 1e9) | 0 });
       }
     }
+    clampX(x, m) { return this.mob ? x : U.clamp(x, m, R.W - m); }   // 莫比烏斯環沒有左右的邊
     clampBody(b) {
-      b.x = U.clamp(b.x, b.r, R.W - b.r); b.y = U.clamp(b.y, b.r, R.H - b.r);
+      if (!this.mob) b.x = U.clamp(b.x, b.r, R.W - b.r);   // 莫比烏斯環沒有左右的邊
+      b.y = U.clamp(b.y, b.r, R.H - b.r);
       for (const s of this.sp) if (s.kind === 'wall') this.pushOut(b, s);
     }
     pushOut(b, s) {
@@ -606,14 +681,14 @@
           h.x += h.vx * dt; h.y += h.vy * dt; h.range -= Math.hypot(h.vx, h.vy) * dt;
           if (p.noT > 0 && U.dist(h.x, h.y, p.x, p.y) < 1.3) { h.dead = true; continue; }   // 不：碰到的墨抹掉
           for (const s of this.sp) if (s.kind === 'wall' && U.segDist(h.x, h.y, s.ax, s.ay, s.bx, s.by) < h.r + 0.3) h.dead = true;
-          if (h.x < -1 || h.y < -1 || h.x > R.W + 1 || h.y > R.H + 1 || h.range <= 0) h.dead = true;
+          if ((!this.mob && (h.x < -1 || h.x > R.W + 1)) || h.y < -1 || h.y > R.H + 1 || h.range <= 0) h.dead = true;
           if (!h.dead && U.dist(h.x, h.y, p.x, p.y) <= h.r + p.r && this.hurt(h.dmg, 'blob')) h.dead = true;
         } else if (h.kind === 'sweep') {
           h.pos += h.speed * dt;
           const along = h.axis === 'h' ? p.x : p.y, across = h.axis === 'h' ? p.y : p.x;
           const inGap = along >= h.gap[0] && along <= h.gap[1];
           if (!h.hit.has('p') && Math.abs(across - h.pos) < 0.35 + p.r && !inGap) { if (this.hurt(h.dmg, 'sweep')) h.hit.add('p'); }
-          if (h.pos > (h.axis === 'h' ? R.H : R.W) + 0.5) h.dead = true;
+          if (h.pos > (h.axis === 'h' ? R.H : h.end || R.W) + 0.5) h.dead = true;
         }
         if (h.life !== undefined && h.kind !== 'sweep' && h.kind !== 'blob' && h.t >= h.life) h.dead = true;
       }
@@ -636,7 +711,7 @@
             }
           }
           for (const w of this.sp) if (w.kind === 'wall' && U.segDist(s.x, s.y, w.ax, w.ay, w.bx, w.by) < 0.3) s.dead = true;
-          if (s.range <= 0 || s.x < -1 || s.y < -1 || s.x > R.W + 1 || s.y > R.H + 1) s.dead = true;
+          if (s.range <= 0 || (!this.mob && (s.x < -1 || s.x > R.W + 1)) || s.y < -1 || s.y > R.H + 1) s.dead = true;
         } else if (s.kind === 'wall' || s.kind === 'fire') {
           if (s.kind === 'fire') {
             s.tick -= dt;
@@ -654,6 +729,31 @@
       this.sp = this.sp.filter(s => !s.dead);
     }
     decoy() { return this.sp.find(s => s.kind === 'decoy' && !s.dead) || null; }
+
+    // ---------- 莫比烏斯環 ----------
+    // 環剪開是一條 L × H 的紙條，(x, y) 與 (x + L, H − y) 是同一點。人走在「展開」的紙條上（x 不設限）；
+    // 別的東西一律記在離人最近的那一份上：離人超過半圈，就換到另一份——平移一圈、上下翻過來（字也跟著倒過來）。
+    wrapAll() {
+      const L = R.MOBIUS.L, half = L / 2 + 0.5, px = this.p.x;
+      const flipY = (o) => {
+        if (o.y !== undefined) o.y = R.H - o.y;
+        for (const k of ['vy', 'ky']) if (o[k] !== undefined) o[k] = -o[k];
+        for (const k of ['u', 'lv']) if (o[k]) o[k] = [o[k][0], -o[k][1]];
+        o.flip = !o.flip;
+      };
+      const wrap = (o) => {
+        const cx = o.ax !== undefined && o.x === undefined ? (o.ax + o.bx) / 2 : o.x;
+        if (cx === undefined) return;
+        const k = cx - px > half ? -1 : cx - px < -half ? 1 : 0; if (!k) return;
+        if (o.x !== undefined) o.x += k * L;
+        if (o.ax !== undefined) { o.ax += k * L; o.bx += k * L; o.ay = R.H - o.ay; o.by = R.H - o.by; }
+        flipY(o);
+      };
+      for (const e of this.foes) wrap(e);
+      for (const h of this.hz) if (h.kind !== 'sweep') wrap(h);
+      for (const x of this.sp) if (x.kind !== 'timer') wrap(x);
+      for (const d of this.drops) wrap(d);
+    }
 
     updateDrops(dt) {
       const p = this.p;
@@ -682,7 +782,7 @@
       this.shake = Math.max(this.shake, 0.2);
     },
     box(c) {   // 口：四面圍起來
-      const p = this.p, h = c.half, x0 = U.clamp(p.x - h, 0, R.W), x1 = U.clamp(p.x + h, 0, R.W), y0 = U.clamp(p.y - h, 0, R.H), y1 = U.clamp(p.y + h, 0, R.H);
+      const p = this.p, h = c.half, x0 = this.clampX(p.x - h, 0), x1 = this.clampX(p.x + h, 0), y0 = U.clamp(p.y - h, 0, R.H), y1 = U.clamp(p.y + h, 0, R.H);
       for (const [ax, ay, bx, by] of [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]]) this.sp.push({ kind: 'wall', look: 'box', ax, ay, bx, by, T: c.t, stun: 1.2, dmg: 8, t: 0 });
       for (const e of this.foes) if (!e.ally) for (const s of this.sp) if (s.kind === 'wall') this.pushOut(e, s);
     },
@@ -707,11 +807,11 @@
     },
     wall(c) {
       const p = this.p, [fx, fy] = [p.fx, p.fy], px = -fy, py = fx, cx = p.x + fx * 1.6, cy = p.y + fy * 1.6, h = c.len / 2;
-      this.sp.push({ kind: 'wall', ax: U.clamp(cx - px * h, 0, R.W), ay: U.clamp(cy - py * h, 0, R.H), bx: U.clamp(cx + px * h, 0, R.W), by: U.clamp(cy + py * h, 0, R.H), T: c.t, stun: 1.5, dmg: c.dmg, t: 0 });
+      this.sp.push({ kind: 'wall', ax: this.clampX(cx - px * h, 0), ay: U.clamp(cy - py * h, 0, R.H), bx: this.clampX(cx + px * h, 0), by: U.clamp(cy + py * h, 0, R.H), T: c.t, stun: 1.5, dmg: c.dmg, t: 0 });
       for (const e of this.foes) if (!e.ally) for (const s of this.sp) if (s.kind === 'wall') this.pushOut(e, s);
     },
     leap(c) {
-      const p = this.p, bx = U.clamp(p.x + p.fx * c.dist, p.r, R.W - p.r), by = U.clamp(p.y + p.fy * c.dist, p.r, R.H - p.r);
+      const p = this.p, bx = this.clampX(p.x + p.fx * c.dist, p.r), by = U.clamp(p.y + p.fy * c.dist, p.r, R.H - p.r);
       p.leap = { t: 0, T: 0.35, ax: p.x, ay: p.y, bx, by, r: c.r, dmg: c.dmg };
     },
     smash(c) {
@@ -769,7 +869,7 @@
       this.marks.push({ code: 'ring', x: p.x, y: p.y, r: c.r, t: 0, life: 0.7, seed: 8, soft: true });
     },
     charge(c) {
-      const p = this.p, bx = U.clamp(p.x + p.fx * c.dist, p.r, R.W - p.r), by = U.clamp(p.y + p.fy * c.dist, p.r, R.H - p.r);
+      const p = this.p, bx = this.clampX(p.x + p.fx * c.dist, p.r), by = U.clamp(p.y + p.fy * c.dist, p.r, R.H - p.r);
       p.rush = { t: 0, T: 0.3, ax: p.x, ay: p.y, bx, by, dx: p.fx, dy: p.fy, dmg: c.dmg, hit: new Set() };
       this.marks.push({ code: 'feibai', ax: p.x, ay: p.y, bx, by, t: 0, life: 1, seed: 9 });
     },

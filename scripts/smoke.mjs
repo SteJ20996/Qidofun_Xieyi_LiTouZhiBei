@@ -1,4 +1,4 @@
-// 冒煙測試：無頭瀏覽器裡跑一遍核心玩法（教程、一維、升維、二維的十筆與成字正字、三維、塗、存讀檔、繁簡），截圖並檢查報錯。
+// 冒煙測試：無頭瀏覽器裡跑一遍核心玩法（序章、一維教程、一維、二維的十筆與成字正字、紙背、莫比烏斯環、三維八胞、塗、成就、存讀檔、繁簡），截圖並檢查報錯。
 // 用法：先 `python3 -m http.server 8123`，再 `NODE_PATH=$(npm root -g) node scripts/smoke.mjs [url] [outdir]`
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -30,18 +30,19 @@ const HELPERS = `
     const until = async (cond, ms) => { const t0 = performance.now(); while (!cond() && performance.now() - t0 < (ms || 6000)) await sleep(30); return cond(); };
     const reset = () => { const p = g.p; g.foes = []; g.hz = []; g.sp = g.sp.filter(s => s.kind === 'timer'); g.drops = []; g.boss = null; g.buf = []; g.bufT = 0; g.slowT = 0; g.tried = 0; g.keys.clear(); g.queued = null; g.flies = [];
       p.hp = p.hpMax; p.ink = g.dim >= 2 ? p.inkMax : 0; p.iframe = 0; p.noT = 0; p.jade = 0; p.leap = null; p.rush = null; p.dashT = 0; p.dashCd = 0; p.flatT = 0; p.freeT = 0; p.strokeCd = 0; p.fx = 1; p.fy = 0; };
-    // 二維：清場、凍結出陣
-    const quiet = () => { if (g.dim !== 2) g.enterDim(2); g.state = 'play'; g.introT = 1e9; reset(); g.p.x = R.W / 2; g.p.y = R.H / 2; };
+    // 二維：清場、凍結出陣（page：第幾關）
+    const quiet = (pg) => { if (g.dim !== 2 || (pg !== undefined && g.run.page !== pg)) { g.dim = 2; g.run.dim = 2; g.startPage(pg || 0); } ZHAN.ui.closePanel(); g.state = 'play'; g.introT = 1e9; reset(); g.p.x = R.W / 2; g.p.y = R.H / 2; };
     // 一維：清場、凍結出陣
     const quietLine = () => { if (g.dim !== 1) g.enterDim(1, { tutorial: false }); g.tutor = null; g.state = 'play'; g.line.introT = 1e9; g.line.queue = []; g.line.stall = 0; g.line.k = 0; g.line.target = null; g.line.face = 1; reset(); g.p.x = R.W / 2; };
-    // 三維：清場、凍結出陣
-    const quietSpace = () => { if (g.dim !== 3) g.enterDim(3); g.state = 'play'; g.space.introT = 1e9; g.space.queue = []; g.space.orbs = []; g.space.sheets = []; reset(); g.p.x = R.W / 2; g.p.y = R.H / 2; g.p.z = 6; };
+    // 三維：清場、凍結出陣（cell：第幾個胞）
+    const quietSpace = (cell) => { if (g.dim !== 3 || (cell !== undefined && g.space.i !== cell)) { g.dim = 3; g.run.dim = 3; g.enterLevel(cell || 0); } ZHAN.ui.closePanel(); g.state = 'play'; g.space.introT = 1e9; g.space.queue = []; g.space.orbs = []; g.space.sheets = []; g.space.bolts = []; g.space.fires = []; g.space.wind = [0, 0]; g.space.windT = 1e9; g.space.boltT = 1e9; g.space.fireT = 1e9; reset(); g.p.x = R.SPACE.X / 2; g.p.y = R.SPACE.Y / 2; g.p.z = 3; };
     const put = (t, x, y) => { const e = FOES.spawn(g, t, x, y, {}); e.spawnT = 0; return e; };
     const S = (code) => { g.p.strokeCd = 0; g.stroke(code); };
     const casts = []; g.on('cast', (c) => casts.push(c));
     const zh = []; g.on('zheng', (c) => zh.push(c));
     const toasts = []; g.on('toast', (o) => toasts.push(o.s));
-    return { g, R, checks, ok, sleep, until, quiet, quietLine, quietSpace, put, S, casts, zh, toasts };
+    const achs = []; g.on('ach', (n) => achs.push(n));
+    return { g, R, checks, ok, sleep, until, quiet, quietLine, quietSpace, put, S, casts, zh, toasts, achs };
   })();`;
 async function run(name, fn, arg) {
   try { const r = await page.evaluate(fn, arg); merge(r); }
@@ -59,19 +60,30 @@ await page.waitForTimeout(800);
 await shot('01-start');
 merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
-  const R = ZHAN.R, I = ZHAN_INPUT;
-  ok('start page: title, series, subtitle without the rare 矟, an English line', document.querySelector('#start h1').textContent === '升維之戰' && /寫意.*第三部/.test(document.querySelector('#start .series').textContent) && !/矟/.test(document.getElementById('start').textContent) && /You are 人/.test(document.querySelector('#start .en').textContent));
+  const R = ZHAN.R, I = ZHAN_INPUT, TS = SPACE.TESS;
+  ok('start page: 力透紙背 / Through the Page, series, no rare 矟, an English line', document.querySelector('#start h1').textContent === '力透紙背' && /Through the Page/.test(document.querySelector('#start .entitle').textContent) && /寫意.*第三部/.test(document.querySelector('#start .series').textContent) && !/矟/.test(document.getElementById('start').textContent) && /You are 人/.test(document.querySelector('#start p.en:not(.entitle)').textContent));
   ok('no saved run on a clean slate: continue hidden', document.getElementById('btn-cont').classList.contains('hidden'));
+  ok('five achievements, all still locked', document.querySelectorAll('#achrow .ach').length === 5 && !document.querySelector('#achrow .ach.on'));
+  ok('difficulty index: hard 100, normal 60–70, easy 35–40', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') >= 35 && R.diffIndex('easy') <= 40, [R.diffIndex('easy'), R.diffIndex('normal')]);
+  ok('the difficulty buttons show the index', ['easy', 'normal', 'hard'].every(k => document.querySelector('[data-diff="' + k + '"]').textContent.indexOf(String(R.diffIndex(k))) >= 0));
+  ok('chapters: prologue + 1D one level + 2D three (front, back, Möbius) + 3D eight cells', R.DIMS[0].chapter === '序章' && R.PAGES.length === 3 && R.PAGES[1].mirror && R.PAGES[2].mobius && R.SPACE.CELLS.length === 8);
+  const C = R.SPACE.CELLS, key = (c) => c.cell[0] + c.cell[1];
+  ok('the eight cells are the eight cells of a tesseract (±x ±y ±z ±w, each once)', new Set(C.map(key)).size === 8);
+  ok('each next cell shares a face with the last (different axes)', C.every((c, i) => i === 0 || c.cell[0] !== C[i - 1].cell[0]));
+  ok('opposite cells are the 先天八卦 opposite pairs (乾坤 震巽 坎離 艮兌)', ['乾坤', '震巽', '坎離', '艮兌'].every(pr => { const a = C.find(c => c.name === pr[0]), b = C.find(c => c.name === pr[1]); return a.cell[0] === b.cell[0] && a.cell[1] === -b.cell[1]; }));
+  ok('rolling the tesseract brings each cell in turn to the inner (−w) position', C.every((c, i) => { const M = TS.orient(i), v = TS.apply(M, [0, 1, 2, 3].map(k => (k === 'xyzw'.indexOf(c.cell[0]) ? c.cell[1] : 0))); return Math.abs(v[3] + 1) < 1e-9; }));
   ok('ten strokes on keys 1–0', R.STROKE_ORDER.length === 10 && R.STROKE_ORDER.map(k => R.STROKES[k].key).join('') === '1234567890');
   ok('number keys map to strokes (1 橫 … 6 提 … 0 橫撇)', I.strokeFromKey('Digit1') === 'H' && I.strokeFromKey('Digit4') === 'D' && I.strokeFromKey('Digit6') === 'T' && I.strokeFromKey('Digit9') === 'J' && I.strokeFromKey('Digit0') === 'W' && I.strokeFromKey('Numpad0') === 'W');
   const notSame = R.WRITABLE.filter(ch => window.I18N.toHans(ch) !== ch);
   ok('every character the player writes is 繁簡一體 (the same in simplified)', notSame.length === 0, notSame);
+  const proChars = [...new Set(PROLOGUE.STEPS.flatMap(s => (s.ex || '').split('').concat(s.ch ? [s.ch] : [], (s.items || []).map(it => it[2]))))];
+  ok('every example character in the prologue is 繁簡一體 too', proChars.every(ch => window.I18N.toHans(ch) === ch), proChars.filter(ch => window.I18N.toHans(ch) !== ch));
+  ok('the prologue writes only characters with a known stroke order and a drawing', PROLOGUE.STEPS.filter(s => s.ch).every(s => R.SEQ[s.ch] && PROLOGUE.GLYPHS[s.ch] && PROLOGUE.GLYPHS[s.ch].map(k => k[0]).join('') === R.SEQ[s.ch]));
   ok('2D spells: three strokes or more, all stroke orders unique', Object.keys(R.CHARS).every(c => R.SEQ[c].length >= 3) && new Set(Object.keys(R.CHARS).map(c => R.SEQ[c])).size === Object.keys(R.CHARS).length);
   ok('MOE stroke orders spot-check (火 上 木 口 寸 子 永 打)', R.SEQ['火'] === 'DPPN' && R.SEQ['上'] === 'SHH' && R.SEQ['木'] === 'HSPN' && R.SEQ['口'] === 'SZH' && R.SEQ['寸'] === 'HGD' && R.SEQ['子'] === 'WGH' && R.SEQ['永'] === 'DJWPN' && R.SEQ['打'] === 'HGTHG');
   ok('characters whose stroke order differs across the strait are left out (示 日 田 目 之 小)', ['示', '日', '田', '目', '之', '小'].every(c => !R.SEQ[c]));
   ok('1D uses only the first five strokes, two at most', R.LINE.waves.every(w => [...w.chars].every(c => R.SEQ[c].length <= 2 && [...R.SEQ[c]].every(k => R.BASIC.indexOf(k) >= 0))));
   ok('every spell has an effect', Object.keys(R.CHARS).every(c => typeof FX[R.CHARS[c].fx] === 'function'));
-  ok('start spells are 大 口 寸', R.START_CHARS.join('') === '大口寸');
   ok('mouse drag → stroke by axis', I.strokeFromDrag(5, 3) === 'D' && I.strokeFromDrag(100, 8) === 'H' && I.strokeFromDrag(4, 90) === 'S' && I.strokeFromDrag(-60, 60) === 'P' && I.strokeFromDrag(60, 60) === 'N');
   return c;
 }));
@@ -81,31 +93,71 @@ const hansTitle = await page.evaluate(() => document.querySelector('#start h1').
 await shot('02-start-hans');
 await page.click('[data-lang="hant"]');
 await page.waitForTimeout(200);
-ok('language toggle: 升维之战 ↔ 升維之戰', hansTitle === '升维之战' && await page.evaluate(() => document.querySelector('#start h1').textContent) === '升維之戰', hansTitle);
+ok('language toggle: 力透纸背 ↔ 力透紙背', hansTitle === '力透纸背' && await page.evaluate(() => document.querySelector('#start h1').textContent) === '力透紙背', hansTitle);
 
-// ============ B. 教程（第一次落筆） ============
+// ============ B. 序章（第一次落筆） ============
 await page.click('#btn-new');
-await page.waitForFunction(() => ZHAN.game.state === 'play' && ZHAN.game.tutor, null, { timeout: 5000 });
+await page.waitForFunction(() => ZHAN.game.state === 'play' && ZHAN.game.dim === 0, null, { timeout: 5000 });
 await page.evaluate(HELPERS);
 await page.waitForTimeout(300);
-await shot('03-tutor-you');
+await shot('03-prologue');
 merge(await page.evaluate(() => {
   const { g, ok } = T;
-  ok('a first game starts with the tutorial in 一維', g.dim === 1 && !!g.tutor && !document.getElementById('coach').classList.contains('hidden'));
+  ok('a first game starts in the prologue (零維), panel showing', g.dim === 0 && !!g.pro && !document.getElementById('prologue').classList.contains('hidden'));
+  ok('prologue: all ten keys open, no bars, nothing can hurt you', [...document.querySelectorAll('#strokebar .sk')].every(b => !b.classList.contains('lock')) && document.getElementById('bars').classList.contains('hidden') && g.hurt(50) === false);
+  return T.checks.splice(0);
+}));
+await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+ok('Enter leaves the intro: step 2 is the 橫 (1)', await page.evaluate(() => PROLOGUE.step(T.g).code === 'H'));
+await page.keyboard.press('Digit2'); await page.waitForTimeout(250);
+ok('the wrong key on a stroke step only explains, does not advance', await page.evaluate(() => PROLOGUE.step(T.g).code === 'H' && T.toasts.some(s => /這一步要橫/.test(s))));
+await page.keyboard.press('Digit1');
+await page.waitForFunction(() => T.g.pro.ok || PROLOGUE.step(T.g).code === 'S', null, { timeout: 3000 }).catch(() => {});
+await shot('04-prologue-stroke');
+ok('the right key draws the stroke from the point', await page.evaluate(() => (T.g.pro.ok || PROLOGUE.step(T.g).code === 'S') && T.g.marks.some(m => m.code === 'H')));
+await page.waitForFunction(() => PROLOGUE.step(T.g).code === 'S', null, { timeout: 3000 }).catch(() => {});
+ok('…then moves on by itself to 豎 (2)', await page.evaluate(() => PROLOGUE.step(T.g).code === 'S'));
+await run('prologue', async () => {
+  const { g, ok, S, sleep, until, toasts, achs } = T;
+  const goto = (pred) => { while (g.pro && !pred(PROLOGUE.step(g))) PROLOGUE.next(g); };
+  goto(s => s.kind === 'variant' && s.code === 'P');
+  ok('variant steps show the stroke shapes with example characters (豎撇 in 川)', document.querySelectorAll('#pro-vis .var').length === 3 && /豎撇/.test(document.getElementById('pro-vis').textContent) && /川/.test(document.getElementById('pro-vis').textContent));
+  S('P'); ok('…and wait for that stroke’s key', g.pro.ok);
+  goto(s => s.kind === 'rule' && s.ch === '十');
+  ok('rule steps draw the character in a 米字格', !!document.querySelector('#pro-vis svg.pg'));
+  S('S'); ok('writing 十 starting with 豎: corrected, back to the first stroke', g.pro.k === 0 && toasts.some(s => /第1筆是橫/.test(s)));
+  S('H'); S('S'); ok('先橫後豎: 1 then 2 writes 十', g.pro.ok && T.zh.indexOf('十') >= 0);
+  goto(s => s.ch === '上');
+  S('S'); S('H'); S('H'); ok('the exception 上: 2 1 1', g.pro.ok);
+  goto(s => s.ch === '永');
+  for (const c of 'DJWPN') S(c);
+  ok('the last step: 永 written with 4 9 0 3 5', g.pro.ok);
+  await until(() => g.state === 'ascend', 4000);
+  ok('prologue done: achievement 由點及線, waiting to stretch into a line', g.state === 'ascend' && achs.indexOf('由點及線') >= 0 && !!Game.achs()['由點及線']);
+  ok('the achievement card pops up', !document.getElementById('achpop').classList.contains('hidden') && /由點及線/.test(document.getElementById('achpop-name').textContent));
+  return T.checks.splice(0);
+});
+await shot('05-prologue-done');
+await page.keyboard.press('Space');
+await page.waitForTimeout(900);
+await shot('06-shift01');
+await page.waitForFunction(() => ZHAN.game.dim === 1 && ZHAN.game.state === 'play', null, { timeout: 5000 });
+await page.waitForTimeout(300);
+
+// ============ C. 一維的教程（序章寫過了：不再教按鍵） ============
+merge(await page.evaluate(() => {
+  const { g, ok } = T;
+  ok('第一章 starts with the line tutorial', g.dim === 1 && !!g.tutor && !document.getElementById('coach').classList.contains('hidden'));
+  ok('after the prologue the tutorial skips the key lessons', g.tutor.steps.every(s => !s.basics) && g.tutor.steps.length < TUTOR.STEPS.length);
   ok('tutorial step 1: 人 is you (Chinese and English)', /人/.test(document.getElementById('coach-zh').textContent) && /is you/.test(document.getElementById('coach-en').textContent));
   ok('stroke bar: 1–5 open, 6–0 locked in 一維', [...document.querySelectorAll('#strokebar .sk')].map(b => b.classList.contains('lock') ? 0 : 1).join('') === '1111100000');
   ok('ink bar hidden in 一維', document.getElementById('ink-bar').classList.contains('hidden'));
-  ok('nothing hurts you during the tutorial', g.hurt(50) === false);
   return T.checks.splice(0);
 }));
-await page.keyboard.press('Enter'); await page.waitForTimeout(150);
-await page.keyboard.press('Enter'); await page.waitForTimeout(150);
-for (const k of ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']) { await page.keyboard.press(k); await page.waitForTimeout(450); }
-await page.waitForTimeout(300);
-await shot('04-tutor-shi');
-ok('after 1–5 the tutorial asks for 十 and puts one on the right', await page.evaluate(() => T.g.tutor.step.id === 'shi' && T.g.foes.some(e => e.t === '十' && e.x > T.g.p.x)));
+await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+ok('the next tutorial step puts a 十 on the right', await page.evaluate(() => T.g.tutor.step.id === 'shi' && T.g.foes.some(e => e.t === '十' && e.x > T.g.p.x)));
 await page.keyboard.press('Digit1'); await page.waitForTimeout(250); await page.keyboard.press('Digit2'); await page.waitForTimeout(800);
-ok('writing 1 then 2 corrects 十 (正字)', await page.evaluate(() => T.zh.indexOf('十') >= 0 && T.g.tutor.step.id === 'ren'));
+ok('writing 1 then 2 corrects 十 (正字)', await page.evaluate(() => T.zh.filter(c => c === '十').length >= 2 && T.g.tutor.step.id === 'ren'));
 await page.keyboard.press('Digit3'); await page.waitForTimeout(260);
 ok('facing right, 撇 does nothing to the 人 on the left', await page.evaluate(() => T.g.foes.some(e => e.t === '人') && T.g.line.k === 0));
 await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(150);
@@ -129,7 +181,7 @@ merge(await page.evaluate(() => {
   return T.checks.splice(0);
 }));
 
-// ============ C. 一維 ============
+// ============ D. 一維 ============
 await run('line', async () => {
   const { g, R, ok, quietLine, S, sleep, until, toasts } = T;
   quietLine();
@@ -146,7 +198,6 @@ await run('line', async () => {
   LINE.turn(g, -1); S('H'); S('H'); ok('turn left and write it: corrected', !c.live);
   quietLine();
   S('T'); ok('keys 6–0 are locked in 一維', toasts.some(s => /升維後才開/.test(s)));
-  // 排隊：誰也越不過誰
   quietLine();
   const f1 = LINE.spawnOne(g, '一', 1, { x: p.x + 6, form: 0, spd: 1 }), f2 = LINE.spawnOne(g, '丨', 1, { x: p.x + 6.3, form: 0, spd: 3 });
   await sleep(1500);
@@ -159,132 +210,142 @@ await run('line', async () => {
 });
 await page.evaluate(() => { T.quietLine(); const g = T.g; LINE.spawnOne(g, '人', 1, { x: g.p.x + 3.5, form: 0, still: true }); LINE.spawnOne(g, '十', 1, { x: g.p.x + 5, form: 0, still: true }); LINE.spawnOne(g, '丿', -1, { x: g.p.x - 4, form: 0, still: true }); T.S('P'); });
 await page.waitForTimeout(250);
-await shot('05-line');
-// 一維寫完 → 升維 → 二維
+await shot('07-line');
 await run('ascend12', async () => {
-  const { g, ok, quietLine, until } = T;
+  const { g, ok, quietLine, until, achs } = T;
   quietLine();
   g.line.wave = g.line.waves.length - 1; g.line.queue = []; g.line.introT = 0; g.line.done = false;
   await until(() => g.state === 'ascend', 3000);
-  ok('一維 cleared: 維 full, waiting for you to ascend', g.state === 'ascend' && g.p.wei === 100 && !document.getElementById('ascend').classList.contains('hidden'));
+  ok('第一章 cleared: 維 full, achievement 由線及面, waiting to ascend', g.state === 'ascend' && g.p.wei === 100 && achs.indexOf('由線及面') >= 0 && !document.getElementById('ascend').classList.contains('hidden'));
   ok('the save now points at 二維', JSON.parse(localStorage.getItem('xieyi.zhan.run')).dim === 2);
   return T.checks.splice(0);
 });
-await shot('06-ascend');
 await page.keyboard.press('Space');
 await page.waitForTimeout(900);
-await shot('07-shift12');
+await shot('08-shift12');
 await page.waitForFunction(() => ZHAN.game.dim === 2 && ZHAN.game.state === 'play', null, { timeout: 5000 });
 await page.waitForTimeout(300);
 merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
-  ok('Space ascends: 二維 with an explanation card (game paused)', ZHAN.game.dim === 2 && !document.getElementById('dimcard').classList.contains('hidden') && ZHAN.game.paused);
+  ok('Space ascends: 二維 (正面) with an explanation card (game paused)', ZHAN.game.dim === 2 && ZHAN.game.run.page === 0 && !document.getElementById('dimcard').classList.contains('hidden') && ZHAN.game.paused);
   ok('二維 opens all ten strokes and the ink bar', [...document.querySelectorAll('#strokebar .sk')].every(b => !b.classList.contains('lock')) && !document.getElementById('ink-bar').classList.contains('hidden'));
   return c;
 }));
-await shot('08-card2');
 await page.keyboard.press('Enter');
 await page.waitForTimeout(200);
 
-// ============ D. 二維：十筆 ============
+// ============ E. 二維：十筆 ============
 await page.evaluate(HELPERS);
 await run('strokes2d', async () => {
   const { g, R, ok, quiet, put, sleep } = T;
   const S = (c) => { g.buf = []; T.S(c); };
-  quiet();
+  quiet(0);
   const p = g.p, hit = (e) => !e.live || e.hp < e.hpMax;
   let e = put('丶', p.x + 1.8, p.y); S('H'); ok('橫 hits on your row', hit(e));
   e = put('丶', p.x, p.y + 1.4); S('S'); ok('豎 hits the column', hit(e));
   e = put('丶', p.x + 1.0, p.y - 1.0); S('P'); ok('撇 hits up-right', hit(e));
-  quiet(); e = put('丶', p.x - 1.0, p.y - 1.0); S('N'); ok('捺 hits up-left', hit(e));
-  quiet(); e = put('丶', p.x + 1.05, p.y); S('D'); ok('點 lands in front', !e.live);
-  quiet(); let f = put('十', p.x + 1.0, p.y - 1.0); f.hp = f.hpMax = 1000; S('T'); ok('提 (6) stuns', f.stunT > 0 && 1000 - f.hp === 9, 1000 - f.hp);
+  quiet(0); e = put('丶', p.x - 1.0, p.y - 1.0); S('N'); ok('捺 hits up-left', hit(e));
+  quiet(0); e = put('丶', p.x + 1.05, p.y); S('D'); ok('點 lands in front', !e.live);
+  quiet(0); let f = put('十', p.x + 1.0, p.y - 1.0); f.hp = f.hpMax = 1000; S('T'); ok('提 (6) stuns', f.stunT > 0 && Math.abs(1000 - f.hp - 9) < 1e-6, 1000 - f.hp);
   ok('提 is quick: half the stroke wait', Math.abs(g.p.strokeCd - R.P.strokeCd * 0.5) < 0.001);
-  quiet(); f = put('十', p.x + 1.26, p.y + 0.6); f.hp = f.hpMax = 1000; S('Z'); ok('橫折 (8) hits the corner side and hits hard (15)', 1000 - f.hp === 15, 1000 - f.hp);
-  quiet(); f = put('十', p.x, p.y + 1.2); f.hp = f.hpMax = 1000; f.stunT = 5; const d0 = Math.hypot(f.x - p.x, f.y - p.y); S('G');
+  quiet(0); f = put('十', p.x + 1.26, p.y + 0.6); f.hp = f.hpMax = 1000; S('Z'); ok('橫折 (8) hits the corner side and hits hard (15)', Math.abs(1000 - f.hp - 15) < 1e-6, 1000 - f.hp);
+  quiet(0); f = put('十', p.x, p.y + 1.2); f.hp = f.hpMax = 1000; f.stunT = 5; const d0 = Math.hypot(f.x - p.x, f.y - p.y); S('G');
   await sleep(300); ok('豎鉤 (7) pulls toward you', Math.hypot(f.x - p.x, f.y - p.y) < d0 && f.hp < 1000);
-  quiet(); f = put('十', p.x - 1.2, p.y - 1.2); f.hp = f.hpMax = 1000; S('J'); ok('橫折鉤 (9) hits along its top', f.hp < 1000);
-  quiet(); f = put('十', p.x - 0.6, p.y + 0.6); f.hp = f.hpMax = 1000; S('W'); ok('橫撇 (0) sweeps down-left', f.hp < 1000);
-  quiet(); f = put('一', p.x, p.y + 1.5); f.hp = f.hpMax = 1000; S('S'); ok('豎 纏: slows', f.slowT > 0);
-  quiet(); f = put('一', p.x + 1.2, p.y + 1.2); f.hp = f.hpMax = 1000; S('N'); ok('捺 推: knocks back', Math.hypot(f.kx, f.ky) > 5);
+  quiet(0); f = put('十', p.x - 1.2, p.y - 1.2); f.hp = f.hpMax = 1000; S('J'); ok('橫折鉤 (9) hits along its top', f.hp < 1000);
+  quiet(0); f = put('十', p.x - 0.6, p.y + 0.6); f.hp = f.hpMax = 1000; S('W'); ok('橫撇 (0) sweeps down-left', f.hp < 1000);
+  quiet(0); f = put('一', p.x, p.y + 1.5); f.hp = f.hpMax = 1000; S('S'); ok('豎 纏: slows', f.slowT > 0);
+  quiet(0); f = put('一', p.x + 1.2, p.y + 1.2); f.hp = f.hpMax = 1000; S('N'); ok('捺 推: knocks back', Math.hypot(f.kx, f.ky) > 5);
   return T.checks.splice(0);
 });
-await page.evaluate(() => { T.quiet(); const g = T.g; for (const c of ['H', 'Z', 'G', 'J', 'W']) T.S(c); T.put('口', g.p.x + 5, g.p.y - 3); T.put('寸', g.p.x - 6, g.p.y + 2); });
+await page.evaluate(() => { T.quiet(0); const g = T.g; for (const c of ['H', 'Z', 'G', 'J', 'W']) T.S(c); T.put('口', g.p.x + 5, g.p.y - 3); T.put('寸', g.p.x - 6, g.p.y + 2); });
 await page.waitForTimeout(400);
-await shot('09-2d-strokes');
+await shot('09-2d-front');
 
-// ============ E. 二維：成字與正字 ============
+// ============ F. 二維：成字與正字 ============
 await run('chars2d', async () => {
   const { g, R, ok, quiet, put, S, casts, zh, until, toasts } = T;
-  quiet(); casts.length = 0;
+  quiet(0); casts.length = 0;
   const p = g.p;
   S('S'); S('Z'); S('H'); ok('2 8 1 → 口: four walls around you', casts[0] === '口' && g.sp.filter(s => s.kind === 'wall' && s.look === 'box').length === 4);
   ok('口 costs 12 ink (four per stroke)', Math.abs(p.ink - (p.inkMax - 12)) < 0.01, p.ink);
-  quiet(); casts.length = 0; let e = put('十', p.x + 4, p.y); e.hp = e.hpMax = 1000;
-  S('H'); S('G'); S('D'); ok('1 7 4 → 寸: the nearest enemy takes 70', casts[0] === '寸' && 1000 - e.hp === 70, 1000 - e.hp);
-  quiet(); casts.length = 0; S('S'); S('Z'); await T.sleep(1200); S('H'); ok('a pause in the middle of 口 (1.2 s) keeps the strokes: 口 still forms', casts.join('') === '口', casts);
-  quiet(); casts.length = 0; S('S'); S('Z'); await until(() => !g.buf.length, 5000); ok('…but a half-written character is dropped after about three seconds', g.buf.length === 0 && casts.length === 0);
-  quiet(); casts.length = 0; S('H'); S('P'); S('N'); ok('1 3 5 → 大', casts.join('') === '大');
+  quiet(0); casts.length = 0; let e = put('十', p.x + 4, p.y); e.hp = e.hpMax = 1000;
+  S('H'); S('G'); S('D'); ok('1 7 4 → 寸: the nearest enemy takes 70', casts[0] === '寸' && Math.abs(1000 - e.hp - 70) < 1e-6, 1000 - e.hp);
+  quiet(0); casts.length = 0; S('S'); S('Z'); await T.sleep(1200); S('H'); ok('a pause in the middle of 口 (1.2 s) keeps the strokes: 口 still forms', casts.join('') === '口', casts);
+  quiet(0); casts.length = 0; S('S'); S('Z'); await until(() => !g.buf.length, 5000); ok('…but a half-written character is dropped after about three seconds', g.buf.length === 0 && casts.length === 0);
+  quiet(0); casts.length = 0; S('H'); S('P'); S('N'); ok('1 3 5 → 大', casts.join('') === '大');
   g.run.learned.push('太', '干', '王', '玉');
-  quiet(); casts.length = 0; S('H'); S('P'); S('N'); ok('with 太 known, 大 waits for the brush to lift', casts.length === 0);
+  quiet(0); casts.length = 0; S('H'); S('P'); S('N'); ok('with 太 known, 大 waits for the brush to lift', casts.length === 0);
   await until(() => casts.length > 0, 2000); ok('…and comes after the pause', casts.join('') === '大');
-  quiet(); casts.length = 0; S('H'); S('P'); S('N'); S('D'); ok('1 3 5 4 → 太', casts.join('') === '太');
-  quiet(); casts.length = 0; S('H'); S('H'); S('S'); S('H'); S('D'); ok('1 1 2 1 4 → 玉 (干 and 王 are on the way, not cast)', casts.join('') === '玉', casts);
+  quiet(0); casts.length = 0; S('H'); S('P'); S('N'); S('D'); ok('1 3 5 4 → 太', casts.join('') === '太');
+  quiet(0); casts.length = 0; S('H'); S('H'); S('S'); S('H'); S('D'); ok('1 1 2 1 4 → 玉 (干 and 王 are on the way, not cast)', casts.join('') === '玉', casts);
   g.run.learned = R.START_CHARS.slice();
-  quiet(); casts.length = 0; p.ink = 5; S('S'); S('Z'); S('H'); ok('not enough ink: fizzles, costs nothing', casts.length === 0 && p.ink === 5 && toasts.some(s => /墨不足/.test(s)));
-  // 正字
-  quiet(); zh.length = 0; e = put('刃', p.x + 5, p.y + 3);
+  quiet(0); casts.length = 0; p.ink = 5; S('S'); S('Z'); S('H'); ok('not enough ink: fizzles, costs nothing', casts.length === 0 && p.ink === 5 && toasts.some(s => /墨不足/.test(s)));
+  quiet(0); zh.length = 0; e = put('刃', p.x + 5, p.y + 3);
   S('J'); S('P'); S('D'); ok('9 3 4 → 刃 corrects the 刃 enemy, free of ink', !e.live && zh.indexOf('刃') >= 0 && p.ink === p.inkMax);
-  quiet(); zh.length = 0; e = put('子', p.x + 11.5, p.y);
+  quiet(0); zh.length = 0; e = put('子', p.x + 11.5, p.y);
   S('W'); S('G'); S('H'); g.tryCommit(true); ok('a 錯字 too far away is not corrected', e.live);
-  quiet(); zh.length = 0; casts.length = 0; e = put('大', p.x + 4, p.y + 4);
+  quiet(0); zh.length = 0; casts.length = 0; e = put('大', p.x + 4, p.y + 4);
   S('H'); S('P'); S('N'); ok('大 is a spell you know and the 大 enemy is near: both happen', !e.live && casts.indexOf('大') >= 0 && zh.indexOf('大') >= 0);
-  // 招
   g.run.learned = Object.keys(R.CHARS);
-  quiet(); p.ink = 20; g.cast('才'); ok('才 costs 12 and gives 30 ink', Math.abs(p.ink - 38) < 0.01, p.ink);
-  quiet(); e = put('十', p.x + 4, p.y); e.hp = e.hpMax = 1000; g.cast('于'); ok('于 pulls and stuns', e.stunT > 0 && Math.hypot(e.kx, e.ky) > 5);
-  quiet(); g.cast('子'); ok('子 leaves a decoy', !!g.decoy() && g.decoy().ch === '子');
-  quiet(); g.cast('夕'); ok('夕 slows enemy time', g.slowT > 0);
-  quiet(); g.cast('干'); ok('干: a short shield', p.noT > 0 && g.hurt(10) === false);
-  quiet(); g.hz.push({ kind: 'pool', side: 'foe', x: 3, y: 3, r: 1.3, warn: 0, t: 0, life: 5, dmg: 2, tick: 0, hit: new Set() }); g.cast('巾'); ok('巾 wipes enemy ink', g.hz.length === 0);
-  quiet(); e = put('十', p.x + 3, p.y); e.hp = e.hpMax = 1000; let f = put('十', p.x - 6, p.y); f.hp = f.hpMax = 1000; g.cast('中'); ok('中 strikes the nearest', e.hp < 1000 && f.hp < 1000);
-  quiet(); e = put('十', p.x + 2, p.y + 0.3); e.hp = e.hpMax = 1000; g.cast('刃'); ok('刃 cleaves in front', 1000 - e.hp === 48);
+  quiet(0); p.ink = 20; g.cast('才'); ok('才 costs 12 and gives 30 ink', Math.abs(p.ink - 38) < 0.01, p.ink);
+  quiet(0); e = put('十', p.x + 4, p.y); e.hp = e.hpMax = 1000; g.cast('于'); ok('于 pulls and stuns', e.stunT > 0 && Math.hypot(e.kx, e.ky) > 5);
+  quiet(0); g.cast('子'); ok('子 leaves a decoy', !!g.decoy() && g.decoy().ch === '子');
+  quiet(0); g.cast('夕'); ok('夕 slows enemy time', g.slowT > 0);
+  quiet(0); g.cast('干'); ok('干: a short shield', p.noT > 0 && g.hurt(10) === false);
+  quiet(0); g.hz.push({ kind: 'pool', side: 'foe', x: 3, y: 3, r: 1.3, warn: 0, t: 0, life: 5, dmg: 2, tick: 0, hit: new Set() }); g.cast('巾'); ok('巾 wipes enemy ink', g.hz.length === 0);
+  quiet(0); e = put('十', p.x + 3, p.y); e.hp = e.hpMax = 1000; let f = put('十', p.x - 6, p.y); f.hp = f.hpMax = 1000; g.cast('中'); ok('中 strikes the nearest', e.hp < 1000 && f.hp < 1000);
+  quiet(0); e = put('十', p.x + 2, p.y + 0.3); e.hp = e.hpMax = 1000; g.cast('刃'); ok('刃 cleaves in front', Math.abs(1000 - e.hp - 48) < 1e-6);
   g.run.learned = R.START_CHARS.slice();
   return T.checks.splice(0);
 });
 
-// ============ F. 二維：敵、合字、塗 ============
+// ============ G. 二維：敵、合字、紙背、莫比烏斯環、塗 ============
 await run('foes2d', async () => {
-  const { g, R, ok, quiet, put, until, sleep } = T;
+  const { g, R, ok, quiet, put, until, sleep, S, achs } = T;
   const p = g.p;
-  quiet(); g.run.page = 0;
+  quiet(0);
   let e = put('一', p.x + 6, p.y); e.cd = 0; const y0 = e.y;
   await until(() => e.st === 'charge' || p.hp < p.hpMax, 4000);
   ok('散筆 一 on your row charges along its line', e.st === 'charge' || p.hp < p.hpMax);
   ok('…without leaving its row', Math.abs(e.y - y0) < 0.6);
-  quiet(); g.run.page = 0; let a = put('一', 4, 4), b = put('丨', 4.6, 4.2); await sleep(1800);
-  ok('no merging on page 筆', !g.foes.some(f => f.t === '十'));
-  quiet(); g.run.page = 1; a = put('一', 4, 4); b = put('丨', 4.6, 4.2);
-  await until(() => g.foes.some(f => f.t === '十'), 4000); ok('page 合: 一 + 丨 merge into 十', g.foes.some(f => f.t === '十'));
-  quiet(); g.run.page = 1; a = put('一', 4, 10); b = put('十', 4.7, 10.1);
+  quiet(0); g.wave = 0; put('一', 4, 4); put('丨', 4.6, 4.2); await sleep(1800);
+  ok('no merging in the first waves of the front', !g.foes.some(f => f.t === '十'));
+  quiet(0); g.wave = 2; put('一', 4, 4); put('丨', 4.6, 4.2);
+  await until(() => g.foes.some(f => f.t === '十'), 4000); ok('from the third wave: 一 + 丨 merge into 十', g.foes.some(f => f.t === '十'));
+  quiet(0); g.wave = 2; put('一', 4, 10); put('十', 4.7, 10.1);
   await until(() => g.foes.some(f => f.t === '土'), 4000); ok('一 + 十 merge into 土 (three strokes)', g.foes.some(f => f.t === '土'));
-  quiet(); g.run.page = 2; e = put('口', p.x + 3, p.y); e.cd = 0;
+  quiet(0); e = put('口', p.x + 3, p.y); e.cd = 0;
   await until(() => g.hz.some(h => h.kind === 'ring'), 3000); ok('錯字 口 rings', g.hz.some(h => h.kind === 'ring'));
-  quiet(); e = put('寸', p.x + 2.2, p.y); e.cd = 0;
+  quiet(0); e = put('寸', p.x + 2.2, p.y); e.cd = 0;
   await until(() => e.st === 'lunge' || p.hp < p.hpMax, 3000); ok('錯字 寸 lunges', e.st === 'lunge' || p.hp < p.hpMax);
-  // 塗
-  quiet(); g.startPage(3); g.introT = 0.05;
+  // 紙背
+  quiet(0); for (const c of 'HSPN') S(c);
+  ok('strokes written on the front are kept to bleed through', g.trace.length >= 4);
+  quiet(1);
+  ok('the back is mirrored', g.mirror && !g.mob);
+  e = put('丿', p.x + 3, p.y);
+  ok('on the back a stray 丿 lies like 捺 (its axis is mirrored)', e.mirror && e.u[0] > 0 && e.u[1] > 0);
+  e = put('口', p.x + 3, p.y);
+  ok('錯字 on the back are mirror images', e.mirror === true);
+  // 莫比烏斯環
+  quiet(2);
+  ok('the Möbius level has no left or right edge', g.mob && (g.clampX(-5, 0) === -5));
+  g.keys.add('KeyD'); await sleep(2500); g.keys.delete('KeyD');
+  ok('walking right goes past the paper’s width', p.x > R.W, p.x);
+  const far = put('十', p.x + 20, 3); far.cd = 1e9; far.st = 'rest'; far.stT = 1e9; g.wrapAll();
+  ok('an enemy more than half a lap away is seen from the other side: one lap back, upside down', Math.abs(far.x - (p.x + 20 - R.MOBIUS.L)) < 1e-6 && Math.abs(far.y - (R.H - 3)) < 1e-6 && far.flip === true);
+  quiet(2); g.introT = 0.05;
   await until(() => g.boss && g.boss.spawnT <= 0, 4000);
-  const B = g.boss; ok('page 塗 brings the boss', !!B && B.t === '塗');
+  const B = g.boss; ok('塗 waits on the Möbius strip', !!B && B.t === '塗');
   B.hp = B.hpMax * 0.45; B.sweepT = 0.1;
-  await until(() => g.hz.some(h => h.kind === 'sweep'), 4000); ok('below half: 降維 sweep with a gap', g.hz.some(h => h.kind === 'sweep'));
+  await until(() => g.hz.some(h => h.kind === 'sweep'), 4000); ok('below half: 降維 sweep with a gap, only across the strip', g.hz.some(h => h.kind === 'sweep') && g.hz.filter(h => h.kind === 'sweep').every(h => h.axis === 'h'));
   g.hz = []; p.hp = p.hpMax; p.ink = 0; p.iframe = 0;
   g.hz.push({ kind: 'sweep', side: 'foe', axis: 'h', pos: p.y - 1, speed: 6, gap: [p.x - 1.5, p.x + 1.5], dmg: 30, warn: 0, t: 0, hit: new Set() });
   await until(() => !g.hz.some(h => h.kind === 'sweep'), 4000); ok('in the gap: unharmed', p.hp === p.hpMax);
   g.hz = []; for (const f of g.foes.slice()) if (f !== B) { f.live = false; g.dropFoe(f); }
   g.hitFoe(B, 1e7, {});
   await until(() => g.state === 'ascend', 4000);
-  ok('塗 dies → 二維 cleared → waiting to ascend to 三維', g.state === 'ascend' && JSON.parse(localStorage.getItem('xieyi.zhan.run')).dim === 3);
+  ok('塗 dies → 第二章 cleared → achievement 由面及體 → waiting for 三維', g.state === 'ascend' && achs.indexOf('由面及體') >= 0 && JSON.parse(localStorage.getItem('xieyi.zhan.run')).dim === 3);
   return T.checks.splice(0);
 });
 await page.keyboard.press('Space');
@@ -293,23 +354,23 @@ await shot('10-shift23');
 await page.waitForFunction(() => ZHAN.game.dim === 3 && ZHAN.game.state === 'play', null, { timeout: 5000 });
 await page.waitForTimeout(200);
 ok('三維 opens with its explanation card', await page.evaluate(() => !document.getElementById('dimcard').classList.contains('hidden')));
-await shot('11-card3');
 await page.keyboard.press('Enter');
 await page.waitForTimeout(200);
 
-// ============ G. 三維 ============
+// ============ H. 三維：正方體與八胞 ============
 await page.evaluate(HELPERS);
 await run('space', async () => {
   const { g, R, ok, quietSpace, S, sleep, until, zh } = T;
-  quietSpace();
+  const SS = R.SPACE;
+  quietSpace(0);
   const p = g.p;
   g.keyDown('Space'); await sleep(400); g.keyUp('Space');
-  ok('Space moves forward (deeper)', p.z > 6.5, p.z);
+  ok('Space moves forward (deeper)', p.z > 3.5, p.z);
   const z1 = p.z; g.keyDown('KeyB'); await sleep(400); g.keyUp('KeyB');
   ok('B moves back', p.z < z1 - 0.5, p.z);
   const x0 = p.x, y0 = p.y; g.keyDown('KeyD'); g.keyDown('KeyW'); await sleep(300); g.keyUp('KeyD'); g.keyUp('KeyW');
   ok('WASD still move up/down/left/right on the page', p.x > x0 + 0.5 && p.y < y0 - 0.5);
-  quietSpace();
+  quietSpace(0);
   const near = SPACE.spawn(g, 'float', { ch: '中', x: p.x + 1.5, y: p.y, z: p.z + 0.4, form: 0 }), far = SPACE.spawn(g, 'float', { ch: '月', x: p.x + 1.5, y: p.y, z: p.z + 6, form: 0 });
   near.hp = near.hpMax = 1000; far.hp = far.hpMax = 1000;
   S('H'); ok('a stroke hits the enemy on your sheet', near.hp < 1000);
@@ -317,27 +378,48 @@ await run('space', async () => {
   g.buf = []; S('P'); S('J'); S('H'); S('H');
   await until(() => !far.live, 2000);
   ok('3 9 1 1 → 月: the character flies to the deep 月 and corrects it', !far.live && zh.indexOf('月') >= 0);
-  quietSpace();
-  const behind = SPACE.spawn(g, 'float', { ch: '王', x: p.x, y: p.y, z: p.z - 4, form: 0 }); behind.hp = behind.hpMax = 1000;
+  quietSpace(0);
+  const behind = SPACE.spawn(g, 'float', { ch: '王', x: p.x, y: p.y, z: p.z - 2.5, form: 0 }); behind.hp = behind.hpMax = 1000;
   S('H'); S('H'); S('S'); S('H'); g.tryCommit(true); await sleep(400);
   ok('an enemy behind you cannot be written', behind.live);
-  // 飛墨
-  quietSpace(); g.space.orbs.push({ x: p.x, y: p.y, z: p.z + 3, vx: 0, vy: 0, vz: -6, r: 0.35, dmg: 10, life: 3 });
+  quietSpace(0); g.space.orbs.push({ x: p.x, y: p.y, z: p.z + 3, vx: 0, vy: 0, vz: -6, r: 0.35, dmg: 10, life: 3 });
   await until(() => p.hp < p.hpMax, 2000); ok('an ink orb hurts', p.hp < p.hpMax);
-  quietSpace(); g.space.orbs.push({ x: p.x + 1, y: p.y, z: p.z + 0.5, vx: 0, vy: 0, vz: 0, r: 0.35, dmg: 10, life: 3 }); S('H');
+  quietSpace(0); g.space.orbs.push({ x: p.x + 1, y: p.y, z: p.z + 0.5, vx: 0, vy: 0, vz: 0, r: 0.35, dmg: 10, life: 3 }); S('H');
   ok('a stroke erases an orb on your sheet', g.space.orbs.length === 0);
-  // 降維：一整張紙
-  quietSpace(); p.ink = 0;
-  g.space.sheets.push({ z: p.z + 1, speed: 8, hole: [p.x - 2, p.y - 2, p.x + 2, p.y + 2], warn: 0, dmg: 30, hit: false });
-  await sleep(500); ok('the 降維 sheet passes: inside the hole, unharmed', p.hp === p.hpMax);
-  g.space.sheets.push({ z: p.z + 1, speed: 8, hole: [0, 0, 2, 2], warn: 0, dmg: 30, hit: false });
-  await until(() => p.hp < p.hpMax, 2000); ok('…outside the hole, flattened', p.hp < p.hpMax && p.flatT > 0);
-  // 塗與字盾
-  quietSpace(); g.space.wave = R.SPACE.waves.length - 2; g.space.introT = 0.01;
+  // 第一個胞寫完：看出超正方體
+  quietSpace(0); g.space.wave = g.space.def.waves.length - 1; g.space.introT = 0; g.space.done = false;
+  await until(() => g.state === 'shift', 2000);
+  ok('the cube cleared: the tesseract is revealed (a 4D roll to the next cell)', g.state === 'shift' && g.shift.kind === 'tess' && g.shift.page === 1);
+  await until(() => g.state === 'play' && g.space && g.space.i === 1, 7000);
+  ok('…and the second cell 震 begins', g.space.i === 1 && g.space.def.name === '震');
+  // 雷
+  quietSpace(1); g.space.bolts.push({ x: p.x, y: p.y, r: 1.5, warn: 0.05, t: 0 });
+  await until(() => p.hp < p.hpMax, 1500); ok('震: lightning strikes the whole column you stand in', p.hp < p.hpMax);
+  // 水
+  quietSpace(2); const deep = SPACE.spawn(g, 'float', { ch: '中', x: p.x, y: p.y, z: p.z + 8, form: 0 }), close = SPACE.spawn(g, 'float', { ch: '月', x: p.x, y: p.y, z: p.z + 4, form: 0 });
+  ok('坎: in the mist you cannot read (or write) far characters', SPACE.targets(g).indexOf(deep) < 0 && SPACE.targets(g).indexOf(close) >= 0);
+  // 山
+  quietSpace(3); const W1 = SS.CELLS[3].walls[0]; p.z = W1.z - 1; p.x = 12; p.y = 1;
+  g.keyDown('Space'); await sleep(600); g.keyUp('Space');
+  ok('艮: a wall stops you outside its hole', p.z < W1.z);
+  p.x = (W1.hole[0] + W1.hole[2]) / 2; p.y = (W1.hole[1] + W1.hole[3]) / 2;
+  g.keyDown('Space'); await sleep(600); g.keyUp('Space');
+  ok('…and lets you through the hole', p.z > W1.z, p.z);
+  // 風
+  quietSpace(4); g.space.wind = [2.4, 0]; const wx = p.x; await sleep(500);
+  ok('巽: the wind pushes you', p.x > wx + 0.6);
+  // 火
+  quietSpace(5); g.space.fires.push({ z0: p.z - 1, z1: p.z + 2, warn: 0, t: 0, tick: 0 });
+  await until(() => p.hp < p.hpMax, 1500); ok('離: standing in a burning stretch of depth hurts', p.hp < p.hpMax);
+  // 澤
+  quietSpace(6); const dot = SPACE.spawn(g, 'dot', { x: p.x - 1, y: p.y - 1, z: p.z, form: 0 }); dot.hp = dot.hpMax = 1000; S('P');
+  ok('兌: the mirror cell turns 撇 into the other diagonal', dot.hp < 1000);
+  // 乾：塗與四面字盾
+  quietSpace(7); g.space.introT = 0.01;
   await until(() => g.boss, 3000);
   const B = g.boss; B.atkT = 1e9; B.sweepT = 1e9; B.spawnCd = 1e9;
   await until(() => B.shields.every(s => s.spawnT <= 0) && B.spawnT <= 0, 3000);
-  ok('三維的塗 has three character shields', B.shields.length === 3);
+  ok('乾: 塗 has four character shields', B.shields.length === 4);
   B.z = p.z + 0.5; B.x = p.x + 1; B.y = p.y; const hp0 = B.hp; g.buf = []; S('H');
   ok('while shielded, 塗 cannot be hurt', B.hp === hp0);
   for (const s of B.shields.slice()) { g.buf = []; for (const c of s.seq) S(c); g.tryCommit(true); await sleep(80); }
@@ -347,14 +429,14 @@ await run('space', async () => {
   ok('shields down: strokes hurt 塗', B.hp < hp0);
   g.hitFoe(B, 1e7, {});
   await until(() => g.state === 'win', 4000);
-  ok('塗 falls in 三維: 卷終', g.state === 'win');
+  ok('塗 falls in the last cell: 卷終, achievement 八胞歸一', g.state === 'win' && !!Game.achs()['八胞歸一']);
   ok('the save points at the next 卷, back in 一維', (() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); return s.loop === 1 && s.dim === 1; })());
   return T.checks.splice(0);
 });
 await page.waitForTimeout(1300);
 await shot('13-win');
 await page.click('#win-next');
-merge(await page.evaluate(() => { const g = ZHAN.game; return [(g.state === 'play' && g.run.loop === 1 && g.dim === 1 && !g.tutor ? 'PASS ' : 'FAIL ') + '續卷: 卷二 starts back on the line, no tutorial', (g.foeMul('hp') > 1.3 ? 'PASS ' : 'FAIL ') + '續卷 scales the enemies']; }));
+merge(await page.evaluate(() => { const g = ZHAN.game; return [(g.state === 'play' && g.run.loop === 1 && g.dim === 1 && !g.tutor ? 'PASS ' : 'FAIL ') + '續卷: 卷二 starts back on the line, no tutorial', (g.foeMul('hp') > 1.3 && g.foeMul('spd') > g.D().spd ? 'PASS ' : 'FAIL ') + '續卷 scales the enemies']; }));
 
 // 三維的畫面（實際跑一會）
 await page.goto(base + '?autostart=1&dim=3', { waitUntil: 'load' });
@@ -365,40 +447,48 @@ await page.keyboard.press('Digit1');
 await page.waitForTimeout(150);
 await shot('12-space');
 
-// ============ H. 二維的翻頁與識字、存讀檔 ============
+// ============ I. 二維的關與識字、力透紙背、存讀檔 ============
 await page.goto(base + '?autostart=1&dim=2', { waitUntil: 'load' });
 await page.waitForFunction(() => ZHAN.game.dim === 2 && ZHAN.game.state === 'play', null, { timeout: 5000 });
 await page.evaluate(HELPERS);
 await run('pages', async () => {
   const { g, R, ok, sleep } = T;
-  g.introT = 0.05;
+  ZHAN.ui.closePanel(); g.introT = 0.05;
   const killAll = () => { for (const e of g.foes.slice()) { e.spawnT = 0; g.hitFoe(e, 1e6, {}); } };
-  for (let i = 0; i < 60 && g.state === 'play'; i++) { killAll(); await sleep(120); }
-  ok('clearing page 筆 ends in the 三選一', g.state === 'reward' && g.offers.length === 3, g.state);
-  ok('first offers are tier-1 characters (and one 悟)', g.offers.filter(o => o.kind === 'char').every(o => R.CHARS[o.ch].tier === 1) && g.offers.some(o => o.kind === 'boon'));
+  for (let i = 0; i < 80 && g.state === 'play'; i++) { killAll(); await sleep(120); }
+  ok('clearing the front ends in the 三選一', g.state === 'reward' && g.offers.length === 3, g.state);
+  ok('offers after the front: characters up to tier 2 and a 悟', g.offers.filter(o => o.kind === 'char').every(o => R.CHARS[o.ch].tier <= 2) && g.offers.some(o => o.kind === 'boon'));
   ok('reward cards show stroke icons with key numbers', document.querySelectorAll('#reward-cards .card .seq i').length >= 3);
   return T.checks.splice(0);
 });
 await shot('14-reward');
 await page.keyboard.press('Digit1');
-await page.waitForTimeout(200);
-ok('choosing goes to page 合', await page.evaluate(() => ZHAN.game.run.page === 1 && ZHAN.game.state === 'play'));
+await page.waitForTimeout(400);
+ok('choosing plays 力透紙背: the page flips (achievement)', await page.evaluate(() => ZHAN.game.state === 'shift' && ZHAN.game.shift.kind === 'flip' && !!Game.achs()['力透紙背']));
+await page.waitForTimeout(700);
+await shot('15-flip');
+await page.waitForFunction(() => ZHAN.game.state === 'play' && ZHAN.game.run.page === 1, null, { timeout: 6000 });
+await page.waitForTimeout(300);
+ok('…onto the back: a card explains the mirrored characters', await page.evaluate(() => !document.getElementById('dimcard').classList.contains('hidden') && /反/.test(document.getElementById('dimcard-body').textContent)));
+await page.keyboard.press('Enter');
+await page.waitForTimeout(1800);
+await shot('16-back');
 await page.keyboard.press('Tab');
 await page.waitForTimeout(150);
-ok('Tab opens 字帖 in three sections (line / page / space)', await page.evaluate(() => !document.getElementById('book').classList.contains('hidden') && document.querySelectorAll('#book-list h3').length === 3 && document.querySelectorAll('#book-list .bk').length > 40));
-await shot('15-book');
+ok('Tab opens 字帖 in three sections (line / page / solid)', await page.evaluate(() => !document.getElementById('book').classList.contains('hidden') && document.querySelectorAll('#book-list h3').length === 3 && document.querySelectorAll('#book-list .bk').length > 40));
+await shot('17-book');
 await page.keyboard.press('Escape');
 await page.keyboard.press('KeyH');
 await page.waitForTimeout(150);
-ok('H opens 筆陣圖 with the ten strokes', await page.evaluate(() => !document.getElementById('help').classList.contains('hidden') && document.querySelectorAll('#help-strokes .st').length === 10));
-await shot('16-help');
+ok('H opens 筆陣圖 with the ten strokes and the chapters', await page.evaluate(() => !document.getElementById('help').classList.contains('hidden') && document.querySelectorAll('#help-strokes .st').length === 10 && /莫比烏斯環/.test(document.getElementById('help').textContent) && /八卦/.test(document.getElementById('help').textContent)));
+await shot('18-help');
 await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(150);
 const t1 = await page.evaluate(() => ZHAN.game.t); await page.waitForTimeout(300);
 ok('Esc pauses', t1 === await page.evaluate(() => ZHAN.game.t) && await page.evaluate(() => ZHAN.game.paused));
 await page.keyboard.press('Escape');
-await page.evaluate(() => { T.quiet(); ZHAN.game.p.strokeCd = 0; });
+await page.evaluate(() => { T.quiet(1); ZHAN.game.p.strokeCd = 0; });
 await page.keyboard.press('Digit8');
 await page.waitForTimeout(80);
 ok('key 8 writes 橫折', await page.evaluate(() => { const m = ZHAN.game.marks; return m.length && m[m.length - 1].code === 'Z'; }));
@@ -413,44 +503,46 @@ ok('dragging sideways on the paper writes 橫', await page.evaluate(() => { cons
 const before = await page.evaluate(() => ({ dim: ZHAN.game.dim, page: ZHAN.game.run.page, learned: ZHAN.game.run.learned.join('') }));
 await page.goto(base, { waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN, null, { timeout: 15000 });
-ok('after a reload the start page offers 續卷 at 二維 page 合', await page.evaluate(() => !document.getElementById('btn-cont').classList.contains('hidden') && /二維/.test(document.getElementById('cont-body').textContent) && /合/.test(document.getElementById('cont-body').textContent)));
+ok('after a reload the start page offers 續卷 on the back of the page', await page.evaluate(() => !document.getElementById('btn-cont').classList.contains('hidden') && /第二章/.test(document.getElementById('cont-body').textContent) && /背面/.test(document.getElementById('cont-body').textContent)));
+ok('earned achievements show as red seals on the start page', await page.evaluate(() => document.querySelectorAll('#achrow .ach.on').length >= 4));
 await page.click('#btn-cont');
 await page.waitForTimeout(300);
-ok('續卷 into 二維 shows its card again', await page.evaluate(() => !document.getElementById('dimcard').classList.contains('hidden')));
 await page.keyboard.press('Enter');
 await page.waitForTimeout(100);
 const after = await page.evaluate(() => ({ dim: ZHAN.game.dim, page: ZHAN.game.run.page, learned: ZHAN.game.run.learned.join('') }));
-ok('續卷 restores the dimension, page and characters', JSON.stringify(before) === JSON.stringify(after), [before, after]);
+ok('續卷 restores the chapter, level and characters', JSON.stringify(before) === JSON.stringify(after), [before, after]);
 merge(await page.evaluate(() => {
   const c = [], G = window.Game;
   const m = G.migrate({ v: 1, diff: 'hard', loop: 0, page: 3, learned: ['十', '人', '大', '天', '火'], boons: { '筆力': 1 }, kills: 9, casts: 3, time: 50, hp: 70, seen: [] });
-  c.push((m && m.v === 2 && m.dim === 2 && m.page === 0 && m.learned.indexOf('天') >= 0 && m.learned.indexOf('十') < 0 && m.learned.indexOf('口') >= 0 ? 'PASS ' : 'FAIL ') + 'a v0.1 save is read as 二維 page 1, keeping characters that still exist');
+  c.push((m && m.v === 3 && m.dim === 2 && m.page === 0 && m.learned.indexOf('天') >= 0 && m.learned.indexOf('十') < 0 && m.learned.indexOf('口') >= 0 ? 'PASS ' : 'FAIL ') + 'a v0.1 save is read as 二維 (front), keeping characters that still exist');
+  const m2 = G.migrate({ v: 2, diff: 'normal', loop: 0, dim: 2, page: 3, learned: ['大', '口', '寸'], boons: {}, kills: 1, casts: 0, zheng: 0, time: 1, hp: 50, seen: [] }), m3 = G.migrate({ v: 2, diff: 'normal', loop: 0, dim: 3, page: 0, learned: ['大'], boons: {}, hp: 50, seen: [] });
+  c.push((m2.v === 3 && m2.dim === 2 && m2.page === 2 && m3.dim === 3 && m3.page === 0 ? 'PASS ' : 'FAIL ') + 'a v0.2 save maps its four pages to three levels (塗 → the Möbius strip)');
   return c;
 }));
 
-// ============ I. 遊戲中切簡體、降維（死） ============
+// ============ J. 遊戲中切簡體、降維（死） ============
 await page.evaluate(() => { ZHAN.ui.setPause(true); });
 await page.click('#pause-lang');
 await page.waitForTimeout(200);
-ok('simplified in play: the seal and the status convert', await page.evaluate(() => document.getElementById('seal').textContent === '升维之战' && /页/.test(document.getElementById('status').textContent)));
-await shot('17-hans');
+ok('simplified in play: the seal and the status convert', await page.evaluate(() => document.getElementById('seal').textContent === '力透纸背' && /阵/.test(document.getElementById('status').textContent)));
+await shot('19-hans');
 await page.click('#pause-lang');
 await page.click('#pause-resume');
 await page.evaluate(HELPERS);
 await run('death', async () => {
   const { g, ok, until, quiet } = T;
-  quiet(); g.p.ink = 0; g.hurt(1e6);
+  quiet(1); g.p.ink = 0; g.hurt(1e6);
   ok('命 to zero: 降維', g.state === 'dead');
   await until(() => !document.getElementById('dead').classList.contains('hidden'), 3000);
   ok('the run save is cleared, the best record kept', !localStorage.getItem('xieyi.zhan.run') && JSON.parse(localStorage.getItem('xieyi.zhan.best')).reach >= 20);
   return T.checks.splice(0);
 });
-await shot('18-dead');
+await shot('20-dead');
 await page.keyboard.press('Enter');
 await page.waitForTimeout(200);
-ok('Enter on 降維 starts again in 一維, tutorial already learned', await page.evaluate(() => ZHAN.game.state === 'play' && ZHAN.game.dim === 1 && !ZHAN.game.tutor));
+ok('Enter on 降維 starts again in 一維, no prologue, tutorial already learned', await page.evaluate(() => ZHAN.game.state === 'play' && ZHAN.game.dim === 1 && !ZHAN.game.tutor));
 
-// ============ J. 實打一陣（一維，不作弊） ============
+// ============ K. 實打一陣（一維，不作弊） ============
 await page.evaluate(() => { ZHAN.game.line.introT = 0.05; });
 for (let i = 0; i < 40; i++) {
   await page.evaluate(() => { const g = ZHAN.game; if (g.dim !== 1 || g.state !== 'play') return; const L = g.line; const l = LINE.front(g, -1), r = LINE.front(g, 1); const t = [l, r].filter(Boolean).sort((a, b) => Math.abs(a.x - g.p.x) - Math.abs(b.x - g.p.x))[0]; if (t && Math.sign(t.x - g.p.x) !== L.face) LINE.turn(g, Math.sign(t.x - g.p.x)); });
@@ -458,13 +550,21 @@ for (let i = 0; i < 40; i++) {
   if (k) await page.keyboard.press('Digit' + k);
   await page.waitForTimeout(220);
 }
-await shot('19-fight');
+await shot('21-fight');
 ok('forty real keypresses on the line: playing, no errors', await page.evaluate(() => ['play', 'dead', 'ascend'].indexOf(ZHAN.game.state) >= 0 && ZHAN.game.run.zheng > 0));
+
+// ============ L. 跳過序章（還沒寫過的人） ============
+await page.evaluate(() => { localStorage.removeItem('xieyi.zhan.ach'); localStorage.removeItem('xieyi.zhan.tut'); ZHAN.ui.goHome(); });
+await page.click('#btn-pro');
+await page.waitForTimeout(300);
+await page.click('#pro-skip');
+await page.waitForTimeout(300);
+ok('跳過序章: straight to 第一章, no achievement, and the line tutorial teaches the keys', await page.evaluate(() => ZHAN.game.dim === 1 && !Game.achs()['由點及線'] && ZHAN.game.tutor && ZHAN.game.tutor.steps.some(s => s.basics)));
 
 // 窄螢幕
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300);
-await shot('20-phone');
+await shot('22-phone');
 ok('phone width: no horizontal page scroll; the stroke bar fits', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.getElementById('strokebar').getBoundingClientRect().right <= window.innerWidth));
 
 } catch (e) { checks.push('FAIL harness stopped: ' + e.message.split('\n')[0]); }

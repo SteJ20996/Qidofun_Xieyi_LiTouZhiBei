@@ -9,8 +9,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ctx = { console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ['src/util.js', 'src/rules.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
-const R = ctx.R;
+ctx.window = ctx;
+for (const f of ['src/util.js', 'src/rules.js', 'src/prologue.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+const R = ctx.R, PRO = ctx.PROLOGUE;
 
 const row = (cells) => '| ' + cells.join(' | ') + ' |';
 const table = (head, rows) => [row(head), row(head.map(() => '---')), ...rows.map(row)].join('\n');
@@ -23,7 +24,8 @@ const uses = (ch) => {
   if (R.CHARS[ch]) u.push('二維招');
   if (R.FOES[ch] && R.FOES[ch].dim === 2) u.push('二維錯字');
   const S = R.SPACE;
-  if (S.waves.some(w => (w.chars || '').includes(ch) || (w.shootChars || '').includes(ch)) || S.boss.shieldChars.includes(ch)) u.push('三維');
+  if (S.chars4.includes(ch)) u.push('三維浮字'); if (S.chars5.includes(ch)) u.push('三維射墨・字盾');
+  if (PRO.STEPS.some(st => st.ch === ch)) u.push('序章');
   return u.join('、') || '—';
 };
 
@@ -40,16 +42,20 @@ const tables = {
   foes: table(['字', '名', '維', '命', '快', '半徑', '碰傷', '招傷', '掉墨'],
     Object.keys(R.FOES).map(t => { const d = R.FOES[t]; return [t, d.name, String(d.dim), String(d.hp), String(d.spd), String(d.r), String(d.touch || '—'), String(d.dmg || '—'), String(d.ink)]; })),
   merge: table(['兩個敵', '合成'], Object.keys(R.MERGE).map(k => [k.split('').join(' ＋ '), R.MERGE[k]])),
-  pages: table(['頁', '名', '陣（每陣的敵）'],
-    R.PAGES.map((p, i) => [String(i + 1), p.name, p.waves.map(counts).join('　／　')])),
-  space: table(['陣', '浮字', '射墨的字', '墨點', '字從哪裡挑'],
-    R.SPACE.waves.map((w, i) => w.boss
-      ? [String(i + 1), '塗（' + R.SPACE.boss.shields + ' 面字盾）', '—', '—', '盾：' + R.SPACE.boss.shieldChars.split('').join(' ')]
-      : [String(i + 1), String(w.float || 0), String(w.shoot || 0), String(w.dots || 0), '浮：' + w.chars.split('').join(' ') + (w.shootChars ? '；射：' + w.shootChars.split('').join(' ') : '')])),
+  pages: table(['關', '名', '紙', '陣（每陣的敵）'],
+    R.PAGES.map((p, i) => [String(i + 1), p.name + '（' + p.en + '）', p.mirror ? '背面：敵左右相反' : p.mobius ? '莫比烏斯環：一圈 ' + R.MOBIUS.L + ' 格' : '正面', p.waves.map(counts).join('　／　')])),
+  cells: table(['胞', '卦', '在超正方體', '變化', '參數', '陣（浮字／射墨／墨點）'],
+    R.SPACE.CELLS.map((c, i) => [String(i + 1), c.name + ' · ' + c.nat, (c.cell[1] > 0 ? '+' : '−') + c.cell[0], c.twist || '—',
+      c.thunder ? '每 ' + c.thunder.every + ' 息一雷，半徑 ' + c.thunder.r + '，傷 ' + c.thunder.dmg : c.fog ? '看得清 ' + c.fog + ' 格，走 ×' + c.slow : c.walls ? c.walls.map(w => 'z=' + w.z + ' 洞 ' + w.hole.join(',')).join('；') : c.wind ? '風 ' + c.wind.spd + ' 格／息，' + c.wind.every + ' 息一變' : c.fire ? '每 ' + c.fire.every + ' 息燒 ' + c.fire.len + ' 格深，每息 ' + c.fire.dps : c.twist === 'mirror' ? '字與筆左右相反' : c.boss ? '塗 ' + R.SPACE.boss.hp + ' 命、' + R.SPACE.boss.shields + ' 面字盾' : '—',
+      c.waves.map(w => w.boss ? '塗' : (w.float || 0) + '／' + (w.shoot || 0) + '／' + (w.dots || 0)).join('　')])),
   spacefoes: table(['敵', '常數'],
     ['float', 'shoot', 'dot', 'boss'].map(k => [k, Object.keys(R.SPACE[k]).filter(f => typeof R.SPACE[k][f] !== 'string').map(f => '`' + f + '` ' + R.SPACE[k][f]).join('、')])),
+  ach: table(['成就', '英', '怎麼得'], R.ACH_ORDER.map(n => [n, R.ACH[n].en, R.ACH[n].desc])),
+  prologue: table(['步', '教什麼', '要按'], PRO.STEPS.map((st, i) => [String(i + 1),
+    st.kind === 'intro' ? '零維：一個點' : st.kind === 'stroke' ? '十筆：' + R.STROKES[st.code].name + '（例：' + st.ex.split('').join(' ') + '）' : st.kind === 'variant' ? '變體：' + st.title + '（' + st.items.map(it => it[0] + '・' + it[2]).join('、') + '）' : st.kind === 'rule' ? '筆順：' + st.rule + '（' + st.ch + '）' : '合字：' + st.ch,
+    st.wait === 'next' ? 'Enter' : st.wait === 'key' ? R.STROKES[st.code].key : R.seqKeys(R.SEQ[st.ch])])),
   boons: table(['悟', '最多', '效果'], Object.keys(R.BOONS).map(n => [n, String(R.BOONS[n].max), R.BOONS[n].desc])),
-  diff: table(['難度', '敵命', '敵傷', '敵數', '墨回', '一維的敵快', '寫完一頁回命'], Object.keys(R.DIFF).map(k => { const d = R.DIFF[k]; return [d.name, '×' + d.foeHp, '×' + d.foeDmg, '×' + d.count, '×' + d.inkRegen, '×' + d.line, '×' + d.heal]; })),
+  diff: table(['難度', '敵命', '敵傷', '敵數', '敵快', '墨回', '回命', '傷害壓力', '難度指數'], Object.keys(R.DIFF).map(k => { const d = R.DIFF[k]; return [d.name, '×' + d.foeHp, '×' + d.foeDmg, '×' + d.count, '×' + d.spd, '×' + d.inkRegen, '×' + d.heal, R.pressure(d).toFixed(3), String(R.diffIndex(k))]; })),
   player: table(['常數', '值'], Object.keys(R.P).map(k => ['`' + k + '`', String(R.P[k])])),
 };
 

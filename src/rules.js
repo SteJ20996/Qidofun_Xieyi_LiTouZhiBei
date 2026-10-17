@@ -1,11 +1,12 @@
-// rules.js —— 規則表：紙、十筆、三維、字（筆順字典、成字的招）、敵、合字、頁、悟、難度
+// rules.js —— 規則表：紙、十筆、四章（零維序章、一維、二維、三維）、字（筆順字典、成字的招）、敵、合字、關、八胞、成就、悟、難度
 // 筆順一律照教育部《常用國字標準字體筆順》（台灣），並只收「繁簡一體」、而且兩岸筆順與筆畫名稱都一樣的字：
 // 玩家寫來禦敵的字跟顯示語言（繁、簡）無關，誰來寫都是同一個字、同一個筆順（見 docs/SPEC.md §2.3）。
 (function () {
   'use strict';
   const R = {};
 
-  R.VERSION = '0.2';
+  R.VERSION = '0.3';
+  R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
   // ---------- 十筆 ----------
@@ -29,12 +30,22 @@
   R.BASIC = ['H', 'S', 'P', 'D', 'N'];                                     // 一維只開這五筆
   R.STROKE_W = 0.8;   // 筆的粗細（判定用的寬）
 
-  // ---------- 三維 ----------
+  // ---------- 四章：零維（序章）、一維、二維、三維 ----------
   R.DIMS = {
-    1: { name: '一維', place: '線', en: '1D · The Line', strokes: 5, lore: '世界只有一條線。敵從左右兩頭來，擋在最前面的那一個，就是你要寫的字。', loreEn: 'The world is a single line. Write the character of the enemy in front.' },
-    2: { name: '二維', place: '面', en: '2D · The Page', strokes: 10, lore: '線展開成一張紙：上下左右都能走了，十種筆畫全開。', loreEn: 'The line unfolds into a page. Ten strokes are open.' },
-    3: { name: '三維', place: '體', en: '3D · The Space', strokes: 10, lore: '紙立了起來，你走進紙裡。空白鍵向前，B 後退。', loreEn: 'The page stands up. Space moves forward, B moves back.' },
+    0: { name: '零維', place: '點', chapter: '序章', en: '0D · The Point', strokes: 10, lore: '只有一個點。先認得十種筆畫的樣子，再學怎麼照筆順把筆寫成字。', loreEn: 'Only a point. Learn the ten strokes, then the order to write them.' },
+    1: { name: '一維', place: '線', chapter: '第一章', en: '1D · The Line', strokes: 5, lore: '世界只有一條線。敵從左右兩頭來，擋在最前面的那一個，就是你要寫的字。', loreEn: 'The world is a single line. Write the character of the enemy in front.' },
+    2: { name: '二維', place: '面', chapter: '第二章', en: '2D · The Page', strokes: 10, lore: '線展開成一張紙：上下左右都能走了，十種筆畫全開。紙有正面、有背面，還有只剩一面的莫比烏斯環。', loreEn: 'The line unfolds into a page: front, back, and a Möbius strip with only one side.' },
+    3: { name: '三維', place: '體', chapter: '第三章', en: '3D · The Solid', strokes: 10, lore: '紙立了起來，你走進一個正方體。空白鍵向前，B 後退。它只是超正方體的八個胞之一。', loreEn: 'You step into a cube: one of the eight cells of a tesseract. Space: forward. B: back.' },
   };
+  // 成就：寫完一章（或穿過紙背）就得一個；記在 xieyi.zhan.ach
+  R.ACH = {
+    '由點及線': { en: 'From Point to Line', desc: '寫完序章：認得十筆，會照筆順把筆寫成字' },
+    '由線及面': { en: 'From Line to Plane', desc: '寫完第一章：一條線上，左右禦敵' },
+    '力透紙背': { en: 'Through the Page', desc: '寫穿紙的正面，到了背面' },
+    '由面及體': { en: 'From Plane to Solid', desc: '在莫比烏斯環上打散塗，寫完第二章' },
+    '八胞歸一': { en: 'Eight Cells as One', desc: '寫完超正方體的八個胞，寫完第三章' },
+  };
+  R.ACH_ORDER = ['由點及線', '由線及面', '力透紙背', '由面及體', '八胞歸一'];
 
   // ---------- 筆順字典：玩家寫得出的每一個字 ----------
   // 用 g0v zh-stroke-data（依教育部標準字體）逐字核對過；都是繁簡一體、兩岸筆順相同的字。
@@ -120,40 +131,51 @@
     '子': { dim: 2, name: '錯字', hp: 90, spd: 3.2, r: 0.56, touch: 6, dmg: 13, cd: 1.3, ink: 10, act: 'lunge' },
     '巾': { dim: 2, name: '錯字', hp: 120, spd: 1.1, r: 0.62, touch: 6, dmg: 14, cd: 2.8, ink: 11, act: 'cross' },
     '夕': { dim: 2, name: '錯字', hp: 150, spd: 1.3, r: 0.66, touch: 8, dmg: 15, cd: 3.4, ink: 12, act: 'ring' },
-    '塗': { dim: 3, name: '塗', hp: 1300, spd: 0.8, r: 1.5, touch: 10, ink: 0, act: 'boss' },
+    '塗': { dim: 3, name: '塗', hp: 1100, spd: 0.8, r: 1.5, touch: 10, ink: 0, act: 'boss', fling: 8 },
   };
   // 兩個敵碰在一起、湊得成字就合（敵的升維）：鍵是兩個字照 Unicode 排好接起來
   R.MERGE = { '一丨': '十', '丿乀': '人', '一人': '大', '一十': '土' };
   R.mergeKey = (a, b) => (a < b ? a + b : b + a);
   R.MERGE_R = 1.0; R.MERGE_T = 1.4; R.MERGE_CAP = 2;
 
-  // ---------- 二維：頁 ----------
+  // ---------- 二維：三關（正面、背面、莫比烏斯環） ----------
+  // mirror：紙背，敵都是透過來的反字（左右相反），撇看起來像捺；mobius：紙條扭半圈頭尾相接，往一個方向走 L 格回到原處、上下顛倒
   R.PAGES = [
-    { name: '筆', lore: '散筆只會沿著自己那一條線衝：別站在它的線上。', waves: [{ '丶': 6, '一': 2 }, { '丶': 6, '丨': 2, '一': 1 }, { '丶': 8, '丿': 1, '乀': 1, '一': 1, '丨': 1 }] },
-    { name: '合', lore: '筆與筆碰在一起，會合成錯字：在它們合起來之前打散，或寫出它的字把它正過來。', waves: [{ '一': 2, '丨': 2, '丶': 6 }, { '丿': 2, '乀': 2, '丶': 6 }, { '一': 2, '丨': 2, '丿': 1, '乀': 1, '丶': 8 }] },
-    { name: '字', lore: '錯字有了結構，就有了謀略。寫出錯字身上的字，它就正了。', waves: [{ '口': 1, '寸': 1, '丶': 8 }, { '干': 1, '刃': 1, '子': 1, '丶': 8 }, { '巾': 1, '夕': 1, '大': 1, '丶': 10, '一': 1, '丨': 1 }] },
-    { name: '塗', lore: '一團不成字的墨。它要把紙上的一切抹回筆畫與墨點。', boss: '塗', waves: [{ '塗': 1 }] },
+    { name: '正面', en: 'Front', lore: '紙的正面。散筆只沿自己那一條線衝；第三陣起，筆碰在一起會合成錯字。', waves: [{ '丶': 6, '一': 2 }, { '丶': 6, '丨': 2, '一': 1 }, { '一': 2, '丨': 2, '丶': 6 }, { '丿': 2, '乀': 2, '丶': 6, '口': 1 }, { '一': 2, '丨': 2, '丿': 1, '乀': 1, '丶': 8, '寸': 1 }] },
+    { name: '背面', en: 'Back', mirror: true, lore: '力透紙背：正面的墨透了過來，字都是反的；丿看起來成了捺，要用捺打它。', waves: [{ '口': 1, '寸': 1, '丶': 6, '丿': 1 }, { '干': 1, '刃': 1, '丶': 6, '乀': 2 }, { '巾': 1, '夕': 1, '子': 1, '丶': 8, '一': 1 }, { '口': 1, '大': 1, '土': 1, '丶': 8, '丿': 1, '乀': 1 }] },
+    { name: '莫比烏斯環', en: 'Möbius Strip', mobius: true, boss: '塗', lore: '紙條扭半圈、頭尾接起來：只剩一面、一條邊。往一個方向一直走，會回到原處，上下顛倒。', waves: [{ '塗': 1 }] },
   ];
+  R.MOBIUS = { L: 32 };   // 環的一圈有多長（格）；走兩圈才回到原來的正反
   R.WAVE_LEFT = 3; R.WAVE_MAX_T = 25;
 
-  // ---------- 三維 ----------
-  // 紙立起來：x 寬 24、y 高 14（y 往下）、z 深 40。人在自己那一張紙上寫筆，只打前後 slice 以內的敵；寫出敵身上的字，字飛過去正了它。
+  // ---------- 三維：正方體與超正方體的八個胞 ----------
+  // 每一關是一個正方體（x、y、z 各 14 格，y 往下）。人在自己那一張紙上寫筆，只打前後 slice 以內的敵；寫出敵身上的字，字飛過去正了它。
+  // 第一個正方體寫完，才看出它是超正方體（正八胞體）的一個胞；其餘七個胞一個一個寫過去。
+  // 八個胞照先天八卦取名：相對的胞（±x、±y、±z、±w）正是八卦相對的四組——天地定位，山澤通氣，雷風相薄，水火不相射（《說卦傳》）。
   R.SPACE = {
-    D: 40, camBack: 8, speed: 5, depthSpeed: 5, slice: 1.0, startZ: 4,
-    dashSpd: 17, matchRange: 34,
-    waves: [
-      { float: 6, dots: 4, chars: '中月水手方尺木火王天文不牛太斤' },
-      { float: 6, shoot: 2, dots: 6, chars: '中月水手方尺木火王天文不牛太斤', shootChars: '永可用古石打本平玉主半' },
-      { boss: true },
-    ],
+    X: 14, Y: 14, Z: 14, camBack: 8, speed: 5, depthSpeed: 5, slice: 1.0, startZ: 1.5,
+    dashSpd: 17, matchRange: 30,
+    chars4: '中月水手方尺木火王天文不牛太斤', chars5: '永可用古石打本平玉主半',
     float: { hp: 30, spd: 1.1, side: 1.0, r: 0.55, touch: 6, touchCd: 1.6 },
     shoot: { hp: 40, spd: 1.2, r: 0.6, every: 3.4, orb: 7, dmg: 10 },
-    dot: { hp: 14, spd: 2.4, r: 0.3, touch: 5, touchCd: 1.3 },
+    dot: { hp: 14, spd: 2.0, r: 0.3, touch: 4, touchCd: 1.5 },
     spawnGap: 1.8,       // 兩個字之間隔這麼久出場（墨點 0.35 息）
-    boss: { hp: 360, shields: 3, shieldChars: '永可用古石打本平玉主半', every: 4.2, volley: 4, spawn: 10, spawnN: 1, sweep: 13, sweepSpd: 7, hole: 4, regrow: 14 },
+    boss: { hp: 420, shields: 4, every: 4.0, volley: 3, spawn: 10, spawnN: 1, sweep: 12, sweepSpd: 7, hole: 4, regrow: 14 },
+    // 八個胞：照走的順序（相鄰的胞共用一個面，所以每一步都走得過去）。cell：在超正方體裡是哪一個（軸與正負）
+    CELLS: [
+      { name: '坤', nat: '地', cell: ['w', -1], en: 'Earth', lore: '一個正方體。前後左右上下，都寫得到。', waves: [{ float: 4, dots: 3 }, { float: 5, dots: 4 }] },
+      { name: '震', nat: '雷', cell: ['x', -1], en: 'Thunder', twist: 'thunder', lore: '雷：紅圈圈住的那一柱，一息後落雷，貫穿前後。往旁邊走開。', thunder: { every: 2.6, r: 1.5, warn: 1.0, dmg: 12 }, waves: [{ float: 4, shoot: 1, dots: 3 }, { float: 4, shoot: 2, dots: 4 }] },
+      { name: '坎', nat: '水', cell: ['y', -1], en: 'Water', twist: 'fog', lore: '水：水氣裡六格以外看不清，人也走得慢。', fog: 6.5, slow: 0.75, waves: [{ float: 5, dots: 4 }, { float: 4, shoot: 2, dots: 5 }] },
+      { name: '艮', nat: '山', cell: ['z', -1], en: 'Mountain', twist: 'mountain', lore: '山：兩道牆隔開前後，只能從洞裡穿過去；射來的墨也被牆擋住。', walls: [{ z: 5, hole: [2, 7, 6, 11] }, { z: 9.5, hole: [8, 2, 12, 6] }], waves: [{ float: 4, shoot: 2, dots: 4 }, { float: 5, shoot: 2, dots: 5 }] },
+      { name: '巽', nat: '風', cell: ['x', 1], en: 'Wind', twist: 'wind', lore: '風：一陣一陣把你往一邊吹，風向會變。', wind: { spd: 2.4, every: 5 }, waves: [{ float: 5, shoot: 1, dots: 5 }, { float: 5, shoot: 2, dots: 6 }] },
+      { name: '離', nat: '火', cell: ['y', 1], en: 'Fire', twist: 'fire', lore: '火：一段深度燒起來（先紅一息）：按空白或 B 往前後躲開。', fire: { every: 3.0, len: 3, warn: 1.2, burn: 3.2, dps: 9 }, waves: [{ float: 5, shoot: 2, dots: 5 }, { float: 6, shoot: 2, dots: 6 }] },
+      { name: '兌', nat: '澤', cell: ['z', 1], en: 'Lake', twist: 'mirror', lore: '澤：水面如鏡，一切左右相反。字是反的；你的撇打的是捺的那條線。', waves: [{ float: 5, shoot: 2, dots: 5 }, { float: 6, shoot: 3, dots: 6 }] },
+      { name: '乾', nat: '天', cell: ['w', 1], en: 'Heaven', twist: 'boss', boss: true, lore: '天：最外面那個胞。塗在這裡，四面字盾。', waves: [{ boss: true }] },
+    ],
+    rewardAfter: [1, 3, 5],   // 寫完第二、四、六個胞後悟一門筆法（三維不出字）
   };
 
-  R.LOOP = { hp: 0.35, dmg: 0.2, count: 0.25 };   // 續卷：每多一卷，敵的命、傷、數目各加這麼多
+  R.LOOP = { hp: 0.35, dmg: 0.2, count: 0.25, spd: 0.08 };   // 續卷：每多一卷，敵的命、傷、數目、快各加這麼多
 
   // ---------- 悟 ----------
   R.BOONS = {
@@ -174,14 +196,19 @@
     dashT: 0.16, dashSpd: 17, dashIframe: 0.24, dashCd: 0.7,
     strokeCd: 0.2, gap: 0.55, hold: 3, bufMax: 6,   // gap：寫完一個字停這麼久就成字；hold：寫到一半停下來，筆跡最多留這麼久
     inkRegen: 6, inkDelay: 1.2, inkArmor: 0.6, inkPerStroke: 4,
-    clearHeal: 15, bossHeal: 30, ascendHeal: 999,   // 升維：命回滿
+    clearHeal: 15, bossHeal: 40, ascendHeal: 999,   // 見塗之前多回一些；升維：命回滿
   };
 
+  // 難度：敵的命、傷、數目、快，與人的墨回、回命。
+  // 難度指數＝「傷害壓力」：同一雙手，要打的總量 × 挨打的頻率 ÷ 自己回得多快 —— 命 × 傷 × 數目 × 快 ÷（墨回 × 回命），以困難為 100。
+  // 一般 64、簡單 35，約是每筆 0.18、0.28、0.5 息三種手速的倒數比（5.6 : 3.6 : 2）：三種人在各自的難度下吃的苦頭差不多（docs/SPEC.md §2.13、§10）。
   R.DIFF = {
-    easy: { name: '簡單', foeHp: 0.7, foeDmg: 0.6, count: 0.85, inkRegen: 1.3, line: 0.85, heal: 2, desc: '敵的命七成、傷六成；一維的敵慢一成五；墨回得快三成；每頁寫完回的命加倍。' },
-    normal: { name: '一般', foeHp: 1, foeDmg: 1, count: 1, inkRegen: 1, line: 1, heal: 1, desc: '照筆陣圖寫。' },
-    hard: { name: '困難', foeHp: 1.3, foeDmg: 1.4, count: 1.25, inkRegen: 0.9, line: 1.2, heal: 1, desc: '敵的命多三成、傷多四成、數目多兩成五；一維的敵快兩成；墨回得慢一成。' },
+    easy: { name: '簡單', foeHp: 0.85, foeDmg: 0.82, count: 0.97, spd: 0.95, inkRegen: 1, heal: 1, desc: '難度 35：給一筆要想半秒的人。敵的命八成五、傷八成二、快九成五。' },
+    normal: { name: '一般', foeHp: 1.1, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, desc: '難度 64：照筆陣圖寫。' },
+    hard: { name: '困難', foeHp: 1.25, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, desc: '難度 100：敵的命與傷多兩成五、數目多一成、快近一成。' },
   };
+  R.pressure = (d) => d.foeHp * d.foeDmg * d.count * d.spd / (d.inkRegen * d.heal);
+  R.diffIndex = (k) => Math.round(100 * R.pressure(R.DIFF[k]) / R.pressure(R.DIFF.hard));
 
   // ---------- 自我檢查 ----------
   for (const ch in R.SEQ) if (!/^[HSPDNTGZJW]+$/.test(R.SEQ[ch])) throw new Error('筆順只能用十筆：' + ch);
@@ -196,7 +223,9 @@
   for (const w of R.LINE.waves) for (const c of w.chars) if (!R.SEQ[c] || R.SEQ[c].length > 2 || [...R.SEQ[c]].some(k => R.BASIC.indexOf(k) < 0)) throw new Error('一維只寫前五筆、兩筆以內：' + c);
   for (const k in R.MERGE) if (!R.FOES[R.MERGE[k]]) throw new Error('合字不存在：' + k);
   for (const t in R.FOES) if (R.FOES[t].dim === 2 && !R.SEQ[t]) throw new Error('錯字要寫得出：' + t);
-  for (const s of [R.SPACE.waves[0].chars, R.SPACE.waves[1].chars, R.SPACE.waves[1].shootChars, R.SPACE.boss.shieldChars]) for (const c of s) if (!R.SEQ[c]) throw new Error('三維的字要寫得出：' + c);
+  for (const c of R.SPACE.chars4 + R.SPACE.chars5) if (!R.SEQ[c]) throw new Error('三維的字要寫得出：' + c);
+  for (const c of R.SPACE.chars4) if (R.SEQ[c].length !== 4) throw new Error('三維的浮字要四筆：' + c);
+  for (const c of R.SPACE.chars5) if (R.SEQ[c].length !== 5) throw new Error('三維的射墨字與字盾要五筆：' + c);
 
   R.seqNames = (seq) => seq.split('').map(c => R.STROKES[c].name).join('、');
   R.seqKeys = (seq) => seq.split('').map(c => R.STROKES[c].key).join(' ');
