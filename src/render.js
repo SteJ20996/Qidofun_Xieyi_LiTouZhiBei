@@ -1,4 +1,4 @@
-// render.js —— 水墨渲染：宣紙、米字格、筆觸、字、敵的墨、升維時紙立起來
+// render.js —— 水墨渲染：宣紙、米字格、十筆的筆觸、字、敵的墨、一維的線、升維的轉場（三維的畫法在 space.js）
 (function () {
   'use strict';
   const U = window.U, R = window.R;
@@ -24,7 +24,7 @@
     }
     // 紙放在畫面中間；上面留給狀態、下面留給筆跡欄與字帖
     layout() {
-      const top = this.w < 720 ? 168 : 96, bottom = this.w < 720 ? 150 : 138, side = 16;   // 窄螢幕：狀態排到命墨維底下，紙往下挪
+      const top = this.w < 720 ? 214 : this.w < 1100 ? 150 : 96, bottom = this.w < 720 ? 150 : 138, side = 16;   // 十筆列在頂上一排擺不下時另起一排，紙往下挪
       this.T = Math.max(14, Math.min((this.w - side * 2) / R.W, (this.h - top - bottom) / R.H));
       this.ox = (this.w - R.W * this.T) / 2; this.oy = top + Math.max(0, (this.h - top - bottom - R.H * this.T) / 2);
     }
@@ -95,14 +95,61 @@
     }
     // 筆的代號 → 以 (x, y) 為中點、長 len 像素的一筆
     strokeAt(ctx, code, x, y, len, w, rgb, alpha, seed, prog) {
-      if (code === 'D') { this.dotBrush(ctx, x, y, 1, 1, w * 0.9, rgb, alpha); return; }
-      const u = R.STROKES[code].u, h = len / 2;
-      this.brush(ctx, code, x - u[0] * h, y - u[1] * h, x + u[0] * h, y + u[1] * h, w, prog === undefined ? 1 : prog, rgb, alpha, seed);
+      const s = R.STROKES[code];
+      if (s.dot) { this.dotBrush(ctx, x, y, 1, 1, w * 0.9, rgb, alpha); return; }
+      this.brushPoly(ctx, code, s.path.map(([a, b]) => [x + a * len, y + b * len]), w, prog === undefined ? 1 : prog, rgb, alpha, seed);
+    }
+    // 折線的一筆（提、豎鉤、橫折、橫折鉤、橫撇；兩點的橫豎撇捺交給 brush）：起筆頓、轉折處再頓一下、鉤與撇收成尖
+    brushPoly(ctx, code, pts, w, prog, rgb, alpha, seed) {
+      if (pts.length === 2 && code !== 'T') { this.brush(ctx, code, pts[0][0], pts[0][1], pts[1][0], pts[1][1], w, prog, rgb, alpha, seed); return; }
+      const Ls = [0]; for (let i = 1; i < pts.length; i++) Ls.push(Ls[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const tot = Ls[Ls.length - 1] || 1, end = Math.max(0.02, Math.min(1, prog)) * tot, N = 32, segs = pts.length - 1;
+      const sharp = code === 'G' || code === 'J' || code === 'W';
+      const top = [], bot = [];
+      for (let i = 0; i <= N; i++) {
+        const d = end * i / N; let j = 0; while (j < segs - 1 && d > Ls[j + 1]) j++;
+        const a = pts[j], b = pts[j + 1], sl = (Ls[j + 1] - Ls[j]) || 1, t = (d - Ls[j]) / sl;
+        const ux = (b[0] - a[0]) / sl, uy = (b[1] - a[1]) / sl, nx = -uy, ny = ux, tt = d / tot;
+        let wt;
+        if (code === 'T') wt = Math.max(0.08, 1.15 - 1.05 * tt);
+        else {
+          wt = 0.62 + 0.5 * gauss(tt, 0.03, 0.06);
+          for (let k = 1; k < segs; k++) wt += 0.32 * gauss(d, Ls[k], tot * 0.05);
+          if (sharp && j === segs - 1) wt *= Math.max(0.1, 1 - 0.9 * t);
+          else if (!sharp) wt += 0.35 * gauss(tt, 0.96, 0.05);
+        }
+        const px = a[0] + (b[0] - a[0]) * t, py = a[1] + (b[1] - a[1]) * t, hw = (w * wt) / 2;
+        top.push([px + nx * hw, py + ny * hw]); bot.push([px - nx * hw, py - ny * hw]);
+      }
+      ctx.fillStyle = 'rgba(' + rgb + ',' + alpha + ')';
+      ctx.beginPath(); ctx.moveTo(top[0][0], top[0][1]);
+      for (const q of top) ctx.lineTo(q[0], q[1]);
+      for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]);
+      ctx.closePath(); ctx.fill();
+      for (let k = 1; k < segs; k++) if (Ls[k] < end) { ctx.beginPath(); ctx.arc(pts[k][0], pts[k][1], w * 0.42, 0, 7); ctx.fill(); }   // 轉折處補圓
+    }
+    // 小小的一筆（提示、圖示用）：細線，不做筆鋒
+    miniStroke(ctx, code, cx, cy, s, rgb, alpha) {
+      const st = R.STROKES[code];
+      if (st.dot) { this.dotBrush(ctx, cx, cy, 1, 1, s * 0.2, rgb, alpha); return; }
+      ctx.strokeStyle = 'rgba(' + rgb + ',' + alpha + ')'; ctx.lineWidth = Math.max(1.4, s * 0.13); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); st.path.forEach(([a, b], i) => { const X = cx + a * s * 0.82, Y = cy + b * s * 0.82; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.stroke();
+    }
+    // 敵頭上的筆順提示：一排小筆，底下是鍵號；寫對的亮紅
+    hint(ctx, seq, x, y, s, k, alpha) {
+      const n = seq.length, gap = s * 0.28, w = n * s + (n - 1) * gap, x0 = x - w / 2, al = alpha === undefined ? 1 : alpha;
+      ctx.fillStyle = 'rgba(' + PAPER + ',' + 0.82 * al + ')'; ctx.fillRect(x0 - 4, y - s - 3, w + 8, s * 1.75 + 6);
+      for (let i = 0; i < n; i++) {
+        const cx = x0 + i * (s + gap) + s / 2, cy = y - s / 2, on = i < k;
+        this.miniStroke(ctx, seq[i], cx, cy, s * 0.9, on ? RED : INK, (on ? 1 : 0.85) * al);
+        ctx.font = Math.round(s * 0.62) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(' + (on ? RED : INK) + ',' + 0.7 * al + ')'; ctx.fillText(R.STROKES[seq[i]].key, cx, y + s * 0.42);
+      }
     }
 
     // ---------- 一幀 ----------
     draw(g) {
-      const ctx = this.ctx, T = this.T, now = performance.now() / 1000;
+      const ctx = this.ctx, now = performance.now() / 1000;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       if (!this.pattern) this.pattern = ctx.createPattern(this.paper, 'repeat');
       ctx.fillStyle = this.pattern; ctx.fillRect(0, 0, this.w, this.h);
@@ -111,11 +158,29 @@
       if (!p) return;
       ctx.save();
       if (g.shake > 0 && !this.still) ctx.translate((Math.random() - 0.5) * g.shake * 14, (Math.random() - 0.5) * g.shake * 14);
-      // 升維：紙往後仰（縱向壓扁），字都立起來
-      const k = U.smooth(p.ascIn || 0), cx = this.sx(R.W / 2), cy = this.sy(R.H / 2);
-      this.lift = k;
-      if (k > 0) { ctx.translate(cx, cy); ctx.scale(1 - 0.03 * k, 1 - 0.16 * k); ctx.translate(-cx, -cy); }
-      this.sheet(ctx, k);
+      if (g.state === 'shift' && g.shift) this.drawShift(ctx, g, now);
+      else if (g.dim === 1) this.drawLine(ctx, g, now);
+      else if (g.dim === 3) SPACE.draw(this, g);
+      else this.draw2D(ctx, g, now);
+      ctx.restore();
+      // 滑鼠拖出的一筆：先畫一道淡墨，放開才寫
+      if (g.drag) {
+        const d = g.drag, code = window.ZHAN_INPUT.strokeFromDrag(d.x - d.sx, d.y - d.sy);
+        ctx.strokeStyle = 'rgba(' + INK + ',0.25)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(d.sx, d.sy); ctx.lineTo(d.x, d.y); ctx.stroke();
+        this.miniStroke(ctx, code, d.x + 18, d.y - 18, 22, RED, 0.85);
+      }
+      // 教程：指著「人」
+      if (g.tutor && g.tutor.point === 'player' && g.dim === 1) {
+        const x = this.sx(p.x), y = this.sy(p.y) - 1.1 * this.T, b = Math.sin(now * 5) * 4;
+        ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.beginPath(); ctx.moveTo(x, y + b); ctx.lineTo(x - 9, y - 14 + b); ctx.lineTo(x + 9, y - 14 + b); ctx.closePath(); ctx.fill();
+        this.glyph(ctx, '你 · You', x, y - 28 + b, 18, 'rgba(' + RED + ',0.95)');
+      }
+      if (p.hurtT > 0) { ctx.fillStyle = 'rgba(' + RED + ',' + (p.hurtT * 0.5) + ')'; ctx.fillRect(0, 0, this.w, 6); ctx.fillRect(0, this.h - 6, this.w, 6); ctx.fillRect(0, 0, 6, this.h); ctx.fillRect(this.w - 6, 0, 6, this.h); }
+    }
+    draw2D(ctx, g, now) {
+      const T = this.T;
+      this.sheet(ctx);
       const m = 0.4 * T; ctx.beginPath(); ctx.rect(this.ox - m, this.oy - m, R.W * T + 2 * m, R.H * T + 2 * m); ctx.clip();
       this.hazardsUnder(ctx, g);
       this.spells(ctx, g, now);
@@ -126,24 +191,61 @@
       this.hazardsOver(ctx, g, now);
       this.playerDraw(ctx, g, now);
       this.fxDraw(ctx, g);
-      ctx.restore();
-      // 滑鼠拖出的一筆：先畫一道淡墨，放開才寫
-      if (g.drag) {
-        const d = g.drag, code = window.ZHAN_INPUT.strokeFromDrag(d.x - d.sx, d.y - d.sy);
-        ctx.strokeStyle = 'rgba(' + INK + ',0.25)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(d.sx, d.sy); ctx.lineTo(d.x, d.y); ctx.stroke();
-        this.glyph(ctx, R.STROKES[code].ch, d.x + 18, d.y - 18, 22, 'rgba(' + RED + ',0.8)');
+    }
+
+    // ---------- 一維：一條線 ----------
+    drawLine(ctx, g, now) {
+      const T = this.T, p = g.p, L = g.line, y = this.sy(R.LINE.y);
+      ctx.save(); ctx.globalAlpha = 0.28; this.sheet(ctx); ctx.restore();   // 紙還沒展開：淡淡的
+      this.worldLine(ctx, y, 0.8);
+      if (!L) return;
+      const fl = LINE.front(g, -1), fr = LINE.front(g, 1);
+      for (const e of g.foes) {
+        const x = this.sx(e.x), form = e.spawnT > 0 ? 1 - Math.min(1, e.spawnT / R.LINE.form) : 1;
+        const front = e === fl || e === fr, facing = front && Math.sign(e.x - p.x) === L.face;
+        const al = (e.flash > 0 ? 0.5 : 0.95) * form;
+        if (e.seq.length === 1) this.strokeAt(ctx, e.seq, x, y - 0.05 * T, 1.0 * T, 0.3 * T, FOE, al, e.id * 7 + 1);
+        else this.glyph(ctx, e.t, x, y - 0.05 * T, 1.25 * T, 'rgba(' + FOE + ',' + al + ')');
+        if (front && e.spawnT <= 0) {
+          this.hint(ctx, e.seq, x, y - 1.05 * T, Math.max(12, 0.42 * T), facing ? L.k : 0, facing ? 1 : 0.5);
+          if (facing) { ctx.strokeStyle = 'rgba(' + RED + ',0.75)'; ctx.lineWidth = 2; ctx.strokeRect(x - 0.7 * T, y - 0.72 * T, 1.4 * T, 1.44 * T); }
+        }
       }
-      // 升維的金邊、挨打的紅邊
-      if (k > 0) { const gr = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.35, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75); gr.addColorStop(0, 'rgba(' + GOLD + ',0)'); gr.addColorStop(1, 'rgba(' + GOLD + ',' + (0.28 * k) + ')'); ctx.fillStyle = gr; ctx.fillRect(0, 0, this.w, this.h); }
-      if (p.hurtT > 0) { ctx.fillStyle = 'rgba(' + RED + ',' + (p.hurtT * 0.5) + ')'; ctx.fillRect(0, 0, this.w, 6); ctx.fillRect(0, this.h - 6, this.w, 6); ctx.fillRect(0, 0, 6, this.h); ctx.fillRect(this.w - 6, 0, 6, this.h); }
+      for (const m of g.marks) { if (m.t < 0) continue; const fade = 0.85 * Math.max(0, 1 - m.t / m.life), prog = Math.min(1, m.t / 0.08); if (m.pts) this.brushPoly(ctx, m.code, m.pts.map(([a, b]) => [this.sx(a), this.sy(b)]), 0.32 * T, prog, INK, fade, m.seed); else this.dotBrush(ctx, this.sx(m.x), this.sy(m.y), m.fx, m.fy, m.r * T, INK, fade); }
+      // 人與面向
+      const x = this.sx(p.x), halo = ctx.createRadialGradient(x, y, 0, x, y, 0.8 * T);
+      halo.addColorStop(0, 'rgba(255,250,238,0.9)'); halo.addColorStop(1, 'rgba(255,250,238,0)'); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, 0.8 * T, 0, 7); ctx.fill();
+      this.glyph(ctx, '人', x, y - 0.05 * T, 1.3 * T, 'rgba(' + (p.hurtT > 0 ? RED : INK) + ',1)');
+      const ax = x + L.face * 0.78 * T;
+      ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.beginPath(); ctx.moveTo(ax + L.face * 9, y); ctx.lineTo(ax, y - 6); ctx.lineTo(ax, y + 6); ctx.closePath(); ctx.fill();
+      if (L.stall > 0) this.glyph(ctx, '滯', x, y - 1.05 * T, 0.5 * T, 'rgba(' + RED + ',0.8)');
+      this.fxDraw(ctx, g);
+    }
+
+    // 一維的那一條線：筆直，兩頭微微收
+    worldLine(ctx, y, alpha) {
+      const T = this.T, x0 = this.sx(0.1), x1 = this.sx(R.W - 0.1), w = 0.15 * T;
+      ctx.fillStyle = 'rgba(' + INK + ',' + alpha + ')'; ctx.beginPath();
+      ctx.moveTo(x0, y - w * 0.25); ctx.quadraticCurveTo(x0 + T, y - w * 0.6, x0 + 2 * T, y - w / 2); ctx.lineTo(x1 - 2 * T, y - w / 2); ctx.quadraticCurveTo(x1 - T, y - w * 0.55, x1, y - w * 0.15);
+      ctx.lineTo(x1, y + w * 0.2); ctx.quadraticCurveTo(x1 - T, y + w * 0.55, x1 - 2 * T, y + w / 2); ctx.lineTo(x0 + 2 * T, y + w / 2); ctx.quadraticCurveTo(x0 + T, y + w * 0.6, x0, y + w * 0.25);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // ---------- 升維的轉場 ----------
+    drawShift(ctx, g, now) {
+      const sh = g.shift, k = U.smooth(sh.t / sh.T), T = this.T, cx = this.sx(R.W / 2), cy = this.sy(R.LINE.y);
+      if (sh.to === 2) {   // 線展開成紙
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(1, Math.max(0.02, k)); ctx.translate(-cx, -cy); this.sheet(ctx); ctx.restore();
+        this.worldLine(ctx, cy, 0.8 * (1 - k));
+        this.glyph(ctx, '人', this.sx(g.p.x), this.sy(g.p.y), 1.3 * T, 'rgba(' + INK + ',1)');
+      } else {             // 紙立起來，鏡頭往後推：深度出來了
+        SPACE.draw(this, g, { back: U.lerp(90, R.SPACE.camBack, k), empty: true });
+      }
     }
 
     // 紙：淺一點的宣紙、雙線的邊、米字格
-    sheet(ctx, k) {
+    sheet(ctx) {
       const T = this.T, x0 = this.ox, y0 = this.oy, W = R.W * T, H = R.H * T;
-      if (k > 0) { ctx.fillStyle = 'rgba(60,45,30,' + (0.25 * k) + ')'; ctx.fillRect(x0 + 8 * k, y0 + 14 * k, W, H); }   // 紙立起來，底下有影子
-      if (k > 0) { ctx.fillStyle = this.pattern; ctx.fillRect(x0, y0, W, H); }
       ctx.fillStyle = 'rgba(255,250,238,0.55)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = 'rgba(' + RED + ',0.10)'; ctx.lineWidth = 1;
       ctx.beginPath();
@@ -219,6 +321,7 @@
       for (const s of g.sp) {
         if (s.kind === 'wall') {
           const fade = Math.min(1, (s.T - s.t) / 0.5);
+          if (s.look === 'box') { this.brush(ctx, 'H', this.sx(s.ax), this.sy(s.ay), this.sx(s.bx), this.sy(s.by), 0.4 * T, 1, INK, 0.8 * fade, 43); continue; }
           this.brush(ctx, 'H', this.sx(s.ax), this.sy(s.ay), this.sx(s.bx), this.sy(s.by), 0.55 * T, 1, '110,80,48', 0.85 * fade, 41);
           const n = Math.max(2, Math.round(U.dist(s.ax, s.ay, s.bx, s.by)));
           for (let i = 0; i <= n; i++) { const k = i / n; this.glyph(ctx, '土', this.sx(U.lerp(s.ax, s.bx, k)), this.sy(U.lerp(s.ay, s.by, k)), 0.75 * T, 'rgba(70,48,28,' + 0.8 * fade + ')'); }
@@ -230,7 +333,7 @@
           for (let i = 0; i < 6; i++) { const a = i * 1.05 + now * 0.7, rr = s.r * 0.55 * (0.6 + 0.4 * Math.sin(now * 5 + i)); this.glyph(ctx, '火', this.sx(s.x + Math.cos(a) * rr), this.sy(s.y + Math.sin(a) * rr) - Math.sin(now * 8 + i) * 3, 0.7 * T, 'rgba(180,57,42,' + 0.7 * fade + ')'); }
         } else if (s.kind === 'decoy') {
           const fade = Math.min(1, (s.T - s.t) / 0.4);
-          this.glyph(ctx, '人', this.sx(s.x), this.sy(s.y), 1.25 * T, 'rgba(' + INK + ',' + 0.45 * fade + ')');
+          this.glyph(ctx, s.ch || '子', this.sx(s.x), this.sy(s.y), 1.25 * T, 'rgba(' + INK + ',' + 0.45 * fade + ')');
           ctx.strokeStyle = 'rgba(' + INK + ',0.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(this.sx(s.x), this.sy(s.y), 0.75 * T, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - s.t / s.T)); ctx.stroke();
         }
       }
@@ -252,8 +355,9 @@
       for (const m of g.marks) {
         if (m.t < 0) continue;
         const top = m.big ? 0.6 : 0.9, prog = Math.min(1, m.t / 0.08), fade = m.t < 0.2 ? top : top * Math.max(0, 1 - (m.t - 0.2) / (m.life - 0.2));
-        const rgb = m.asc ? '120,90,30' : INK, wbase = R.STROKE_W * T * (m.big || 1) * (m.asc ? 1.3 : 1);
-        if (m.code === 'D') this.dotBrush(ctx, this.sx(m.x), this.sy(m.y), m.fx, m.fy, m.r * T * 0.8, rgb, fade);
+        const rgb = INK, wbase = R.STROKE_W * T * (m.big || 1);
+        if (m.pts) this.brushPoly(ctx, m.code, m.pts.map(([a, b]) => [this.sx(a), this.sy(b)]), wbase, prog, rgb, fade, m.seed);
+        else if (m.code === 'D') this.dotBrush(ctx, this.sx(m.x), this.sy(m.y), m.fx, m.fy, m.r * T * 0.8, rgb, fade);
         else if (m.code === 'ring') {
           const rr = m.r * T * U.smooth(Math.min(1, m.t / 0.25));
           ctx.strokeStyle = 'rgba(' + rgb + ',' + fade * (m.soft ? 0.35 : 0.6) + ')'; ctx.lineWidth = Math.max(2, 0.35 * T * (1 - m.t / m.life));
@@ -287,7 +391,7 @@
 
     // ---------- 敵 ----------
     foesDraw(ctx, g, now) {
-      const T = this.T, lift = this.lift;
+      const T = this.T, p = g.p;
       // 合字：兩個敵之間一道紅線，中間浮出要合成的那個字
       for (const e of g.foes) if (e.merge && e.id < e.merge.o.id) {
         const o = e.merge.o, k = 1 - e.merge.T / R.MERGE_T;
@@ -319,13 +423,13 @@
           this.strokeAt(ctx, d.axis, x, y, 1.4 * T, 0.34 * T, windup ? RED : rgb, al, e.id * 7 + 1);
         } else {
           const size = (d.dim === 3 ? 3.2 : e.t === '大' ? 1.65 : 1.45) * T;
-          if (lift > 0) for (let i = 4; i >= 1; i--) this.glyph(ctx, e.t, x, y + i * 1.5 * lift, size, 'rgba(' + rgb + ',' + 0.12 * al + ')');   // 升維時你看得見它的厚度：薄薄一張
           if (d.dim === 3) this.scribble(ctx, x, y, e.r * T * 1.25, now, e.id);
           this.glyph(ctx, e.t, x, y, size, windup ? 'rgba(' + RED + ',' + al + ')' : 'rgba(' + rgb + ',' + al + ')');
           if (!ally && d.dim === 2) {   // 錯字：一道塗改的紅
             ctx.strokeStyle = 'rgba(' + RED + ',0.45)'; ctx.lineWidth = 2; ctx.beginPath();
             ctx.moveTo(x - size * 0.42, y + size * 0.1); ctx.quadraticCurveTo(x, y - size * 0.25, x + size * 0.42, y - size * 0.05); ctx.stroke();
           }
+          if (!ally && d.dim === 2 && U.dist(e.x, e.y, p.x, p.y) <= R.MATCH_R && R.SEQ[e.t]) this.hint(ctx, R.SEQ[e.t], x, y - size * 0.62 - 4, Math.max(10, 0.36 * T), g.hintK(e), 0.95);   // 寫得到它：頭上一排筆順
           if (ally) {
             ctx.strokeStyle = 'rgba(' + GOLD + ',0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, size * 0.58, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, e.allyT / 10)); ctx.stroke();
           }
@@ -355,25 +459,21 @@
 
     // ---------- 人 ----------
     playerDraw(ctx, g, now) {
-      const p = g.p, T = this.T, k = this.lift;
+      const p = g.p, T = this.T;
       let x = this.sx(p.x), y = this.sy(p.y), hop = 0;
       if (p.leap) hop = Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.T)) * 1.1 * T;
-      const up = hop + 0.55 * T * k;
-      // 影子：飛起來（升維、躍）才看得出
-      if (up > 1) { ctx.fillStyle = 'rgba(' + INK + ',' + (0.12 + 0.1 * k) + ')'; ctx.beginPath(); ctx.ellipse(x, y + 0.35 * T, 0.5 * T, 0.16 * T, 0, 0, 7); ctx.fill(); }
+      const up = hop;
+      // 影子：躍起來才看得出
+      if (up > 1) { ctx.fillStyle = 'rgba(' + INK + ',0.12)'; ctx.beginPath(); ctx.ellipse(x, y + 0.35 * T, 0.5 * T, 0.16 * T, 0, 0, 7); ctx.fill(); }
       y -= up;
       const size = 1.3 * T;
       let al = p.iframe > 0 && p.dashT <= 0 ? 0.55 : 1;
       if (p.hurtT > 0 && Math.floor(now * 30) % 2) al = 0.5;
       ctx.save();
       if (p.flatT > 0) { ctx.translate(x, y + size * 0.3); ctx.scale(1.3, 0.3); ctx.translate(-x, -(y + size * 0.3)); }
-      if (k > 0) {   // 升維：字有了厚度
-        for (let i = 6; i >= 1; i--) this.glyph(ctx, '人', x, y + i * 1.6 * k, size, 'rgba(90,64,20,' + 0.18 * k + ')');
-        ctx.shadowColor = 'rgba(' + GOLD + ',0.9)'; ctx.shadowBlur = 14 * k;
-      }
       if (p.dashT > 0) for (let i = 1; i <= 3; i++) this.glyph(ctx, '人', x - p.dashDir[0] * i * 0.4 * T, y - p.dashDir[1] * i * 0.4 * T, size, 'rgba(' + INK + ',0.12)');
       // 墨再濃，人也要看得清：底下一圈紙色，字描一道邊加粗
-      if (k <= 0) { const halo = ctx.createRadialGradient(x, y, 0, x, y, 0.8 * T); halo.addColorStop(0, 'rgba(255,250,238,0.85)'); halo.addColorStop(1, 'rgba(255,250,238,0)'); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, 0.8 * T, 0, 7); ctx.fill(); }
+      { const halo = ctx.createRadialGradient(x, y, 0, x, y, 0.8 * T); halo.addColorStop(0, 'rgba(255,250,238,0.85)'); halo.addColorStop(1, 'rgba(255,250,238,0)'); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, 0.8 * T, 0, 7); ctx.fill(); }
       const col = p.hurtT > 0 ? 'rgba(' + RED + ',' + al + ')' : 'rgba(' + INK + ',' + al + ')';
       ctx.lineWidth = Math.max(1, 0.04 * T); ctx.strokeStyle = col; ctx.lineJoin = 'round';
       ctx.font = Math.round(size) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeText(L('人'), x, y + size * 0.04);
@@ -396,12 +496,19 @@
         this.glyph(ctx, b.ch, this.sx(b.x), this.sy(b.y) - 1.2 * T, s, 'rgba(' + INK + ',' + 0.85 * (1 - k) + ')');
         ctx.restore();
       }
+      for (const f of g.flies) {
+        if (f.d3) continue;
+        const k = Math.min(1, f.t / f.T), al = f.t > f.T ? Math.max(0, 1 - (f.t - f.T) / 0.15) : 1;
+        this.glyph(ctx, f.ch, this.sx(U.lerp(f.ax, f.bx, k)), this.sy(U.lerp(f.ay, f.by, k)), 1.3 * T * (1 + 0.3 * k), 'rgba(' + INK + ',' + 0.9 * al + ')');
+      }
       for (const x of g.parts) {
+        if (x.z !== undefined) continue;
         const k = 1 - x.t / x.life;
         if (x.k === 'stroke') { ctx.save(); ctx.translate(this.sx(x.x), this.sy(x.y)); ctx.rotate(x.rot * x.t * 6); this.strokeAt(ctx, x.code, 0, 0, 0.8 * T * k, 0.2 * T, FOE, 0.7 * k, 0); ctx.restore(); }
         else { ctx.fillStyle = 'rgba(' + INK + ',' + 0.7 * k + ')'; ctx.beginPath(); ctx.arc(this.sx(x.x), this.sy(x.y), x.s * T * k, 0, 7); ctx.fill(); }
       }
       for (const x of g.texts) {
+        if (x.z !== undefined) continue;
         const k = x.t / x.life, col = x.k === 'gold' ? GOLD : x.k === 'red' ? RED : x.k === 'green' ? '60,120,80' : INK;
         this.glyph(ctx, x.s, this.sx(x.x), this.sy(x.y) - k * 0.8 * T, 0.55 * T, 'rgba(' + col + ',' + (1 - k) + ')');
       }

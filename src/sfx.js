@@ -1,5 +1,5 @@
 // sfx.js —— 程序化音效：沒有任何音檔，全靠 Web Audio 現場合成（做法沿用《山海有形》）
-// 五筆各有各的筆聲：橫平、豎沉、撇快而收、捺先輕後重、點短促；成字是一聲磬，筆畫越多磬越低越長。
+// 十筆各有各的筆聲：橫平、豎沉、撇快而收、捺先輕後重、點短促、提上揚、鉤一挑、折一頓；成字是一聲磬，筆畫越多磬越低越長；正字清脆。
 (function () {
   'use strict';
   const SFX = { ctx: null, out: null, muted: false, noiseBuf: null };
@@ -38,12 +38,18 @@
     P: (c, o, t) => swoosh(c, o, t, 2200, 700, 0.16, 0.4),
     N: (c, o, t) => swoosh(c, o, t, 600, 1900, 0.24, 0.45),
     D: (c, o, t) => { swoosh(c, o, t, 1400, 500, 0.09, 0.5, 2); tone(c, o, t, 120, 0.1, 0.2, 'sine', 70); },
+    T: (c, o, t) => swoosh(c, o, t, 900, 3000, 0.1, 0.42, 1.8),                                                          // 提：短而上揚
+    G: (c, o, t) => { swoosh(c, o, t, 500, 260, 0.18, 0.45); swoosh(c, o, t + 0.16, 1200, 2600, 0.07, 0.3, 2); },          // 豎鉤：沉下去再一挑
+    Z: (c, o, t) => { swoosh(c, o, t, 700, 1500, 0.12, 0.42); swoosh(c, o, t + 0.11, 520, 260, 0.14, 0.45); tone(c, o, t + 0.1, 150, 0.08, 0.15, 'sine', 90); },   // 橫折：一頓
+    J: (c, o, t) => { swoosh(c, o, t, 700, 1500, 0.12, 0.42); swoosh(c, o, t + 0.11, 520, 260, 0.12, 0.45); swoosh(c, o, t + 0.22, 1200, 2600, 0.06, 0.3, 2); },
+    W: (c, o, t) => { swoosh(c, o, t, 700, 1500, 0.12, 0.42); swoosh(c, o, t + 0.11, 2200, 700, 0.13, 0.4); },             // 橫撇：一橫再甩出去
   };
   SFX.stroke = function (code) { const f = STROKE[code]; if (f) this.play(f); };
   SFX.cast = function (n) {   // 磬：筆畫越多越低、越長
     const base = 880 / Math.pow(1.12, n);
     this.play((c, o, t) => { tone(c, o, t, base, 0.6 + n * 0.12, 0.17, 'sine'); tone(c, o, t + 0.01, base * 1.5, 0.8 + n * 0.1, 0.07, 'sine'); tone(c, o, t, base / 2, 0.5, 0.06, 'triangle'); });
   };
+  SFX.zheng = function () { this.play((c, o, t) => { tone(c, o, t, 1047, 0.5, 0.12, 'sine'); tone(c, o, t + 0.05, 1568, 0.6, 0.06, 'sine'); swoosh(c, o, t, 3000, 900, 0.18, 0.2); }); };   // 正字：清脆一聲
   SFX.fizzle = function () { this.play((c, o, t) => { tone(c, o, t, 160, 0.2, 0.18, 'sine', 60); swoosh(c, o, t, 900, 200, 0.15, 0.12); }); };
   SFX.dash = function () { this.play((c, o, t) => swoosh(c, o, t, 300, 2600, 0.14, 0.3)); };
   SFX.hit = function (dim) { this.play((c, o, t) => { tone(c, o, t, 220 - dim * 40, 0.08, 0.16, 'triangle', 90); swoosh(c, o, t, 1800, 600, 0.06, 0.15); }); };

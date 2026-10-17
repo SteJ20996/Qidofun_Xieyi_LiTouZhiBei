@@ -1,4 +1,4 @@
-// foes.js —— 敵：墨點（零維）、散筆（一維，只沿自己那條線衝）、錯字（二維）、塗（頭目）；合字；正字之後替人打
+// foes.js —— 二維（紙面）的敵：墨點、散筆（只沿自己那條線衝）、錯字、塗（頭目）；合字；文正過來之後替人打
 (function () {
   'use strict';
   const U = window.U, R = window.R;
@@ -169,7 +169,7 @@
       if (ph !== e.phase) { e.phase = ph; e.sweepT = Math.min(e.sweepT, 2.5); g.emit('toast', { s: ph === 2 ? '塗要降維了：找那道缺口' : '塗急了：橫豎都會掃', k: 'red' }); }
       e.atkT -= fdt;
       if (e.atkT <= 0) {
-        e.atkT = ph === 1 ? 2.4 : 1.9;
+        e.atkT = ph === 1 ? 2.6 : 2.1;
         const cyc = ['smear', 'fling', 'spawn', 'smear', 'dots', 'fling'];
         FOES.bossAct(g, e, cyc[e.atkI++ % cyc.length]);
       }
@@ -209,8 +209,8 @@
     interrupt(g, e) { g.hz = g.hz.filter(h => !(h.owner === e && h.warn > 0)); if (e.st === 'wind') { e.st = 'rest'; e.stT = 0.4; } },
 
     // ---------- 合字 ----------
-    canMerge(g) { return g.run && (g.run.page >= 2 || g.run.loop > 0); },
-    mateOf(g, e) {   // 附近四格內湊得成字的同伴（合字從第三頁「合」起才有）
+    canMerge(g) { return g.run && g.dim === 2 && (g.run.page >= 1 || g.run.loop > 0); },
+    mateOf(g, e) {   // 附近四格內湊得成字的同伴（合字從二維第二頁「合」起才有）
       if (!FOES.canMerge(g) || e.ally || e.merge) return null;
       let best = null, bd = 4;
       for (const o of g.foes) {
@@ -271,7 +271,7 @@
 
     // 散掉：字碎成它的筆畫，筆與點化成墨
     shatter(g, e) {
-      const seq = R.CHARS[e.t] ? R.CHARS[e.t].seq : e.d.dim === 1 ? e.d.axis : e.d.dim === 3 ? 'HSPNDHSPND' : '';
+      const seq = e.d.dim === 2 ? R.SEQ[e.t] : e.d.dim === 1 ? e.d.axis : e.d.dim === 3 ? 'HSPNDHSPND' : '';
       for (const c of seq) { const a = Math.random() * Math.PI * 2, s = U.rand(2, 5); g.parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: U.rand(0.6, 1.0), s: 0.5, k: 'stroke', code: c, rot: U.rand(-0.4, 0.4) }); }
       const n = e.d.dim === 3 ? 30 : 6 + e.d.dim * 3;
       for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = U.rand(1, 6); g.parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: U.rand(0.4, 0.9), s: U.rand(0.05, 0.18), k: 'ink' }); }

@@ -1,0 +1,64 @@
+// tutor.js —— 教程：在一維那條線上一步一步教。「人」是什麼、1 到 0 各是哪一筆、筆怎麼照筆順組成字、怎麼轉向。
+// 每一步中英並列（中文跟著繁簡設定轉；英文給不讀中文的人），能做的事一律用按鍵與筆形圖示示範，不靠讀懂長句。
+(function () {
+  'use strict';
+  const R = window.R;
+
+  // wait：'next'（按繼續）、'stroke:X'（寫那一筆）、'zheng'（正一個字）、'zheng2'（正兩個字）
+  const STEPS = [
+    { id: 'you', point: 'player', zh: '這個字是「人」：就是你。', en: 'This character, 人 (rén, "person"), is you.', vis: { glyph: '人' }, wait: 'next' },
+    { id: 'bar', zh: '畫面上方是十種筆畫：鍵盤 1 到 0，一個鍵寫一種。一維只開前五種。', en: 'The bar at the top shows ten strokes: keys 1 to 0, one stroke per key. On the Line, only 1–5 are open.', vis: { bar: true }, wait: 'next' },
+    { id: 'k1', zh: '按 1：寫一筆「橫」。', en: 'Press 1: a horizontal stroke (橫).', vis: { keys: 'H' }, wait: 'stroke:H' },
+    { id: 'k2', zh: '按 2：豎。', en: 'Press 2: vertical (豎).', vis: { keys: 'S' }, wait: 'stroke:S' },
+    { id: 'k3', zh: '按 3：撇。', en: 'Press 3: left-falling (撇).', vis: { keys: 'P' }, wait: 'stroke:P' },
+    { id: 'k4', zh: '按 4：點。', en: 'Press 4: dot (點).', vis: { keys: 'D' }, wait: 'stroke:D' },
+    { id: 'k5', zh: '按 5：捺。', en: 'Press 5: right-falling (捺).', vis: { keys: 'N' }, wait: 'stroke:N' },
+    { id: 'shi', zh: '筆照順序寫在一起，就成了字。右邊來了一個「十」：先按 1（一），再按 2（丨）。', en: 'Strokes in the right order make a character. 十 (ten) is on your right: press 1, then 2.', vis: { ch: '十' }, wait: 'zheng',
+      setup(g) { LINE.turn(g, 1); LINE.spawnOne(g, '十', 1, { x: Math.min(R.W - 1, g.p.x + 5.5), still: true, form: 0.3 }); } },
+    { id: 'ren', zh: '敵也會從左邊來。先按 ← 轉向左邊，再寫「人」：3（丿）、5（乀）。', en: 'Enemies come from the left too. Press ← to face left, then write 人: 3, then 5.', vis: { turn: -1, ch: '人' }, wait: 'zheng',
+      setup(g) { LINE.spawnOne(g, '人', -1, { x: Math.max(1, g.p.x - 5.5), still: true, form: 0.3 }); } },
+    { id: 'rule', zh: '一維只寫得到「面向那一邊、擋在最前面」的那一個字。寫錯一筆就得從頭寫，它還會往前一衝。', en: 'You can only write the enemy in front, on the side you face. A wrong stroke resets the character, and the enemy lunges.', vis: { ch: '二', wrong: true }, wait: 'next' },
+    { id: 'both', zh: '左右各來一個，自己轉向、自己寫。頭上的小字是它的筆順與按鍵。', en: 'One from each side. Turn and write them. The marks above each enemy show its strokes and keys.', vis: { both: true }, wait: 'zheng2',
+      setup(g) { LINE.spawnOne(g, '二', -1, { spd: 0.5, form: 0.4 }); LINE.spawnOne(g, '卜', 1, { spd: 0.5, form: 0.4 }); } },
+    { id: 'go', zh: '學會了。寫滿這一條線，維就滿了，按空白鍵升維：到二維，十種筆畫全開。', en: 'Done. Clear the Line to fill 維, then press Space to ascend to 2D, where all ten strokes open.', vis: { glyph: '維' }, wait: 'next' },
+  ];
+
+  const TUTOR = {
+    STEPS,
+    attach(g) {
+      g.on('stroke', (c) => TUTOR.event(g, 'stroke', c));
+      g.on('zheng', (c) => TUTOR.event(g, 'zheng', c));
+    },
+    start(g) { g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0 }; TUTOR.next(g); },
+    next(g) {
+      const T = g.tutor; if (!T) return;
+      T.i++; T.count = 0;
+      const st = STEPS[T.i];
+      if (!st) { TUTOR.finish(g); return; }
+      T.step = st; T.point = st.point || null; T.wait = st.wait;
+      if (st.setup) st.setup(g);
+      g.emit('tutor', TUTOR.view(g));
+    },
+    view(g) { const T = g.tutor; if (!T || !T.step) return null; return { i: T.i, n: STEPS.length, step: T.step, canNext: T.wait === 'next' }; },
+    advance(g) { if (g.tutor && g.tutor.wait === 'next') { SFX.learn(); TUTOR.next(g); } },
+    event(g, kind, v) {
+      const T = g.tutor; if (!T || !T.wait) return;
+      if (kind === 'stroke' && T.wait === 'stroke:' + v) { setTimeout(() => { if (g.tutor === T) TUTOR.next(g); }, 250); T.wait = null; }
+      if (kind === 'zheng' && T.wait === 'zheng') { T.wait = null; setTimeout(() => { if (g.tutor === T) TUTOR.next(g); }, 500); }
+      if (kind === 'zheng' && T.wait === 'zheng2' && ++T.count >= 2) { T.wait = null; setTimeout(() => { if (g.tutor === T) TUTOR.next(g); }, 500); }
+    },
+    update(g) {
+      // 練習用的敵若被擠掉（例如錯筆衝到身邊），這一步還是要有敵可寫
+      const T = g.tutor; if (!T || !T.step) return;
+      if ((T.wait === 'zheng' || T.wait === 'zheng2') && !g.foes.length && T.step.setup) T.step.setup(g);
+    },
+    finish(g) {
+      Game.setTutorialDone();
+      g.tutor = null; g.foes = []; g.buf = [];
+      if (g.line) { g.line.introT = 1.2; g.line.k = 0; g.line.target = null; }
+      g.emit('tutor', null);
+    },
+    skip(g) { if (g.tutor) TUTOR.finish(g); },
+  };
+  window.TUTOR = TUTOR;
+})();

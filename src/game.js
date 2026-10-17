@@ -1,8 +1,9 @@
-// game.js —— 主迴圈、輸入、人、五筆、成字、墨甲、升維、頁與陣、識字、存檔
+// game.js —— 主迴圈、三維的流程（線 → 面 → 體）、輸入、人、十筆、提筆成字與正字、墨甲、二維的頁與陣、識字、存檔
+// 一維在 line.js、三維在 space.js；二維（紙面）的戰鬥在這裡與 foes.js。
 (function () {
   'use strict';
   const U = window.U, R = window.R, P = R.P;
-  const RUN_KEY = 'xieyi.zhan.run', BEST_KEY = 'xieyi.zhan.best', DIFF_KEY = 'xieyi.zhan.diff';
+  const RUN_KEY = 'xieyi.zhan.run', BEST_KEY = 'xieyi.zhan.best', DIFF_KEY = 'xieyi.zhan.diff', TUT_KEY = 'xieyi.zhan.tut';
   const store = {
     get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 私密視窗存不了也照玩 */ } },
@@ -11,14 +12,14 @@
 
   // 方向鍵（含 WASD）
   const DIRS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-  // 按住的方向 → 這一筆寫什麼：沒按是點；左右是橫；上下是豎；↙↗ 是撇；↘↖ 是捺
+  // 按住的方向 → 這一筆寫什麼（J 鍵用；只管前五筆）：沒按是點；左右是橫；上下是豎；↙↗ 是撇；↘↖ 是捺
   function strokeFromDir(ix, iy) {
     if (!ix && !iy) return 'D';
     if (!iy) return 'H';
     if (!ix) return 'S';
     return ix * iy < 0 ? 'P' : 'N';
   }
-  // 滑鼠拖出的一筆：只看軸，不看正反（往左拖的橫也是橫）
+  // 滑鼠拖出的一筆：只看軸，不看正反
   function strokeFromDrag(dx, dy) {
     if (Math.hypot(dx, dy) < 14) return 'D';
     let a = Math.atan2(dy, dx) * 180 / Math.PI; a = ((a % 180) + 180) % 180;
@@ -27,10 +28,18 @@
     if (a < 112.5) return 'S';
     return 'P';
   }
+  // 數字鍵 → 筆：1–9 是前九筆，0 是第十筆
+  function strokeFromKey(code) {
+    const m = /^(?:Digit|Numpad)([0-9])$/.exec(code); if (!m) return null;
+    const n = +m[1]; return R.STROKE_ORDER[n === 0 ? 9 : n - 1];
+  }
+  // 一筆擺到紙上：以 (x, y) 為中點，照筆形乘上長度
+  function strokePts(code, x, y, len) { return R.STROKES[code].path.map(([a, b]) => [x + a * len, y + b * len]); }
+  function polyDist(px, py, pts) { let d = 1e9; for (let i = 1; i < pts.length; i++) d = Math.min(d, U.segDist(px, py, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1])); return d; }
 
   class Game {
     constructor() {
-      this.state = 'start';     // start | play | reward | dead | win
+      this.state = 'start';     // start | play | reward | ascend（等你升維）| shift（升維途中）| dead | win
       this.paused = false;
       this.keys = new Set();
       this.diff = store.get(DIFF_KEY) || 'normal';
@@ -41,43 +50,58 @@
     emit(ev, a) { for (const f of this.listeners[ev] || []) { try { f(a); } catch (e) { console.error(e); } } }
 
     reset() {
-      this.p = null; this.run = null;
-      this.foes = []; this.hz = []; this.sp = []; this.marks = []; this.blooms = []; this.parts = []; this.drops = []; this.texts = [];
+      this.p = null; this.run = null; this.dim = 1; this.shift = null; this.tutor = null;
+      this.foes = []; this.hz = []; this.sp = []; this.marks = []; this.blooms = []; this.parts = []; this.drops = []; this.texts = []; this.flies = [];
       this.buf = []; this.bufT = 0; this.queued = null; this.tried = 0;
       this.t = 0; this.shake = 0; this.hitStop = 0; this.slowT = 0; this.slowK = 1;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 0;
       this.mergeTick = 0; this.nextId = 1; this.drag = null;
-      this.boss = null; this.sweepWarned = false;
+      this.boss = null; this.line = null; this.space = null;
     }
 
     // ---------- 一局 ----------
-    newRun(diff) {
+    newRun(diff, opts) {
       this.diff = diff || this.diff; store.set(DIFF_KEY, this.diff);
-      this.reset();
-      this.run = { v: 1, diff: this.diff, loop: 0, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, time: 0, hp: P.hp, seen: [] };
+      this.reset(); this.keys.clear();
+      this.run = { v: 2, diff: this.diff, loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [] };
       this.makePlayer();
-      this.startPage(0);
+      const tut = opts && opts.tutorial !== undefined ? opts.tutorial : !Game.tutorialDone();
+      this.enterDim(1, { tutorial: tut });
     }
     continueRun() {
-      const s = store.get(RUN_KEY); if (!s || s.v !== 1) return false;
+      let s = store.get(RUN_KEY); if (!s) return false;
+      s = Game.migrate(s); if (!s) return false;
       this.diff = s.diff; this.reset();
       this.run = s; this.makePlayer(); this.p.hp = Math.min(this.p.hpMax, s.hp);
-      if (s.reward) this.showReward(); else this.startPage(s.page);
+      if (s.dim === 2 && s.reward) { this.dim = 2; this.p.ink = this.p.inkMax; this.showReward(); }
+      else this.enterDim(s.dim, { page: s.page });
       return true;
     }
-    static savedRun() { const s = store.get(RUN_KEY); return s && s.v === 1 ? s : null; }
-    static best() { return store.get(BEST_KEY) || { pages: 0, wins: 0, loop: 0 }; }
-    saveRun() { if (this.run) { this.run.hp = U.r4(this.p.hp); store.set(RUN_KEY, this.run); } }
+    // v0.1 的存檔只有二維：讀進來就從二維第一頁開始，識過的字裡還收的留著
+    static migrate(s) {
+      if (!s) return null;
+      if (s.v === 2) return s;
+      if (s.v !== 1) return null;
+      const learned = R.START_CHARS.slice();
+      for (const c of s.learned || []) if (R.CHARS[c] && learned.indexOf(c) < 0) learned.push(c);
+      return { v: 2, diff: s.diff || 'normal', loop: s.loop || 0, dim: 2, page: 0, learned, boons: s.boons || {}, kills: s.kills || 0, casts: s.casts || 0, zheng: 0, time: s.time || 0, hp: s.hp || P.hp, seen: s.seen || [] };
+    }
+    static savedRun() { return Game.migrate(store.get(RUN_KEY)); }
+    static best() { return store.get(BEST_KEY) || { reach: 0, wins: 0, loop: 0 }; }
+    static tutorialDone() { return !!store.get(TUT_KEY); }
+    static setTutorialDone() { store.set(TUT_KEY, 1); }
+    saveRun(over) { if (this.run) { this.run.hp = U.r4(this.p.hp); store.set(RUN_KEY, Object.assign({}, this.run, over || {})); } }
     clearRun() { store.del(RUN_KEY); }
+    // 最遠：卷 × 100 ＋ 維 × 10 ＋ 頁
+    reachNo() { return this.run.loop * 100 + this.dim * 10 + (this.dim === 2 ? this.run.page : 0); }
     recordBest() {
-      const b = Game.best(), reached = this.run.loop * R.PAGES.length + this.run.page + 1;
-      if (reached > b.pages) b.pages = reached;
-      if (this.run.loop > b.loop) b.loop = this.run.loop;
+      const b = Game.best(), n = this.reachNo();
+      if (n > (b.reach || 0)) b.reach = n;
+      if (this.run.loop > (b.loop || 0)) b.loop = this.run.loop;
       store.set(BEST_KEY, b); return b;
     }
     boon(n) { return (this.run && this.run.boons[n]) || 0; }
     D() { return R.DIFF[this.run ? this.run.diff : this.diff]; }
-    // 敵的倍率：難度 × 續卷
     foeMul(kind) {
       const d = this.D(), L = this.run ? this.run.loop : 0;
       if (kind === 'hp') return d.foeHp * (1 + R.LOOP.hp * L);
@@ -89,25 +113,61 @@
       const b = (n) => this.boon(n);
       const hpMax = P.hp + 20 * b('骨力'), inkMax = P.ink + 20 * b('墨池');
       this.p = {
-        x: R.W / 2, y: R.H / 2, r: P.r, hp: hpMax, hpMax, ink: inkMax, inkMax, jade: 0, jadeT: 0, wei: 0,
-        fx: 1, fy: 0, mx: 0, my: 0, dashT: 0, dashCd: 0, dashDir: [1, 0], iframe: 0, inkWait: 0, strokeCd: 0,
-        ascT: 0, ascIn: 0, noT: 0, leap: null, rush: null, flatT: 0, hurtT: 0, freeT: 0, trail: null,
+        x: R.W / 2, y: R.H / 2, z: 0, r: P.r, hp: hpMax, hpMax, ink: 0, inkMax, jade: 0, jadeT: 0, wei: 0,
+        fx: 1, fy: 0, dashT: 0, dashCd: 0, dashDir: [1, 0, 0], iframe: 0, inkWait: 0, strokeCd: 0,
+        noT: 0, leap: null, rush: null, flatT: 0, hurtT: 0, freeT: 0, trail: null,
       };
     }
 
+    // ---------- 三維的流程 ----------
+    enterDim(d, opts) {
+      opts = opts || {};
+      this.keys.clear();   // 換一維，按著的鍵意思都變了（一維的左右是轉向，三維的空白是向前）
+      this.dim = d; this.run.dim = d;
+      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.bufT = 0; this.queued = null;
+      this.boss = null; this.shift = null; this.slowT = 0;
+      const p = this.p; p.wei = 0; p.flatT = 0; p.leap = null; p.rush = null; p.dashT = 0; p.trail = null;
+      p.ink = d >= 2 ? p.inkMax : 0;   // 一維沒有墨：只靠寫對
+      if (d === 1) { LINE.start(this, opts); this.state = 'play'; this.saveRun({ dim: 1, page: 0 }); }
+      else if (d === 2) this.startPage(opts.page || 0);
+      else { SPACE.start(this, opts); this.state = 'play'; this.saveRun({ dim: 3, page: 0 }); }
+      this.emit('dim', d);
+    }
+    // 這一維寫完了：維滿，等你按空白鍵升維
+    dimClear() {
+      if (this.state !== 'play') return;
+      const p = this.p;
+      p.wei = 100; p.hp = Math.min(p.hpMax, p.hp + P.ascendHeal);
+      this.recordBest();
+      if (this.dim >= 3) { this.win(); return; }
+      this.state = 'ascend';
+      this.saveRun({ dim: this.dim + 1, page: 0, reward: false });   // 這時關掉，下次從下一維開始
+      this.emit('ascend', { from: this.dim, to: this.dim + 1 });
+      SFX.clear();
+    }
+    ascendGo() {
+      if (this.state !== 'ascend') return false;
+      this.state = 'shift'; this.shift = { from: this.dim, to: this.dim + 1, t: 0, T: 1.8 };
+      this.keys.clear();
+      SFX.ascend();
+      this.emit('shift', this.shift);
+      return true;
+    }
+
+    // ---------- 二維：頁 ----------
     startPage(i) {
       this.run.page = i;
-      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.buf = []; this.bufT = 0; this.boss = null; this.sweepWarned = false;
+      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.buf = []; this.bufT = 0; this.boss = null;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 1.6;
       const p = this.p; p.x = R.W / 2; p.y = R.H / 2; p.ink = p.inkMax;
-      this.state = 'play'; this.saveRun();
+      this.state = 'play'; this.saveRun({ dim: 2, reward: false });
       this.emit('page', this.pageInfo());
     }
     pageInfo() {
       const pg = R.PAGES[this.run.page];
-      return { loop: this.run.loop, page: this.run.page, name: pg.name, lore: pg.lore, waves: pg.waves.length, wave: Math.max(0, this.wave), boss: !!pg.boss };
+      return { loop: this.run.loop, dim: 2, page: this.run.page, name: pg.name, lore: pg.lore, waves: pg.waves.length, wave: Math.max(0, this.wave), boss: !!pg.boss };
     }
-    hostiles() { return this.foes.filter(e => !e.ally); }
+    hostiles() { return this.foes.filter(e => !e.ally && e.live); }
 
     nextWave() {
       const pg = R.PAGES[this.run.page];
@@ -119,7 +179,6 @@
       }
       this.emit('page', this.pageInfo());
     }
-
     updatePage(dt) {
       if (this.introT > 0) { this.introT -= dt; if (this.introT <= 0) this.nextWave(); return; }
       const pg = R.PAGES[this.run.page];
@@ -131,14 +190,20 @@
         this.pageDone = true;
         this.after(1.0, () => this.pageClear());
       }
+      // 維：這一維寫到哪裡（塗那一頁照塗剩多少命）
+      const n = R.PAGES.length;
+      let k = (this.run.page + (this.wave + 1) / pg.waves.length) / n;
+      if (pg.boss) k = (this.run.page + (this.boss ? 1 - this.boss.hp / this.boss.hpMax : this.wave >= 0 ? 1 : 0)) / n;
+      this.p.wei = Math.min(99, Math.max(this.p.wei, k * 100));
     }
     pageClear() {
       if (this.state !== 'play') return;
       const p = this.p, last = this.run.page === R.PAGES.length - 1;
-      p.hp = Math.min(p.hpMax, p.hp + P.clearHeal);
+      if (last) { this.dimClear(); return; }
+      const hk = this.D().heal || 1;
+      p.hp = Math.min(p.hpMax, p.hp + P.clearHeal * hk);
       this.recordBest();
-      if (last) { this.win(); return; }
-      if (this.run.page + 1 === R.PAGES.length - 1) p.hp = Math.min(p.hpMax, p.hp + P.bossHeal);
+      if (this.run.page + 1 === R.PAGES.length - 1) p.hp = Math.min(p.hpMax, p.hp + P.bossHeal * hk);
       this.run.reward = true; this.saveRun();   // 停在三選一時關掉，下次讀進來先選（三張重抽）
       this.showReward();
       SFX.clear();
@@ -148,7 +213,7 @@
       this.state = 'reward';
       this.emit('reward', this.offers);
     }
-    // 三選一：多半是兩個字一個悟；沒字可識了就全是悟
+    // 三選一：多半是兩個字一個悟
     makeOffers() {
       const learned = new Set(this.run.learned), pg = this.run.page;
       const maxTier = pg < 1 ? 1 : pg < 2 ? 2 : 3;
@@ -178,14 +243,14 @@
     win() {
       this.state = 'win';
       const b = Game.best(); b.wins = (b.wins || 0) + 1; store.set(BEST_KEY, b);
-      store.set(RUN_KEY, Object.assign({}, this.run, { page: 0, loop: this.run.loop + 1, reward: false, hp: this.p.hpMax }));   // 讀檔就是下一卷
+      store.set(RUN_KEY, Object.assign({}, this.run, { dim: 1, page: 0, loop: this.run.loop + 1, reward: false, hp: this.p.hpMax }));   // 讀檔就是下一卷
       this.emit('win', this.summary());
       SFX.win();
     }
     nextLoop() {
       if (this.state !== 'win') return;
       this.run.loop++; this.p.hp = this.p.hpMax;
-      this.startPage(0);
+      this.enterDim(1, { tutorial: false });
     }
     die() {
       if (this.state !== 'play') return;
@@ -195,10 +260,9 @@
     }
     summary() {
       const r = this.run;
-      return { loop: r.loop, page: r.page, pageName: R.PAGES[r.page].name, kills: r.kills, casts: r.casts, learned: r.learned.length, time: Math.round(r.time), diff: R.DIFF[r.diff].name, best: Game.best() };
+      return { loop: r.loop, dim: this.dim, page: r.page, kills: r.kills, casts: r.casts, zheng: r.zheng || 0, learned: r.learned.length, time: Math.round(r.time), diff: R.DIFF[r.diff].name, best: Game.best() };
     }
 
-    // 延後做一件事（遊戲時間）
     after(T, f) { this.sp.push({ kind: 'timer', t: 0, T, f }); }
 
     // ---------- 輸入 ----------
@@ -207,13 +271,16 @@
       for (const k of this.keys) { const d = DIRS[k]; if (d) { ix += d[0]; iy += d[1]; } }
       return [U.clamp(ix, -1, 1), U.clamp(iy, -1, 1)];
     }
+    inputDepth() { return (this.keys.has('Space') ? 1 : 0) - (this.keys.has('KeyB') ? 1 : 0); }   // 三維：空白鍵向前、B 後退
     keyDown(code) {
+      if (this.state === 'ascend' && (code === 'Space' || code === 'Enter' || code === 'KeyL')) { this.ascendGo(); return; }
       if (this.state !== 'play' || this.paused) return;
-      if (DIRS[code]) { this.keys.add(code); return; }
+      if (DIRS[code]) { this.keys.add(code); if (this.dim === 1) LINE.turn(this, DIRS[code][0]); return; }
+      if (this.dim === 3 && (code === 'Space' || code === 'KeyB')) { this.keys.add(code); return; }
+      const k = strokeFromKey(code);
+      if (k) { this.stroke(k); return; }
       if (code === 'KeyJ') { const [ix, iy] = this.inputDir(); this.stroke(strokeFromDir(ix, iy)); }
-      else if (/^Digit[1-5]$/.test(code) || /^Numpad[1-5]$/.test(code)) this.stroke(R.STROKE_ORDER[+code.slice(-1) - 1]);
       else if (code === 'KeyK' || code === 'ShiftLeft' || code === 'ShiftRight') this.dash();
-      else if (code === 'Space' || code === 'KeyL') this.ascend();
     }
     keyUp(code) { this.keys.delete(code); }
     dragStart(sx, sy) { if (this.state === 'play' && !this.paused) this.drag = { sx, sy, x: sx, y: sy }; }
@@ -223,112 +290,150 @@
       if (!d || this.state !== 'play' || this.paused) return;
       this.stroke(strokeFromDrag(sx - d.sx, sy - d.sy));
     }
+    strokeOpen(code) { return this.dim >= 2 || R.BASIC.indexOf(code) >= 0; }
 
-    // ---------- 五筆 ----------
-    strokeLen(code) { return R.STROKES[code].len * (1 + 0.2 * this.boon('力透紙背')) * (this.p.ascT > 0 ? P.ascendLen : 1); }
+    // ---------- 十筆 ----------
+    strokeLen(code) { return (R.STROKES[code].len || 0) * (1 + 0.2 * this.boon('長鋒')); }
+    strokeDmg(code) { let d = R.STROKES[code].dmg * (1 + 0.2 * this.boon('筆力')); if (code === 'D') d *= 1 + 0.5 * this.boon('藏鋒'); return d; }
     stroke(code) {
-      const p = this.p; if (!p || p.flatT > 0) return;
+      const p = this.p; if (!p || this.state !== 'play' || this.paused || p.flatT > 0) return;
+      if (!this.strokeOpen(code)) { this.emit('toast', { s: '一維只有五筆：' + R.STROKES[code].name + '要升維後才開', k: 'dim' }); this.emit('locked', code); return; }
       if (p.strokeCd > 0) { this.queued = code; return; }
       const s = R.STROKES[code];
-      p.strokeCd = P.strokeCd;
-      const asc = p.ascT > 0 ? P.ascendDmg : 1;
-      let dmg = s.dmg * (1 + 0.2 * this.boon('筆力')) * asc;
-      if (code === 'D') dmg *= 1 + 0.5 * this.boon('藏鋒');
+      p.strokeCd = P.strokeCd * (s.quick || 1);
+      SFX.stroke(code);
+      if (this.dim === 1) LINE.stroke(this, code);
+      else if (this.dim === 3) SPACE.stroke(this, code);
+      else this.stroke2D(code);
+      this.emit('stroke', code);
+    }
+    // 二維：每一筆以人為中點擺開，打那一條（或那一折）線上的敵
+    stroke2D(code) {
+      const p = this.p, s = R.STROKES[code], dmg = this.strokeDmg(code);
       let mark;
-      if (code === 'D') {
-        const cx = p.x + p.fx * s.reach, cy = p.y + p.fy * s.reach, r = s.r * (p.ascT > 0 ? 1.3 : 1);
-        for (const e of this.foes.slice()) if (!e.ally && e.live && U.dist(e.x, e.y, cx, cy) <= r + e.r) this.hitFoe(e, dmg, { code, stagger: s.stagger });
-        mark = { code, x: cx, y: cy, fx: p.fx, fy: p.fy, r, life: 1.1 };
+      if (s.dot) {
+        const cx = p.x + p.fx * s.reach, cy = p.y + p.fy * s.reach;
+        for (const e of this.foes.slice()) if (!e.ally && e.live && U.dist(e.x, e.y, cx, cy) <= s.r + e.r) this.hitFoe(e, dmg, { code, stagger: s.stagger });
+        mark = { code, x: cx, y: cy, fx: p.fx, fy: p.fy, r: s.r, life: 1.1 };
       } else {
-        const L = this.strokeLen(code) / 2, ax = p.x - s.u[0] * L, ay = p.y - s.u[1] * L, bx = p.x + s.u[0] * L, by = p.y + s.u[1] * L;
+        const pts = strokePts(code, p.x, p.y, this.strokeLen(code));
         for (const e of this.foes.slice()) {
           if (e.ally || !e.live) continue;
-          if (U.segDist(e.x, e.y, ax, ay, bx, by) <= R.STROKE_W / 2 + e.r) this.hitFoe(e, dmg, { code, slow: s.slow, push: s.push, big: s.big });
+          if (polyDist(e.x, e.y, pts) <= R.STROKE_W / 2 + e.r) this.hitFoe(e, dmg, { code, slow: s.slow, push: s.push, big: s.big, stun: s.stun, pull: s.pull });
         }
-        mark = { code, ax, ay, bx, by, life: 1.1 };
+        mark = { code, pts, life: 1.1 };
       }
-      mark.t = 0; mark.seed = (Math.random() * 1e9) | 0; mark.asc = p.ascT > 0;
+      mark.t = 0; mark.seed = (Math.random() * 1e9) | 0;
       this.marks.push(mark);
-      SFX.stroke(code);
-      // 筆跡：記下來，等提筆
+      this.pushBuf(code);
+    }
+    pushBuf(code) {
       this.buf.push(code); if (this.buf.length > P.bufMax) this.buf.shift();
-      this.bufT = P.gap + 0.15 * this.boon('心正');
+      this.bufT = P.gap + 0.15 * this.boon('心正'); this.bufWait = 0;
       for (const c of this.candidates()) if (c.k > this.tried) this.tried = c.k;
       this.tryCommit(false);
       this.emit('buf');
     }
-    // 提筆：照筆跡找字。final 為真是停筆停夠了；否則只在「寫下去也不會變成別的字」時才當場成字。
-    // 找法：筆跡的每個字尾裡，取最長、而且是已識之字的那一個；所以前面多寫的一兩筆不礙事。
-    learnedSeqs() { const m = new Map(); for (const c of this.run.learned) m.set(R.CHARS[c].seq, c); return m; }
-    candidates() {   // 給筆跡欄：已識的字裡，哪些跟目前的筆跡對得上、寫到第幾筆
-      const out = [], b = this.buf.join('');
-      for (const c of this.run.learned) {
-        const s = R.CHARS[c].seq; let k = 0;
-        for (let i = Math.min(b.length, s.length); i > 0; i--) if (b.endsWith(s.slice(0, i))) { k = i; break; }
-        out.push({ ch: c, seq: s, k });
+
+    // ---------- 提筆：成字與正字 ----------
+    // 寫得出的字有兩種：已識的招字（二維），與眼前敵身上的字（二維的錯字、三維的敵）。寫出敵身上的字，就「正」了它。
+    matchTable() {
+      const m = new Map(), add = (seq, k, v) => { if (!m.has(seq)) m.set(seq, { spell: null, foes: [] }); const o = m.get(seq); if (k === 'spell') o.spell = v; else o.foes.push(v); };
+      if (this.dim === 2) {
+        for (const c of this.run.learned) add(R.SEQ[c], 'spell', c);
+        const p = this.p;
+        for (const e of this.foes) if (!e.ally && e.live && e.spawnT <= 0 && e.d.dim === 2 && R.SEQ[e.t] && U.dist(e.x, e.y, p.x, p.y) <= R.MATCH_R) add(R.SEQ[e.t], 'foe', e);
+      } else if (this.dim === 3) for (const e of SPACE.targets(this)) add(e.seq, 'foe', e);
+      return m;
+    }
+    // 某個敵身上的字，目前的筆跡寫到第幾筆了（畫在敵頭上的筆順提示用）
+    hintK(e) {
+      if (this.dim === 1) return this.line && e === this.line.target ? this.line.k : 0;
+      const b = this.buf.join(''), s = e.seq || R.SEQ[e.t] || '';
+      for (let i = Math.min(b.length, s.length); i > 0; i--) if (b.endsWith(s.slice(0, i))) return i;
+      return 0;
+    }
+    candidates() {   // 給筆跡欄：寫得出的字裡，哪些跟目前的筆跡對得上、寫到第幾筆
+      if (this.dim === 1) return LINE.candidates(this);
+      const out = [], b = this.buf.join(''), seen = new Set();
+      for (const [seq, o] of this.matchTable()) {
+        let k = 0;
+        for (let i = Math.min(b.length, seq.length); i > 0; i--) if (b.endsWith(seq.slice(0, i))) { k = i; break; }
+        const ch = o.spell || o.foes[0].t;
+        if (seen.has(ch)) continue; seen.add(ch);
+        out.push({ ch, seq, k, spell: !!o.spell, foe: o.foes.length > 0 });
       }
       return out;
     }
     tryCommit(final) {
-      if (!this.buf.length) return;
-      const seqs = this.learnedSeqs(), b = this.buf.join('');
+      if (!this.buf.length || this.dim === 1) return;
+      const table = this.matchTable(), b = this.buf.join('');
       let best = null, alive = false;
-      for (let i = 0; i < b.length && !best; i++) if (seqs.has(b.slice(i))) best = b.slice(i);
-      // 還在寫的字：只看不短於 best 的字尾（比 best 短的，前面那幾筆反正會丟掉；例如寫完「三」，後兩筆不算「王」的開頭）
+      for (let i = 0; i < b.length && !best; i++) if (table.has(b.slice(i))) best = b.slice(i);
+      // 還在寫的字：只看不短於 best 的字尾（寫完「三」，後兩筆不算「王」的開頭）
       for (let i = 0; i <= b.length - (best ? best.length : 1) && !alive; i++) {
         const suf = b.slice(i);
-        for (const s of seqs.keys()) if (s.length > suf.length && s.startsWith(suf)) { alive = true; break; }
+        for (const s of table.keys()) if (s.length > suf.length && s.startsWith(suf)) { alive = true; break; }
       }
       if (!final && alive) return;
-      if (best) this.cast(seqs.get(best));
-      else if (final && this.tried >= 2) this.emit('toast', { s: '不成字', k: 'dim' });
+      // 寫到一半停下來想：還沒有成字、但寫下去還成得了字，就再等（最多 P.hold 息），不把寫了的筆丟掉
+      if (final && !best && alive && (this.bufWait || 0) < P.hold) { this.bufWait = (this.bufWait || 0) + P.gap; this.bufT = P.gap; return; }
+      if (best) {
+        const o = table.get(best);
+        if (o.foes.length) {
+          const p = this.p, d = (e) => (e.z !== undefined && this.dim === 3 ? Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) : U.dist(e.x, e.y, p.x, p.y));
+          this.zheng(o.foes.sort((a, c) => d(a) - d(c))[0]);
+        }
+        if (o.spell) this.cast(o.spell);
+      } else if (final && this.tried >= 2) this.emit('toast', { s: '不成字', k: 'dim' });
       this.buf = []; this.bufT = 0; this.tried = 0; this.emit('buf');
     }
+    // 正字：寫出敵身上的字，那個字就飛過去把它寫正（不耗墨）
+    zheng(e) {
+      const p = this.p;
+      this.run.zheng = (this.run.zheng || 0) + 1;
+      if (this.dim === 3) { SPACE.zheng(this, e); }
+      else {
+        this.flies.push({ ch: e.t, ax: p.x, ay: p.y, bx: e.x, by: e.y, t: 0, T: 0.18 });
+        this.text('正', e.x, e.y - e.r - 0.3, 'gold');
+        if (e.merge) FOES.cancelMerge(this, e);
+        FOES.interrupt(this, e);
+        this.killFoe(e);
+      }
+      SFX.zheng();
+      this.emit('zheng', e.t);
+      this.emit('toast', { s: '正字 · ' + e.t, k: 'gold' });
+    }
 
-    // ---------- 成字 ----------
+    // ---------- 成字（二維的招） ----------
     cast(ch) {
-      const p = this.p, c = R.CHARS[ch];
-      const free = p.ascT > 0 || p.freeT > 0;
-      const cost = free ? 0 : R.cost(c.seq, this.boon('心正'));
+      const p = this.p, c = R.CHARS[ch], seq = R.SEQ[ch];
+      const free = p.freeT > 0;
+      const cost = free ? 0 : R.cost(seq, this.boon('心正'));
       if (p.ink < cost) { this.emit('toast', { s: '墨不足，「' + ch + '」寫不成', k: 'red' }); SFX.fizzle(); return false; }
       p.ink -= cost; p.inkWait = Math.max(p.inkWait, P.inkDelay * 0.5);
-      if (p.freeT > 0 && p.ascT <= 0) p.freeT = 0;
+      if (free) p.freeT = 0;
       else if (this.boon('一氣呵成') && cost > 0) p.freeT = 3;
-      if (p.ascT <= 0) p.wei = Math.min(P.weiMax, p.wei + c.seq.length * P.weiPerStroke);
       this.run.casts++;
       if (this.run.seen.indexOf(ch) < 0) this.run.seen.push(ch);
       this.blooms.push({ ch, x: p.x, y: p.y, t: 0, life: 0.9 });
       FX[c.fx].call(this, c, ch);
-      SFX.cast(c.seq.length);
+      SFX.cast(seq.length);
       this.emit('cast', ch);
       return true;
     }
 
-    // ---------- 閃、升維 ----------
+    // ---------- 閃 ----------
     dash() {
       const p = this.p; if (!p || p.dashCd > 0 || p.leap || p.rush || p.flatT > 0) return;
       const [ix, iy] = this.inputDir();
-      const d = ix || iy ? U.norm(ix, iy) : [p.fx, p.fy];
-      p.dashT = P.dashT; p.dashDir = d; p.iframe = Math.max(p.iframe, P.dashIframe);
+      if (this.dim === 1) { const dx = ix || -this.line.face; p.dashDir = [Math.sign(dx), 0, 0]; }
+      else if (this.dim === 3) { const iz = this.inputDepth(); const n = ix || iy || iz ? (() => { const l = Math.hypot(ix, iy, iz); return [ix / l, iy / l, iz / l]; })() : [0, 0, -1]; p.dashDir = n; }
+      else { const d = ix || iy ? U.norm(ix, iy) : [p.fx, p.fy]; p.dashDir = [d[0], d[1], 0]; }
+      p.dashT = P.dashT; p.iframe = Math.max(p.iframe, P.dashIframe);
       p.dashCd = P.dashCd * (this.boon('飛白') ? 0.7 : 1);
-      if (this.boon('飛白')) p.trail = { ax: p.x, ay: p.y, hit: new Set() };
+      if (this.boon('飛白') && this.dim === 2) p.trail = { ax: p.x, ay: p.y };
       SFX.dash();
-    }
-    ascend() {
-      const p = this.p; if (!p || p.ascT > 0 || p.wei < P.weiMax) return false;
-      p.ascT = P.ascendT; p.ascIn = 0;
-      this.emit('toast', { s: '升維 · 立', k: 'gold' });
-      this.shake = Math.max(this.shake, 0.3);
-      SFX.ascend();
-      return true;
-    }
-    land() {   // 升維結束：落回紙上，降維一擊
-      const p = this.p;
-      this.discHit(p.x, p.y, P.landR, P.landDmg * (1 + 0.2 * this.boon('筆力')), { stun: P.landStun, push: 2 });
-      this.marks.push({ code: 'ring', x: p.x, y: p.y, r: P.landR, t: 0, life: 0.8, seed: 1 });
-      this.shake = Math.max(this.shake, 0.6); this.hitStop = 0.08;
-      this.emit('toast', { s: '降維一擊', k: 'gold' });
-      SFX.land();
     }
 
     // ---------- 傷 ----------
@@ -342,11 +447,12 @@
       if (o.stagger && e.st === 'wind' && !boss) { FOES.interrupt(this, e); e.st = 'rest'; e.stT = 0.6; this.text('斷', e.x, e.y - e.r - 0.2); }
       if (o.slow) e.slowT = Math.max(e.slowT, o.slow);
       if (o.stun) e.stunT = Math.max(e.stunT, boss ? 0.2 : o.stun);
-      if (o.push) {
-        const [nx, ny] = o.dir || U.norm(e.x - this.p.x, e.y - this.p.y), k = (boss ? 0.1 : 1) * o.push * 8;
+      if (o.push || o.pull) {
+        let [nx, ny] = o.dir || U.norm(e.x - this.p.x, e.y - this.p.y), k = (boss ? 0.1 : 1) * (o.push || 0) * 8;
+        if (o.pull) { const d = U.dist(e.x, e.y, this.p.x, this.p.y); k = -(boss ? 0.1 : 1) * Math.min(o.pull, Math.max(0, d - 1)) * 8; }
         e.kx += nx * k; e.ky += ny * k;
       }
-      for (let i = 0; i < 3; i++) this.parts.push({ x: e.x, y: e.y, vx: U.rand(-3, 3), vy: U.rand(-3, 3), t: 0, life: U.rand(0.3, 0.6), s: U.rand(0.06, 0.14), k: 'ink' });
+      for (let i = 0; i < 3; i++) this.parts.push({ x: e.x, y: e.y, z: e.z, vx: U.rand(-3, 3), vy: U.rand(-3, 3), t: 0, life: U.rand(0.3, 0.6), s: U.rand(0.06, 0.14), k: 'ink' });
       if (dmg >= 30) this.hitStop = Math.max(this.hitStop, 0.04);
       if (e.hp <= 0) this.killFoe(e);
       else SFX.hit(e.d.dim);
@@ -358,23 +464,20 @@
       if (e.merge) FOES.cancelMerge(this, e);
       if (!e.ally) {
         this.run.kills++;
-        const ink = e.d.ink;
-        for (let n = ink; n > 0;) { const v = Math.min(3, n); n -= v; this.drops.push({ x: e.x + U.rand(-0.4, 0.4), y: e.y + U.rand(-0.4, 0.4), v, t: 0 }); }
-        if (this.p.ascT <= 0) this.p.wei = Math.min(P.weiMax, this.p.wei + e.d.wei);
+        if (this.dim === 2) for (let n = e.d.ink; n > 0;) { const v = Math.min(3, n); n -= v; this.drops.push({ x: e.x + U.rand(-0.4, 0.4), y: e.y + U.rand(-0.4, 0.4), v, t: 0 }); }
       }
-      FOES.shatter(this, e);
-      SFX.kill(e.d.dim);
+      if (this.dim === 2) FOES.shatter(this, e); else if (this.dim === 3) SPACE.shatter(this, e);
+      SFX.kill(e.d.dim || 0);
       if (e === this.boss) { this.boss = null; this.hz = this.hz.filter(h => h.side !== 'foe'); }
     }
     dropFoe(e) { const i = this.foes.indexOf(e); if (i >= 0) this.foes.splice(i, 1); }
-    // 圓形範圍打敵
     discHit(x, y, r, dmg, o) { for (const e of this.foes.slice()) if (!e.ally && e.live && U.dist(e.x, e.y, x, y) <= r + e.r) this.hitFoe(e, dmg, Object.assign({}, o)); }
-    invuln() { const p = this.p; return p.iframe > 0 || p.ascT > 0 || p.noT > 0 || !!p.leap || !!p.rush; }
+    invuln() { const p = this.p; return p.iframe > 0 || p.noT > 0 || !!p.leap || !!p.rush || !!(this.tutor && this.tutor.safe); }
     hurt(dmg, src) {
       const p = this.p; if (this.state !== 'play' || this.invuln()) return false;
       dmg *= this.foeMul('dmg');
       if (p.jade > 0) { const a = Math.min(p.jade, dmg); p.jade -= a; dmg -= a; }
-      if (dmg > 0 && p.ink > 0) { const a = Math.min(p.ink, dmg * P.inkArmor); p.ink -= a; dmg -= a; }
+      if (dmg > 0 && p.ink > 0 && this.dim >= 2) { const a = Math.min(p.ink, dmg * P.inkArmor); p.ink -= a; dmg -= a; }
       p.hp = U.r4(p.hp - dmg); p.hurtT = 0.25; p.inkWait = P.inkDelay;
       this.shake = Math.max(this.shake, 0.18);
       SFX.hurt();
@@ -382,19 +485,43 @@
       if (p.hp <= 0) { p.hp = 0; this.die(); }
       return true;
     }
-    text(s, x, y, k) { this.texts.push({ s, x, y, t: 0, life: 0.9, k: k || '' }); }
+    text(s, x, y, k, z) { this.texts.push({ s, x, y, z, t: 0, life: 0.9, k: k || '' }); }
 
     // ---------- 每幀 ----------
     update(dt) {
-      if (this.state !== 'play' || this.paused) return;
+      if (this.paused) return;
+      if (this.state === 'shift') {
+        this.shift.t += dt; this.decor(dt);
+        if (this.shift.t >= this.shift.T) { const to = this.shift.to; this.enterDim(to, { tutorial: false }); }
+        return;
+      }
+      if (this.state !== 'play') { if (this.state === 'ascend' || this.state === 'reward') this.decor(dt); return; }
       if (this.hitStop > 0) { this.hitStop -= dt; this.decor(dt); return; }
       this.t += dt; this.run.time += dt;
+      if (this.tutor) TUTOR.update(this, dt);
+      this.tick(dt);
+      if (this.dim === 1) LINE.update(this, dt);
+      else if (this.dim === 3) SPACE.update(this, dt);
+      else this.update2D(dt);
+      this.decor(dt);
+    }
+    // 三維共用的計時：筆的空檔、提筆、閃、墨
+    tick(dt) {
       const p = this.p;
-      this.updatePlayer(dt);
+      p.strokeCd = Math.max(0, p.strokeCd - dt);
+      if (p.strokeCd <= 0 && this.queued) { const q = this.queued; this.queued = null; this.stroke(q); }
+      if (this.bufT > 0) { this.bufT -= dt; if (this.bufT <= 0) this.tryCommit(true); }
+      p.dashCd = Math.max(0, p.dashCd - dt); p.iframe = Math.max(0, p.iframe - dt); p.hurtT = Math.max(0, p.hurtT - dt);
+      p.noT = Math.max(0, p.noT - dt); p.flatT = Math.max(0, p.flatT - dt); p.freeT = Math.max(0, p.freeT - dt);
+      if (p.jadeT > 0) { p.jadeT -= dt; if (p.jadeT <= 0) p.jade = 0; }
+      p.inkWait = Math.max(0, p.inkWait - dt);
+      if (this.dim >= 2 && p.inkWait <= 0 && p.ink < p.inkMax) p.ink = Math.min(p.inkMax, p.ink + P.inkRegen * this.D().inkRegen * (1 + 0.3 * this.boon('研墨')) * dt);
+    }
+    update2D(dt) {
+      this.move2D(dt);
       if (this.state !== 'play') return;
-      // 敵的時間：卜讓它們慢，人升維時它們也慢
       this.slowT = Math.max(0, this.slowT - dt);
-      const fk = (this.slowT > 0 ? this.slowK : 1) * (p.ascT > 0 ? P.ascendSlow : 1), fdt = dt * fk;
+      const fdt = dt * (this.slowT > 0 ? this.slowK : 1);
       for (const e of this.foes.slice()) if (e.live) FOES.update(this, e, fdt, dt);
       FOES.separate(this);
       this.mergeTick -= dt; if (this.mergeTick <= 0) { this.mergeTick = 0.4; FOES.checkMerges(this); }
@@ -403,34 +530,19 @@
       this.updateDrops(dt);
       if (this.state !== 'play') return;
       this.updatePage(dt);
-      this.decor(dt);
     }
     decor(dt) {
       this.shake = Math.max(0, this.shake - dt);
       for (const m of this.marks) m.t += dt; this.marks = this.marks.filter(m => m.t < m.life);
       for (const b of this.blooms) b.t += dt; this.blooms = this.blooms.filter(b => b.t < b.life);
+      for (const f of this.flies) f.t += dt; this.flies = this.flies.filter(f => f.t < f.T + 0.15);
       for (const x of this.parts) { x.t += dt; x.x += x.vx * dt; x.y += x.vy * dt; x.vx *= 0.92; x.vy *= 0.92; } this.parts = this.parts.filter(x => x.t < x.life);
       for (const x of this.texts) x.t += dt; this.texts = this.texts.filter(x => x.t < x.life);
     }
 
-    updatePlayer(dt) {
+    // 二維：走、躍、衝、閃
+    move2D(dt) {
       const p = this.p;
-      p.strokeCd = Math.max(0, p.strokeCd - dt);
-      if (p.strokeCd <= 0 && this.queued) { const q = this.queued; this.queued = null; this.stroke(q); }
-      if (this.bufT > 0) { this.bufT -= dt; if (this.bufT <= 0) this.tryCommit(true); }
-      p.dashCd = Math.max(0, p.dashCd - dt); p.iframe = Math.max(0, p.iframe - dt); p.hurtT = Math.max(0, p.hurtT - dt);
-      p.noT = Math.max(0, p.noT - dt); p.flatT = Math.max(0, p.flatT - dt); p.freeT = Math.max(0, p.freeT - dt);
-      if (p.jadeT > 0) { p.jadeT -= dt; if (p.jadeT <= 0) p.jade = 0; }
-      // 升維：起落各 0.4 息；維條隨之退
-      if (p.ascT > 0) {
-        p.ascIn = Math.min(1, p.ascIn + dt / 0.4);
-        p.ascT -= dt; p.wei = Math.max(0, P.weiMax * p.ascT / P.ascendT);
-        if (p.ascT <= 0) { p.ascT = 0; p.wei = 0; this.land(); }
-      } else p.ascIn = Math.max(0, p.ascIn - dt / 0.4);
-      // 墨
-      p.inkWait = Math.max(0, p.inkWait - dt);
-      if (p.inkWait <= 0 && p.ink < p.inkMax) p.ink = Math.min(p.inkMax, p.ink + P.inkRegen * this.D().inkRegen * (1 + 0.3 * this.boon('研墨')) * dt);
-      // 走
       const [ix, iy] = this.inputDir();
       if (ix || iy) { const n = U.norm(ix, iy); p.fx = n[0]; p.fy = n[1]; }
       let vx = 0, vy = 0;
@@ -449,20 +561,16 @@
       } else if (p.dashT > 0) {
         p.dashT -= dt; vx = p.dashDir[0] * P.dashSpd; vy = p.dashDir[1] * P.dashSpd;
       } else if (p.flatT <= 0 && (ix || iy)) {
-        const n = U.norm(ix, iy), sp = P.speed * (p.ascT > 0 ? 1.15 : 1);
-        vx = n[0] * sp; vy = n[1] * sp;
+        const n = U.norm(ix, iy); vx = n[0] * P.speed; vy = n[1] * P.speed;
       }
       p.x += vx * dt; p.y += vy * dt;
       this.clampBody(p);
-      if (p.trail) {   // 飛白：閃完了，沿路掃一遍
-        if (p.dashT <= 0) {
-          const T = p.trail; p.trail = null;
-          for (const e of this.foes.slice()) if (!e.ally && e.live && U.segDist(e.x, e.y, T.ax, T.ay, p.x, p.y) <= 0.5 + e.r) this.hitFoe(e, 12, {});
-          this.marks.push({ code: 'feibai', ax: T.ax, ay: T.ay, bx: p.x, by: p.y, t: 0, life: 1.2, seed: (Math.random() * 1e9) | 0 });
-        }
+      if (p.trail && p.dashT <= 0) {   // 飛白：閃完了，沿路掃一遍
+        const T = p.trail; p.trail = null;
+        for (const e of this.foes.slice()) if (!e.ally && e.live && U.segDist(e.x, e.y, T.ax, T.ay, p.x, p.y) <= 0.5 + e.r) this.hitFoe(e, 12, {});
+        this.marks.push({ code: 'feibai', ax: T.ax, ay: T.ay, bx: p.x, by: p.y, t: 0, life: 1.2, seed: (Math.random() * 1e9) | 0 });
       }
     }
-    // 不出紙、不穿土牆
     clampBody(b) {
       b.x = U.clamp(b.x, b.r, R.W - b.r); b.y = U.clamp(b.y, b.r, R.H - b.r);
       for (const s of this.sp) if (s.kind === 'wall') this.pushOut(b, s);
@@ -476,7 +584,7 @@
       b.x = cx + nx * min; b.y = cy + ny * min; return true;
     }
 
-    // ---------- 敵的墨（蓄勢、墨池、飛墨、降維） ----------
+    // ---------- 二維：敵的墨（蓄勢、墨池、飛墨、降維） ----------
     updateHazards(dt) {
       const p = this.p;
       for (const h of this.hz) {
@@ -512,11 +620,11 @@
       this.hz = this.hz.filter(h => !h.dead);
     }
 
-    // ---------- 人放出去的東西（飛墨、土牆、分身、火） ----------
+    // ---------- 二維：人放出去的東西（飛墨、土牆、分身、火）與延時 ----------
     updateSpells(dt) {
       for (const s of this.sp) {
         s.t = (s.t || 0) + dt;
-        if (s.kind === 'timer') { if (s.t >= s.T) { s.dead = true; } continue; }
+        if (s.kind === 'timer') { if (s.t >= s.T) s.dead = true; continue; }
         if (s.kind === 'shot') {
           s.x += s.vx * dt; s.y += s.vy * dt; s.range -= s.spd * dt;
           const [px, py] = [-s.vy / s.spd, s.vx / s.spd], ax = s.x - px * s.half, ay = s.y - py * s.half, bx = s.x + px * s.half, by = s.y + py * s.half;
@@ -559,26 +667,39 @@
     }
   }
 
-  // ---------- 字的招式 ----------
-  // this 是 game；c 是 R.CHARS 的那一條
+  // ---------- 字的招式（二維） ----------
+  const near = (g, range) => g.hostiles().filter(e => e.spawnT <= 0 && U.dist(e.x, e.y, g.p.x, g.p.y) <= range).sort((a, b) => U.dist(a.x, a.y, g.p.x, g.p.y) - U.dist(b.x, b.y, g.p.x, g.p.y));
   const FX = {
-    cross(c) {
-      const p = this.p, L = c.len;
-      const ok = (e) => (Math.abs(e.y - p.y) <= 0.5 + e.r && Math.abs(e.x - p.x) <= L) || (Math.abs(e.x - p.x) <= 0.5 + e.r && Math.abs(e.y - p.y) <= L);
-      for (const e of this.foes.slice()) if (!e.ally && e.live && ok(e)) this.hitFoe(e, c.dmg, {});
-      this.marks.push({ code: 'H', ax: p.x - L, ay: p.y, bx: p.x + L, by: p.y, t: 0, life: 0.8, seed: 11, big: 1 });
-      this.marks.push({ code: 'S', ax: p.x, ay: p.y - L, bx: p.x, by: p.y + L, t: -0.06, life: 0.8, seed: 12, big: 1 });
-    },
-    decoy(c) {
+    decoy(c, ch) {
       const p = this.p;
       for (const s of this.sp) if (s.kind === 'decoy') s.T = 0;   // 同時只有一個分身
-      this.sp.push({ kind: 'decoy', x: p.x, y: p.y, r: c.r, hp: c.hp, T: c.t, dmg: c.dmg, t: 0 });
+      this.sp.push({ kind: 'decoy', ch, x: p.x, y: p.y, r: c.r, hp: c.hp, T: c.t, dmg: c.dmg, t: 0 });
     },
     ring(c) {
       const p = this.p;
       this.discHit(p.x, p.y, c.r, c.dmg, { push: c.push });
       this.marks.push({ code: 'ring', x: p.x, y: p.y, r: c.r, t: 0, life: 0.7, seed: 4 });
       this.shake = Math.max(this.shake, 0.2);
+    },
+    box(c) {   // 口：四面圍起來
+      const p = this.p, h = c.half, x0 = U.clamp(p.x - h, 0, R.W), x1 = U.clamp(p.x + h, 0, R.W), y0 = U.clamp(p.y - h, 0, R.H), y1 = U.clamp(p.y + h, 0, R.H);
+      for (const [ax, ay, bx, by] of [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]]) this.sp.push({ kind: 'wall', look: 'box', ax, ay, bx, by, T: c.t, stun: 1.2, dmg: 8, t: 0 });
+      for (const e of this.foes) if (!e.ally) for (const s of this.sp) if (s.kind === 'wall') this.pushOut(e, s);
+    },
+    pierce(c) {   // 寸：最近的一個
+      const e = near(this, c.range)[0];
+      if (!e) { this.emit('toast', { s: '寸 · 近處無敵', k: 'dim' }); return; }
+      this.marks.push({ code: 'feibai', ax: this.p.x, ay: this.p.y, bx: e.x, by: e.y, t: 0, life: 0.6, seed: e.id });
+      this.hitFoe(e, c.dmg, { stagger: 1 }); this.hitStop = 0.05;
+    },
+    ink(c) { const p = this.p; p.ink = Math.min(p.inkMax, p.ink + c.n); this.text('墨 +' + c.n, p.x, p.y - 0.8); },
+    pull(c) {   // 于：拉到身邊
+      const p = this.p;
+      for (const e of this.foes) if (!e.ally && e.live && e.spawnT <= 0 && U.dist(e.x, e.y, p.x, p.y) <= c.r + e.r) {
+        const d = U.dist(e.x, e.y, p.x, p.y), [nx, ny] = U.norm(p.x - e.x, p.y - e.y), k = Math.max(0, d - 1.3) * 8 * (e.d.dim === 3 ? 0.1 : 1);
+        e.kx += nx * k; e.ky += ny * k; e.stunT = Math.max(e.stunT, e.d.dim === 3 ? 0.2 : c.stun); FOES.interrupt(this, e);
+      }
+      this.marks.push({ code: 'ring', x: p.x, y: p.y, r: c.r, t: 0, life: 0.6, seed: 13, soft: true });
     },
     waves(c) {
       const p = this.p, [fx, fy] = [p.fx, p.fy], px = -fy, py = fx;
@@ -599,7 +720,7 @@
       this.marks.push({ code: 'D', x, y, fx: p.fx, fy: p.fy, r: c.r, t: 0, life: 1.4, seed: 5 });
       this.shake = Math.max(this.shake, 0.25); this.hitStop = 0.05;
     },
-    slowtime(c) { this.slowT = c.t; this.slowK = c.k; this.emit('toast', { s: '卜 · 敵慢了', k: 'dim' }); },
+    slowtime(c, ch) { this.slowT = c.t; this.slowK = c.k; this.emit('toast', { s: ch + ' · 敵慢了', k: 'dim' }); },
     surge(c) {
       const p = this.p;
       this.sp.push({ kind: 'shot', look: 'water', x: p.x + p.fx * 0.6, y: p.y + p.fy * 0.6, vx: p.fx * c.speed, vy: p.fy * c.speed, spd: c.speed, range: c.range, half: 1.6, w: 0.8, dmg: c.dmg, push: c.push, hit: new Set() });
@@ -611,11 +732,10 @@
         this.sp.push({ kind: 'shot', look: 'needle', x: p.x + fx * 0.5, y: p.y + fy * 0.5, vx: fx * c.speed, vy: fy * c.speed, spd: c.speed, range: c.range, half: 0.05, w: 0.3, dmg: c.dmg, pierce: 0, hit: new Set() });
       }
     },
-    bolt(c) {
-      const p = this.p;
-      const ts = this.hostiles().filter(e => e.live && U.dist(e.x, e.y, p.x, p.y) <= c.range).sort((a, b) => U.dist(a.x, a.y, p.x, p.y) - U.dist(b.x, b.y, p.x, p.y)).slice(0, c.n);
-      for (const e of ts) { this.marks.push({ code: 'S', ax: e.x, ay: -0.5, bx: e.x, by: e.y, t: 0, life: 1.0, seed: e.id, big: 1.3 }); this.hitFoe(e, c.dmg, {}); }
-      if (!ts.length) this.emit('toast', { s: '天 · 近處無敵', k: 'dim' });
+    bolt(c, ch) {
+      const ts = near(this, c.range).slice(0, c.n);
+      for (const e of ts) { this.marks.push({ code: 'S', pts: [[e.x, -0.5], [e.x, e.y]], t: 0, life: 1.0, seed: e.id, big: 1.3 }); this.hitFoe(e, c.dmg, {}); }
+      if (!ts.length) this.emit('toast', { s: ch + ' · 近處無敵', k: 'dim' });
     },
     root(c) {
       const p = this.p;
@@ -628,17 +748,17 @@
     fire(c) { const p = this.p; this.sp.push({ kind: 'fire', x: p.x, y: p.y, r: c.r, dps: c.dps, T: c.t, tick: 0, t: 0 }); },
     convert(c) {
       const p = this.p;
-      const ts = this.hostiles().filter(e => e.live && e.d.dim === 2 && U.dist(e.x, e.y, p.x, p.y) <= c.range).sort((a, b) => U.dist(a.x, a.y, p.x, p.y) - U.dist(b.x, b.y, p.x, p.y));
+      const ts = near(this, c.range).filter(e => e.d.dim === 2);
       if (ts.length) {
         const e = ts[0]; FOES.interrupt(this, e); if (e.merge) FOES.cancelMerge(this, e);
         e.ally = true; e.allyT = c.t; e.st = 'idle'; e.stT = 0; e.cd = 0.5; e.hp = e.hpMax;
-        this.text('正', e.x, e.y - e.r - 0.3, 'gold'); this.emit('toast', { s: '正字 · ' + e.t + ' 替你打', k: 'gold' });
+        this.text('正', e.x, e.y - e.r - 0.3, 'gold'); this.emit('toast', { s: '文 · ' + e.t + ' 替你打', k: 'gold' });
       } else {
         for (const e of this.foes) if (!e.ally && e.live && e.d.dim < 2 && U.dist(e.x, e.y, p.x, p.y) <= c.r + e.r) { e.stunT = Math.max(e.stunT, c.stun); FOES.interrupt(this, e); }
         this.marks.push({ code: 'ring', x: p.x, y: p.y, r: c.r, t: 0, life: 0.6, seed: 7, soft: true });
       }
     },
-    negate(c) { this.p.noT = c.t; },
+    negate(c) { this.p.noT = Math.max(this.p.noT, c.t); },
     fear(c) {
       const p = this.p;
       for (const e of this.foes.slice()) if (!e.ally && e.live && U.dist(e.x, e.y, p.x, p.y) <= c.r + e.r) {
@@ -664,18 +784,18 @@
       this.shake = Math.max(this.shake, 0.22); this.hitStop = 0.05;
     },
     heal(c) { const p = this.p; p.hp = Math.min(p.hpMax, p.hp + c.n); this.text('+' + c.n, p.x, p.y - 0.8, 'green'); },
-    calm(c) {
+    calm(c, ch) {
       const p = this.p, n = this.hz.filter(h => h.side !== 'ally').length;
       for (const h of this.hz) if (h.side !== 'ally' && h.kind !== 'sweep') h.dead = true;
       for (const e of this.foes) FOES.interrupt(this, e);
       this.hz = this.hz.filter(h => !h.dead);
-      p.hp = Math.min(p.hpMax, p.hp + c.n); this.text('+' + c.n, p.x, p.y - 0.8, 'green');
-      this.emit('toast', { s: '平 · 抹掉 ' + n + ' 處墨', k: 'dim' });
+      if (c.n) { p.hp = Math.min(p.hpMax, p.hp + c.n); this.text('+' + c.n, p.x, p.y - 0.8, 'green'); }
+      this.emit('toast', { s: ch + ' · 抹掉 ' + n + ' 處墨', k: 'dim' });
     },
     jade(c) { const p = this.p; p.jade = c.n; p.jadeT = c.t; },
   };
 
   window.Game = Game;
   window.FX = FX;
-  window.ZHAN_INPUT = { strokeFromDir, strokeFromDrag };
+  window.ZHAN_INPUT = { strokeFromDir, strokeFromDrag, strokeFromKey, strokePts, polyDist };
 })();
