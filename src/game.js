@@ -341,15 +341,15 @@
       for (const k of this.keys) { const d = DIRS[k]; if (d) { ix += d[0]; iy += d[1]; } }
       return [U.clamp(ix, -1, 1), U.clamp(iy, -1, 1)];
     }
-    // 三維：空白鍵向前、B 後退；四維：按住 Q 時，空白／B 改走 w（內外）
-    inputDepth() { if (this.dim === 4 && this.keys.has('KeyQ')) return 0; return (this.keys.has('Space') ? 1 : 0) - (this.keys.has('KeyB') ? 1 : 0); }
-    inputW() { if (this.dim !== 4 || !this.keys.has('KeyQ')) return 0; return (this.keys.has('Space') ? 1 : 0) - (this.keys.has('KeyB') ? 1 : 0); }
+    // 三維：空白鍵向前、B 後退；四維另有一對鍵走 w：Y 往 w 小（紅影那邊）、U 往 w 大（藍影那邊），可以跟前後一起按
+    inputDepth() { return (this.keys.has('Space') ? 1 : 0) - (this.keys.has('KeyB') ? 1 : 0); }
+    inputW() { if (this.dim !== 4) return 0; return (this.keys.has('KeyU') ? 1 : 0) - (this.keys.has('KeyY') ? 1 : 0); }
     keyDown(code) {
       if (this.state === 'ascend' && (code === 'Space' || code === 'Enter' || code === 'KeyL')) { this.ascendGo(); return; }
       if (this.state !== 'play' || this.paused) return;
       if (this.dim === 0) { const k0 = strokeFromKey(code); if (k0) this.stroke(k0); else if (code === 'Enter' || code === 'Space') PROLOGUE.advance(this); return; }
       if (DIRS[code]) { this.keys.add(code); if (this.dim === 1) LINE.turn(this, DIRS[code][0]); return; }
-      if (this.dim >= 3 && (code === 'Space' || code === 'KeyB' || (this.dim === 4 && code === 'KeyQ'))) { this.keys.add(code); return; }
+      if (this.dim >= 3 && (code === 'Space' || code === 'KeyB' || (this.dim === 4 && (code === 'KeyY' || code === 'KeyU')))) { this.keys.add(code); return; }
       const k = strokeFromKey(code);
       if (k) { this.stroke(k); return; }
       if (code === 'KeyJ') { const [ix, iy] = this.inputDir(); this.stroke(strokeFromDir(ix, iy)); }

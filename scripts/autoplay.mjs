@@ -3,7 +3,7 @@
 //   一維：面向較近的那一邊，照最前面那個字的筆順寫。
 //   二維：躲紅線紅圈墨池飛墨、離開散筆的線、找降維的缺口；眼前有錯字就寫它的字（正字），否則挑打得到最多敵的那一筆；墨多時寫大（識了太就寫太）。
 //   三維：躲飛墨、落雷、火；鑽降維紙與山的洞；寫最近那個敵的字；墨點與露出來的塗就對齊深度用筆打。
-//   四維：同三維；要打墨點或塗時先按住 Q 對齊 w；沿 w 壓過來的降維就躲進金色方盒子。
+//   四維：同三維；要打墨點或塗時用 Y／U 對齊 w（可以同時前後走）；沿 w 壓過來的降維就躲進金色方盒子。
 // 用法：先 `python3 -m http.server 8123`，再 `NODE_PATH=$(npm root -g) node scripts/autoplay.mjs [局數] [難度] [每筆幾息] [寫錯機率] [從第幾維起] [url]`
 // 環境變數 GOD=1：不死，每次挨打後命補滿，只記「該掉多少命」——拿來量難度指數（同一雙手在三種難度下各挨多少傷）。
 import { createRequire } from 'node:module';
@@ -129,9 +129,9 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
     for (const e of live) if (e.kind === 'float' && Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < 2.2 && !fireDz) { dz -= 1; }
     if (def.wind && !danger) { dx -= sp.wind[0] * 0.3; dy -= sp.wind[1] * 0.3; }
     keys(dx, dy);
-    g.keys.delete('Space'); g.keys.delete('KeyB'); g.keys.delete('KeyQ');
-    if (hy && Math.abs(dw) > 0.4 && Math.abs(dz) < 0.6) { g.keys.add('KeyQ'); g.keys.add(dw > 0 ? 'Space' : 'KeyB'); }   // 先對齊 w（按住 Q）
-    else if (dz > 0.3) g.keys.add('Space'); else if (dz < -0.3) g.keys.add('KeyB');
+    g.keys.delete('Space'); g.keys.delete('KeyB'); g.keys.delete('KeyY'); g.keys.delete('KeyU');
+    if (hy && Math.abs(dw) > 0.4) g.keys.add(dw > 0 ? 'KeyU' : 'KeyY');   // 對齊 w：Y／U 跟前後各走各的
+    if (dz > 0.3) g.keys.add('Space'); else if (dz < -0.3) g.keys.add('KeyB');
     if (B.wait > 0 || p.strokeCd > 0) return;
     if (B.plan.length) { write(B.plan.shift()); return; }
     if (g.boss && !g.boss.shields.length && SPACE.hittable(g, g.boss)) { g.stroke(['H', 'S', 'Z', 'W'][Math.floor(Math.random() * 4)]); B.wait = gap * 0.6; return; }   // 塗露出來了：先打它

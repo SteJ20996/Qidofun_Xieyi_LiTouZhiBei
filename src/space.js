@@ -2,7 +2,7 @@
 // 上下左右（方向鍵、WASD）在紙面上走，空白鍵向前、B 後退。筆只打「你這一張紙」（前後 slice 以內）上的敵；
 // 寫出敵身上的字，字飛過去把它正了。第一個正方體寫完，才看出它是超正方體的一個胞；其餘七個胞照先天八卦，各有各的變化：
 // 雷（落雷）、水（水氣看不遠、走得慢）、山（兩道帶洞的牆）、風（把人吹偏）、火（一段深度燒起來）、澤（鏡像）、天（塗與四面字盾）。
-// 四維（第四章樣板）也在這裡：每個東西多一個 w；畫面是你那個 w 的三維截面，別的 w 上的敵畫成影子；按住 Q，空白／B 走 w。
+// 四維（第四章樣板）也在這裡：每個東西多一個 w；畫面是你那個 w 的三維截面，別的 w 上的敵畫成影子；Y／U 走 w。
 (function () {
   'use strict';
   const U = window.U, R = window.R, S = R.SPACE, H = R.HYPER;
@@ -598,6 +598,7 @@
       const gr = ctx.createLinearGradient(0, Wy(0), 0, Wy(N)); gr.addColorStop(0, 'rgba(' + RED + ',0.35)'); gr.addColorStop(1, 'rgba(' + WATER + ',0.35)');
       ctx.fillStyle = gr; ctx.fillRect(x + 18, Wy(N), 6, Wy(0) - Wy(N));
       r.glyph(ctx, 'w', x + 21, y + 7, 12, 'rgba(' + INK + ',0.7)');
+      r.glyph(ctx, 'U', x + 6, y + 18, 10, 'rgba(' + WATER + ',0.85)'); r.glyph(ctx, 'Y', x + 6, y + h - 20, 10, 'rgba(' + RED + ',0.85)');   // 哪一鍵往哪一頭
       ctx.fillStyle = 'rgba(' + RED + ',0.35)'; ctx.fillRect(x + 4, Wy(p.w + R.HYPER.wSlice), 34, Math.max(3, Wy(p.w - R.HYPER.wSlice) - Wy(p.w + R.HYPER.wSlice)));
       if (sp) for (const s of sp.sheets) if (s.axis === 'w') { ctx.strokeStyle = 'rgba(' + GOLD + ',0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, Wy(s.w)); ctx.lineTo(x + 40, Wy(s.w)); ctx.stroke(); }
       for (const e of g.foes) if (e.live) { ctx.fillStyle = e.kind === 'boss' ? 'rgba(' + FOE + ',0.95)' : e.kind === 'shield' ? 'rgba(120,40,30,0.85)' : 'rgba(' + FOE + ',0.7)'; ctx.beginPath(); ctx.arc(x + (e.kind === 'boss' ? 12 : e.kind === 'dot' ? 32 : 28), Wy(e.w || 0), e.kind === 'boss' ? 4.5 : e.kind === 'dot' ? 1.8 : 2.8, 0, 7); ctx.fill(); }

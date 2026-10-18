@@ -37,7 +37,7 @@
     1: { name: '一維', place: '線', chapter: '第一章', en: '1D · The Line', strokes: 5, lore: '世界只有一條線。敵從左右兩頭來，擋在最前面的那一個，就是你要寫的字。寫著寫著，線會彎起來、首尾相連。', loreEn: 'The world is a single line. Write the character of the enemy in front. As you go, the line curls until its ends meet.' },
     2: { name: '二維', place: '面', chapter: '第二章', en: '2D · The Page', strokes: 10, lore: '圈圍出一張紙：上下左右都能走了，十種筆畫全開。紙有正面、背面，還有只剩一面的莫比烏斯環；紙上慢慢浮出摺痕。', loreEn: 'The closed circle becomes a page: front, back and a Möbius strip. Fold lines slowly appear.' },
     3: { name: '三維', place: '體', chapter: '第三章', en: '3D · The Solid', strokes: 10, lore: '紙沿著摺痕摺成一個正方體，你在裡面。空白鍵向前，B 後退。它只是超正方體的八個胞之一。', loreEn: 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Space: forward. B: back.' },
-    4: { name: '四維', place: '超體', chapter: '第四章', en: '4D · The Hypersolid (prototype)', strokes: 10, lore: '八個胞合成超正方體，你走進它的裡面。多了一個方向 w：按住 Q，空白鍵與 B 就從前後換成 w 的內外。', loreEn: 'The eight cells close into a tesseract and you step inside. Hold Q: Space and B move along w instead of forward and back.' },
+    4: { name: '四維', place: '超體', chapter: '第四章', en: '4D · The Hypersolid (prototype)', strokes: 10, lore: '八個胞合成超正方體，你走進它的裡面。多了一個方向 w：Y 往 w 小、U 往 w 大，空白與 B 照舊是前後。', loreEn: 'The eight cells close into a tesseract and you step inside. Y and U move along w; Space and B are still forward and back.' },
   };
   // 成就：寫完一章、穿過紙背、三維裡六個方向走得熟就得一個；記在 xieyi.zhan.ach
   // 三維的兩個（眼觀六路、耳聽八方）是使用者定的；四維樣板的「心領神會」接著眼、耳往下走：四維看不見也聽不到，只能用心推。
@@ -184,11 +184,11 @@
 
   // ---------- 四維（樣板） ----------
   // 超正方體的內部：x、y、z、w 各 14 格。畫面是你所在那個 w 的三維截面（就是一個正方體）；別的 w 上的敵畫成影子（偏紅是 w 小、偏藍是 w 大）。
-  // 筆只打你這一張紙、而且同一個 w 上的敵（|Δz| ≤ 1、|Δw| ≤ wSlice）；寫字搆得到任何 w。按住 Q，空白／B 改走 w。
+  // 筆只打你這一張紙、而且同一個 w 上的敵（|Δz| ≤ 1、|Δw| ≤ wSlice）；寫字搆得到任何 w。Y／U 走 w（v0.4 第一版是按住 Q 加空白／B，使用者嫌鍵太多太遠）。
   R.HYPER = {
     N: 14, wSlice: 1.0, wSpeed: 4.5, ghost: 7,
     float: { wspd: 0.8 }, dot: { wspd: 1.6 },
-    level: { name: '超體', nat: '樣板', en: 'Hypersolid', twist: '4d', lore: '超正方體的裡面。紅影在 w 小的那邊、藍影在 w 大的那邊；按住 Q 用空白／B 走過去。', waves: [{ float: 4, dots: 3 }, { float: 4, shoot: 2, dots: 4 }, { boss: true }] },
+    level: { name: '超體', nat: '樣板', en: 'Hypersolid', twist: '4d', lore: '超正方體的裡面。紅影在 w 小的那邊（按 Y 過去）、藍影在 w 大的那邊（按 U 過去）。', waves: [{ float: 4, dots: 3 }, { float: 4, shoot: 2, dots: 4 }, { boss: true }] },
     boss: { hp: 300, shields: 3, every: 4.4, volley: 3, spawn: 12, spawnN: 1, sweep: 13, sweepSpd: 4, hole: 5, regrow: 14 },
   };
 

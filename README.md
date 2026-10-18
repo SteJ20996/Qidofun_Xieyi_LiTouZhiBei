@@ -10,7 +10,7 @@
 
 系列前兩部是《山海有形》（生存沙盒）與《人間塵世》（模擬經營），這一部是戰鬥。
 
-*You are 人, the Chinese character for "person". Keys 1–0 write ten brush strokes; strokes in the right order make a character. A point, a line, a page (front, back, and a Möbius strip), the eight cubic cells of a tesseract, and (as a prototype) the inside of the tesseract, where you hold Q to move along a fourth direction. The prologue teaches every stroke in Chinese and English, lighting up only the key to press next.*
+*You are 人, the Chinese character for "person". Keys 1–0 write ten brush strokes; strokes in the right order make a character. A point, a line, a page (front, back, and a Möbius strip), the eight cubic cells of a tesseract, and (as a prototype) the inside of the tesseract, where Y and U move you along a fourth direction. The prologue teaches every stroke in Chinese and English, lighting up only the key to press next.*
 
 ---
 
@@ -32,7 +32,7 @@
 | 第一章 · 一維 · 線 | 1 | 敵從左右來，`←` `→` 轉向，照面前那個敵的筆順按 1–5；寫錯從頭寫。線隨進度彎起來，寫完首尾相接成圈 | 由線及面 |
 | 第二章 · 二維 · 面 | 3 | 圈圍出一張紙。**正面**；**背面**（力透紙背：正面的墨透過來，字都是反的，丿看起來像捺）；**莫比烏斯環**（只剩一面，走一圈回來上下顛倒；塗在這裡）。紙上隱隱有正方體的展開圖，寫完就沿摺痕摺起來 | 力透紙背、由面及體 |
 | 第三章 · 三維 · 體 | 8 | 一個正方體，寫完才看出它是超正方體的一個胞；其餘七個胞照先天八卦各有變化：雷、水、山、風、火、澤（鏡像），最外面的乾胞是塗 | 眼觀六路（六個方向走熟）、耳聽八方 |
-| 第四章 · 四維 · 超體（樣板） | 1 | 八個胞合成超正方體，你在它的裡面。按住 `Q`，空白／B 改走 w；別的 w 上的敵是影子（偏紅 w 小、偏藍 w 大），筆打不到、字寫得到；沿 w 的降維躲進金色方盒子。寫完九九歸一，續卷回到那一條線 | 心領神會 |
+| 第四章 · 四維 · 超體（樣板） | 1 | 八個胞合成超正方體，你在它的裡面。`Y`／`U` 沿 w 走（往 w 小／w 大）；別的 w 上的敵是影子（偏紅 w 小、偏藍 w 大），筆打不到、字寫得到；沿 w 的降維躲進金色方盒子。寫完九九歸一，續卷回到那一條線 | 心領神會 |
 
 ### 十種筆畫
 
@@ -50,7 +50,7 @@
 | `←` `→`／`A` `D` | 一維：轉向與走 |
 | `W` `A` `S` `D`／方向鍵 | 二維：走；三維：上下左右 |
 | `空白`／`B` | 三維：向前／後退；一章寫完時按空白升維 |
-| 按住 `Q`＋`空白`／`B` | 四維：沿 w 走（內外） |
+| `Y`／`U` | 四維：沿 w 走（Y 往 w 小、U 往 w 大；可以跟空白／B 一起按） |
 | `K`／`Shift` | 閃，閃的途中不受傷 |
 | `J`＋方向、滑鼠拖一筆 | 也能寫前五筆 |
 | `Enter` | 序章、教程：繼續 |

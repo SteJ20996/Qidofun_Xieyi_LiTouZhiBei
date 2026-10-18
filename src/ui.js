@@ -236,7 +236,7 @@
       $('dimcard-kicker').textContent = '升維 · ' + dimName(4);
       $('dimcard-title').textContent = '八個胞合起來，你走進超正方體的裡面';
       $('dimcard-body').innerHTML = wDiagram() +
-        '<p>多了一個方向 <b>w</b>：按住 <kbd>Q</kbd>，<kbd>空白</kbd>／<kbd>B</kbd> 就走 w，放開又是前後。<span class="en" data-noconv>Hold Q: Space and B move along w.</span></p>' +
+        '<p>多了一個方向 <b>w</b>：<kbd>Y</kbd> 往 w 小、<kbd>U</kbd> 往 w 大；<kbd>空白</kbd>／<kbd>B</kbd> 照舊是前後，可以一起按。<span class="en" data-noconv>Y and U move along w; Space and B still move forward and back.</span></p>' +
         '<p>別的 w 上的敵只剩<b>影子</b>（紅在 w 小、藍在 w 大）：筆打不到，寫它的字照樣飛得過去。<span class="en" data-noconv>Ghosts on other w: strokes miss them, writing still reaches.</span></p>' +
         '<p>沿 w 壓過來的降維：躲進<b>金色方盒子</b>。<span class="en" data-noconv>A sweep along w: hide in the gold box.</span></p>' +
         '<p class="dim small">第四章目前是樣板：一關三陣，塗在最後。右下的直尺是 w。</p>';
@@ -259,7 +259,7 @@
       '<rect x="20" y="104" width="380" height="6" rx="3" fill="url(#wg)"/><text x="20" y="126" font-size="12" fill="rgb(180,57,42)">w 小</text><text x="400" y="126" text-anchor="end" font-size="12" fill="rgb(74,111,143)">w 大</text>' +
       '<rect x="178" y="18" width="64" height="92" rx="4" fill="rgba(180,57,42,.1)" stroke="rgba(180,57,42,.55)"/><text x="210" y="62" text-anchor="middle" font-size="28" fill="#1c1a17">人</text><text x="230" y="38" text-anchor="middle" font-size="15" fill="#34181a">中</text><text x="210" y="98" text-anchor="middle" font-size="11" fill="rgb(180,57,42)">你這一片</text>' +
       ghost(70, '木', 'rgb(180,57,42)', 'w−3 · 影子') + ghost(350, '月', 'rgb(74,111,143)', 'w+3 · 影子') +
-      '<text x="132" y="16" text-anchor="middle" font-size="12" fill="#5b544a">Q＋B ←</text><text x="292" y="16" text-anchor="middle" font-size="12" fill="#5b544a">→ Q＋空白</text></svg>';
+      '<text x="132" y="16" text-anchor="middle" font-size="13" fill="rgb(180,57,42)">Y ←</text><text x="292" y="16" text-anchor="middle" font-size="13" fill="rgb(74,111,143)">→ U</text></svg>';
   }
   // 章裡新的一關：紙背、莫比烏斯環、超正方體的第二個胞（其餘的胞用橫幅的一句話就夠）
   function showLevelCard(dim, page) {
@@ -413,7 +413,7 @@
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> 轉向與走 · <kbd>1</kbd>–<kbd>5</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>J</kbd>＋方向 前五筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
         : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>空白</kbd> 向前 · <kbd>B</kbd> 後退 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖'
-        : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>空白</kbd>／<kbd>B</kbd> 前後 · 按住 <kbd>Q</kbd>＋<kbd>空白</kbd>／<kbd>B</kbd> w 內外 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃';
+        : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>空白</kbd>／<kbd>B</kbd> 前後 · <kbd>Y</kbd>／<kbd>U</kbd> w 小／大 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃';
   }
 
   // ---------- HUD（每幀；只改有變的） ----------
