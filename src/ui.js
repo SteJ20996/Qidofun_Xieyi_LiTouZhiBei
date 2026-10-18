@@ -235,12 +235,11 @@
     } else if (d === 4) {
       $('dimcard-kicker').textContent = '升維 · ' + dimName(4);
       $('dimcard-title').textContent = '八個胞合起來，你走進超正方體的裡面';
-      $('dimcard-body').innerHTML =
-        '<p>多了一個方向 <b>w</b>：按住 <kbd>Q</kbd>，<kbd>空白</kbd>與 <kbd>B</kbd> 就從前後換成 w 的<b>內外</b>（w 大、w 小）。放開 Q 又是前後。<span class="en" data-noconv>Hold Q: Space and B move along w instead of forward and back.</span></p>' +
-        '<p>你看到的是超正方體在你這個 w 上的一片。別的 w 上的敵只剩<b>影子</b>：偏紅的在 w 小那邊，偏藍的在 w 大那邊，越遠越淡，旁邊標著差幾格。<span class="en" data-noconv>Enemies at other w are ghosts: red below you, blue above, fading with distance.</span></p>' +
-        '<p>筆只打你這一張紙、而且 <b>w 也對上</b>的敵（前後一格、w 一格內）。影子身上的字照樣寫得到：寫出來，字會穿過 w 飛過去。<span class="en" data-noconv>Strokes need z and w aligned; writing a ghost’s character still reaches it across w.</span></p>' +
-        '<p>右下角的直尺是 w：紅箭頭是你，點是敵，金線是正沿 w 壓過來的降維——躲進那個<b>金色方盒子</b>（x、y、z 都要對準）才不挨傷。<span class="en" data-noconv>The ruler shows w. A gold line is a sweep along w: hide inside the gold box to survive it.</span></p>' +
-        '<p class="dim small">第四章目前是<b>樣板</b>：一關三陣，塗在最後。</p>';
+      $('dimcard-body').innerHTML = wDiagram() +
+        '<p>多了一個方向 <b>w</b>：按住 <kbd>Q</kbd>，<kbd>空白</kbd>／<kbd>B</kbd> 就走 w，放開又是前後。<span class="en" data-noconv>Hold Q: Space and B move along w.</span></p>' +
+        '<p>別的 w 上的敵只剩<b>影子</b>（紅在 w 小、藍在 w 大）：筆打不到，寫它的字照樣飛得過去。<span class="en" data-noconv>Ghosts on other w: strokes miss them, writing still reaches.</span></p>' +
+        '<p>沿 w 壓過來的降維：躲進<b>金色方盒子</b>。<span class="en" data-noconv>A sweep along w: hide in the gold box.</span></p>' +
+        '<p class="dim small">第四章目前是樣板：一關三陣，塗在最後。右下的直尺是 w。</p>';
     } else {
       $('dimcard-kicker').textContent = '升維 · ' + dimName(3);
       $('dimcard-title').textContent = '紙立起來，你走進一個正方體';
@@ -251,6 +250,16 @@
         '<p>右下角的俯視圖看得出誰在多深。這一章八關：先是這個正方體，之後……寫完再說。</p>';
     }
     openPanel('dimcard');
+  }
+  // 四維說明卡的示意圖：一條 w 軸，中間是你這一片（筆打得到），兩邊是影子；底下是按鍵
+  function wDiagram() {
+    const ghost = (x, ch, col, lab) => '<circle cx="' + x + '" cy="52" r="20" fill="none" stroke="' + col + '" stroke-width="1.6" stroke-dasharray="4 4"/><text x="' + x + '" y="60" text-anchor="middle" font-size="24" fill="' + col + '" opacity=".75">' + ch + '</text><text x="' + x + '" y="92" text-anchor="middle" font-size="12" fill="' + col + '">' + lab + '</text>';
+    return '<svg class="wdiag" viewBox="0 0 420 132" role="img" aria-label="w 軸示意">' +
+      '<defs><linearGradient id="wg" x1="0" x2="1"><stop offset="0" stop-color="rgb(180,57,42)" stop-opacity=".45"/><stop offset="1" stop-color="rgb(74,111,143)" stop-opacity=".45"/></linearGradient></defs>' +
+      '<rect x="20" y="104" width="380" height="6" rx="3" fill="url(#wg)"/><text x="20" y="126" font-size="12" fill="rgb(180,57,42)">w 小</text><text x="400" y="126" text-anchor="end" font-size="12" fill="rgb(74,111,143)">w 大</text>' +
+      '<rect x="178" y="18" width="64" height="92" rx="4" fill="rgba(180,57,42,.1)" stroke="rgba(180,57,42,.55)"/><text x="210" y="62" text-anchor="middle" font-size="28" fill="#1c1a17">人</text><text x="230" y="38" text-anchor="middle" font-size="15" fill="#34181a">中</text><text x="210" y="98" text-anchor="middle" font-size="11" fill="rgb(180,57,42)">你這一片</text>' +
+      ghost(70, '木', 'rgb(180,57,42)', 'w−3 · 影子') + ghost(350, '月', 'rgb(74,111,143)', 'w+3 · 影子') +
+      '<text x="132" y="16" text-anchor="middle" font-size="12" fill="#5b544a">Q＋B ←</text><text x="292" y="16" text-anchor="middle" font-size="12" fill="#5b544a">→ Q＋空白</text></svg>';
   }
   // 章裡新的一關：紙背、莫比烏斯環、超正方體的第二個胞（其餘的胞用橫幅的一句話就夠）
   function showLevelCard(dim, page) {

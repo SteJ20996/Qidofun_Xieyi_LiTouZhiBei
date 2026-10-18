@@ -352,7 +352,8 @@
       if (fade > 0) SPACE.draw(this, g, { back: U.lerp(60, R.SPACE.camBack, fade), empty: true });
       const M = TS.mul(TS.rot(0, u * Math.PI * 0.9), TS.rot(2, u * Math.PI * 0.4));
       const size = Math.min(R.W, R.H) * T * U.lerp(0.22, 1.6, grow);
-      TS.draw(this, ctx, cx, cy, size, M, { done: R.SPACE.CELLS.map((_, i) => i), spin: 0.5 + now * 0.2, fill: true, fillA: 0.07 * (1 - grow) + 0.015, alpha: 1 - fade, labels: grow < 0.3 });
+      // 八層半透明的金會疊起來：每一層要很淡，漲大時再淡一些，不然整個畫面都是金色
+      TS.draw(this, ctx, cx, cy, size, M, { done: R.SPACE.CELLS.map((_, i) => i), spin: 0.5 + now * 0.2, fill: true, fillA: 0.035 * (1 - grow) + 0.006, alpha: (1 - fade) * (1 - 0.45 * grow), labels: grow < 0.3 });
     }
     // 力透紙背：一筆重墨壓下去、透過紙；紙翻過來，背面看得到正面透過來的反字
     shiftFlip(ctx, g, u, now) {
@@ -636,6 +637,7 @@
         const ally = e.ally, rgb = ally ? INK : FOE;
         let al = e.flash > 0 ? 0.45 : 0.92;
         if (e.stunT > 0) al *= 0.7;
+        { const dd = U.dist(e.x, e.y, p.x, p.y); if (d.dim < 3 && dd < 1.1) al *= 0.35 + 0.65 * dd / 1.1; }   // 疊到人身上的敵淡下去，人才看得見
         const windup = e.st === 'wind';
         if (d.dim === 0) {
           this.dotBrush(ctx, x, y, 1, 1, e.r * T * 1.1, rgb, al);
@@ -706,11 +708,12 @@
       ctx.save();
       if (p.flatT > 0) { ctx.translate(x, y + size * 0.3); ctx.scale(1.3, 0.3); ctx.translate(-x, -(y + size * 0.3)); }
       if (p.dashT > 0) for (let i = 1; i <= 3; i++) this.glyph(ctx, '人', x - p.dashDir[0] * i * 0.4 * T, y - p.dashDir[1] * i * 0.4 * T, size, 'rgba(' + INK + ',0.12)');
-      // 墨再濃，人也要看得清：底下一圈紙色，字描一道邊加粗
-      { const halo = ctx.createRadialGradient(x, y, 0, x, y, 0.8 * T); halo.addColorStop(0, 'rgba(255,250,238,0.85)'); halo.addColorStop(1, 'rgba(255,250,238,0)'); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, 0.8 * T, 0, 7); ctx.fill(); }
+      // 墨再濃，人也要看得清：底下一塊紙色（中間實、往外淡），字先描一道紙色的寬邊，再描墨邊加粗
+      { const halo = ctx.createRadialGradient(x, y, 0, x, y, 0.9 * T); halo.addColorStop(0, 'rgba(255,250,238,0.95)'); halo.addColorStop(0.55, 'rgba(255,250,238,0.9)'); halo.addColorStop(1, 'rgba(255,250,238,0)'); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, 0.9 * T, 0, 7); ctx.fill(); }
       const col = p.hurtT > 0 ? 'rgba(' + RED + ',' + al + ')' : 'rgba(' + INK + ',' + al + ')';
-      ctx.lineWidth = Math.max(1, 0.04 * T); ctx.strokeStyle = col; ctx.lineJoin = 'round';
-      ctx.font = Math.round(size) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeText(L('人'), x, y + size * 0.04);
+      ctx.font = Math.round(size) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(3, 0.16 * T); ctx.strokeStyle = 'rgba(255,250,238,0.95)'; ctx.strokeText(L('人'), x, y + size * 0.04);
+      ctx.lineWidth = Math.max(1, 0.04 * T); ctx.strokeStyle = col; ctx.strokeText(L('人'), x, y + size * 0.04);
       this.glyph(ctx, '人', x, y, size, col);
       ctx.restore();
       // 筆尖：朝面向的方向一點硃砂
