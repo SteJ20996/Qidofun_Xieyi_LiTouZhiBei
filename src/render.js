@@ -138,7 +138,7 @@
       if (g.tutor && g.tutor.point === 'player' && g.dim === 1) {
         const q = this.lineAt(p.x), x = q[0], y = q[1] - 1.1 * this.T, b = Math.sin(now * 5) * 4;
         ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.beginPath(); ctx.moveTo(x, y + b); ctx.lineTo(x - 9, y - 14 + b); ctx.lineTo(x + 9, y - 14 + b); ctx.closePath(); ctx.fill();
-        this.glyph(ctx, '你 · You', x, y - 28 + b, 18, 'rgba(' + RED + ',0.95)');
+        this.glyph(ctx, EN.tr('你 · You', 'You'), x, y - 28 + b, 18, 'rgba(' + RED + ',0.95)');
       }
       if (p.hurtT > 0) { ctx.fillStyle = 'rgba(' + RED + ',' + (p.hurtT * 0.5) + ')'; ctx.fillRect(0, 0, this.w, 6); ctx.fillRect(0, this.h - 6, this.w, 6); ctx.fillRect(0, 0, 6, this.h); ctx.fillRect(this.w - 6, 0, 6, this.h); }
     }
@@ -244,7 +244,7 @@
       this.glyph(ctx, '人', x, y - 0.05 * T, 1.3 * T, 'rgba(' + (p.hurtT > 0 ? RED : INK) + ',1)');
       const tx = Math.cos(phi) * L.face, ty = -Math.sin(phi) * L.face, nx = -Math.sin(phi), ny = -Math.cos(phi), ax = x + tx * 0.78 * T, ay = y + ty * 0.78 * T;
       ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.beginPath(); ctx.moveTo(ax + tx * 9, ay + ty * 9); ctx.lineTo(ax + nx * 6, ay + ny * 6); ctx.lineTo(ax - nx * 6, ay - ny * 6); ctx.closePath(); ctx.fill();
-      if (L.stall > 0) this.glyph(ctx, '滯', x, y - 1.05 * T, 0.5 * T, 'rgba(' + RED + ',0.8)');
+      if (L.stall > 0) this.glyph(ctx, EN.word('滯'), x, y - 1.05 * T, 0.5 * T, 'rgba(' + RED + ',0.8)');
       this.fxDraw(ctx, g, (a, b) => { const q = this.lineAt(a); return [q[0], q[1] + (b - R.LINE.y) * T]; });
     }
 
@@ -438,7 +438,7 @@
       const W = 150, H = 96, x0 = this.w - W - 16, y0 = Math.max(108, this.oy - 4);
       ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
-      this.glyph(ctx, '莫比烏斯環', x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
+      this.glyph(ctx, EN.tr('莫比烏斯環', 'Möbius strip'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
       const dots = [];
       if (g.boss) dots.push({ x: g.boss.x, y: g.boss.y, col: FOE, r: 4 });
       dots.push({ x: g.p.x, y: g.p.y, col: RED, r: 3.5 });
@@ -457,7 +457,7 @@
       for (let k = Math.ceil((c0 - 1) / L); k * L < c0 + R.W + 1; k++) {
         const X = this.sx(k * L);
         ctx.strokeStyle = 'rgba(' + GOLD + ',0.5)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X, y0); ctx.lineTo(X, y0 + H); ctx.stroke(); ctx.setLineDash([]);
-        this.glyph(ctx, '接', X + 10, y0 + 12, 12, 'rgba(' + GOLD + ',0.8)');
+        this.glyph(ctx, EN.tr('接', 'seam'), X + 10, y0 + 12, 12, 'rgba(' + GOLD + ',0.8)');
       }
       ctx.restore();
       // 上下兩條邊：顏色沿著環慢慢變，走一圈（L 格）上邊的顏色正好變成下邊的
@@ -671,8 +671,8 @@
           }
         }
         if (e.rootT > 0) { ctx.strokeStyle = 'rgba(70,90,50,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y + e.r * T * 0.8, e.r * T * 1.1, e.r * T * 0.35, 0, 0, 7); ctx.stroke(); }
-        if (e.fearT > 0) this.glyph(ctx, '懼', x, y - (e.r + 0.45) * T, 0.45 * T, 'rgba(' + RED + ',0.7)');
-        if (e.stunT > 0.05) this.glyph(ctx, '暈', x, y - (e.r + 0.45) * T, 0.45 * T, 'rgba(' + INK + ',0.6)');
+        if (e.fearT > 0) this.glyph(ctx, EN.word('懼'), x, y - (e.r + 0.45) * T, 0.45 * T, 'rgba(' + RED + ',0.7)');
+        if (e.stunT > 0.05) this.glyph(ctx, EN.word('暈'), x, y - (e.r + 0.45) * T, 0.45 * T, 'rgba(' + INK + ',0.6)');
         // 命：打過才顯示（塗的命在畫面上方另畫）
         if (d.dim >= 1 && d.dim < 3 && e.hp < e.hpMax) {
           const bw = Math.max(0.9, e.r * 2) * T, by = y + (e.r + 0.28) * T;
@@ -748,7 +748,7 @@
       for (const x of g.texts) {
         if (x.z !== undefined) continue;
         const k = x.t / x.life, col = x.k === 'gold' ? GOLD : x.k === 'red' ? RED : x.k === 'green' ? '60,120,80' : INK, q = M(x.x, x.y);
-        this.glyph(ctx, x.s, q[0], q[1] - k * 0.8 * T, 0.55 * T, 'rgba(' + col + ',' + (1 - k) + ')');
+        this.glyph(ctx, EN.word(x.s), q[0], q[1] - k * 0.8 * T, 0.55 * T, 'rgba(' + col + ',' + (1 - k) + ')');
       }
     }
   }

@@ -14,44 +14,44 @@
 <canvas id="world"></canvas>
 
 <div id="hud" class="hidden">
-  <div id="seal" title="力透紙背：紙為陣，筆為兵，墨為甲"><span>力</span><span>透</span><span>紙</span><span>背</span></div>
+  <div id="seal" title="力透紙背：紙為陣，筆為兵，墨為甲" data-en-title="Through the Page: paper is the battlefield, the brush the soldier, ink the armor"><span>力</span><span>透</span><span>紙</span><span>背</span></div>
   <div id="bars">
-    <div class="hbar hp" title="命：歸零就被降維"><b>命</b><div class="track"><div class="fill" id="hp-fill"></div></div><span id="hp-num"></span></div>
-    <div class="hbar ink" id="ink-bar" title="墨者鍪甲也：有墨時，傷的六成由墨扛；成字也耗墨（二維起）"><b>墨</b><div class="track"><div class="fill" id="ink-fill"></div><div class="jade" id="jade-fill"></div></div><span id="ink-num"></span></div>
-    <div class="hbar wei" id="wei-bar" title="維：這一章寫到哪裡；滿了按空白鍵升維"><b>維</b><div class="track"><div class="fill" id="wei-fill"></div></div><span id="wei-num"></span></div>
+    <div class="hbar hp" title="命：歸零就被降維" data-en-title="HP: at zero you are flattened"><b data-en="HP">命</b><div class="track"><div class="fill" id="hp-fill"></div></div><span id="hp-num"></span></div>
+    <div class="hbar ink" id="ink-bar" title="墨者鍪甲也：有墨時，傷的六成由墨扛；成字也耗墨（二維起）" data-en-title="Ink is armor: while you have ink it takes 60% of the damage; spells cost ink (from chapter 2)"><b data-en="Ink">墨</b><div class="track"><div class="fill" id="ink-fill"></div><div class="jade" id="jade-fill"></div></div><span id="ink-num"></span></div>
+    <div class="hbar wei" id="wei-bar" title="維：這一章寫到哪裡；滿了按空白鍵升維" data-en-title="Dimension: how far through this chapter you are; when full, press Space to ascend"><b data-en="Dim">維</b><div class="track"><div class="fill" id="wei-fill"></div></div><span id="wei-num"></span></div>
   </div>
   <div id="strokebar" aria-label="十種筆畫：鍵盤 1 到 0"></div>
   <div id="topright">
     <div id="status"></div>
-    <div class="hudbtns"><button id="btn-book" title="字帖（Tab）">字帖</button><button id="btn-pause" title="暫停（Esc）">暫停</button></div>
+    <div class="hudbtns"><button id="btn-book" title="字帖（Tab）" data-en-title="Copybook (Tab)" data-en="Copybook">字帖</button><button id="btn-pause" title="暫停（Esc）" data-en-title="Pause (Esc)" data-en="Pause">暫停</button></div>
   </div>
   <div id="bossbar" class="hidden"><b>塗</b><div class="track"><div class="fill" id="boss-fill"></div></div></div>
   <div id="toasts"></div>
   <div id="banner" class="hidden"><div id="banner-title"></div><div id="banner-lore"></div></div>
   <div id="prologue" class="hidden">
-    <div class="coach-top"><span id="pro-step" class="dim small"></span><span id="pro-title" class="small"></span><button id="pro-skip" class="ghost small" title="跳過序章，直接進第一章">跳過序章</button></div>
+    <div class="coach-top"><span id="pro-step" class="dim small"></span><span id="pro-title" class="small"></span><button id="pro-skip" class="ghost small" title="跳過序章，直接進第一章" data-en-title="Skip the prologue and start chapter 1" data-en="Skip prologue">跳過序章</button></div>
     <div id="pro-vis"></div>
     <p id="pro-zh"></p>
     <p id="pro-en" class="en" data-noconv></p>
-    <div class="coach-row" id="pro-row"><button id="pro-next">繼續</button><span class="dim small" id="pro-hint">Enter</span></div>
+    <div class="coach-row" id="pro-row"><button id="pro-next" data-en="Next">繼續</button><span class="dim small" id="pro-hint">Enter</span></div>
   </div>
-  <div id="achpop" class="hidden"><div class="achseal" id="achpop-name"></div><div><div class="dim small">成就 · Achievement</div><div id="achpop-desc" class="small"></div><div id="achpop-en" class="en small" data-noconv></div></div></div>
+  <div id="achpop" class="hidden"><div class="achseal" id="achpop-name"></div><div><div class="dim small" data-en="Achievement">成就 · Achievement</div><div id="achpop-desc" class="small"></div><div id="achpop-en" class="en small" data-noconv></div></div></div>
   <div id="coach" class="hidden">
-    <div class="coach-top"><span id="coach-step" class="dim small"></span><button id="coach-skip" class="ghost small" title="跳過教程（Esc）">跳過教程</button></div>
+    <div class="coach-top"><span id="coach-step" class="dim small"></span><button id="coach-skip" class="ghost small" title="跳過教程（Esc）" data-en-title="Skip the tutorial (Esc)" data-en="Skip tutorial">跳過教程</button></div>
     <div id="coach-vis"></div>
     <p id="coach-zh"></p>
     <p id="coach-en" class="en" data-noconv></p>
-    <div class="coach-row"><button id="coach-next">繼續</button><span class="dim small">Enter</span></div>
+    <div class="coach-row"><button id="coach-next" data-en="Next">繼續</button><span class="dim small">Enter</span></div>
   </div>
   <div id="ascend" class="hidden">
     <div id="ascend-title"></div>
     <div id="ascend-sub" class="dim"></div>
-    <button id="ascend-go">升維</button>
-    <div class="dim small"><kbd>空白</kbd>／<kbd>Enter</kbd></div>
+    <button id="ascend-go" data-en="Ascend">升維</button>
+    <div class="dim small" data-en="&lt;kbd&gt;Space&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;"><kbd>空白</kbd>／<kbd>Enter</kbd></div>
   </div>
   <div id="bottom">
-    <div id="brush" title="筆跡：一筆一筆記在這裡"></div>
-    <div id="copybook" title="寫得出的字與筆順：寫對的筆會亮起來"></div>
+    <div id="brush" title="筆跡：一筆一筆記在這裡" data-en-title="Your brush: each stroke you write is kept here"></div>
+    <div id="copybook" title="寫得出的字與筆順：寫對的筆會亮起來" data-en-title="Characters you can write and their strokes: the right strokes light up"></div>
   </div>
   <div id="keys" class="dim"></div>
 </div>
@@ -61,7 +61,7 @@
     <p class="series" id="dimcard-kicker"></p>
     <h2 id="dimcard-title"></h2>
     <div id="dimcard-body"></div>
-    <div class="row"><button id="dimcard-go">開始</button><span class="dim small">Enter</span></div>
+    <div class="row"><button id="dimcard-go" data-en="Start">開始</button><span class="dim small">Enter</span></div>
   </div>
 </div>
 
@@ -75,21 +75,22 @@
 
 <div id="book" class="overlay hidden">
   <div class="panel bookpanel">
-    <h2>字帖</h2>
-    <p class="dim small">每個字下面是它的筆順與按鍵。所有寫來禦敵的字都是繁簡一體、兩岸筆順相同的字：選繁體還是簡體，寫的都是同一個字、同一個筆順。打開字帖時一切都停著。</p>
+    <h2 data-en="Copybook">字帖</h2>
+    <p class="dim small" data-en="Under each character are its strokes and keys, with its pinyin and meaning. Every character you write is the same in Traditional and Simplified Chinese, with the same stroke order. The game is paused while the copybook is open.">每個字下面是它的筆順與按鍵。所有寫來禦敵的字都是繁簡一體、兩岸筆順相同的字：選繁體還是簡體，寫的都是同一個字、同一個筆順。打開字帖時一切都停著。</p>
     <div id="book-list"></div>
-    <div class="row"><button id="book-close">回去</button><span class="dim small"><kbd>Tab</kbd>／<kbd>Esc</kbd></span></div>
+    <div class="row"><button id="book-close" data-en="Back">回去</button><span class="dim small"><kbd>Tab</kbd>／<kbd>Esc</kbd></span></div>
   </div>
 </div>
 
 <div id="help" class="overlay hidden">
   <div class="panel helppanel">
+    <div class="zh-only">
     <h2>筆陣圖</h2>
     <p class="lore">夫紙者陣也，筆者刀槊也，墨者鍪甲也。<span class="dim small">——王羲之〈題衛夫人筆陣圖後〉</span></p>
     <h3>你是「人」 <span class="en small" data-noconv>You are 人 (rén, "person")</span></h3>
     <p>紙上那個「人」字就是你。敵是一團團寫錯的墨：寫出正確的字，就能擊敗它。</p>
     <h3>十種筆畫 <span class="en small" data-noconv>Ten strokes, keys 1–0</span></h3>
-    <div id="help-strokes"></div>
+    <div class="help-strokes"></div>
     <p class="dim small">前五筆的性質取自衛夫人《筆陣圖》，後五筆取自「永字八法」與王羲之「屈折者殺戮也」（各本用字略有出入）。</p>
     <div class="cols">
       <div>
@@ -114,63 +115,97 @@
         <p><kbd>K</kbd>／<kbd>Shift</kbd> 閃（途中不受傷）· <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖 · <kbd>Esc</kbd>／<kbd>P</kbd> 暫停 · <kbd>N</kbd> 靜音</p>
       </div>
     </div>
-    <div class="row"><button id="help-close">回去</button><span class="dim small"><kbd>H</kbd>／<kbd>Esc</kbd></span></div>
+        </div>
+    <div class="en-only" data-noconv>
+    <h2>How to Play</h2>
+    <p class="lore">"Paper is the battlefield, the brush is the spear, ink is the armor." <span class="dim small">— Wang Xizhi, postscript to Lady Wei's <i>Bizhen Tu</i> (Battle Formation of the Brush)</span></p>
+    <h3>You are 人 <span class="small dim">rén, "person"</span></h3>
+    <p>The character 人 on the paper is you. Enemies are blots of miswritten ink: write the right character and they are defeated. Every character you write looks the same in Traditional and Simplified Chinese, with the same stroke order.</p>
+    <h3>Ten strokes, keys 1–0</h3>
+    <div class="help-strokes"></div>
+    <p class="dim small">The traits of the first five strokes come from Lady Wei's <i>Bizhen Tu</i>; the last five from the Eight Principles of 永 and Wang Xizhi's saying "a bend and a turn are a kill". (Both texts' authorship has long been questioned.)</p>
+    <div class="cols">
+      <div>
+        <h3>Prologue · 0D · The Point</h3>
+        <p>A single point. Learn how each stroke looks, where it starts and ends, the different shapes of one stroke, and the basic rules of stroke order. Only the key you need is lit. The English prologue adds six practice characters with their meanings (大 天 火 中 王 子). Write 永, then complete the idiom 九九歸一 with 一. You can skip it.</p>
+        <h3>Chapter 1 · 1D · The Line</h3>
+        <p>The world is a line and enemies come from both ends. <kbd>←</kbd><kbd>→</kbd> (or <kbd>A</kbd><kbd>D</kbd>) turn and walk. Press <kbd>1</kbd>–<kbd>5</kbd> in the stroke order shown above <b>the front enemy on the side you face</b>: finish its character and it is corrected. A wrong stroke restarts the character, and the enemy lunges.</p>
+        <h3>Chapter 2 · 2D · The Page</h3>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows move you; all ten strokes are open. Each stroke strikes along its own shape, centered on you. Writing a character you know (three strokes or more) casts a spell and costs ink; writing the character shown above a nearby wrong character corrects it for free.</p>
+        <p>Three levels: the <b>front</b>; the <b>back</b>, where ink from the front bleeds through mirrored (a 丿 now looks like a 捺); and a <b>Möbius strip</b>, one side and one edge: walk all the way around and you come back upside down. 塗 (tú, "smear") waits on the strip.</p>
+        <p class="dim small"><kbd>J</kbd> plus a direction also writes the first five strokes; you can drag a stroke with the mouse too.</p>
+      </div>
+      <div>
+        <h3>Chapter 3 · 3D · The Solid</h3>
+        <p>The page folds into a cube with you inside. WASD/arrows move up, down, left and right; <kbd>Space</kbd> forward, <kbd>B</kbd> back. Strokes only hit enemies on <b>your own sheet</b> (circled in red). Write a distant enemy's character and it flies over to correct it.</p>
+        <p>The cube turns out to be one cell of a tesseract. Its eight cells are named after the eight trigrams: Kūn 坤 (earth), Zhèn 震 (thunder), Kǎn 坎 (water), Gèn 艮 (mountain), Xùn 巽 (wind), Lí 離 (fire), Duì 兌 (lake, mirrored) and Qián 乾 (heaven, where 塗 waits).</p>
+        <h3>Chapter 4 · 4D · The Hypersolid (prototype)</h3>
+        <p>The eight cells close into a tesseract and you step inside. There is one more direction, w: <kbd>Y</kbd> toward smaller w, <kbd>U</kbd> toward larger w; <kbd>Space</kbd>/<kbd>B</kbd> still move forward and back. Enemies on other w are ghosts (red below you, blue above): strokes miss them, but writing their character still reaches. When a sweep comes along w, hide in the gold box.</p>
+        <h3>Ink is armor</h3>
+        <p>From chapter 2 you carry ink: it takes 60% of the damage you receive, and spells cost ink. Broken enemies drop ink.</p>
+        <h3>Other keys</h3>
+        <p><kbd>K</kbd>/<kbd>Shift</kbd> dash (untouchable while dashing) · <kbd>Tab</kbd> copybook · <kbd>H</kbd> this page · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>N</kbd> mute</p>
+      </div>
+    </div>
+    </div>
+<div class="row"><button id="help-close" data-en="Back">回去</button><span class="dim small"><kbd>H</kbd>／<kbd>Esc</kbd></span></div>
   </div>
 </div>
 
 <div id="pause" class="overlay hidden">
   <div class="panel title">
-    <h1><span>暫</span><span>停</span></h1>
-    <p class="dim small">紙上的一切都停了。按 <kbd>Esc</kbd> 或點「繼續」回去。</p>
-    <div class="row"><button id="pause-resume">繼續</button><button id="pause-help" class="ghost">筆陣圖</button><button id="pause-home" class="ghost">回到主頁</button><button id="pause-lang" class="ghost" data-noconv title="切換繁體／簡體">简体中文</button></div>
-    <p class="dim small">回到主頁會記下這一關的開頭，下次「續卷」從那裡重寫。</p>
+    <h1 data-en="&lt;span&gt;Paused&lt;/span&gt;"><span>暫</span><span>停</span></h1>
+    <p class="dim small" data-en="Everything on the page has stopped. Press &lt;kbd&gt;Esc&lt;/kbd&gt; or Resume to go back.">紙上的一切都停了。按 <kbd>Esc</kbd> 或點「繼續」回去。</p>
+    <div class="row"><button id="pause-resume" data-en="Resume">繼續</button><button id="pause-help" class="ghost" data-en="How to play">筆陣圖</button><button id="pause-home" class="ghost" data-en="Home">回到主頁</button><button id="pause-lang" class="ghost" data-noconv title="切換繁體／簡體">简体中文</button><button id="pause-en" class="ghost" data-noconv title="English / 中文">English</button></div>
+    <p class="dim small" data-en="Going home saves the start of this level; Continue restarts it from there.">回到主頁會記下這一關的開頭，下次「續卷」從那裡重寫。</p>
   </div>
 </div>
 
 <div id="dead" class="overlay hidden">
   <div class="panel title">
-    <h1><span>降</span><span>維</span></h1>
+    <h1 data-en="&lt;span&gt;Flattened&lt;/span&gt;"><span>降</span><span>維</span></h1>
     <p class="lore" id="dead-text"></p>
-    <div class="row"><button id="dead-again">重寫</button><button id="dead-home" class="ghost">回到主頁</button><span class="dim small">回車亦可重寫</span></div>
+    <div class="row"><button id="dead-again" data-en="Write again">重寫</button><button id="dead-home" class="ghost" data-en="Home">回到主頁</button><span class="dim small" data-en="or press Enter">回車亦可重寫</span></div>
   </div>
 </div>
 
 <div id="win" class="overlay hidden">
   <div class="panel title">
-    <h1><span>卷</span><span>終</span></h1>
+    <h1 data-en="&lt;span&gt;The&lt;/span&gt;&lt;span&gt;End&lt;/span&gt;"><span>卷</span><span>終</span></h1>
     <p class="lore" id="win-text"></p>
-    <div class="row"><button id="win-next">續卷</button><button id="win-home" class="ghost">回到主頁</button></div>
-    <p class="dim small">續卷：帶著識的字與悟的筆法，從第一章再寫一卷。敵的命多三成五、傷多兩成、數目多兩成五、快近一成，一卷比一卷多。</p>
+    <div class="row"><button id="win-next" data-en="Next scroll">續卷</button><button id="win-home" class="ghost" data-en="Home">回到主頁</button></div>
+    <p class="dim small" data-en="Next scroll: keep the characters and techniques you learned and write the scroll again from chapter 1. Each scroll, enemies get 35% more HP, 20% more damage, 25% more numerous and almost 10% faster.">續卷：帶著識的字與悟的筆法，從第一章再寫一卷。敵的命多三成五、傷多兩成、數目多兩成五、快近一成，一卷比一卷多。</p>
   </div>
 </div>
 
 <div id="start" class="overlay">
   <div class="panel title">
-    <p class="series">「寫意」系列 · 第三部</p>
+    <p class="series" data-en="The &lt;i&gt;Xieyi&lt;/i&gt; series · Part 3">「寫意」系列 · 第三部</p>
     <h1><span>力</span><span>透</span><span>紙</span><span>背</span></h1>
     <p class="en entitle" data-noconv>Through the Page</p>
-    <p class="sub">紙為陣 · 筆為兵 · 墨為甲</p>
-    <p class="sub motto">由點及線 · 由線及面 · 由面及體</p>
-    <p class="lore">字本是平的。塗來了：一團不成字的墨，所過之處，字被抹回散亂的筆畫與墨點。你是紙上剩下的一個「人」。<br>從一個點學會十種筆畫，寫下「一」；線寫到後來首尾相接成圈，圈圍出紙；寫穿紙背、繞過莫比烏斯環，紙摺成正方體；走過超正方體的八個胞，八胞合一，你走進它的裡面。九九歸一。</p>
+    <p class="sub" data-en="Paper is the battlefield · the brush the soldier · ink the armor">紙為陣 · 筆為兵 · 墨為甲</p>
+    <p class="sub motto" data-en="From point to line · line to plane · plane to solid">由點及線 · 由線及面 · 由面及體</p>
+    <p class="lore zh-only">字本是平的。塗來了：一團不成字的墨，所過之處，字被抹回散亂的筆畫與墨點。你是紙上剩下的一個「人」。<br>從一個點學會十種筆畫，寫下「一」；線寫到後來首尾相接成圈，圈圍出紙；寫穿紙背、繞過莫比烏斯環，紙摺成正方體；走過超正方體的八個胞，八胞合一，你走進它的裡面。九九歸一。</p>
     <p class="en" data-noconv>You are 人, the character for "person". Write Chinese strokes with keys 1–0: first a point, then a line, a page (front, back, and a Möbius strip), the eight cubic cells of a tesseract, and finally its inside, a fourth direction (a prototype). The prologue teaches every stroke, lighting only the key to press, and can be skipped.</p>
-    <div id="cont-card" class="save-card hidden"><div class="save-no">續卷</div><div class="save-body" id="cont-body"></div></div>
-    <div class="row diffrow"><span class="dim">難度</span><button data-diff="easy" class="ghost">簡單</button><button data-diff="normal" class="ghost on">一般</button><button data-diff="hard" class="ghost">困難</button><span id="diff-desc" class="dim small"></span></div>
-    <div class="row langrow" data-noconv><span class="dim">文字</span><button data-lang="hant" class="ghost on">繁體</button><button data-lang="hans" class="ghost">简体</button></div>
+    <div id="cont-card" class="save-card hidden"><div class="save-no" data-en="Continue">續卷</div><div class="save-body" id="cont-body"></div></div>
+    <div class="row diffrow"><span class="dim" data-en="Difficulty">難度</span><button data-diff="easy" class="ghost">簡單</button><button data-diff="normal" class="ghost on">一般</button><button data-diff="hard" class="ghost">困難</button><span id="diff-desc" class="dim small"></span></div>
+    <div class="row langrow" data-noconv><span class="dim" data-en="Language">文字</span><button data-lang="hant" class="ghost on">繁體</button><button data-lang="hans" class="ghost">简体</button><button data-enlang class="ghost">English</button></div>
     <div class="row">
-      <button id="btn-new">落筆</button>
-      <button id="btn-cont" class="ghost hidden">續卷</button>
-      <button id="btn-pro" class="ghost" title="從序章（零維）開始一局 · Start with the prologue">序章</button>
-      <button id="btn-4d" class="ghost" title="直接試第四章（四維）的樣板 · Try the 4D prototype">四維樣板</button>
-      <button id="btn-help" class="ghost">筆陣圖</button>
+      <button id="btn-new" data-en="Begin">落筆</button>
+      <button id="btn-cont" class="ghost hidden" data-en="Continue">續卷</button>
+      <button id="btn-pro" class="ghost" title="從序章（零維）開始一局 · Start with the prologue" data-en-title="Start with the prologue (0D)" data-en="Prologue">序章</button>
+      <button id="btn-4d" class="ghost" title="直接試第四章（四維）的樣板 · Try the 4D prototype" data-en-title="Try the chapter 4 (4D) prototype" data-en="4D prototype">四維樣板</button>
+      <button id="btn-help" class="ghost" data-en="How to play">筆陣圖</button>
       <span id="best" class="dim small"></span>
     </div>
-    <div id="achrow" class="achrow" title="成就"></div>
-    <p class="dim small">1–0 寫十種筆畫 · 照筆順成字 · ←→ 一維轉向 · WASD 二維走 · 空白／B 三維前後 · H 筆陣圖</p>
+    <div id="achrow" class="achrow" title="成就" data-en-title="Achievements"></div>
+    <p class="dim small" data-en="1–0 write the ten strokes · strokes in order make a character · ←→ turn on the Line · WASD move on the Page · Space/B forward and back in 3D · Y/U along w in 4D · H how to play">1–0 寫十種筆畫 · 照筆順成字 · ←→ 一維轉向 · WASD 二維走 · 空白／B 三維前後 · Y／U 四維走 w · H 筆陣圖</p>
   </div>
 </div>
 
 <script src="src/util.js"></script>
 <script src="src/rules.js"></script>
+<script src="src/en.js"></script>
 <script src="src/brush.js"></script>
 <script src="src/sfx.js"></script>
 <script src="src/foes.js"></script>

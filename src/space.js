@@ -472,7 +472,7 @@
       for (const m of g.marks) if (m.z !== undefined) items.push({ z: m.z - 0.02, f: () => SPACE.drawMark(r, m, cam) });
       for (const fl of g.flies) if (fl.d3) items.push({ z: U.lerp(fl.az, fl.bz, Math.min(1, fl.t / fl.T)), f: () => { const k = Math.min(1, fl.t / fl.T), q = P(U.lerp(fl.ax, fl.bx, k), U.lerp(fl.ay, fl.by, k), U.lerp(fl.az, fl.bz, k)); if (q) r.glyph(ctx, fl.ch, q[0], q[1], 1.3 * q[2], 'rgba(' + INK + ',0.9)'); } });
       for (const x of g.parts) if (x.z !== undefined) items.push({ z: x.z, f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = 1 - x.t / x.life; if (x.k === 'stroke') { ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(x.rot * x.t * 6); r.strokeAt(ctx, x.code, 0, 0, 0.8 * q[2] * k, 0.2 * q[2], FOE, 0.7 * k, 0); ctx.restore(); } else { ctx.fillStyle = 'rgba(' + INK + ',' + 0.7 * k + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(1, x.s * q[2] * k), 0, 7); ctx.fill(); } } });
-      for (const x of g.texts) if (x.z !== undefined) items.push({ z: x.z, f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = x.t / x.life; r.glyph(ctx, x.s, q[0], q[1] - k * 0.8 * q[2], 0.55 * q[2], 'rgba(' + (x.k === 'gold' ? GOLD : x.k === 'red' ? RED : INK) + ',' + (1 - k) + ')'); } });
+      for (const x of g.texts) if (x.z !== undefined) items.push({ z: x.z, f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = x.t / x.life; r.glyph(ctx, EN.word(x.s), q[0], q[1] - k * 0.8 * q[2], 0.55 * q[2], 'rgba(' + (x.k === 'gold' ? GOLD : x.k === 'red' ? RED : INK) + ',' + (1 - k) + ')'); } });
       items.sort((a, b) => b.z - a.z);
       for (const it of items) it.f();
       // 雷：紅圈圈住的那一柱，落下時一道直貫前後的墨
@@ -551,7 +551,7 @@
       ctx.beginPath();
       for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) if (c[a] && c[b]) { ctx.moveTo(c[a][0], c[a][1]); ctx.lineTo(c[b][0], c[b][1]); }
       ctx.stroke(); ctx.setLineDash([]);
-      if (c[0]) r.glyph(ctx, 'w 降維 · 差 ' + d.toFixed(1), c[0][0] + 40, c[0][1] - 12, 13, 'rgba(' + RED + ',0.9)');
+      if (c[0]) r.glyph(ctx, EN.tr('w 降維 · 差 ', 'w sweep · Δ ') + d.toFixed(1), c[0][0] + 40, c[0][1] - 12, 13, 'rgba(' + RED + ',0.9)');
     },
     drawPlayer(r, g, cam) {
       const p = g.p, al = p.iframe > 0 && p.dashT <= 0 ? 0.55 : 1, col = p.hurtT > 0 ? RED : INK;
@@ -610,7 +610,7 @@
       const XX = (x) => x0 + x / X * W, ZZ = (z) => y0 + H - z / Z * H, sp = g.space;
       ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(x0 - 4, y0 - 18, W + 8, H + 24);
       ctx.strokeStyle = 'rgba(' + INK + ',0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
-      r.glyph(ctx, '俯視', x0 + W / 2, y0 - 9, 11, 'rgba(' + INK + ',0.55)');
+      r.glyph(ctx, EN.tr('俯視', 'top view'), x0 + W / 2, y0 - 9, 11, 'rgba(' + INK + ',0.55)');
       ctx.fillStyle = 'rgba(' + RED + ',0.25)'; ctx.fillRect(x0, ZZ(p.z + S.slice), W, Math.max(2, (2 * S.slice) / Z * H));
       if (sp) {
         for (const w of sp.def.walls || []) { ctx.strokeStyle = 'rgba(96,88,72,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, ZZ(w.z)); ctx.lineTo(XX(w.hole[0]), ZZ(w.z)); ctx.moveTo(XX(w.hole[2]), ZZ(w.z)); ctx.lineTo(x0 + W, ZZ(w.z)); ctx.stroke(); }
@@ -625,7 +625,7 @@
       if (i > 0 || (g.state === 'shift' && g.shift && g.shift.kind !== 'dim')) {
         const ty = y0 - 92, done = Array.from({ length: i }, (_, k) => k);
         ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(x0 - 4, ty - 16, W + 8, 84);
-        r.glyph(ctx, '超正方體 · 第' + (i + 1) + '胞', x0 + W / 2, ty - 6, 11, 'rgba(' + INK + ',0.55)');
+        r.glyph(ctx, EN.tr('超正方體 · 第' + (i + 1) + '胞', 'tesseract · cell ' + (i + 1)), x0 + W / 2, ty - 6, 11, 'rgba(' + INK + ',0.55)');
         TESS.draw(r, ctx, x0 + W / 2, ty + 32, 19, g.tessM || TESS.orient(Math.min(i, S.CELLS.length - 1)), { cur: i, done, spin: performance.now() / 4000, fill: true });
       }
     },

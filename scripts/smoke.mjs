@@ -558,7 +558,7 @@ await shot('17-book');
 await page.keyboard.press('Escape');
 await page.keyboard.press('KeyH');
 await page.waitForTimeout(150);
-ok('H opens 筆陣圖 with the ten strokes and the chapters', await page.evaluate(() => !document.getElementById('help').classList.contains('hidden') && document.querySelectorAll('#help-strokes .st').length === 10 && /莫比烏斯環/.test(document.getElementById('help').textContent) && /八卦/.test(document.getElementById('help').textContent)));
+ok('H opens 筆陣圖 with the ten strokes and the chapters', await page.evaluate(() => !document.getElementById('help').classList.contains('hidden') && document.querySelectorAll('#help .zh-only .help-strokes .st').length === 10 && /莫比烏斯環/.test(document.getElementById('help').textContent) && /八卦/.test(document.getElementById('help').textContent)));
 await shot('18-help');
 await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
@@ -647,6 +647,55 @@ ok('四維樣板 on the start page drops you into 第四章 with its card', awai
 await page.keyboard.press('Enter');
 await page.waitForTimeout(1200);
 await shot('21b-4d');
+
+// ============ M. 英文版 ============
+await page.evaluate(() => { ZHAN.ui.goHome(); });
+await page.click('[data-enlang]');
+await page.waitForTimeout(300);
+merge(await page.evaluate(() => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const R = ZHAN.R;
+  ok('English: chosen from the start page, saved as xieyi.lang = en', EN.on && localStorage.getItem('xieyi.lang') === 'en' && document.documentElement.classList.contains('lang-en') && document.querySelector('[data-enlang]').classList.contains('on') && !document.querySelector('[data-lang].on'));
+  ok('English start page: buttons, difficulty and achievements in English', document.getElementById('btn-new').textContent === 'Begin' && /Easy/.test(document.querySelector('[data-diff="easy"]').textContent) && /Eyes on Six Roads/.test(document.getElementById('achrow').textContent) && !/[落筆序章]/.test(document.getElementById('btn-new').textContent + document.getElementById('btn-pro').textContent));
+  ok('every character has a pinyin and an English meaning; every spell an English description', Object.keys(R.SEQ).every(ch => R.MEAN[ch] && R.MEAN[ch][0] && R.MEAN[ch][1]) && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descEn));
+  ok('every stroke has an English short name, pinyin, how-to and trait', R.STROKE_ORDER.every(k => { const s = R.STROKES[k]; return s.short && s.pinyin && s.how && s.traitEn && s.loreEn; }));
+  ok('the stroke bar shows English names', [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ORDER.map(k => R.STROKES[k].short).join(','));
+  const toasts = ['不成字', '正字 · 大', '墨不足，「火」寫不成', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它', '一維只有五筆：提要升維後才開'];
+  const bad = toasts.filter(t => EN.msg(t) === t);
+  ok('every in-game message has an English version', bad.length === 0, bad);
+  ok('floating words are English (正 → fixed, 墨 +5 → ink +5)', EN.word('正') === 'fixed' && EN.word('墨 +5') === 'ink +5' && EN.word('過') === 'safe');
+  return c;
+}));
+await page.click('#btn-help');
+await page.waitForTimeout(200);
+ok('English help: the English page shows (and sits above the start page), with ten English strokes', await page.evaluate(() => getComputedStyle(document.querySelector('#help .en-only')).display !== 'none' && getComputedStyle(document.querySelector('#help .zh-only')).display === 'none' && document.querySelectorAll('#help .en-only .help-strokes .st').length === 10 && /horizontal turn/.test(document.getElementById('help').textContent) && document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.overlay').id === 'help'));
+await page.keyboard.press('Escape');
+await page.click('#btn-pro');
+await page.waitForTimeout(400);
+await run('english-prologue', async () => {
+  const { g, ok, S, sleep } = T, R = ZHAN.R;
+  ok('English prologue: six more practice characters (大 天 火 中 王 子), each drawn in the grid and explained', g.pro.steps.length === PROLOGUE.STEPS.length + 6 && g.pro.steps.filter(s => s.kind === 'try').map(s => s.ch).join('') === '大天火中王子' && g.pro.steps.filter(s => s.kind === 'try').every(s => PROLOGUE.GLYPHS[s.ch] && PROLOGUE.GLYPHS[s.ch].length === R.SEQ[s.ch].length && R.MEAN[s.ch] && /means/.test(s.en)));
+  ok('…the panel speaks English: step text, title, stroke names', getComputedStyle(document.getElementById('pro-zh')).display === 'none' && /Zero dimensions/.test(document.getElementById('pro-en').textContent) && /Prologue 1/.test(document.getElementById('pro-step').textContent));
+  while (g.pro && !(PROLOGUE.step(g).kind === 'try' && PROLOGUE.step(g).ch === '大')) PROLOGUE.next(g);
+  await sleep(60);
+  ok('a practice step shows the meaning and the lit key', /big/.test(document.getElementById('pro-vis').textContent) && /Try a character/.test(document.getElementById('pro-title').textContent) && [...document.querySelectorAll('#strokebar .sk.next')].map(b => b.dataset.code).join('') === 'H');
+  S('H'); S('P'); S('N');
+  ok('writing 大 with 1 3 5 completes the practice', g.pro.ok);
+  return T.checks.splice(0);
+});
+await page.evaluate(() => { PROLOGUE.skip(ZHAN.game); ZHAN.game.tutor = null; ZHAN.ui.closePanel(); });
+await page.waitForTimeout(400);
+ok('English HUD: status line and stroke-bar titles in English', await page.evaluate(() => /Scroll 1 · Chapter 1/.test(document.getElementById('status').textContent) && /Key 1: horizontal/.test(document.querySelector('#strokebar .sk').title) && /enemies/.test(document.getElementById('status').textContent)));
+await page.evaluate(() => { ZHAN.ui.setPause(true); });
+await page.click('#pause-en');
+await page.waitForTimeout(200);
+ok('pause panel: back to Chinese restores the Chinese page and saves hant', await page.evaluate(() => !EN.on && localStorage.getItem('xieyi.lang') === 'hant' && document.getElementById('pause-resume').textContent === '繼續' && document.getElementById('btn-new').textContent === '落筆' && /卷一/.test(document.getElementById('status').textContent)));
+await page.evaluate(() => { ZHAN.ui.setPause(false); ZHAN.ui.goHome(); });
+await page.click('[data-lang="hans"]'); await page.waitForTimeout(150);
+await page.click('[data-enlang]'); await page.waitForTimeout(150);
+ok('简体 → English: simplified is switched off first (English text, no 简 conversion left over)', await page.evaluate(() => EN.on && !I18N.hans && document.getElementById('btn-new').textContent === 'Begin' && localStorage.getItem('xieyi.lang') === 'en'));
+await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
+ok('English → 繁體: back to Traditional Chinese', await page.evaluate(() => !EN.on && !I18N.hans && document.getElementById('btn-new').textContent === '落筆' && localStorage.getItem('xieyi.lang') === 'hant'));
 
 // 窄螢幕
 await page.setViewportSize({ width: 390, height: 844 });

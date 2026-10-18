@@ -6,11 +6,11 @@
 
 > 字本是平的。塗來了：一團不成字的墨，所過之處，字被抹回散亂的筆畫與墨點。你是紙上剩下的一個「人」。從一個點學會十種筆畫，補上「九九歸一」的那個「一」；點拉成線，敵從兩頭來，線寫到後來首尾相接成圈；圈圍出一張紙，寫穿紙背、繞過莫比烏斯環，紙沿摺痕摺成正方體；走過超正方體的八個胞，八胞合一，你走進它的裡面——第四個方向。
 
-一個**以筆順為招式的漢字戰鬥遊戲**。鍵盤 1 到 0 是十種筆畫，照教育部標準筆順把筆寫成字：一維寫對面前那個敵的字，它就正了；二維每一筆都打得到敵，寫成字就出招；三維寫出遠處敵身上的字，字會飛過去；四維（樣板）多一個看不見的方向 w，別的 w 上的敵只剩影子。筆畫照楷書的運筆畫成毛筆的形（起筆斜落、折處頓肩、收筆或頓或圓或出鋒）。所有寫來禦敵的字都是**繁簡一體**、兩岸筆順相同的字：介面選繁體還是簡體，寫的都是同一個字。純瀏覽器單頁，零依賴，雙擊就能玩。預設繁體（台灣用語），可切換成簡體中文；序章與教程中英並列，不讀中文也學得會。
+一個**以筆順為招式的漢字戰鬥遊戲**。鍵盤 1 到 0 是十種筆畫，照教育部標準筆順把筆寫成字：一維寫對面前那個敵的字，它就正了；二維每一筆都打得到敵，寫成字就出招；三維寫出遠處敵身上的字，字會飛過去；四維（樣板）多一個看不見的方向 w，別的 w 上的敵只剩影子。筆畫照楷書的運筆畫成毛筆的形（起筆斜落、折處頓肩、收筆或頓或圓或出鋒）。所有寫來禦敵的字都是**繁簡一體**、兩岸筆順相同的字：介面選繁體還是簡體，寫的都是同一個字。純瀏覽器單頁，零依賴，雙擊就能玩。預設繁體（台灣用語），可切換成簡體中文或**英文**：英文版整個介面換成英文，筆畫附英文名、拼音與寫法，每個字附拼音與字義，序章還多六關試寫（大天火中王子），不讀中文也玩得下去。
 
 系列前兩部是《山海有形》（生存沙盒）與《人間塵世》（模擬經營），這一部是戰鬥。
 
-*You are 人, the Chinese character for "person". Keys 1–0 write ten brush strokes; strokes in the right order make a character. A point, a line, a page (front, back, and a Möbius strip), the eight cubic cells of a tesseract, and (as a prototype) the inside of the tesseract, where Y and U move you along a fourth direction. The prologue teaches every stroke in Chinese and English, lighting up only the key to press next.*
+*English: choose **English** on the start page. You are 人, the Chinese character for "person". Keys 1–0 write ten brush strokes; strokes in the right order make a character. A point, a line, a page (front, back, and a Möbius strip), the eight cubic cells of a tesseract, and (as a prototype) the inside of the tesseract, where Y and U move you along a fourth direction. The prologue teaches every stroke in Chinese and English, lighting up only the key to press next.*
 
 ---
 
@@ -19,7 +19,7 @@
 - **本機**：下載或 clone，**雙擊 `index.html`**；或 `python3 -m http.server 8123` 後開 http://127.0.0.1:8123/ 。
 - **線上**：https://claude.ai/artifact/5x8dpSHKi9PAfxHkLKxAMe （私人連結：擁有者在頁面的「分享」裡開放後，別人才打得開）
 - 第一局從序章開始（可以跳過；起始頁的「序章」鈕可以重寫）。每一關開頭自動存檔，下次「續卷」從那裡接著寫。
-- 起始頁的「四維樣板」鈕直接進第四章。
+- 起始頁的「四維樣板」鈕直接進第四章；「文字」一列可選繁體、简体、English（存在 `xieyi.lang`）。
 - 網址參數：`?autostart=1` 跳過起始頁；`?diff=easy|normal|hard`；`?dim=1|2|3|4` 從第幾章開始、`?page=n` 第幾關；`?pro=1` 從序章開始。
 
 ---
@@ -82,6 +82,7 @@ index.html            頁面骨架、HUD、所有面板、筆陣圖全文
 style.css             宣紙、墨、硃砂印的介面（色票沿用「寫意」系列）
 src/util.js           數學、幾何、隨機
 src/brush.js          毛筆的一筆：照楷書運筆給十筆各一個輪廓（畫布與 SVG 共用）
+src/en.js             英文版：語言切換、EN.tr、提示與飄字的英譯
 src/rules.js          規則表：十筆、五章（含四維樣板）、成就、筆順字典、招字、敵、合字、二維三關、三維八胞、悟、人的常數、難度與難度指數
 src/game.js           主迴圈、章與關的流程、輸入、二維的筆判定、提筆成字、正字、墨甲、敵的墨、莫比烏斯環的包繞、識字、成就、存檔；招式表 FX
 src/prologue.js       序章（二十九步，最後補上「九九歸一」的「一」）
@@ -93,7 +94,7 @@ src/render.js         水墨渲染：點、線（隨進度捲成圈）、紙（�
 src/ui.js             開機、按鍵與滑鼠、十筆列、HUD、序章面板、教程框、說明卡、成就、筆跡欄與字帖列、面板
 src/sfx.js            Web Audio 現場合成的筆聲、磬、正字
 src/i18n.js, hans.js  繁簡切換（與《山海有形》同一份）
-scripts/smoke.mjs     煙霧測試（Playwright，197 條）
+scripts/smoke.mjs     煙霧測試（Playwright，214 條）
 scripts/autoplay.mjs  自動對打：量每一關花多久、掉多少命；GOD=1 不死（量難度指數）、SRC=1 看傷從哪裡來
 scripts/font-check.py 檢查畫面上的字霞鶩文楷 TC 都有
 scripts/spec-tables.mjs  從規則表產生規格書的資料表

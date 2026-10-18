@@ -86,6 +86,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 
 /* 面板 */
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(239,229,207,.55); backdrop-filter: blur(3px); z-index: 10; }
+#help, #book { z-index: 12; }   /* 從起始頁或暫停面板打開時要蓋在上面（原本被起始頁壓在底下） */
 .panel { background: var(--paper); border: 2px solid var(--ink); box-shadow: 8px 8px 0 rgba(28,26,23,.12), 0 20px 50px rgba(0,0,0,.2); padding: 26px 34px; max-width: 860px; width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; position: relative; outline: 1px solid rgba(28,26,23,.35); outline-offset: -8px; }
 .panel h1 { margin: 0; font: 84px/1 var(--font); letter-spacing: .1em; display: flex; gap: .15em; }
 .panel h1 span:first-child { color: var(--red); }
@@ -103,7 +104,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .panel button { font: 20px var(--font); padding: 8px 26px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; border-radius: 3px; transition: transform .1s, background .15s; }
 .panel button:hover { transform: translateY(-2px); background: var(--red); border-color: var(--red); }
 .panel button.ghost { background: transparent; color: var(--ink); }
-.panel button.ghost:hover { color: var(--paper); }
+.panel button.ghost:hover { color: var(--paper); background: var(--red); }   /* 原本只換字色、底還是透明：滑過去字就不見了 */
 .diffrow button, .langrow button { font-size: 17px; padding: 5px 16px; min-width: 64px; }
 .diffrow button.on, .langrow button.on { outline: 2px solid var(--red); }
 .save-card { display: flex; gap: 12px; align-items: center; padding: 8px 12px; margin: 10px 0; border: 1px solid rgba(28,26,23,.35); background: rgba(255,248,234,.6); max-width: 600px; }
@@ -292,3 +293,23 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 .diffrow button small { font: 12px var(--ui); opacity: .7; margin-left: 4px; }
 @media (prefers-reduced-motion: reduce) { .pv path.drawn, .pg path.drawn { animation: none; stroke-dashoffset: 0; } .bigdot { animation: none; } #achpop { animation: none; } }
 @media (max-width: 720px) { #strokebar { top: calc(150px + env(safe-area-inset-top, 0px)); gap: 3px; } #strokebar .sk { width: 34px; height: 46px; } #strokebar .sk .n { display: none; } #strokebar .sk .sv { width: 22px; height: 22px; } }
+
+/* 英文版（v0.5）：html.lang-en；.zh-only／.en-only 只在各自的語言出現 */
+html:not(.lang-en) .en-only { display: none; }
+html.lang-en .zh-only { display: none; }
+html.lang-en #pause-lang { display: none; }
+html.lang-en #pro-zh, html.lang-en #coach-zh { display: none; }
+html.lang-en #pro-en, html.lang-en #coach-en { font: 17px/1.55 var(--font); font-style: normal; color: var(--ink); }
+html.lang-en .panel h1 { font-size: 64px; letter-spacing: .02em; }
+html.lang-en #start p.en:not(.entitle) { font: 15px/1.65 var(--font); font-style: normal; color: var(--ink-2); }
+html.lang-en #strokebar .sk .n { font: 10px var(--ui); letter-spacing: -.01em; }
+html.lang-en .achrow .ach { font: 13px var(--ui); }
+html.lang-en #status { font-family: var(--ui); }
+html.lang-en .hbar b { font: 11px var(--ui); width: 2.6em; }
+.mean { display: block; font: 12px/1.3 var(--ui); color: var(--ink-2); font-style: italic; text-align: center; }
+.mean.tiny { font-size: 10px; }
+.cb .mean.tiny { display: inline; margin: 0 2px; }
+.exch { display: inline-flex; flex-direction: column; align-items: center; margin: 0 3px; }
+.card .mean { margin-top: -2px; }
+.ex .mean { margin-top: 2px; }
+#brush .sk.empty.w { font: 12px var(--ui); font-style: italic; }
