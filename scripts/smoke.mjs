@@ -203,7 +203,10 @@ await run('line', async () => {
   const a = LINE.spawnOne(g, '十', 1, { x: p.x + 3, form: 0, still: true }), b = LINE.spawnOne(g, '人', 1, { x: p.x + 5, form: 0, still: true });
   ok('only the front enemy on the facing side is the target', LINE.front(g, 1) === a);
   S('P'); ok('a wrong stroke: back to the start, a stall, the enemy lunges', L.k === 0 && L.stall > 0 && a.x < p.x + 3 && toasts.some(s => /錯筆/.test(s)));
-  L.stall = 0; S('H'); S('S');
+  S('H'); ok('a stroke during the stall is held (筆滯), not lost', L.k === 0 && L.queued === 'H' && toasts.some(s => s === '筆滯'));
+  await until(() => L.stall <= 0 && L.k === 1, 2000);
+  ok('…and lands by itself when the stall ends: 十 is one stroke in', L.k === 1 && L.queued === null, [L.k, L.stall]);
+  S('S');
   ok('the right strokes in order: 十 is corrected', !a.live && T.zh.indexOf('十') >= 0);
   ok('the next one in the queue becomes the target', LINE.front(g, 1) === b);
   quietLine();
@@ -248,6 +251,7 @@ merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   ok('Space ascends: 二維 (正面) with an explanation card (game paused)', ZHAN.game.dim === 2 && ZHAN.game.run.page === 0 && !document.getElementById('dimcard').classList.contains('hidden') && ZHAN.game.paused);
   ok('二維 opens all ten strokes and the ink bar', [...document.querySelectorAll('#strokebar .sk')].every(b => !b.classList.contains('lock')) && !document.getElementById('ink-bar').classList.contains('hidden'));
+  ok('the 維 bar starts the new chapter from zero (it used to stick at 99%)', ZHAN.game.p.wei < 5 && !/99/.test(document.getElementById('wei-num').textContent), [ZHAN.game.p.wei, document.getElementById('wei-num').textContent]);
   return c;
 }));
 await page.keyboard.press('Enter');

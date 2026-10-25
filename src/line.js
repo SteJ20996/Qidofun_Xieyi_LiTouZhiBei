@@ -9,7 +9,7 @@
     start(g, opts) {
       const p = g.p; p.x = R.W / 2; p.y = C.y; p.z = 0; p.fx = 1; p.fy = 0;
       const waves = C.waves.map(w => LINE.build(g, w));
-      g.line = { face: 1, wave: -1, waves, queue: [], spawnT: 0, introT: 1.6, total: waves.reduce((s, w) => s + w.length, 0), killed: 0, stall: 0, target: null, k: 0 };
+      g.line = { face: 1, wave: -1, waves, queue: [], spawnT: 0, introT: 1.6, total: waves.reduce((s, w) => s + w.length, 0), killed: 0, stall: 0, queued: null, target: null, k: 0 };
       if (opts && opts.tutorial && window.TUTOR) TUTOR.start(g);
       g.emit('page', LINE.info(g));
     },
@@ -40,7 +40,9 @@
 
     update(g, dt) {
       const L = g.line, p = g.p;
-      L.stall = Math.max(0, L.stall - dt);
+      const stalled = L.stall > 0; L.stall = Math.max(0, L.stall - dt);
+      // 筆滯時按的那一筆記著，滯一過就落下去（原本直接丟掉：手快的人寫錯一筆後，下一筆被滯吃掉、再下一筆又成了錯筆，會一直轉不出來）
+      if (stalled && L.stall <= 0 && L.queued) { const q = L.queued; L.queued = null; LINE.stroke(g, q); }
       // 人：沿線走（越不過敵），面向最後按的方向
       const [ix] = g.inputDir();
       if (ix) LINE.turn(g, ix);
@@ -102,7 +104,7 @@
     stroke(g, code) {
       const L = g.line, p = g.p;
       g.marks.push({ code, pts: R.STROKES[code].dot ? null : window.ZHAN_INPUT.strokePts(code, p.x + L.face * 1.0, p.y, 1.2), x: p.x + L.face * 0.9, y: p.y, fx: L.face, fy: 0, r: 0.35, t: 0, life: 0.6, seed: (Math.random() * 1e9) | 0, small: true });
-      if (L.stall > 0) { g.emit('toast', { s: '筆滯', k: 'dim' }); return; }
+      if (L.stall > 0) { L.queued = code; g.emit('toast', { s: '筆滯', k: 'dim' }); return; }   // 記下來，滯一過就寫（update）
       const t = LINE.front(g, L.face);
       if (!t) { L.k = 0; if (g.buf.length) { g.buf = []; g.emit('buf'); } return; }
       if (L.target !== t) { L.target = t; L.k = 0; }

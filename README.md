@@ -94,7 +94,7 @@ src/render.js         水墨渲染：點、線（隨進度捲成圈）、紙（�
 src/ui.js             開機、按鍵與滑鼠、十筆列、HUD、序章面板、教程框、說明卡、成就、筆跡欄與字帖列、面板
 src/sfx.js            Web Audio 現場合成的筆聲、磬、正字
 src/i18n.js, hans.js  繁簡切換（與《山海有形》同一份）
-scripts/smoke.mjs     煙霧測試（Playwright，214 條）
+scripts/smoke.mjs     煙霧測試（Playwright，217 條）
 scripts/autoplay.mjs  自動對打：量每一關花多久、掉多少命；GOD=1 不死（量難度指數）、SRC=1 看傷從哪裡來
 scripts/font-check.py 檢查畫面上的字霞鶩文楷 TC 都有
 scripts/spec-tables.mjs  從規則表產生規格書的資料表

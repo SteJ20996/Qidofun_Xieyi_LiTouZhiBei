@@ -152,16 +152,23 @@
     setTimeout(() => b.classList.remove(cls), 300);
   }
 
+  // 橫幅（章名與一句話）：標題擠成一行，太長就縮字（「超正方體 · 第二胞 · 震 · 雷」原本會折成兩行壓到畫面）；up 是往上挪（一維）
+  function showBanner(title, lore, ms, up) {
+    const b = $('banner'), t = $('banner-title');
+    t.textContent = title; $('banner-lore').textContent = lore; t.style.fontSize = '';
+    b.classList.toggle('up', !!up);
+    b.classList.add('hidden'); void b.offsetWidth; b.classList.remove('hidden');
+    const maxW = Math.min(window.innerWidth - 32, 1100);
+    for (let fs = parseFloat(getComputedStyle(t).fontSize); t.scrollWidth > maxW && fs > 22; fs -= 2) t.style.fontSize = fs + 'px';
+    clearTimeout(ui.bannerT); ui.bannerT = setTimeout(() => b.classList.add('hidden'), ms);
+  }
+
   // ---------- 事件 ----------
   game.on('page', (info) => {
     const start = info.wave === 0 && (info.dim === 2 ? game.wave < 0 : info.dim === 1 ? game.line.wave < 0 : game.space.wave < 0);
     if (start && !ui.cardSeen['L' + info.dim + '.' + info.page]) { ui.cardSeen['L' + info.dim + '.' + info.page] = true; if (showLevelCard(info.dim, info.page)) return; }
-    if (start) {
-      $('banner-title').textContent = where(info.loop, info.dim, info.page);
-      $('banner-lore').textContent = loreOf(info);
-      const b = $('banner'); b.classList.add('hidden'); void b.offsetWidth; b.classList.remove('hidden');
-      clearTimeout(ui.bannerT); ui.bannerT = setTimeout(() => b.classList.add('hidden'), 1700);
-    } else if (info.dim !== 2 && info.wave > 0) toast(T('第' + cn(info.wave + 1) + '陣', 'Wave ' + (info.wave + 1)), 'dim');
+    if (start) showBanner(where(info.loop, info.dim, info.page), loreOf(info), 1700, info.dim === 1);
+    else if (info.dim !== 2 && info.wave > 0) toast(T('第' + cn(info.wave + 1) + '陣', 'Wave ' + (info.wave + 1)), 'dim');
     show('reward', false);
     ui.lastSig = ''; ui.statSig = ''; renderCopybook();
   });
@@ -194,10 +201,7 @@
     show('ascend', false);
     const st = SHIFT_TEXT[sh.kind], e = EN.on ? 2 : 0;
     const tx = sh.kind === 'dim' ? [T('升維 · ', 'Ascend · ') + dimName(sh.to), T(R.DIMS[sh.to].lore, R.DIMS[sh.to].loreEn)] : [st[e] + (sh.kind === 'cell' || sh.kind === 'tess' ? ' · ' + levelName(3, sh.page) : ''), st[e + 1]];
-    $('banner-title').textContent = tx[0];
-    $('banner-lore').textContent = tx[1];
-    const b = $('banner'); b.classList.add('hidden'); void b.offsetWidth; b.classList.remove('hidden');
-    clearTimeout(ui.bannerT); ui.bannerT = setTimeout(() => b.classList.add('hidden'), Math.max(2400, sh.T * 1000));
+    showBanner(tx[0], tx[1], Math.max(2400, sh.T * 1000), false);
   });
   game.on('dim', (d) => {
     show('ascend', false); ui.barSig = ''; ui.lastSig = ''; ui.statSig = '';

@@ -159,15 +159,23 @@
       ctx.restore();
       if (g.mob) this.mobiusMini(ctx, g, now);
     }
-    // 紙背：正面寫過的筆透過來，左右相反、淡淡的
+    // 紙背：正面寫過的筆透過來，左右相反、淡淡的。整份筆跡先畫在另一張畫布上，再以一個固定的淡度疊上來：
+    // 筆再多、再重疊，透過來也只有這麼深（原本一筆一筆各疊一成，正面寫得多的地方會透成一團黑，把敵和人都蓋掉）
     bleed(ctx, g, alpha) {
       const T = this.T, tr = g.trace && g.trace.length ? g.trace : null; if (!tr) return;
-      ctx.save(); ctx.translate(this.sx(R.W / 2), 0); ctx.scale(-1, 1); ctx.translate(-this.sx(R.W / 2), 0);
-      for (const m of tr) {
-        if (m.pts) this.brushPoly(ctx, m.code, m.pts.map(([a, b]) => [this.sx(a), this.sy(b)]), R.STROKE_W * T, 1, '90,80,70', 0.1 * alpha, m.seed);
-        else this.dotBrush(ctx, this.sx(m.x), this.sy(m.y), m.fx, m.fy, m.r * T * 0.8, '90,80,70', 0.1 * alpha);
+      const key = [tr.length, this.w, this.h, this.dpr, T, this.ox, this.oy].join('|');
+      if (this.bleedKey !== key) {
+        const c = this.bleedCv || (this.bleedCv = document.createElement('canvas'));
+        c.width = Math.floor(this.w * this.dpr); c.height = Math.floor(this.h * this.dpr);
+        const bc = c.getContext('2d'); bc.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        bc.translate(this.sx(R.W / 2), 0); bc.scale(-1, 1); bc.translate(-this.sx(R.W / 2), 0);
+        for (const m of tr) {
+          if (m.pts) this.brushPoly(bc, m.code, m.pts.map(([a, b]) => [this.sx(a), this.sy(b)]), R.STROKE_W * T, 1, '90,80,70', 0.85, m.seed);
+          else this.dotBrush(bc, this.sx(m.x), this.sy(m.y), m.fx, m.fy, m.r * T * 0.8, '90,80,70', 0.85);
+        }
+        this.bleedKey = key;
       }
-      ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.16 * alpha; ctx.drawImage(this.bleedCv, 0, 0, this.w, this.h); ctx.restore();
     }
 
     // ---------- 零維：一個點 ----------

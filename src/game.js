@@ -149,6 +149,7 @@
       opts = opts || {};
       this.keys.clear();   // 換一章，按著的鍵意思都變了（一維的左右是轉向，三維的空白是向前）
       this.dim = d; this.run.dim = d;
+      this.p.wei = 0;   // 新的一章從零算（寫完上一章時維是滿的，不歸零的話二維起會一直卡在 99%）
       this.pro = null; this.line = null; this.space = null;
       if (d === 2 && !(opts.page > 0)) this.trace = [];
       this.enterLevel(opts.page || 0, opts);
