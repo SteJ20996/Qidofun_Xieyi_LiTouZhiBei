@@ -99,7 +99,7 @@
   function renderStart() {
     renderSlots();
     $('best').textContent = bestText(Game.best());
-    document.querySelectorAll('[data-diff]').forEach(x => { x.classList.toggle('on', x.dataset.diff === game.diff); x.innerHTML = T(R.DIFF[x.dataset.diff].name, R.DIFF[x.dataset.diff].en) + ' <small>' + R.diffIndex(x.dataset.diff) + '</small>'; });
+    document.querySelectorAll('[data-diff]').forEach(x => { x.classList.toggle('on', x.dataset.diff === game.diff); x.innerHTML = T(R.DIFF[x.dataset.diff].name, R.DIFF[x.dataset.diff].en); });   // 指數不給玩家看（使用者定）
     $('diff-desc').textContent = T(R.DIFF[game.diff].desc, R.DIFF[game.diff].descEn);
     renderAchRow();
   }
@@ -278,7 +278,7 @@
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／方向鍵：上下左右都能走了。<span class="en" data-noconv>Move up, down, left and right.</span></p>' +
         '<p>十種筆畫全開，多了五種：' + ['T', 'G', 'Z', 'J', 'W'].map(c => '<span class="kc"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>' + R.STROKES[c].name).join('　') + '<span class="en" data-noconv>Keys 6–0 open five more strokes.</span></p>' +
         '<p>每一筆以你為中心擺開，打那條線（或那一折）上的敵。<span class="en" data-noconv>Each stroke strikes along its own shape, centered on you.</span></p>' +
-        '<p>字要三筆起。你識得三個字，寫出來就是招（耗墨）：</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
+        '<p>字要三筆起。你識得三個字，寫出來就是招（耗墨）；每個字能寫 ' + R.USE.max + ' 次，用完等它回來——隨時間回，斃敵也回：</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
         '<p>錯字頭上有它的筆順：寫出它的字，它就正了（不耗墨）。<span class="en" data-noconv>Write the character shown on an enemy to correct it.</span></p>' +
         '<p class="dim small">這一章三關：正面、背面（力透紙背）、莫比烏斯環（塗在這裡）。<span class="en" data-noconv>Three levels: front, back, and a Möbius strip.</span></p>';
     } else if (d === 4) {
@@ -310,7 +310,7 @@
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows: now you can move up, down, left and right.</p>' +
         '<p>All ten strokes are open, five more than before: ' + ['T', 'G', 'Z', 'J', 'W'].map(key).join(' · ') + '.</p>' +
         '<p>Each stroke strikes along its own shape, centered on you.</p>' +
-        '<p>A character needs three strokes or more. You know three; writing one casts a spell (and costs ink):</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
+        '<p>A character needs three strokes or more. You know three; writing one casts a spell (and costs ink). Each character has ' + R.USE.max + ' uses; when they run out, wait: they come back over time and with each kill.</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
         '<p>Wrong characters show their stroke order above them: write the character and it is corrected (no ink).</p>' +
         '<p class="dim small">Three levels: the front, the back (through the page), and a Möbius strip, where 塗 waits.</p>';
     } else if (d === 4) {
@@ -456,17 +456,18 @@
     let cands = game.candidates();
     if (cands.length > 10) cands = cands.slice(0, 10);
     const ink = game.p.ink, xin = game.boon('心正');
-    const sig = game.dim + '|' + EN.on + '|' + cands.map(c => c.ch + c.k + (c.facing ? 'f' : '') + (c.spell && ink < R.cost(c.seq, xin) ? 'p' : '')).join('');
+    const sig = game.dim + '|' + EN.on + '|' + cands.map(c => c.ch + c.k + (c.facing ? 'f' : '') + (c.spell && ink < R.cost(c.seq, xin) ? 'p' : '') + (c.spell ? Math.floor(game.uses(c.ch)) : '')).join('');
     if (sig === ui.lastSig) return;
     ui.lastSig = sig;
     const box = $('copybook'); box.innerHTML = '';
     if (game.dim === 1 && !cands.length) { box.innerHTML = '<span class="dim small">' + (game.tutor ? '' : T('左右沒有敵', 'No enemy on either side')) + '</span>'; return; }
     for (const c of cands) {
       const e = document.createElement('div');
-      e.className = 'cb' + (c.k > 0 && c.k < c.seq.length ? ' live' : '') + (c.k === c.seq.length ? ' done' : '') + (c.spell && ink < R.cost(c.seq, xin) ? ' poor' : '') + (c.foe && !c.spell ? ' foe' : '') + (c.side && !c.facing ? ' away' : '');
+      const left = c.spell ? Math.floor(game.uses(c.ch)) : 0;   // 招字還剩幾次（v0.6）
+      e.className = 'cb' + (c.k > 0 && c.k < c.seq.length ? ' live' : '') + (c.k === c.seq.length ? ' done' : '') + (c.spell && ink < R.cost(c.seq, xin) ? ' poor' : '') + (c.spell && left < 1 ? ' spent' : '') + (c.foe && !c.spell ? ' foe' : '') + (c.side && !c.facing ? ' away' : '');
       const side = c.side ? '<span class="side">' + (c.side < 0 ? '←' : '→') + '</span>' : '';
-      e.innerHTML = side + '<span class="c">' + c.ch + '</span>' + (EN.on && R.MEAN[c.ch] ? '<span class="mean tiny" data-noconv>' + R.MEAN[c.ch][1] + '</span>' : '') + seqHtml(c.seq, c.k);
-      e.title = c.spell ? T(R.CHARS[c.ch].desc + '（耗墨 ' + R.cost(c.seq, xin) + '）' + (c.foe ? '；眼前也有這個錯字' : ''), EN.chEn(c.ch) + ': ' + R.CHARS[c.ch].descEn + ' (costs ' + R.cost(c.seq, xin) + ' ink)' + (c.foe ? '; a wrong ' + c.ch + ' is also in reach' : '')) : T('寫出這個字，就正了這個敵', 'Write ' + EN.chEn(c.ch) + ' to correct this enemy');
+      e.innerHTML = side + '<span class="c">' + c.ch + '</span>' + (EN.on && R.MEAN[c.ch] ? '<span class="mean tiny" data-noconv>' + R.MEAN[c.ch][1] + '</span>' : '') + seqHtml(c.seq, c.k) + (c.spell ? '<span class="use" title="' + T('還能寫幾次', 'uses left') + '">' + left + '</span>' : '');
+      e.title = c.spell ? T(R.CHARS[c.ch].desc + '（耗墨 ' + R.cost(c.seq, xin) + '；還能寫 ' + left + ' 次，隨時間與斃敵回）' + (c.foe ? '；眼前也有這個錯字' : ''), EN.chEn(c.ch) + ': ' + R.CHARS[c.ch].descEn + ' (costs ' + R.cost(c.seq, xin) + ' ink; ' + left + ' uses left, back over time and per kill)' + (c.foe ? '; a wrong ' + c.ch + ' is also in reach' : '')) : T('寫出這個字，就正了這個敵', 'Write ' + EN.chEn(c.ch) + ' to correct this enemy');
       box.appendChild(e);
     }
   }
@@ -549,7 +550,7 @@
       const dots = Array.from({ length: waves }, (_, i) => '<i' + (i <= wave ? ' class="on"' : '') + '>●</i>').join('');
       const D = R.DIMS[game.dim], lv = levelName(game.dim, game.run.page), here = T('卷' + cn(game.run.loop + 1) + ' · ' + D.chapter + ' · ' + (lv || D.name + ' · ' + D.place), 'Scroll ' + (game.run.loop + 1) + ' · ' + D.chapterEn + ' · ' + (lv || D.en));
       const nPro = game.pro && game.pro.steps ? game.pro.steps.length : PROLOGUE.STEPS.length;
-      $('status').innerHTML = '<b>' + here + '</b><br>' + (game.dim === 0 ? '<span class="dim">' + (game.pro && game.pro.i < nPro ? T('第 ' + (game.pro.i + 1) + '／' + nPro + ' 步', 'step ' + (game.pro.i + 1) + ' of ' + nPro) : T('序章寫完', 'prologue done')) + '</span>' : '<span class="waves">' + T('陣 ', 'wave ') + dots + '</span>' + T(' · 敵 ', ' · enemies ') + foes + ' · ' + T(R.DIFF[game.run.diff].name, R.DIFF[game.run.diff].en) + ' ' + R.diffIndex(game.run.diff) + (six >= 0 ? '<br><span class="dim small" title="' + T('上下左右前後六個方向，各在交手時走滿 ' + R.SIX.each + ' 格', 'Walk ' + R.SIX.each + ' cells in each of the six directions while fighting') + '">' + T('眼觀六路 ', 'Eyes on Six Roads ') + six + '／6</span>' : ''));
+      $('status').innerHTML = '<b>' + here + '</b><br>' + (game.dim === 0 ? '<span class="dim">' + (game.pro && game.pro.i < nPro ? T('第 ' + (game.pro.i + 1) + '／' + nPro + ' 步', 'step ' + (game.pro.i + 1) + ' of ' + nPro) : T('序章寫完', 'prologue done')) + '</span>' : '<span class="waves">' + T('陣 ', 'wave ') + dots + '</span>' + T(' · 敵 ', ' · enemies ') + foes + ' · ' + T(R.DIFF[game.run.diff].name, R.DIFF[game.run.diff].en) + (six >= 0 ? '<br><span class="dim small" title="' + T('上下左右前後六個方向，各在交手時走滿 ' + R.SIX.each + ' 格', 'Walk ' + R.SIX.each + ' cells in each of the six directions while fighting') + '">' + T('眼觀六路 ', 'Eyes on Six Roads ') + six + '／6</span>' : ''));
       $('status').toggleAttribute('data-noconv', EN.on);
     }
     const b = game.boss;

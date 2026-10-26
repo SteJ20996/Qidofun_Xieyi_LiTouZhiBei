@@ -20,6 +20,7 @@
     [/^不成字$/, () => 'Not a character'],
     [/^正字 · (.+)$/, (m) => 'Corrected · ' + chEn(m[1])],
     [/^墨不足，「(.+)」寫不成$/, (m) => 'Not enough ink for ' + chEn(m[1])],
+    [/^「(.+)」用盡了，等它回來$/, (m) => chEn(m[1]) + ' is used up: wait for it to come back'],
     [/^被壓成一張紙$/, () => 'Flattened into a sheet of paper'],
     [/^(.) · 近處無敵$/, (m) => m[1] + ' · no enemy nearby'],
     [/^(.) · 敵慢了$/, (m) => m[1] + ' · enemies slowed'],

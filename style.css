@@ -83,6 +83,8 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .cb.live { border-color: var(--red); background: rgba(255,248,234,.95); }
 .cb.done { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(196,150,52,.5); }
 .cb.poor .c { color: var(--dim); }
+.cb .use { font: 11px/1 var(--ui); color: var(--dim); margin-left: 3px; padding: 1px 4px; border: 1px solid rgba(28,26,23,.25); border-radius: 8px; }   /* 招字還剩幾次（v0.6） */
+.cb.spent { opacity: .5; } .cb.spent .c { color: var(--dim); } .cb.spent .use { color: var(--red-2); border-color: var(--red-2); }
 #keys { position: absolute; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); font: 12px/1.7 var(--ui); max-width: 200px; background: rgba(239,229,207,.6); padding: 4px 8px; border-radius: 4px; }
 
 /* 面板 */

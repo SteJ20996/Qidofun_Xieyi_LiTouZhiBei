@@ -101,7 +101,7 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
     if (wrong && !g.buf.length) { B.plan = R.SEQ[wrong.t].split(''); write(B.plan.shift()); return; }
     const big = g.run.learned.indexOf('太') >= 0 ? '太' : '大', seq = R.SEQ[big];
     const close = foes.filter(e => near(e, p) < 3.4).length;
-    if (close >= 3 && p.ink >= R.cost(seq, g.boon('心正')) + 16 && !g.buf.length) { B.plan = seq.split(''); write(B.plan.shift()); return; }
+    if (close >= 3 && p.ink >= R.cost(seq, g.boon('心正')) + 16 && g.uses(big) >= 1 && !g.buf.length) { B.plan = seq.split(''); write(B.plan.shift()); return; }   // 次數用完就不寫（v0.6）
     let best = null, bs = 0;
     for (const c of ['H', 'S', 'P', 'N', 'D', 'Z', 'W']) { const s = hits(c); if (s > bs) { bs = s; best = c; } }
     if (best) { g.stroke(best); B.wait = gap * 0.6; }

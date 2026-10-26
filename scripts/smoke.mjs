@@ -72,7 +72,7 @@ merge(await page.evaluate(() => {
   ok('brush: stroke icons are filled brush shapes, not polylines', ['H', 'Z', 'J', 'N'].every(c => { const h = ZHAN.ui.strokeSvg(c); return /fill="currentColor"/.test(h) && !/polyline/.test(h); }));
   ok('the cube net (one row of four, one above and below) fits on the page', (() => { const N = ZHAN.render.NET(); return N.x0 >= 0 && N.x0 + 4 * N.s <= R.W + 1e-9 && 3 * N.s <= R.H + 1e-9; })());
   ok('difficulty index: 爐火純青 100, 深造 60–70, 入門 35–40, 故事 15–20', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') >= 35 && R.diffIndex('easy') <= 40 && R.diffIndex('story') >= 15 && R.diffIndex('story') <= 20, [R.diffIndex('story'), R.diffIndex('easy'), R.diffIndex('normal')]);
-  ok('the four difficulty buttons show the names and the index', ['story', 'easy', 'normal', 'hard'].every(k => { const b = document.querySelector('[data-diff="' + k + '"]'); return b.textContent.indexOf(R.DIFF[k].name) >= 0 && b.textContent.indexOf(String(R.diffIndex(k))) >= 0; }) && R.DIFF.story.name === '故事' && R.DIFF.easy.name === '入門' && R.DIFF.normal.name === '深造' && R.DIFF.hard.name === '爐火純青');
+  ok('the four difficulty buttons show the names, and no index number anywhere a player looks', ['story', 'easy', 'normal', 'hard'].every(k => { const b = document.querySelector('[data-diff="' + k + '"]'); return b.textContent.trim() === R.DIFF[k].name && !/\d/.test(R.DIFF[k].desc) && !/Index/.test(R.DIFF[k].descEn); }) && R.DIFF.story.name === '故事' && R.DIFF.easy.name === '入門' && R.DIFF.normal.name === '深造' && R.DIFF.hard.name === '爐火純青');
   ok('chapters: prologue + 1D one level + 2D three (front, back, Möbius) + 3D eight cells', R.DIMS[0].chapter === '序章' && R.PAGES.length === 3 && R.PAGES[1].mirror && R.PAGES[2].mobius && R.SPACE.CELLS.length === 8);
   const C = R.SPACE.CELLS, key = (c) => c.cell[0] + c.cell[1];
   ok('the eight cells are the eight cells of a tesseract (±x ±y ±z ±w, each once)', new Set(C.map(key)).size === 8);
@@ -170,12 +170,12 @@ merge(await page.evaluate(() => {
 }));
 await page.keyboard.press('Enter'); await page.waitForTimeout(300);
 ok('the next tutorial step puts a 十 on the right', await page.evaluate(() => T.g.tutor.step.id === 'shi' && T.g.foes.some(e => e.t === '十' && e.x > T.g.p.x)));
-await page.keyboard.press('Digit1'); await page.waitForTimeout(250); await page.keyboard.press('Digit2'); await page.waitForTimeout(800);
-ok('writing 1 then 2 corrects 十 (正字)', await page.evaluate(() => T.zh.filter(c => c === '十').length >= 2 && T.g.tutor.step.id === 'ren'));
+await page.keyboard.press('Digit1'); await page.waitForTimeout(400); await page.keyboard.press('Digit2'); await page.waitForTimeout(900);
+ok('writing 1 then 2 corrects 十 (正字)', await page.evaluate(() => T.zh.filter(c => c === '十').length >= 2 && T.g.tutor.step.id === 'ren'), await page.evaluate(() => [T.zh, T.g.line.k, T.g.line.stall, T.g.line.queued, T.g.tutor && T.g.tutor.step.id, T.g.foes.map(e => e.t + '@' + e.x.toFixed(1) + '/' + e.spawnT.toFixed(2)), T.g.p.x, T.g.line.face, T.toasts.slice(-3)]));
 await page.keyboard.press('Digit3'); await page.waitForTimeout(260);
 ok('facing right, 撇 does nothing to the 人 on the left', await page.evaluate(() => T.g.foes.some(e => e.t === '人') && T.g.line.k === 0));
 await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(150);
-await page.keyboard.press('Digit3'); await page.waitForTimeout(260); await page.keyboard.press('Digit5'); await page.waitForTimeout(800);
+await page.keyboard.press('Digit3'); await page.waitForTimeout(400); await page.keyboard.press('Digit5'); await page.waitForTimeout(900);
 ok('← turns left; 3 then 5 corrects 人', await page.evaluate(() => T.zh.indexOf('人') >= 0 && T.g.tutor.step.id === 'rule'));
 await page.keyboard.press('Enter'); await page.waitForTimeout(300);
 await page.evaluate(async () => {   // 左右各一個：照它們的字寫
@@ -664,7 +664,7 @@ merge(await page.evaluate(() => {
   ok('every character has a pinyin and an English meaning; every spell an English description', Object.keys(R.SEQ).every(ch => R.MEAN[ch] && R.MEAN[ch][0] && R.MEAN[ch][1]) && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descEn));
   ok('every stroke has an English short name, pinyin, how-to and trait', R.STROKE_ORDER.every(k => { const s = R.STROKES[k]; return s.short && s.pinyin && s.how && s.traitEn && s.loreEn; }));
   ok('the stroke bar shows English names', [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ORDER.map(k => R.STROKES[k].short).join(','));
-  const toasts = ['不成字', '正字 · 大', '墨不足，「火」寫不成', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
+  const toasts = ['不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
   const bad = toasts.filter(t => EN.msg(t) === t);
   ok('every in-game message has an English version', bad.length === 0, bad);
   ok('floating words are English (正 → fixed, 墨 +5 → ink +5)', EN.word('正') === 'fixed' && EN.word('墨 +5') === 'ink +5' && EN.word('過') === 'safe');
@@ -750,6 +750,24 @@ await run('exposed', async () => {
   g.hitFoe(bb, 10, {}); const e2 = 5000 - bb.hp - e1;
   ok('三維: 塗 takes normal damage behind its shields and double once they are all gone', e1 === 10 && e2 === 10 * R.EXPOSED, [e1, e2]);
   ok('R.EXPOSED stays out of the difficulty index', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70);
+  // 招字的次數
+  quiet(0); T.casts.length = 0; T.toasts.length = 0;
+  const u0 = g.uses('大');
+  ok('every known character starts with R.USE.max uses, and the HUD never shows the difficulty index', u0 === R.USE.max && g.run.learned.every(c => g.uses(c) === R.USE.max) && document.getElementById('status').textContent.indexOf(R.DIFF[g.run.diff].name + ' ' + R.diffIndex(g.run.diff)) < 0, [u0]);
+  T.S('H'); T.S('P'); T.S('N');
+  ok('casting 大 spends one use', T.casts.join('') === '大' && Math.abs(g.uses('大') - (R.USE.max - 1)) < 1e-9, [T.casts, g.uses('大')]);
+  g.run.uses['大'] = 0; g.p.ink = g.p.inkMax; g.buf = []; T.casts.length = 0; const ink0 = g.p.ink;
+  T.S('H'); T.S('P'); T.S('N');
+  ok('with 0 uses left, 大 does not cast, costs no ink, and says so', T.casts.length === 0 && g.p.ink === ink0 && T.toasts.some(s => s === '「大」用盡了，等它回來'), [T.casts, g.p.ink, ink0]);
+  await T.sleep(200);   // 字帖列每一幀照簽名重畫
+  const cb = [...document.querySelectorAll('#copybook .cb')].find(e => e.querySelector('.c') && e.querySelector('.c').textContent === '大');
+  ok('the copybook row shows 0 left and is dimmed', !!cb && cb.classList.contains('spent') && cb.querySelector('.use').textContent === '0');
+  g.run.uses['大'] = 0; const e = put('丶', g.p.x + 3, g.p.y); e.spawnT = 0; g.killFoe(e);
+  ok('a kill gives every known character R.USE.kill back', !e.live && Math.abs(g.uses('大') - R.USE.kill) < 1e-9, [g.uses('大')]);
+  g.run.uses['大'] = 0; g.update(R.DIFF[g.run.diff].useRegen);
+  ok('time gives uses back: one per useRegen seconds (slower on harder difficulties)', Math.abs(g.uses('大') - 1) < 0.05 && R.DIFF.story.useRegen < R.DIFF.easy.useRegen && R.DIFF.easy.useRegen < R.DIFF.normal.useRegen && R.DIFF.normal.useRegen < R.DIFF.hard.useRegen, [g.uses('大')]);
+  g.run.uses['大'] = R.USE.max - 0.5; g.update(100);
+  ok('uses are capped at R.USE.max', g.uses('大') === R.USE.max);
   return T.checks.splice(0);
 });
 

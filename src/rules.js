@@ -285,12 +285,16 @@
   // 難度指數＝「傷害壓力」：同一雙手，要打的總量 × 挨打的頻率 ÷ 自己回得多快 —— 命 × 傷 × 數目 × 快 ÷（墨回 × 回命），以困難為 100。
   // 深造 68、入門 38，約是每筆 0.18、0.28、0.5 息三種手速的倒數比（5.6 : 3.6 : 2）：三種人在各自的難度下吃的苦頭差不多（docs/SPEC.md §2.13、§10）。
   // v0.6 改名（使用者定）：簡單 → 入門、一般 → 深造、困難 → 爐火純青，另加「故事」（約爐火純青的 18%，只為看完一卷）。鍵名不動，舊存檔讀得到。
+  // 指數（R.diffIndex）只給開發與測試看，使用者要玩家看不到：按鈕、說明、狀態列都不寫。useRegen：招字的次數幾息回一次（§2.21）。
   R.DIFF = {
-    story: { name: '故事', foeHp: 0.7, foeDmg: 0.55, count: 0.9, spd: 0.88, inkRegen: 1, heal: 1, desc: '難度 18：只為把一卷看完。敵的命七成、傷五成五、數目九成、慢一成二。', en: 'Story', descEn: 'Index 18: just to see the scroll through. Enemies have 70% HP, deal 55% damage, come 10% less often and move 12% slower.' },
-    easy: { name: '入門', foeHp: 0.85, foeDmg: 0.82, count: 0.97, spd: 0.95, inkRegen: 1, heal: 1, desc: '難度 38：給一筆要想半秒的人。敵的命八成五、傷八成二、快九成五。', en: 'Beginner', descEn: 'Index 38: for someone who needs half a second per stroke. Enemies have 85% HP, deal 82% damage and move at 95% speed.' },
-    normal: { name: '深造', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, desc: '難度 68：照筆陣圖寫。', en: 'Advanced', descEn: 'Index 68: for a steady hand.' },
-    hard: { name: '爐火純青', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, desc: '難度 100：敵的命多一成五、傷多兩成五、數目多一成、快近一成。', en: 'Mastery', descEn: 'Index 100: enemies have 15% more HP, deal 25% more damage, come 10% more often and move almost 10% faster.' },
+    story: { name: '故事', foeHp: 0.7, foeDmg: 0.55, count: 0.9, spd: 0.88, inkRegen: 1, heal: 1, useRegen: 5, desc: '只為把一卷看完。敵的命七成、傷五成五、數目九成、慢一成二。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 70% HP, deal 55% damage, come 10% less often and move 12% slower.' },
+    easy: { name: '入門', foeHp: 0.85, foeDmg: 0.82, count: 0.97, spd: 0.95, inkRegen: 1, heal: 1, useRegen: 7, desc: '給一筆要想半秒的人。敵的命八成五、傷八成二、快九成五。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 85% HP, deal 82% damage and move at 95% speed.' },
+    normal: { name: '深造', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, useRegen: 9, desc: '照筆陣圖寫。', en: 'Advanced', descEn: 'For a steady hand.' },
+    hard: { name: '爐火純青', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, useRegen: 12, desc: '敵的命多一成五、傷多兩成五、數目多一成、快近一成。', en: 'Mastery', descEn: 'Enemies have 15% more HP, deal 25% more damage, come 10% more often and move almost 10% faster.' },
   };
+  // 招字的次數（v0.6，使用者定）：每個識得的字一開局 max 次，成字用掉一次；隨時間回（每 useRegen 息一次，難度越高越慢）、
+  // 斃敵也回（每個敵 kill 次，所有識得的字一起回）；用完的字暫時寫不成，等它回來。免得整卷只靠一個字的筆畫打完。
+  R.USE = { max: 10, kill: 0.25 };
   // 塗露出來時（三維：字盾全破；二維：甩墨前泛紅蓄勢的那一下）打在它身上的傷乘這個數。v0.6 平衡走的路：讓手速在頭目戰也算數——
   // 露出來的那段時間裡寫得快的人打得多（§10）。不進難度指數：指數算的是敵給人的壓力，這是人給敵的。
   R.EXPOSED = 2;
