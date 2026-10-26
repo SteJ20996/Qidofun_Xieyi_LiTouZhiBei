@@ -771,6 +771,78 @@ await run('exposed', async () => {
   return T.checks.splice(0);
 });
 
+// ============ O. 日文版（v0.7） ============
+await page.evaluate(() => { ZHAN.ui.goHome(); });
+await page.click('[data-enlang="ja"]');
+await page.waitForTimeout(300);
+await shot('24-ja-start');
+merge(await page.evaluate(() => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const R = ZHAN.R;
+  ok('日文: chosen from the start page, saved as xieyi.lang = ja; EN.on and EN.ja both true', EN.on && EN.ja && EN.lang === 'ja' && localStorage.getItem('xieyi.lang') === 'ja' && document.documentElement.classList.contains('lang-ja') && !document.documentElement.classList.contains('lang-en') && document.querySelector('[data-enlang="ja"]').classList.contains('on') && !document.querySelector('[data-enlang="en"]').classList.contains('on'));
+  ok('日文 start page: buttons, difficulty names, lore in Japanese (no English button text left)', document.getElementById('btn-new').textContent === '筆を下ろす' && /物語/.test(document.querySelector('[data-diff="story"]').textContent) && /入門/.test(document.querySelector('[data-diff="easy"]').textContent) && /上級/.test(document.querySelector('[data-diff="normal"]').textContent) && /達人/.test(document.querySelector('[data-diff="hard"]').textContent) && getComputedStyle(document.querySelector('#start .lore.ja-only')).display !== 'none' && getComputedStyle(document.querySelector('#start p.en:not(.entitle)')).display === 'none' && /王・玉・主/.test(document.querySelector('#start .lore.ja-only').textContent) && !/Begin|Prologue/.test(document.getElementById('btn-new').textContent + document.getElementById('btn-pro').textContent));
+  ok('every data-en element also carries data-ja; every data-en-title a data-ja-title', [...document.querySelectorAll('[data-en]')].every(e => e.hasAttribute('data-ja')) && [...document.querySelectorAll('[data-en-title]')].every(e => e.hasAttribute('data-ja-title')));
+  ok('every writable character has a Japanese reading and meaning; every spell a Japanese description', Object.keys(R.SEQ).every(ch => R.MEAN_JA[ch] && R.MEAN_JA[ch][0] && R.MEAN_JA[ch][1]) && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descJa) && EN.meanOf('大')[1] === R.MEAN_JA['大'][1]);
+  ok('every stroke has a Japanese name, short name, how-to, trait and lore; the stroke bar shows them', R.STROKE_ORDER.every(k => { const s = R.STROKES[k]; return s.ja && s.shortJa && s.howJa && s.traitJa && s.loreJa; }) && [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ORDER.map(k => R.STROKES[k].shortJa).join(','));
+  ok('chapters, pages, cells, boons, achievements and difficulties all carry Japanese', Object.values(R.DIMS).every(d => d.chapterJa && d.ja && d.loreJa) && R.PAGES.every(p => p.ja && p.loreJa) && R.SPACE.CELLS.every(c => c.yomi && c.natJa && c.loreJa) && Object.values(R.BOONS).every(b => b.ja && b.descJa) && R.ACH_ORDER.every(a => R.ACH[a].ja && R.ACH[a].descJa) && Object.values(R.DIFF).every(d => d.ja && d.descJa));
+  const toasts = ['不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
+  const bad = toasts.filter(t => { const m = EN.msg(t); return m === t || /[A-Za-z]{4,}/.test(m.replace(/w/g, '')); });
+  ok('every in-game message has a Japanese version (not the English fallback)', bad.length === 0, bad);
+  ok('floating words are Japanese (正 → 正, 斷 → 断, 過 → 通, 墨 +5 stays)', EN.word('正') === '正' && EN.word('斷') === '断' && EN.word('過') === '通' && EN.word('墨 +5') === '墨 +5' && EN.word('倍') === '倍');
+  ok('EN.tr falls back to English only when no Japanese is given', EN.tr('甲', 'a', 'あ') === 'あ' && EN.tr('甲', 'a') === 'a');
+  return c;
+}));
+await page.click('#btn-help');
+await page.waitForTimeout(200);
+ok('日文 help: the Japanese page shows with ten Japanese strokes and the 王玉主 note; English and Chinese pages hidden', await page.evaluate(() => getComputedStyle(document.querySelector('#help .ja-only')).display !== 'none' && getComputedStyle(document.querySelector('#help .en-only')).display === 'none' && getComputedStyle(document.querySelector('#help .zh-only')).display === 'none' && document.querySelectorAll('#help .ja-only .help-strokes .st').length === 10 && /横折れはね/.test(document.getElementById('help').textContent) && /王・玉・主/.test(document.querySelector('#help .ja-only').textContent)));
+await page.keyboard.press('Escape');
+await page.click('#btn-pro');
+await page.waitForTimeout(400);
+await run('japanese-prologue', async () => {
+  const { g, ok, S, sleep } = T, R = ZHAN.R;
+  ok('日文 prologue: six practice characters (大 火 中 王 玉 主), each drawn in the grid; every step has Japanese text', g.pro.steps === PROLOGUE.STEPS_JA && g.pro.steps.length === PROLOGUE.STEPS.length + 6 && g.pro.steps.filter(s => s.kind === 'try').map(s => s.ch).join('') === '大火中王玉主' && g.pro.steps.filter(s => s.kind === 'try').every(s => PROLOGUE.GLYPHS[s.ch] && PROLOGUE.GLYPHS[s.ch].length === R.SEQ[s.ch].length && R.MEAN_JA[s.ch]) && g.pro.steps.every(s => typeof s.ja === 'string' && s.ja.length > 0));
+  ok('王・玉・主 steps say the Japanese order differs and the game follows the Chinese one', ['王', '玉', '主'].every(ch => { const s = g.pro.steps.find(t => t.kind === 'try' && t.ch === ch); return /日本/.test(s.ja) && /中国語の筆順/.test(s.ja); }) && ['大', '火', '中'].every(ch => /日本の筆順と同じ/.test(g.pro.steps.find(t => t.kind === 'try' && t.ch === ch).ja)));
+  ok('…the panel speaks Japanese: step text, title, status line', getComputedStyle(document.getElementById('pro-zh')).display === 'none' && /零次元/.test(document.getElementById('pro-en').textContent) && /序章 1/.test(document.getElementById('pro-step').textContent) && /巻一 · 序章/.test(document.getElementById('status').textContent));
+  while (g.pro && !(PROLOGUE.step(g).kind === 'try' && PROLOGUE.step(g).ch === '王')) PROLOGUE.next(g);
+  await sleep(60);
+  ok('the 王 step shows the reading and the lit key 1', /オウ/.test(document.getElementById('pro-vis').textContent) && /書いてみる/.test(document.getElementById('pro-title').textContent) && [...document.querySelectorAll('#strokebar .sk.next')].map(b => b.dataset.code).join('') === 'H');
+  T.toasts.length = 0; S('S');
+  ok('a wrong stroke on 王 toasts in Japanese', T.toasts.some(t => /「王」の1画目は横画/.test(EN.msg(t))), T.toasts);
+  S('H'); S('H'); S('S'); S('H');
+  ok('writing 王 with 1 1 2 1 (Chinese order) completes the practice', g.pro.ok);
+  return T.checks.splice(0);
+});
+await page.evaluate(() => { PROLOGUE.skip(ZHAN.game); ZHAN.game.tutor = null; ZHAN.ui.closePanel(); });
+await page.waitForTimeout(400);
+ok('日文 HUD: status line and stroke-bar titles in Japanese', await page.evaluate(() => /巻一 · 第一章/.test(document.getElementById('status').textContent) && /キー 1/.test(document.querySelector('#strokebar .sk').title) && /敵/.test(document.getElementById('status').textContent) && !/Scroll|Chapter/.test(document.getElementById('status').textContent)));
+await page.evaluate(() => { const g = ZHAN.game; g.hurt = () => false; g.enterDim(2, { tutorial: false }); });
+await page.waitForTimeout(400);
+ok('日文 ascend card: Japanese title and three starting characters with readings', await page.evaluate(() => !document.getElementById('dimcard').classList.contains('hidden') && /次元を上げる/.test(document.getElementById('dimcard').textContent) && /線が一枚の紙に広がる/.test(document.getElementById('dimcard').textContent) && /ダイ・おお-きい/.test(document.getElementById('dimcard').textContent) && !/Ascend|Chapter/.test(document.getElementById('dimcard').textContent)));
+await page.keyboard.press('Enter');
+await page.waitForTimeout(600);
+await page.keyboard.press('Tab');
+await page.waitForTimeout(200);
+ok('日文 字帖: readings and meanings in Japanese, three sections', await page.evaluate(() => !document.getElementById('book').classList.contains('hidden') && document.querySelectorAll('#book-list h3').length === 3 && /コウ・くち/.test(document.getElementById('book-list').textContent) && /王・玉・主/.test(document.getElementById('book').textContent)));
+await page.keyboard.press('Escape');
+await page.evaluate(() => { ZHAN.ui.setPause(true); });
+await page.waitForTimeout(100);
+ok('日文 pause panel: Japanese buttons, with English and 中文 as the other two languages', await page.evaluate(() => document.getElementById('pause-resume').textContent === '続ける' && document.getElementById('pause-en').textContent === 'English' && document.getElementById('pause-ja').textContent === '中文' && getComputedStyle(document.getElementById('pause-lang')).display === 'none'));
+await page.click('#pause-en'); await page.waitForTimeout(200);
+ok('pause: 日本語 → English switches straight to English (xieyi.lang = en)', await page.evaluate(() => EN.lang === 'en' && !EN.ja && localStorage.getItem('xieyi.lang') === 'en' && document.getElementById('pause-resume').textContent === 'Resume' && /Scroll 1/.test(document.getElementById('status').textContent)));
+await page.click('#pause-ja'); await page.waitForTimeout(200);
+ok('pause: English → 日本語 and back again', await page.evaluate(() => EN.ja && localStorage.getItem('xieyi.lang') === 'ja' && document.getElementById('pause-resume').textContent === '続ける'));
+await page.click('#pause-ja'); await page.waitForTimeout(200);
+ok('pause: 中文 restores the Chinese page and saves hant', await page.evaluate(() => !EN.on && localStorage.getItem('xieyi.lang') === 'hant' && document.getElementById('pause-resume').textContent === '繼續' && /卷一/.test(document.getElementById('status').textContent)));
+await page.evaluate(() => { ZHAN.ui.setPause(false); ZHAN.ui.goHome(); });
+await page.click('[data-lang="hans"]'); await page.waitForTimeout(150);
+await page.click('[data-enlang="ja"]'); await page.waitForTimeout(150);
+ok('简体 → 日本語: simplified is switched off first', await page.evaluate(() => EN.ja && !I18N.hans && document.getElementById('btn-new').textContent === '筆を下ろす' && localStorage.getItem('xieyi.lang') === 'ja'));
+await page.reload({ waitUntil: 'load' });
+await page.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 });
+ok('日本語 survives a reload', await page.evaluate(() => EN.ja && document.getElementById('btn-new').textContent === '筆を下ろす' && document.querySelector('[data-enlang="ja"]').classList.contains('on')));
+await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
+ok('日本語 → 繁體: back to Traditional Chinese', await page.evaluate(() => !EN.on && !I18N.hans && document.getElementById('btn-new').textContent === '落筆' && localStorage.getItem('xieyi.lang') === 'hant'));
+
 // 窄螢幕
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300);

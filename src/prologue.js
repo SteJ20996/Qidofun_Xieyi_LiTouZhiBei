@@ -27,6 +27,9 @@
     '中': [['S', [0.22, 0.3], [0.24, 0.66]], ['Z', [0.23, 0.31], [0.78, 0.29], [0.76, 0.64]], ['H', [0.25, 0.62], [0.75, 0.61]], ['S', [0.5, 0.06], [0.5, 0.95]]],
     '王': [['H', [0.2, 0.2], [0.8, 0.18]], ['H', [0.25, 0.5], [0.75, 0.48]], ['S', [0.5, 0.19], [0.5, 0.8]], ['H', [0.12, 0.82], [0.88, 0.79]]],
     '子': [['W', [0.25, 0.14], [0.74, 0.12], [0.48, 0.34]], ['G', [0.5, 0.34], [0.5, 0.88], [0.38, 0.8]], ['H', [0.12, 0.52], [0.88, 0.49]]],
+    // 日文版多寫的兩個字（王上加點、點下加王；筆順照台灣）
+    '玉': [['H', [0.2, 0.22], [0.8, 0.2]], ['H', [0.25, 0.5], [0.75, 0.48]], ['S', [0.5, 0.21], [0.5, 0.8]], ['H', [0.12, 0.82], [0.88, 0.79]], ['D', [0.58, 0.58], [0.68, 0.7]]],
+    '主': [['D', [0.46, 0.06], [0.54, 0.16]], ['H', [0.2, 0.3], [0.8, 0.28]], ['H', [0.25, 0.55], [0.75, 0.53]], ['S', [0.5, 0.29], [0.5, 0.82]], ['H', [0.12, 0.85], [0.88, 0.82]]],
     '永': [['D', [0.42, 0.07], [0.52, 0.17]], ['J', [0.32, 0.3], [0.52, 0.26], [0.5, 0.88], [0.36, 0.78]], ['W', [0.1, 0.48], [0.36, 0.4], [0.08, 0.76]], ['P', [0.76, 0.28], [0.52, 0.46]], ['N', [0.52, 0.46], [0.72, 0.68], [0.9, 0.74]]],
   };
 
@@ -88,13 +91,48 @@
   ];
   const iBen = STEPS.findIndex(s => s.ch === '本');
   const STEPS_EN = STEPS.slice(0, iBen + 1).concat(TRY, STEPS.slice(iBen + 1));
+
+  // 日文版（v0.7）：二十九步各一句日文（照 kind:code／ch 對上）；變體的標題與項目、規則名另給
+  const JA = {
+    'intro:': '零次元：世界は点が一つあるだけ。点はあらゆる画の始まり——筆を下ろせば点、点を引けば線。これから十歩、一歩ごとにキーを一つ押して、その画がどこから始まり、どこで止まるかを見よう。',
+    'stroke:H': '1 · 横画：左から右へ、ほぼ水平に（少し右上がり）。', 'stroke:S': '2 · 縦画：上から下へ、まっすぐ。', 'stroke:P': '3 · 左払い：右上から左下へ、だんだん軽く、払い抜く。',
+    'stroke:D': '4 · 点：短く押さえてすぐ離す。紙に落ちた墨の一滴。', 'stroke:N': '5 · 右払い：左上から右下へ、だんだん強く、止めてから平らに送り出す。', 'stroke:T': '6 · はね上げ：左下から右上へ、短く速く跳ね上げる（「打」の三画目）。',
+    'stroke:G': '7 · 縦はね：縦に下ろし、下で左上へはねる。', 'stroke:Z': '8 · 横折れ：横に引き、右端で止めて、折れて縦に下ろす。', 'stroke:J': '9 · 横折れはね：横に引いて折れ、下で左上へはねる。', 'stroke:W': '0 · 横払い：短い横から折り返して、左下へ払う。',
+    'variant:H': ['横画：長短', [['長い', '最後の画'], ['短い', '真ん中の画']], '「三」の三本の横：一本目は短く、真ん中がいちばん短く、最後がいちばん長い。長さは違っても、押すのはみな 1。'],
+    'variant:S': ['縦画：とめとはらい', [['懸針', '真ん中の縦'], ['垂露', 'その縦']], '先を尖らせて抜く縦を「懸針」という（「中」の真ん中の縦）。止めて丸く収める縦は「垂露」（「上」の縦）。どちらも 2。'],
+    'variant:P': ['左払い：斜め・平ら・縦', [['斜め', '一画目'], ['平ら', '一画目'], ['縦から', '一画目']], '左払いには斜め（人）、平ら（「千」の一画目）、縦から払う形（「川」「月」の一画目：まっすぐ下ろしてから左へ払う）がある。標準の字体では最後のものに別の名があるが、この遊びでは三つとも左払い、3 を押す。'],
+    'variant:D': ['点：長短・向き・譲り', [['短い点', '一画目'], ['長い点', '最後の画'], ['払いが点に', '左の「木」の最後の画']], '点にも長短がある：「主」の上は短い点、「不」の最後は長い点。もう一つ：「木」を一字で書くと最後は右払いだが、「林」の左に置くと点に縮んで右に場所を譲る。どれも 4。'],
+    'variant:N': ['右払い：斜めと平ら', [['斜め', '最後の画'], ['平ら', '最後の画']], '右払いには斜め（「人」「大」）と平らなもの（「是」の最後の画は平らに引く）がある。どちらも 5。'],
+    'variant:T': ['はね上げ：左に来た横ははねる', [['横画', '最後の画'], ['はね上げ', '左の「土」の最後の画']], '字が左の偏に縮むと、最後の横はよく跳ね上げに変わる：「土」は一字なら横だが、「地」の左では右上へ跳ねる。「打」の左（手偏）の三画目もはね上げ。6 を押す。'],
+    'rule:十': ['横が先、縦が後', '筆順の規則その一：横が先、縦が後。「十」を書こう。'], 'rule:人': ['左払いが先、右払いが後', '規則その二：左払いが先、右払いが後。「人」を書こう——この字があなただ。'],
+    'rule:三': ['上から下へ', '規則その三：上から下へ。「三」を書こう。'], 'rule:川': ['左から右へ', '規則その四：左から右へ。「川」を書こう。'],
+    'rule:月': ['外が先、中が後', '規則その五：外が先、中が後——まず囲みを書き、それから中身。「月」を書こう。'], 'rule:口': ['囲みは最後に閉じる', '規則その六：四方を囲む枠は、中を書き終えてから閉じる——「口」の下の横は最後。'],
+    'rule:水': ['真ん中が先、両側が後', '規則その七：左右対称の字は真ん中を先に、両側を後に。「水」を書こう。'], 'rule:上': ['例外', '規則は大筋であって鉄則ではない：「上」は縦が先、横二本が後。だからこの遊びでは、どの字にも筆順とキーが示してある。そのとおりに書けばよい。'],
+    'write:木': '画を組む：横・縦・左払い・右払いで「木」。', 'write:本': '字は画を足して育つ：「木」の根元に短い横を添えると「本」（根本）。',
+    'write:永': '「永字八法」：一つの「永」の字に、書の八つの筆法が隠れているという。今は五画と数えるが、折れとはねを分ければ八つの動きになる。「永」を書こう。',
+    'one:一': '最後の一画：成語「九九帰一」の「一」を書き足す。もとは算盤の口訣——数え続けても元に戻る、根本に帰るというたとえ。点を引けば線になる。四つの次元を巡っても、この線に戻ってくる。',
+  };
+  for (const s of STEPS) {
+    const j = JA[s.kind + ':' + (s.code || s.ch || '')]; if (j === undefined) throw new Error('日文版序章缺一步：' + s.kind + (s.code || s.ch || ''));
+    if (s.kind === 'variant') { s.titleJa = j[0]; s.itemsJa = j[1]; s.ja = j[2]; } else if (s.kind === 'rule') { s.ruleJa = j[0]; s.ja = j[1]; } else s.ja = j;
+  }
+  // 日文版多的六關：日本人本來就認得這些字，所以重點放在「這裡的筆順跟日本一不一樣」——王、玉、主在日本是先豎後橫（§2.22），這個遊戲照中文的筆順寫，說明裡註明。
+  const TRY_JA = [
+    { kind: 'try', ch: '大', wait: 'write', zh: TRY[0].zh, en: TRY[0].en, ja: '大（ダイ・おお-きい）。人が両腕を広げた姿から：まず横（腕）、それから左払いと右払い（体と両脚）。日本の筆順と同じ。' },
+    { kind: 'try', ch: '火', wait: 'write', zh: TRY[2].zh, en: TRY[2].en, ja: '火（カ・ひ）。炎の形から：まず二つの火の粉（点、右の短い左払い）、それから炎の左払いと右払い。日本の筆順と同じ。' },
+    { kind: 'try', ch: '中', wait: 'write', zh: TRY[3].zh, en: TRY[3].en, ja: '中（チュウ・なか）。口の真ん中を縦が貫く：まず口（左の縦、上から右への折れ、下を閉じる）、最後に縦。日本の筆順と同じ。' },
+    { kind: 'try', ch: '王', wait: 'write', zh: TRY[4].zh, en: TRY[4].en, ja: '王（オウ）。ここが日本と違う：日本の筆順は 横→縦→横→横 だが、この遊びは中国語の筆順で書く——上の横、真ん中の横、縦、最後に下の横。' },
+    { kind: 'try', ch: '玉', wait: 'write', zh: '試寫：玉。王加一點：三橫一豎照中文的筆順（橫、橫、豎、橫），最後一點。', en: '玉 (yù) means jade: 王 plus a dot. Write 王 in the Chinese order (horizontal, horizontal, vertical, horizontal), then the dot.', ja: '玉（ギョク・たま）。王に点を一つ。王は中国語の筆順（横・横・縦・横）で、そのあと点。日本の筆順（横・縦・横・横・点）とは違う。' },
+    { kind: 'try', ch: '主', wait: 'write', zh: '試寫：主。點下一個王：先點，再照中文的筆順寫王（橫、橫、豎、橫）。', en: '主 (zhǔ) means master: a dot over 王. The dot first, then 王 in the Chinese order (horizontal, horizontal, vertical, horizontal).', ja: '主（シュ・ぬし）。点の下に王。点、それから王を中国語の筆順で：横・横・縦・横。日本の筆順（点・横・縦・横・横）とは違う。' },
+  ];
+  const STEPS_JA = STEPS.slice(0, iBen + 1).concat(TRY_JA, STEPS.slice(iBen + 1));
   const list = (g) => (g.pro && g.pro.steps) || STEPS;
 
   const PROLOGUE = {
-    STEPS, STEPS_EN, TRY, GLYPHS, V,
+    STEPS, STEPS_EN, STEPS_JA, TRY, TRY_JA, GLYPHS, V,
     Y: 2.7,   // 那個點在紙的上方，底下留給說明
-    // 開始時就決定走哪一份：英文版多那六關（中途換語言不改步數）
-    start(g) { g.pro = { i: -1, k: 0, t: 0, auto: 0, done: false, steps: window.EN && EN.on ? STEPS_EN : STEPS }; g.p.x = R.W / 2; g.p.y = PROLOGUE.Y; PROLOGUE.next(g); },
+    // 開始時就決定走哪一份：英文版、日文版各多六關（中途換語言不改步數）
+    start(g) { g.pro = { i: -1, k: 0, t: 0, auto: 0, done: false, steps: window.EN && EN.ja ? STEPS_JA : window.EN && EN.on ? STEPS_EN : STEPS }; g.p.x = R.W / 2; g.p.y = PROLOGUE.Y; PROLOGUE.next(g); },
     step(g) { return g.pro && list(g)[g.pro.i]; },
     next(g) {
       const P = g.pro; if (!P) return;
@@ -113,14 +151,14 @@
       if (P.ok) return;
       if (st.wait === 'key') {
         if (code === st.code) { P.ok = true; P.auto = 0.9; g.emit('prologue', PROLOGUE.view(g)); }
-        else g.emit('toast', { s: EN.tr('這是' + s.name + '（' + s.key + '）；這一步要' + R.STROKES[st.code].name + '（' + R.STROKES[st.code].key + '）', 'That was ' + s.en + ' (key ' + s.key + '); this step needs ' + R.STROKES[st.code].en + ' (key ' + R.STROKES[st.code].key + ')'), k: 'dim' });
+        else g.emit('toast', { s: EN.tr('這是' + s.name + '（' + s.key + '）；這一步要' + R.STROKES[st.code].name + '（' + R.STROKES[st.code].key + '）', 'That was ' + s.en + ' (key ' + s.key + '); this step needs ' + R.STROKES[st.code].en + ' (key ' + R.STROKES[st.code].key + ')', 'それは' + s.ja + '（' + s.key + '）。この歩は' + R.STROKES[st.code].ja + '（' + R.STROKES[st.code].key + '）'), k: 'dim' });
       } else if (st.wait === 'write') {
         const seq = R.SEQ[st.ch];
         if (code === seq[P.k]) {
           P.k++; g.buf = seq.slice(0, P.k).split(''); g.emit('buf');
           if (P.k >= seq.length) { P.ok = true; P.auto = st.kind === 'one' ? 0.5 : 1.3; SFX.zheng(); g.emit('zheng', st.ch); }
         } else {   // 序章是教，寫錯不必從頭：停在這一筆，亮著的那一鍵才是
-          g.emit('toast', { s: EN.tr('「' + st.ch + '」的第' + (P.k + 1) + '筆是' + R.STROKES[seq[P.k]].name + '，按亮著的 ' + R.STROKES[seq[P.k]].key, 'Stroke ' + (P.k + 1) + ' of ' + st.ch + ' is ' + R.STROKES[seq[P.k]].en + ': press the lit key ' + R.STROKES[seq[P.k]].key), k: 'red' });
+          g.emit('toast', { s: EN.tr('「' + st.ch + '」的第' + (P.k + 1) + '筆是' + R.STROKES[seq[P.k]].name + '，按亮著的 ' + R.STROKES[seq[P.k]].key, 'Stroke ' + (P.k + 1) + ' of ' + st.ch + ' is ' + R.STROKES[seq[P.k]].en + ': press the lit key ' + R.STROKES[seq[P.k]].key, '「' + st.ch + '」の' + (P.k + 1) + '画目は' + R.STROKES[seq[P.k]].ja + '：光っている ' + R.STROKES[seq[P.k]].key + ' を押す'), k: 'red' });
           g.emit('locked', seq[P.k]); SFX.fizzle();
         }
         g.emit('prologue', PROLOGUE.view(g));

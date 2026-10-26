@@ -138,7 +138,7 @@
       if (g.tutor && g.tutor.point === 'player' && g.dim === 1) {
         const q = this.lineAt(p.x), x = q[0], y = q[1] - 1.1 * this.T, b = Math.sin(now * 5) * 4;
         ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.beginPath(); ctx.moveTo(x, y + b); ctx.lineTo(x - 9, y - 14 + b); ctx.lineTo(x + 9, y - 14 + b); ctx.closePath(); ctx.fill();
-        this.glyph(ctx, EN.tr('你 · You', 'You'), x, y - 28 + b, 18, 'rgba(' + RED + ',0.95)');
+        this.glyph(ctx, EN.tr('你 · You', 'You', 'あなた'), x, y - 28 + b, 18, 'rgba(' + RED + ',0.95)');
       }
       if (p.hurtT > 0) { ctx.fillStyle = 'rgba(' + RED + ',' + (p.hurtT * 0.5) + ')'; ctx.fillRect(0, 0, this.w, 6); ctx.fillRect(0, this.h - 6, this.w, 6); ctx.fillRect(0, 0, 6, this.h); ctx.fillRect(this.w - 6, 0, 6, this.h); }
     }
@@ -446,7 +446,7 @@
       const W = 150, H = 96, x0 = this.w - W - 16, y0 = Math.max(108, this.oy - 4);
       ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
-      this.glyph(ctx, EN.tr('莫比烏斯環', 'Möbius strip'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
+      this.glyph(ctx, EN.tr('莫比烏斯環', 'Möbius strip', 'メビウスの帯'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
       const dots = [];
       if (g.boss) dots.push({ x: g.boss.x, y: g.boss.y, col: FOE, r: 4 });
       dots.push({ x: g.p.x, y: g.p.y, col: RED, r: 3.5 });
@@ -465,7 +465,7 @@
       for (let k = Math.ceil((c0 - 1) / L); k * L < c0 + R.W + 1; k++) {
         const X = this.sx(k * L);
         ctx.strokeStyle = 'rgba(' + GOLD + ',0.5)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X, y0); ctx.lineTo(X, y0 + H); ctx.stroke(); ctx.setLineDash([]);
-        this.glyph(ctx, EN.tr('接', 'seam'), X + 10, y0 + 12, 12, 'rgba(' + GOLD + ',0.8)');
+        this.glyph(ctx, EN.tr('接', 'seam', '継ぎ目'), X + 10, y0 + 12, 12, 'rgba(' + GOLD + ',0.8)');
       }
       ctx.restore();
       // 上下兩條邊：顏色沿著環慢慢變，走一圈（L 格）上邊的顏色正好變成下邊的

@@ -308,12 +308,17 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 @media (prefers-reduced-motion: reduce) { .pv path.drawn, .pg path.drawn { animation: none; stroke-dashoffset: 0; } .bigdot { animation: none; } #achpop { animation: none; } }
 @media (max-width: 720px) { #strokebar { top: calc(150px + env(safe-area-inset-top, 0px)); gap: 3px; } #strokebar .sk { width: 34px; height: 46px; } #strokebar .sk .n { display: none; } #strokebar .sk .sv { width: 22px; height: 22px; } }
 
-/* 英文版（v0.5）：html.lang-en；.zh-only／.en-only 只在各自的語言出現 */
+/* 英文版（v0.5）、日文版（v0.7）：html.lang-en／html.lang-ja；.zh-only／.en-only／.ja-only 只在各自的語言出現 */
 html:not(.lang-en) .en-only { display: none; }
-html.lang-en .zh-only { display: none; }
-html.lang-en #pause-lang { display: none; }
-html.lang-en #pro-zh, html.lang-en #coach-zh { display: none; }
-html.lang-en #pro-en, html.lang-en #coach-en { font: 17px/1.55 var(--font); font-style: normal; color: var(--ink); }
+html:not(.lang-ja) .ja-only { display: none; }
+html.lang-en .zh-only, html.lang-ja .zh-only { display: none; }
+html.lang-en #pause-lang, html.lang-ja #pause-lang { display: none; }
+html.lang-en #pro-zh, html.lang-en #coach-zh, html.lang-ja #pro-zh, html.lang-ja #coach-zh { display: none; }
+html.lang-en #pro-en, html.lang-en #coach-en, html.lang-ja #pro-en, html.lang-ja #coach-en { font: 17px/1.55 var(--font); font-style: normal; color: var(--ink); }
+/* 日文版：假名用霞鶩文楷（它本來就是從日本的 Klee One 改的，假名齊全），介面字型換日文明朝；英文的那段起始頁說明藏起來 */
+html.lang-ja { --ui: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "LXGW WenKai TC", serif; }
+html.lang-ja #start p.en:not(.entitle) { display: none; }
+html.lang-ja .en, html.lang-ja .mean, html.lang-ja #pro-en, html.lang-ja #coach-en { font-style: normal; }
 html.lang-en .panel h1 { font-size: 64px; letter-spacing: .02em; }
 html.lang-en #start p.en:not(.entitle) { font: 15px/1.65 var(--font); font-style: normal; color: var(--ink-2); }
 html.lang-en #strokebar .sk .n { font: 10px var(--ui); letter-spacing: -.01em; }
