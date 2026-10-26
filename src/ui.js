@@ -75,10 +75,29 @@
     const loop = Math.floor(b.reach / 100), dim = Math.floor((b.reach % 100) / 10), page = b.reach % 10;
     return T('最遠：', 'Best: ') + where(loop, dim, page) + (b.wins ? T(' · 卷終 ' + b.wins + ' 次', ' · finished ' + b.wins + '×') : '');
   }
+  // 一格存檔的一句話
+  function saveText(s) {
+    return where(s.loop, s.dim, s.page) + (s.reward ? T('（待識字）', ' (choosing a reward)') : '') + ' · ' + T(R.DIFF[s.diff].name, R.DIFF[s.diff].en) + T(' · 識字 ' + s.learned.length + ' · 命 ' + Math.round(s.hp) + ' · 斃敵 ' + s.kills, ' · ' + s.learned.length + ' characters · HP ' + Math.round(s.hp) + ' · ' + s.kills + ' defeated');
+  }
+  // 存檔四格：點一格選它；有存檔的格子多「續」「清」兩顆鈕。第四格是無敵格，空了就自動補一個無敵的新局
+  function renderSlots() {
+    Game.ensureGodSlot(game.diff);
+    const box = $('slots'); box.innerHTML = '';
+    for (let n = 1; n <= Game.SLOTS; n++) {
+      const s = Game.savedRun(n), god = n === Game.GOD_SLOT;
+      const d = document.createElement('div');
+      d.className = 'slot save-card' + (n === game.slot ? ' on' : '') + (god ? ' god' : '') + (s ? '' : ' empty');
+      d.dataset.slot = n;
+      if (s) d.title = saveText(s) + (s.god ? T('（不扣血）', ' (no HP loss)') : '');   // 細節（識字、命、斃敵）放在滑過去的提示裡，格子上只寫到哪裡
+      d.innerHTML = '<div class="save-no">' + (god ? T('無敵', 'God') : T(cn(n), String(n))) + '</div>' +
+        '<div class="save-body">' + (s ? where(s.loop, s.dim, s.page) + (s.reward ? T('（待識字）', ' (reward)') : '') + ' · ' + T(R.DIFF[s.diff].name, R.DIFF[s.diff].en) : T('空', 'empty')) + '</div>' +
+        (s ? '<div class="slot-btns"><button class="ghost small slot-go">' + T('續', 'Resume') + '</button><button class="ghost small slot-del">' + T('清', 'Clear') + '</button></div>' : '');
+      box.appendChild(d);
+    }
+    show('btn-cont', !!Game.savedRun(game.slot));
+  }
   function renderStart() {
-    const s = Game.savedRun();
-    show('cont-card', !!s); show('btn-cont', !!s);
-    if (s) $('cont-body').textContent = where(s.loop, s.dim, s.page) + (s.reward ? T('（待識字）', ' (choosing a reward)') : '') + ' · ' + T(R.DIFF[s.diff].name, R.DIFF[s.diff].en) + T(' · 識字 ' + s.learned.length + ' · 命 ' + Math.round(s.hp) + ' · 斃敵 ' + s.kills, ' · ' + s.learned.length + ' characters · HP ' + Math.round(s.hp) + ' · ' + s.kills + ' defeated');
+    renderSlots();
     $('best').textContent = bestText(Game.best());
     document.querySelectorAll('[data-diff]').forEach(x => { x.classList.toggle('on', x.dataset.diff === game.diff); x.innerHTML = T(R.DIFF[x.dataset.diff].name, R.DIFF[x.dataset.diff].en) + ' <small>' + R.diffIndex(x.dataset.diff) + '</small>'; });
     $('diff-desc').textContent = T(R.DIFF[game.diff].desc, R.DIFF[game.diff].descEn);
@@ -101,7 +120,7 @@
     SFX.init();
     ['start', 'dead', 'win', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
     ui.cardSeen = {}; ui.panel = null;
-    if (cont) { if (!game.continueRun()) game.newRun(game.diff); }
+    if (cont) { if (!game.continueRun(game.slot)) game.newRun(game.diff); }
     else game.newRun(game.diff, opts || {});
     if (params.get('learn') === 'all') game.run.learned = Object.keys(R.CHARS);
     // 直接從某一章開始：網址 ?dim= 不跳說明卡（測試用），四維樣板鈕要跳
@@ -221,7 +240,7 @@
     setTimeout(() => { if (game.state === 'win') show('win', true); }, 1200);
   });
 
-  // summary 的難度是中文名（簡單／一般／困難）：英文版換回英文
+  // summary 的難度是中文名（故事／入門／深造／爐火純青）：英文版換回英文
   const diffEn = (name) => { for (const k in R.DIFF) if (R.DIFF[k].name === name) return R.DIFF[k].en; return name; };
   function toast(s, k) {
     const box = $('toasts'), d = document.createElement('div');
@@ -335,11 +354,11 @@
         kicker = 'Chapter 2 · Level 3'; title = 'The Möbius strip';
         body = '<p>Twist a strip half a turn and join its ends: <b>one side, one edge</b>. There is no left or right border here; the view scrolls with you.</p>' +
           '<p>Walk one way and after one lap (32 cells) you are back where you started, but <b>upside down</b>; enemies coming around the loop look upside down too. The little ring at the upper right shows where you and 塗 are.</p>' +
-          '<p class="dim small">Below half HP, 塗 sweeps: a line of ink crosses the strip from top to bottom, leaving one golden gap.</p>';
+          '<p class="dim small">Below half HP, 塗 sweeps: a line of ink crosses the strip from top to bottom, leaving one golden gap. When 塗 turns red to wind up a fling, it is exposed: hits land for double damage.</p>';
       } else if (dim === 3 && page === 1) {
         kicker = 'Chapter 3 · The tesseract'; title = 'Eight cells';
         body = '<p>That cube was one cell of a <b>tesseract</b>, the four-dimensional cube, which is bounded by eight cubes the way a cube is bounded by six squares.</p>' +
-          '<p>Seven cells to go. Each is named after one of the eight trigrams and has its own twist: thunder, water, mountain, wind, fire, lake (mirrored); the outermost, heaven, holds 塗. The tesseract map at the lower right shows where you are.</p>';
+          '<p>Seven cells to go. Each is named after one of the eight trigrams and has its own twist: thunder, water, mountain, wind, fire, lake (mirrored); the outermost, heaven, holds 塗: write away its shields and it is exposed, taking double damage. The tesseract map at the lower right shows where you are.</p>';
       } else return false;
     } else if (dim === 2 && page === 1) {
       kicker = '第二章 · 第二關'; title = '背面：力透紙背';
@@ -351,11 +370,11 @@
       kicker = '第二章 · 第三關'; title = '莫比烏斯環';
       body = '<p>紙條扭半圈、頭尾接起來：<b>只剩一面、一條邊</b>。這一關沒有左右的邊，畫面跟著你捲。<span class="en" data-noconv>A strip with a half twist: one side, one edge, no left or right border.</span></p>' +
         '<p>往一個方向一直走，走一圈（三十二格）會回到原處，但<b>上下顛倒</b>；從另一頭繞過來的敵，字也是倒的。右上角的小環標著你與塗在哪裡。<span class="en" data-noconv>Walk one lap and you return upside down; enemies coming around the loop appear flipped.</span></p>' +
-        '<p class="dim small">塗命剩一半起會降維：一條墨線從上往下掃，只留一道金色缺口。</p>';
+        '<p class="dim small">塗命剩一半起會降維：一條墨線從上往下掃，只留一道金色缺口。塗泛紅蓄勢要甩墨時是它露出來的時候：那時打它，傷加倍。</p>';
     } else if (dim === 3 && page === 1) {
       kicker = '第三章 · 超正方體'; title = '八個胞';
       body = '<p>剛才那個正方體，是<b>超正方體</b>（四維的正方體，正八胞體）的一個胞。超正方體由八個正方體圍成，就像正方體由六個正方形圍成。<span class="en" data-noconv>That cube was one cell of a tesseract, which is bounded by eight cubes the way a cube is bounded by six squares.</span></p>' +
-        '<p>其餘七個胞一個一個寫過去。每個胞照先天八卦取名，各有變化：雷、水、山、風、火、澤（鏡像），最外面的乾（天）是塗。右下角的超正方體標著你在哪一個胞。<span class="en" data-noconv>Seven more cells to go, each with its own twist. The tesseract map shows where you are.</span></p>';
+        '<p>其餘七個胞一個一個寫過去。每個胞照先天八卦取名，各有變化：雷、水、山、風、火、澤（鏡像），最外面的乾（天）是塗：寫掉它的字盾，它就露出來了，那時打它傷加倍。右下角的超正方體標著你在哪一個胞。<span class="en" data-noconv>Seven more cells to go, each with its own twist. The tesseract map shows where you are.</span></p>';
     } else return false;
     $('dimcard-kicker').textContent = kicker; $('dimcard-title').textContent = title; $('dimcard-body').innerHTML = body;
     openPanel('dimcard');
@@ -508,7 +527,7 @@
   const setT = (el, s) => { if (el._t !== s) { el._t = s; el.textContent = s; } };
   function hud() {
     const p = game.p; if (!p || game.state === 'start') return;
-    setP($('hp-fill'), p.hp / p.hpMax); setT($('hp-num'), Math.ceil(p.hp) + '／' + p.hpMax);
+    setP($('hp-fill'), p.hp / p.hpMax); setT($('hp-num'), game.god() ? T('無敵', 'god') : Math.ceil(p.hp) + '／' + p.hpMax);   // 無敵格：命不會動，只寫「無敵」（數字擺不下）
     $('ink-bar').classList.toggle('hidden', game.dim <= 1);
     $('bars').classList.toggle('hidden', game.dim === 0);
     setP($('ink-fill'), p.ink / p.inkMax); setP($('jade-fill'), p.jade / p.inkMax);
@@ -555,7 +574,7 @@
     if (e.target && e.target.tagName === 'INPUT') return;
     SFX.init();
     if (!$('start').classList.contains('hidden')) {
-      if (c === 'Enter') begin(!!Game.savedRun());
+      if (c === 'Enter') begin(!!Game.savedRun(game.slot));
       else if (c === 'KeyH') { renderHelp(); openPanel('help'); } else if (c === 'Escape') closePanel();
       return;
     }
@@ -585,7 +604,13 @@
   // ---------- 按鈕 ----------
   $('btn-new').addEventListener('click', () => begin(false));
   $('btn-cont').addEventListener('click', () => begin(true));
-  $('cont-card').addEventListener('click', () => begin(true));
+  $('slots').addEventListener('click', (e) => {
+    const card = e.target.closest('.slot'); if (!card) return;
+    const n = parseInt(card.dataset.slot, 10); game.setSlot(n);
+    if (e.target.closest('.slot-go')) { begin(true); return; }
+    if (e.target.closest('.slot-del')) { game.clearRun(); }   // 無敵格清掉會由 renderSlots 補一個新的
+    renderStart();
+  });
   $('btn-pro').addEventListener('click', () => begin(false, { prologue: true }));
   $('btn-4d').addEventListener('click', () => begin(false, { prologue: false, dim: 4 }));
   $('pro-skip').addEventListener('click', () => PROLOGUE.skip(game));

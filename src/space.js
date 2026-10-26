@@ -394,7 +394,7 @@
     shatter(g, e) {
       if (e.kind === 'shield' && e.boss) {
         const b = e.boss; b.shields = b.shields.filter(s => s !== e);
-        if (!b.shields.length) { b.exposedT = 0; g.emit('toast', { s: '字盾全破：塗露出來了，用筆打它', k: 'gold' }); }
+        if (!b.shields.length) { b.exposedT = 0; g.emit('toast', { s: '字盾全破：塗露出來了，用筆打它，傷加倍', k: 'gold' }); }
       }
       const n = e.kind === 'boss' ? 36 : 8;
       for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = U.rand(1, 6); g.parts.push({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: U.rand(0.4, 0.9), s: U.rand(0.06, 0.2), k: 'ink' }); }

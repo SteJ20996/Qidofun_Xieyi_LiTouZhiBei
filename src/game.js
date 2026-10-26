@@ -4,6 +4,9 @@
   'use strict';
   const U = window.U, R = window.R, P = R.P;
   const RUN_KEY = 'xieyi.zhan.run', BEST_KEY = 'xieyi.zhan.best', DIFF_KEY = 'xieyi.zhan.diff', TUT_KEY = 'xieyi.zhan.tut', ACH_KEY = 'xieyi.zhan.ach';
+  // 存檔四格（v0.6）：第一格沿用 xieyi.zhan.run（舊存檔不動），第二到四格是 xieyi.zhan.run2／3／4；選到哪一格記在 xieyi.zhan.slot。
+  // 第四格是「無敵」格：裡面的局不扣血（給使用者自己試玩用），不算成就、不記最遠。
+  const SLOT_KEY = 'xieyi.zhan.slot', SLOTS = 4, GOD_SLOT = 4;
   const store = {
     get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 私密視窗存不了也照玩 */ } },
@@ -43,9 +46,19 @@
       this.paused = false;
       this.keys = new Set();
       this.diff = store.get(DIFF_KEY) || 'normal';
+      this.slot = U.clamp(parseInt(store.get(SLOT_KEY), 10) || 1, 1, SLOTS);
       this.listeners = {};
       this.reset();
     }
+    // ---------- 存檔格 ----------
+    static get SLOTS() { return SLOTS; }
+    static get GOD_SLOT() { return GOD_SLOT; }
+    static runKey(slot) { return slot > 1 ? RUN_KEY + slot : RUN_KEY; }
+    setSlot(n) { this.slot = U.clamp(n | 0, 1, SLOTS); store.set(SLOT_KEY, this.slot); }
+    // 無敵格的底：第一章起、深造難度、不扣血。格子空了（打輸、清掉、沒玩過）就補一個，隨時有得玩
+    static godRun(diff) { return { v: 3, diff: diff || 'normal', loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [], god: true }; }
+    static ensureGodSlot(diff) { const k = Game.runKey(GOD_SLOT); if (!store.get(k)) store.set(k, Game.godRun(diff)); }
+    god() { return !!(this.run && this.run.god); }
     on(ev, f) { (this.listeners[ev] = this.listeners[ev] || []).push(f); }
     emit(ev, a) { for (const f of this.listeners[ev] || []) { try { f(a); } catch (e) { console.error(e); } } }
 
@@ -66,13 +79,15 @@
       this.diff = diff || this.diff; store.set(DIFF_KEY, this.diff);
       this.reset(); this.keys.clear();
       this.run = { v: 3, diff: this.diff, loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [] };
+      if (this.slot === GOD_SLOT) this.run.god = true;   // 無敵格裡開的新局也是無敵
       this.makePlayer();
       const pro = opts.prologue !== undefined ? opts.prologue : !Game.hasAch('由點及線');
       const tut = opts.tutorial !== undefined ? opts.tutorial : !Game.tutorialDone();
       this.enterDim(pro ? 0 : 1, { tutorial: tut });
     }
-    continueRun() {
-      let s = store.get(RUN_KEY); if (!s) return false;
+    continueRun(slot) {
+      if (slot) this.setSlot(slot);
+      let s = store.get(Game.runKey(this.slot)); if (!s) return false;
       s = Game.migrate(s); if (!s) return false;
       this.diff = s.diff; this.reset();
       this.run = s; this.makePlayer(); this.p.hp = Math.min(this.p.hpMax, s.hp);
@@ -96,7 +111,7 @@
       for (const c of s.learned || []) if (R.CHARS[c] && learned.indexOf(c) < 0) learned.push(c);
       return { v: 3, diff: s.diff || 'normal', loop: s.loop || 0, dim: 2, page: 0, learned, boons: s.boons || {}, kills: s.kills || 0, casts: s.casts || 0, zheng: 0, time: s.time || 0, hp: s.hp || P.hp, seen: s.seen || [] };
     }
-    static savedRun() { return Game.migrate(store.get(RUN_KEY)); }
+    static savedRun(slot) { return Game.migrate(store.get(Game.runKey(slot || 1))); }
     static best() { return store.get(BEST_KEY) || { reach: 0, wins: 0, loop: 0 }; }
     static tutorialDone() { return !!store.get(TUT_KEY); }
     static setTutorialDone() { store.set(TUT_KEY, 1); }
@@ -108,16 +123,18 @@
     static hasAch(n) { return !!Game.achs()[n]; }
     // 得一個成就（得過就不再報）
     award(n) {
+      if (this.god()) return false;   // 無敵格不算成就
       const a = Game.achs(); if (a[n] || !R.ACH[n]) return false;
       a[n] = { t: Date.now(), diff: this.run ? this.run.diff : this.diff }; store.set(ACH_KEY, a);
       this.emit('ach', n);
       return true;
     }
-    saveRun(over) { if (this.run) { this.run.hp = U.r4(this.p.hp); store.set(RUN_KEY, Object.assign({}, this.run, over || {})); } }
-    clearRun() { store.del(RUN_KEY); }
+    saveRun(over) { if (this.run) { this.run.hp = U.r4(this.p.hp); store.set(Game.runKey(this.slot), Object.assign({}, this.run, over || {})); } }
+    clearRun() { store.del(Game.runKey(this.slot)); }
     // 最遠：卷 × 100 ＋ 維 × 10 ＋ 關
     reachNo() { return this.run.loop * 100 + this.dim * 10 + (this.dim >= 2 ? this.run.page : 0); }
     recordBest() {
+      if (this.god()) return Game.best();   // 無敵格不記最遠
       const b = Game.best(), n = this.reachNo();
       if (n > (b.reach || 0)) b.reach = n;
       if (this.run.loop > (b.loop || 0)) b.loop = this.run.loop;
@@ -313,8 +330,8 @@
     }
     win() {
       this.state = 'win';
-      const b = Game.best(); b.wins = (b.wins || 0) + 1; store.set(BEST_KEY, b);
-      store.set(RUN_KEY, Object.assign({}, this.run, { dim: 1, page: 0, loop: this.run.loop + 1, reward: false, hp: this.p.hpMax }));   // 讀檔就是下一卷（不再寫序章）
+      if (!this.god()) { const b = Game.best(); b.wins = (b.wins || 0) + 1; store.set(BEST_KEY, b); }
+      store.set(Game.runKey(this.slot), Object.assign({}, this.run, { dim: 1, page: 0, loop: this.run.loop + 1, reward: false, hp: this.p.hpMax }));   // 讀檔就是下一卷（不再寫序章）
       this.emit('win', this.summary());
       SFX.win();
     }
@@ -519,6 +536,8 @@
       if (!e.live || e.ally || e.spawnT > 0) return;
       o = o || {};
       if (o.big && e.d.dim >= 2) dmg *= o.big;
+      // 塗露出來時傷加倍（R.EXPOSED）：三維是字盾全破，二維是甩墨前泛紅蓄勢的那一下。一露出來就飄一次「倍」
+      if (e.d.dim === 3 && (e.shields ? !e.shields.length : e.flingT > 0)) { dmg *= R.EXPOSED; if (!(e.dblAt > this.t - 1.5)) { e.dblAt = this.t; this.text('倍', e.x, e.y - e.r - 0.3, 'gold', e.z); } }
       e.hp -= dmg; e.flash = 0.12;
       if (e.merge) FOES.cancelMerge(this, e);
       const boss = e.d.dim === 3;
@@ -553,6 +572,11 @@
     invuln() { const p = this.p; return p.iframe > 0 || p.noT > 0 || !!p.leap || !!p.rush || !!(this.tutor && this.tutor.safe); }
     hurt(dmg, src) {
       const p = this.p; if (this.state !== 'play' || this.dim === 0 || this.invuln()) return false;
+      if (this.god()) {   // 無敵格：挨打的樣子照舊（閃紅、晃、被壓扁），命、玉、墨都不扣
+        p.hurtT = 0.25; this.shake = Math.max(this.shake, 0.18); SFX.hurt();
+        if (src === 'sweep') { p.flatT = 0.6; this.emit('toast', { s: '被壓成一張紙', k: 'red' }); }
+        return true;
+      }
       dmg *= this.foeMul('dmg');
       if (p.jade > 0) { const a = Math.min(p.jade, dmg); p.jade -= a; dmg -= a; }
       if (dmg > 0 && p.ink > 0 && this.dim >= 2) { const a = Math.min(p.ink, dmg * P.inkArmor); p.ink -= a; dmg -= a; }

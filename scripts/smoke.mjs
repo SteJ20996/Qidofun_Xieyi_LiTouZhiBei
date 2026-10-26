@@ -71,8 +71,8 @@ merge(await page.evaluate(() => {
   ok('brush: every stroke is a calligraphic outline (head, body, turns, tail; no NaN)', R.STROKE_ORDER.filter(c => !R.STROKES[c].dot).every(c => { const sh = BRUSH.shape(c, R.STROKES[c].path.map(([a, b]) => [a * 100, b * 100]), 20, 1, 3); return sh.polys.length >= (BRUSH.PARTS[c].length > 1 ? 4 : 1) && sh.polys.every(P => P.length > 3 && P.every(q => isFinite(q[0]) && isFinite(q[1]))); }) && BRUSH.shape('H', [[0, 0], [100, 0]], 20).polys.length === 3);
   ok('brush: stroke icons are filled brush shapes, not polylines', ['H', 'Z', 'J', 'N'].every(c => { const h = ZHAN.ui.strokeSvg(c); return /fill="currentColor"/.test(h) && !/polyline/.test(h); }));
   ok('the cube net (one row of four, one above and below) fits on the page', (() => { const N = ZHAN.render.NET(); return N.x0 >= 0 && N.x0 + 4 * N.s <= R.W + 1e-9 && 3 * N.s <= R.H + 1e-9; })());
-  ok('difficulty index: hard 100, normal 60–70, easy 35–40', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') >= 35 && R.diffIndex('easy') <= 40, [R.diffIndex('easy'), R.diffIndex('normal')]);
-  ok('the difficulty buttons show the index', ['easy', 'normal', 'hard'].every(k => document.querySelector('[data-diff="' + k + '"]').textContent.indexOf(String(R.diffIndex(k))) >= 0));
+  ok('difficulty index: 爐火純青 100, 深造 60–70, 入門 35–40, 故事 15–20', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') >= 35 && R.diffIndex('easy') <= 40 && R.diffIndex('story') >= 15 && R.diffIndex('story') <= 20, [R.diffIndex('story'), R.diffIndex('easy'), R.diffIndex('normal')]);
+  ok('the four difficulty buttons show the names and the index', ['story', 'easy', 'normal', 'hard'].every(k => { const b = document.querySelector('[data-diff="' + k + '"]'); return b.textContent.indexOf(R.DIFF[k].name) >= 0 && b.textContent.indexOf(String(R.diffIndex(k))) >= 0; }) && R.DIFF.story.name === '故事' && R.DIFF.easy.name === '入門' && R.DIFF.normal.name === '深造' && R.DIFF.hard.name === '爐火純青');
   ok('chapters: prologue + 1D one level + 2D three (front, back, Möbius) + 3D eight cells', R.DIMS[0].chapter === '序章' && R.PAGES.length === 3 && R.PAGES[1].mirror && R.PAGES[2].mobius && R.SPACE.CELLS.length === 8);
   const C = R.SPACE.CELLS, key = (c) => c.cell[0] + c.cell[1];
   ok('the eight cells are the eight cells of a tesseract (±x ±y ±z ±w, each once)', new Set(C.map(key)).size === 8);
@@ -585,7 +585,7 @@ ok('dragging sideways on the paper writes 橫', await page.evaluate(() => { cons
 const before = await page.evaluate(() => ({ dim: ZHAN.game.dim, page: ZHAN.game.run.page, learned: ZHAN.game.run.learned.join('') }));
 await page.goto(base, { waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN, null, { timeout: 15000 });
-ok('after a reload the start page offers 續卷 on the back of the page', await page.evaluate(() => !document.getElementById('btn-cont').classList.contains('hidden') && /第二章/.test(document.getElementById('cont-body').textContent) && /背面/.test(document.getElementById('cont-body').textContent)));
+ok('after a reload the start page offers 續卷 on the back of the page (slot 1)', await page.evaluate(() => { const c = document.querySelector('#slots .slot[data-slot="1"] .save-body'); return !document.getElementById('btn-cont').classList.contains('hidden') && /第二章/.test(c.textContent) && /背面/.test(c.textContent); }));
 ok('earned achievements show as red seals on the start page', await page.evaluate(() => document.querySelectorAll('#achrow .ach.on').length >= 4));
 await page.click('#btn-cont');
 await page.waitForTimeout(300);
@@ -660,11 +660,11 @@ merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const R = ZHAN.R;
   ok('English: chosen from the start page, saved as xieyi.lang = en', EN.on && localStorage.getItem('xieyi.lang') === 'en' && document.documentElement.classList.contains('lang-en') && document.querySelector('[data-enlang]').classList.contains('on') && !document.querySelector('[data-lang].on'));
-  ok('English start page: buttons, difficulty and achievements in English', document.getElementById('btn-new').textContent === 'Begin' && /Easy/.test(document.querySelector('[data-diff="easy"]').textContent) && /Eyes on Six Roads/.test(document.getElementById('achrow').textContent) && !/[落筆序章]/.test(document.getElementById('btn-new').textContent + document.getElementById('btn-pro').textContent));
+  ok('English start page: buttons, difficulty and achievements in English', document.getElementById('btn-new').textContent === 'Begin' && /Beginner/.test(document.querySelector('[data-diff="easy"]').textContent) && /Story/.test(document.querySelector('[data-diff="story"]').textContent) && /Mastery/.test(document.querySelector('[data-diff="hard"]').textContent) && /Eyes on Six Roads/.test(document.getElementById('achrow').textContent) && !/[落筆序章]/.test(document.getElementById('btn-new').textContent + document.getElementById('btn-pro').textContent));
   ok('every character has a pinyin and an English meaning; every spell an English description', Object.keys(R.SEQ).every(ch => R.MEAN[ch] && R.MEAN[ch][0] && R.MEAN[ch][1]) && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descEn));
   ok('every stroke has an English short name, pinyin, how-to and trait', R.STROKE_ORDER.every(k => { const s = R.STROKES[k]; return s.short && s.pinyin && s.how && s.traitEn && s.loreEn; }));
   ok('the stroke bar shows English names', [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ORDER.map(k => R.STROKES[k].short).join(','));
-  const toasts = ['不成字', '正字 · 大', '墨不足，「火」寫不成', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它', '一維只有五筆：提要升維後才開'];
+  const toasts = ['不成字', '正字 · 大', '墨不足，「火」寫不成', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
   const bad = toasts.filter(t => EN.msg(t) === t);
   ok('every in-game message has an English version', bad.length === 0, bad);
   ok('floating words are English (正 → fixed, 墨 +5 → ink +5)', EN.word('正') === 'fixed' && EN.word('墨 +5') === 'ink +5' && EN.word('過') === 'safe');
@@ -700,6 +700,58 @@ await page.click('[data-enlang]'); await page.waitForTimeout(150);
 ok('简体 → English: simplified is switched off first (English text, no 简 conversion left over)', await page.evaluate(() => EN.on && !I18N.hans && document.getElementById('btn-new').textContent === 'Begin' && localStorage.getItem('xieyi.lang') === 'en'));
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
 ok('English → 繁體: back to Traditional Chinese', await page.evaluate(() => !EN.on && !I18N.hans && document.getElementById('btn-new').textContent === '落筆' && localStorage.getItem('xieyi.lang') === 'hant'));
+
+// ============ N. 存檔四格、無敵格、塗露出來傷加倍（v0.6） ============
+await page.evaluate(() => { for (const k of ['xieyi.zhan.run', 'xieyi.zhan.run2', 'xieyi.zhan.run3', 'xieyi.zhan.run4', 'xieyi.zhan.slot']) localStorage.removeItem(k); ZHAN.ui.goHome(); });
+await page.waitForTimeout(200);
+await shot('23-slots');
+merge(await page.evaluate(() => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const cards = document.querySelectorAll('#slots .slot');
+  ok('four save slots on the start page; slot 1 selected and empty; slot 4 holds a ready-made invincible save', cards.length === 4 && cards[0].classList.contains('on') && /空/.test(cards[0].textContent) && JSON.parse(localStorage.getItem('xieyi.zhan.run4')).god === true && /無敵/.test(cards[3].textContent) && !localStorage.getItem('xieyi.zhan.run'));
+  return c;
+}));
+await page.click('#slots .slot[data-slot="2"]'); await page.waitForTimeout(100);
+await page.click('#btn-new'); await page.waitForTimeout(400);
+merge(await page.evaluate(() => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const g = ZHAN.game;
+  ok('a new scroll in slot 2 saves to xieyi.zhan.run2, remembers the slot, and leaves slot 1 empty', g.slot === 2 && !!localStorage.getItem('xieyi.zhan.run2') && !localStorage.getItem('xieyi.zhan.run') && localStorage.getItem('xieyi.zhan.slot') === '2' && !g.god());
+  ZHAN.ui.goHome(); return c;
+}));
+await page.waitForTimeout(200);
+await page.click('#slots .slot[data-slot="4"] .slot-go'); await page.waitForTimeout(500);
+merge(await page.evaluate(() => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const g = ZHAN.game, p = g.p; g.tutor = null; g.state = 'play';
+  const hp0 = p.hp, r = g.hurt(40, 'test');
+  ok('slot 4 resumes as an invincible run: a hit registers but takes no HP, and the HUD says 無敵', g.slot === 4 && g.god() && r === true && p.hp === hp0 && /無敵/.test(document.getElementById('hp-num').textContent), [p.hp, hp0]);
+  const before = JSON.stringify(Game.achs()), best = JSON.stringify(Game.best());
+  ok('an invincible run earns no achievement and no best record', g.award('心領神會') === false && JSON.stringify(Game.achs()) === before && (g.recordBest(), JSON.stringify(Game.best()) === best));
+  ZHAN.ui.goHome(); return c;
+}));
+await page.waitForTimeout(200);
+await page.click('#slots .slot[data-slot="4"] .slot-del'); await page.waitForTimeout(150);
+ok('clearing slot 4 gives it a fresh invincible save', await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run4')); return !!s && s.god === true && s.dim === 1 && s.kills === 0; }));
+await page.click('#slots .slot[data-slot="1"]'); await page.waitForTimeout(100);
+await page.click('#btn-new'); await page.waitForTimeout(400);
+await page.evaluate(HELPERS);
+await run('exposed', async () => {
+  const { g, R, ok, quiet, quietSpace, put } = T;
+  const S = (c) => { g.buf = []; T.S(c); };
+  quiet(2); const p = g.p;
+  const b = put('塗', p.x + 1.8, p.y); b.hp = b.hpMax = 5000; b.flingT = 0; g.texts = [];
+  S('H'); const d1 = 5000 - b.hp;
+  b.flingT = 0.5; S('H'); const d2 = 5000 - b.hp - d1;
+  ok('二維: a stroke on 塗 while it winds up a fling (泛紅) does double damage and floats 倍', d1 > 0 && Math.abs(d2 - R.EXPOSED * d1) < 1e-6 && g.texts.some(t => t.s === '倍'), [d1, d2]);
+  quietSpace(7); SPACE.spawn(g, 'boss'); const bb = g.boss; bb.hp = bb.hpMax = 5000; bb.spawnT = 0;
+  g.hitFoe(bb, 10, {}); const e1 = 5000 - bb.hp;
+  for (const s of bb.shields.slice()) { s.live = false; g.dropFoe(s); } bb.shields = [];
+  g.hitFoe(bb, 10, {}); const e2 = 5000 - bb.hp - e1;
+  ok('三維: 塗 takes normal damage behind its shields and double once they are all gone', e1 === 10 && e2 === 10 * R.EXPOSED, [e1, e2]);
+  ok('R.EXPOSED stays out of the difficulty index', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70);
+  return T.checks.splice(0);
+});
 
 // 窄螢幕
 await page.setViewportSize({ width: 390, height: 844 });

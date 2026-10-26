@@ -36,10 +36,10 @@
     [/^降維：一整個立體沿 w 壓過來，躲進金色的方盒子$/, () => 'A sweep along w: get inside the gold box'],
     [/^降維：一整張紙壓過來，躲進那個洞$/, () => 'A sheet sweeps in: get through the hole'],
     [/^風向變了$/, () => 'The wind changed'],
-    [/^字盾全破：塗露出來了，用筆打它$/, () => 'Shields broken: 塗 is exposed, strike it'],
+    [/^字盾全破：塗露出來了，用筆打它，傷加倍$/, () => 'Shields broken: 塗 is exposed, strike it for double damage'],
   ];
   // 畫面上飄的一兩個字
-  const WORDS = { '正': 'fixed', '斷': 'break', '歸': 'gone', '暈': 'stun', '合': 'merge', '散': 'scatter', '撞': 'hit', '過': 'safe', '滯': 'stall', '懼': 'fear' };
+  const WORDS = { '正': 'fixed', '斷': 'break', '歸': 'gone', '暈': 'stun', '合': 'merge', '散': 'scatter', '撞': 'hit', '過': 'safe', '滯': 'stall', '懼': 'fear', '倍': 'x2' };
 
   const EN = {
     on: saved === 'en', ready: false, listeners: [],

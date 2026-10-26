@@ -111,6 +111,17 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .save-card { display: flex; gap: 12px; align-items: center; padding: 8px 12px; margin: 10px 0; border: 1px solid rgba(28,26,23,.35); background: rgba(255,248,234,.6); max-width: 600px; }
 .save-card .save-no { font: 22px/1 var(--font); color: var(--red-2); }
 .save-card .save-body { font-size: 14px; line-height: 1.6; }
+/* 存檔四格（v0.6）：兩欄；選到的那一格紅框；空格淡；第四格（無敵）金字 */
+.slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 720px; margin: 4px 0 6px; }
+.slot { margin: 0; cursor: pointer; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 9px; min-height: 72px; }
+.slot.on { outline: 2px solid var(--red); }
+.slot.empty .save-body { color: var(--dim); }
+.slot.god .save-no { color: var(--gold); }
+.slot .save-no { font-size: 18px; }
+.slot .save-body { font-size: 12.5px; line-height: 1.4; }
+.slot-btns { display: flex; gap: 4px; margin-top: 2px; }
+.panel .slot-btns button { font-size: 13px; padding: 2px 9px; min-width: 0; }
+@media (max-width: 720px) { .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) {
   .panel { padding: 20px 18px; } .panel .cols { grid-template-columns: 1fr; } .panel h1 { font-size: 52px; letter-spacing: .04em; gap: .1em; }
   #keys { display: none; } #bars { left: 88px; } .hbar .track { width: 36vw; } #status { font-size: 13px; } #status b { font-size: 15px; }
