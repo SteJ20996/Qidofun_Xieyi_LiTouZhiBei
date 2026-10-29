@@ -127,13 +127,6 @@
       else if (g.dim >= 3) SPACE.draw(this, g);
       else this.draw2D(ctx, g, now);
       ctx.restore();
-      // 滑鼠拖出的一筆：先畫一道淡墨，放開才寫
-      if (g.drag) {
-        const d = g.drag, code = window.ZHAN_INPUT.strokeFromDrag(d.x - d.sx, d.y - d.sy);
-        ctx.strokeStyle = 'rgba(' + INK + ',0.25)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(d.sx, d.sy); ctx.lineTo(d.x, d.y); ctx.stroke();
-        this.miniStroke(ctx, code, d.x + 18, d.y - 18, 22, RED, 0.85);
-      }
       // 教程：指著「人」
       if (g.tutor && g.tutor.point === 'player' && g.dim === 1) {
         const q = this.lineAt(p.x), x = q[0], y = q[1] - 1.1 * this.T, b = Math.sin(now * 5) * 4;

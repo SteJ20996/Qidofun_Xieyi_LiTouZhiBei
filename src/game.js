@@ -22,15 +22,7 @@
     if (!ix) return 'S';
     return ix * iy < 0 ? 'P' : 'N';
   }
-  // 滑鼠拖出的一筆：只看軸，不看正反
-  function strokeFromDrag(dx, dy) {
-    if (Math.hypot(dx, dy) < 14) return 'D';
-    let a = Math.atan2(dy, dx) * 180 / Math.PI; a = ((a % 180) + 180) % 180;
-    if (a < 22.5 || a >= 157.5) return 'H';
-    if (a < 67.5) return 'N';
-    if (a < 112.5) return 'S';
-    return 'P';
-  }
+  // v0.7.1 拿掉了滑鼠拖筆（使用者：從點拖出去就寫得出筆，「只能打數字按鍵」）；筆只從數字鍵、十筆列、J＋方向來
   // 數字鍵 → 筆：1–9 是前九筆，0 是第十筆
   function strokeFromKey(code) {
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(code); if (!m) return null;
@@ -68,7 +60,7 @@
       this.buf = []; this.bufT = 0; this.queued = null; this.tried = 0;
       this.t = 0; this.shake = 0; this.hitStop = 0; this.slowT = 0; this.slowK = 1;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 0;
-      this.mergeTick = 0; this.nextId = 1; this.drag = null;
+      this.mergeTick = 0; this.nextId = 1;
       this.boss = null; this.line = null; this.space = null; this.pro = null;
     }
 
@@ -379,13 +371,6 @@
       else if (code === 'KeyK' || code === 'ShiftLeft' || code === 'ShiftRight') this.dash();
     }
     keyUp(code) { this.keys.delete(code); }
-    dragStart(sx, sy) { if (this.state === 'play' && !this.paused) this.drag = { sx, sy, x: sx, y: sy }; }
-    dragMove(sx, sy) { if (this.drag) { this.drag.x = sx; this.drag.y = sy; } }
-    dragEnd(sx, sy) {
-      const d = this.drag; this.drag = null;
-      if (!d || this.state !== 'play' || this.paused) return;
-      this.stroke(strokeFromDrag(sx - d.sx, sy - d.sy));
-    }
     strokeOpen(code) { return this.dim !== 1 || R.BASIC.indexOf(code) >= 0; }
 
     // ---------- 十筆 ----------
@@ -937,5 +922,5 @@
 
   window.Game = Game;
   window.FX = FX;
-  window.ZHAN_INPUT = { strokeFromDir, strokeFromDrag, strokeFromKey, strokePts, polyDist };
+  window.ZHAN_INPUT = { strokeFromDir, strokeFromKey, strokePts, polyDist };
 })();

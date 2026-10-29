@@ -91,7 +91,7 @@ merge(await page.evaluate(() => {
   ok('characters whose stroke order differs across the strait are left out (示 日 田 目 之 小)', ['示', '日', '田', '目', '之', '小'].every(c => !R.SEQ[c]));
   ok('1D uses only the first five strokes, two at most', R.LINE.waves.every(w => [...w.chars].every(c => R.SEQ[c].length <= 2 && [...R.SEQ[c]].every(k => R.BASIC.indexOf(k) >= 0))));
   ok('every spell has an effect', Object.keys(R.CHARS).every(c => typeof FX[R.CHARS[c].fx] === 'function'));
-  ok('mouse drag → stroke by axis', I.strokeFromDrag(5, 3) === 'D' && I.strokeFromDrag(100, 8) === 'H' && I.strokeFromDrag(4, 90) === 'S' && I.strokeFromDrag(-60, 60) === 'P' && I.strokeFromDrag(60, 60) === 'N');
+  ok('no mouse-drag input any more (v0.7.1): strokes come from keys only', !I.strokeFromDrag && typeof ZHAN.game.dragStart !== 'function' && typeof ZHAN.game.dragEnd !== 'function');
   return c;
 }));
 await page.click('[data-lang="hans"]');
@@ -581,7 +581,7 @@ ok('clicking a stroke on the top bar writes it', await page.evaluate(() => { con
 await page.waitForTimeout(250);
 await page.mouse.move(400, 400); await page.mouse.down(); await page.mouse.move(470, 405); await page.mouse.move(540, 410); await page.mouse.up();
 await page.waitForTimeout(80);
-ok('dragging sideways on the paper writes 橫', await page.evaluate(() => { const m = ZHAN.game.marks; return m[m.length - 1].code === 'H'; }));
+ok('dragging sideways on the paper writes nothing (v0.7.1)', await page.evaluate(() => { const m = ZHAN.game.marks; return m[m.length - 1].code === 'J' && !ZHAN.game.drag; }));
 const before = await page.evaluate(() => ({ dim: ZHAN.game.dim, page: ZHAN.game.run.page, learned: ZHAN.game.run.learned.join('') }));
 await page.goto(base, { waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN, null, { timeout: 15000 });

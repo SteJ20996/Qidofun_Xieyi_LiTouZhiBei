@@ -1,4 +1,4 @@
-// ui.js —— 開機、主迴圈、按鍵與滑鼠、HUD（命墨維、十筆列、狀態、筆跡欄、字列）、序章面板、教程框、升維提示、成就、各個面板
+// ui.js —— 開機、主迴圈、按鍵與十筆列、HUD（命墨維、十筆列、狀態、筆跡欄、字列）、序章面板、教程框、升維提示、成就、各個面板
 // 英文版（v0.5）：每一句給人看的字都走 T(繁體, 英文)；選了英文時再加上字的拼音與字義（en.js）
 (function () {
   'use strict';
@@ -658,9 +658,7 @@
   window.addEventListener('blur', () => { game.keys.clear(); if (game.state === 'play' && !ui.panel) setPause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'play' && !ui.panel) setPause(true); });
   const cv = $('world');
-  cv.addEventListener('pointerdown', (e) => { SFX.init(); game.dragStart(e.clientX, e.clientY); });
-  window.addEventListener('pointermove', (e) => game.dragMove(e.clientX, e.clientY));
-  window.addEventListener('pointerup', (e) => game.dragEnd(e.clientX, e.clientY));
+  cv.addEventListener('pointerdown', () => SFX.init());   // 紙上點、拖都不寫筆（v0.7.1）；只開聲音
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- 按鈕 ----------
