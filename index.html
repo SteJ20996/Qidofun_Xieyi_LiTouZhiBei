@@ -73,6 +73,22 @@
   </div>
 </div>
 
+<div id="practice" class="overlay hidden">
+  <div class="panel pracpanel">
+    <div class="coach-top"><h2 data-en="Practice" data-ja="習字">習字</h2><span id="prac-count" class="dim small"></span></div>
+    <p class="dim small" data-en="Pick a character and write it stroke by stroke with keys 1–0, in the standard order. A wrong key stops at that stroke: the lit key is the one. No enemies, no HP; how many times you have written each character is remembered. Every character is the same in Traditional and Simplified, with the same stroke order on both sides of the strait." data-ja="字を選び、キー 1–0 で筆順どおりに一画ずつ書く。間違えるとその画で止まる：光っているキーが正しい。敵も HP もなく、何回書いたかは記録される。どの字も繁体・簡体で同じ形・同じ筆順（中国語の筆順。王・玉・主は日本と違う）。">挑一個字，照筆順按 1–0，一筆一筆寫進米字格；寫錯停在那一筆，亮著的鍵才是。這裡不打仗、不扣血，寫過幾次會記下來。所有字都繁簡一體、兩岸同筆順。</p>
+    <div class="pracbody">
+      <div id="prac-list" class="plist"></div>
+      <div class="pmain">
+        <div id="prac-vis"></div>
+        <div id="prac-keys" class="pkeys"></div>
+        <p id="prac-hint"></p>
+        <div class="row"><button id="prac-again" data-en="Write again" data-ja="もう一度">再寫一次</button><button id="prac-prev" class="ghost" title="上一個字" data-en-title="Previous character" data-ja-title="前の字">←</button><button id="prac-next" class="ghost" title="下一個字" data-en-title="Next character" data-ja-title="次の字">→</button><button id="prac-close" class="ghost" data-en="Back" data-ja="戻る">回去</button><span class="dim small" data-en="Enter: write again · ← →: another character · Esc: back" data-ja="Enter もう一度 · ← → 字を変える · Esc 戻る">Enter 再寫 · ← → 換字 · Esc 回去</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="book" class="overlay hidden">
   <div class="panel bookpanel">
     <h2 data-en="Copybook" data-ja="字帖">字帖</h2>
@@ -228,6 +244,7 @@
       <button id="btn-new" data-en="Begin" data-ja="筆を下ろす">落筆</button>
       <button id="btn-cont" class="ghost hidden" data-en="Continue" data-ja="続き">續卷</button>
       <button id="btn-pro" class="ghost" title="從序章（零維）開始一局 · Start with the prologue" data-en-title="Start with the prologue (0D)" data-ja-title="序章（零次元）から始める" data-en="Prologue" data-ja="序章">序章</button>
+      <button id="btn-practice" class="ghost" title="習字：不打仗，挑一個字照筆順寫 · Practice writing" data-en-title="Practice: pick a character and write it stroke by stroke, no enemies" data-ja-title="習字：敵なしで、字を選んで筆順どおりに書く" data-en="Practice" data-ja="習字">習字</button>
       <button id="btn-4d" class="ghost" title="直接試第四章（四維）的樣板 · Try the 4D prototype" data-en-title="Try the chapter 4 (4D) prototype" data-ja-title="第四章（四次元）の試作を試す" data-en="4D prototype" data-ja="四次元の試作">四維樣板</button>
       <button id="btn-help" class="ghost" data-en="How to play" data-ja="遊び方">筆陣圖</button>
       <span id="best" class="dim small"></span>
@@ -247,6 +264,7 @@
 <script src="src/space.js"></script>
 <script src="src/tutor.js"></script>
 <script src="src/prologue.js"></script>
+<script src="src/practice.js"></script>
 <script src="src/game.js"></script>
 <script src="src/render.js"></script>
 <script src="src/ui.js"></script>

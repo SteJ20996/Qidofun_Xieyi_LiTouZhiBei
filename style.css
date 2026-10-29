@@ -89,7 +89,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 
 /* 面板 */
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(239,229,207,.55); backdrop-filter: blur(3px); z-index: 10; }
-#help, #book { z-index: 12; }   /* 從起始頁或暫停面板打開時要蓋在上面（原本被起始頁壓在底下） */
+#help, #book, #practice { z-index: 12; }   /* 從起始頁或暫停面板打開時要蓋在上面（原本被起始頁壓在底下） */
 .panel { background: var(--paper); border: 2px solid var(--ink); box-shadow: 8px 8px 0 rgba(28,26,23,.12), 0 20px 50px rgba(0,0,0,.2); padding: 26px 34px; max-width: 860px; width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; position: relative; outline: 1px solid rgba(28,26,23,.35); outline-offset: -8px; }
 .panel h1 { margin: 0; font: 84px/1 var(--font); letter-spacing: .1em; display: flex; gap: .15em; }
 .panel h1 span:first-child { color: var(--red); }
@@ -332,3 +332,32 @@ html.lang-en .hbar b { font: 11px var(--ui); width: 2.6em; }
 .card .mean { margin-top: -2px; }
 .ex .mean { margin-top: 2px; }
 #brush .sk.empty.w { font: 12px var(--ui); font-style: italic; }
+
+/* 習字模式（v0.8） */
+#practice .panel { max-width: 1040px; }
+.pracpanel .coach-top { display: flex; align-items: baseline; gap: 14px; }
+.pracbody { display: grid; grid-template-columns: 292px 1fr; gap: 18px; align-items: start; }
+.plist { max-height: 62vh; overflow: auto; padding-right: 6px; }
+.plist h3 { margin: 6px 0 4px; font-size: 17px; }
+.pchars { display: flex; flex-wrap: wrap; gap: 6px; }
+.panel .pch { position: relative; width: 50px; height: 50px; padding: 0; font: 30px/1 var(--font); display: flex; align-items: center; justify-content: center; border-width: 1.5px; }
+.panel .pch .n { position: absolute; right: 3px; bottom: 1px; font: 10px var(--ui); color: var(--gold); }
+.panel .pch.on { background: var(--ink); color: var(--paper); }
+.panel .pch.done { border-color: var(--gold); }
+.panel .pch.on .n { color: var(--paper); }
+#prac-vis { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px; min-height: 250px; }
+#prac-vis .pg { width: 240px; height: 240px; }
+.okmark { font: 64px/1 var(--font); color: var(--red); }
+.pkeys { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 8px 0 2px; }
+.panel .pkeys .pk { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 6px; min-width: 52px; font: 12px var(--ui); background: transparent; color: var(--ink); border: 1.5px solid var(--ink-2); opacity: .38; filter: grayscale(1); }
+.panel .pkeys .pk b { font-size: 13px; } .pkeys .pk .sv { width: 26px; height: 26px; } .pkeys .pk span { font-size: 11px; color: var(--ink-2); }
+.panel .pkeys .pk.next { opacity: 1; filter: none; background: #fff0d8; border-color: var(--red); box-shadow: 0 0 0 3px rgba(180,57,42,.55); animation: pk-pulse 1s ease-in-out infinite; z-index: 1; }   /* 只閃光暈、不動位置：動的元素點不到（測試會等它停） */
+@keyframes pk-pulse { 0%, 100% { box-shadow: 0 0 0 3px rgba(180,57,42,.55); } 50% { box-shadow: 0 0 0 6px rgba(180,57,42,.25), 0 0 18px 4px rgba(180,57,42,.35); } }
+.panel .pkeys .pk.next b { color: var(--red); }
+.panel .pkeys .pk:hover { opacity: 1; filter: none; transform: none; background: var(--red); color: var(--paper); }
+.panel .pkeys.ok .pk { opacity: .7; filter: none; }
+#prac-hint { min-height: 1.7em; font: 16px/1.6 var(--font); margin: 6px 0; text-align: center; }
+#prac-hint.wrong { color: var(--red); }
+#prac-hint.ok { color: var(--red-2); }
+@media (max-width: 760px) { .pracbody { grid-template-columns: 1fr; } .plist { max-height: 150px; } #prac-vis .pg { width: 180px; height: 180px; } }
+@media (prefers-reduced-motion: reduce) { .panel .pkeys .pk.next { animation: none; } }
