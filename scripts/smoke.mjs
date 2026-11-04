@@ -900,10 +900,31 @@ merge(await page.evaluate(() => {
   ok('logo and seal filters exist; the seal is stamped through #f-stamp', ['f-ink', 'f-bleed', 'f-dry', 'f-stamp'].every(id => document.getElementById(id) && document.getElementById(id).tagName === 'filter') && /f-stamp/.test(getComputedStyle(document.getElementById('seal')).filter));
   return c;
 }));
-ok('mark (v0.8.2): the ribbon and the 人 both load, sit right of the title and clear of every header line', await page.evaluate(() => {
-  const m = document.querySelector('#start .mark'), imgs = [...m.querySelectorAll('img')], r = m.getBoundingClientRect();
+await page.evaluate(() => MARK.ready);
+ok('mark: drawn on a canvas (760×514) with the 人 on top, right of the title and clear of every header line', await page.evaluate(() => {
+  const m = document.querySelector('#start .mark'), cv = m.querySelector('canvas.rib'), ren = m.querySelector('img.ren'), r = m.getBoundingClientRect();
   const hit = (e) => { const q = e.getBoundingClientRect(); return !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom); };
-  return m.getAttribute('aria-hidden') === 'true' && imgs.length === 2 && imgs.every(i => i.complete && i.naturalWidth === 760) && [...document.querySelectorAll('#start .panel.title > .series, #start h1.logo, #start .panel.title > .entitle, #start .panel.title > .sub')].every(e => !hit(e)) && r.left > document.querySelector('#start h1.logo').getBoundingClientRect().right;
+  return MARK.mounted && m.getAttribute('aria-hidden') === 'true' && !!cv && cv.width === 760 && cv.height === 514 && !!ren && ren.complete && ren.naturalWidth === 760 && [...document.querySelectorAll('#start .panel.title > .series, #start h1.logo, #start .panel.title > .entitle, #start .panel.title > .sub')].every(e => !hit(e)) && r.left > document.querySelector('#start h1.logo').getBoundingClientRect().right;
+}));
+merge(await page.evaluate(() => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const T = MARK.T; MARK.stop();
+  const at = (s) => { MARK.at(s); return MARK.coverage(); };
+  const z = at(0), m1 = at(T.delay + T.s1 * 0.5), e1 = at(T.end1 + 0.01), m2 = at(T.start2 + T.s2 * 0.5), e2 = at(T.end2 + 0.05);
+  const r = (o) => [+o.s1.toFixed(3), +o.s2.toFixed(3)];
+  ok('mark in 力 order: nothing before the brush lands; stroke 1 (橫折鉤) half way while stroke 2 waits', z.s1 === 0 && z.s2 === 0 && m1.s1 > 0.15 && m1.s1 < 0.9 && m1.s2 === 0, [r(z), r(m1)]);
+  ok('…stroke 1 written in full before stroke 2 (撇) starts; then 撇 half way; at the end both whole', e1.s1 > 0.999 && e1.s2 === 0 && m2.s1 > 0.999 && m2.s2 > 0.1 && m2.s2 < 0.95 && e2.s1 > 0.999 && e2.s2 > 0.999, [r(e1), r(m2), r(e2)]);
+  let mono = true, prev = { s1: 0, s2: 0 };
+  for (let s = 0; s <= T.end2 + 0.1; s += 0.05) { const v = at(s); if (v.s1 + 1e-9 < prev.s1 || v.s2 + 1e-9 < prev.s2) mono = false; prev = v; }
+  ok('no backtracking: what is written stays written, every 0.05 s, in both strokes', mono);
+  const C = (s, lo, hi) => MARK.centroid(s, lo, hi).map(v => +v.toFixed(2));
+  const s1a = C(1, 0, 0.05), s1b = C(1, 0.15, 0.2), s1c = C(1, 0.45, 0.5), s1z = C(1, 0.95, 1), s2a = C(2, 0, 0.05), s2z = C(2, 0.95, 1);
+  ok('stroke paths: 橫 from top-middle to the right, 折 down the right side, 鉤 out to the bottom-left; 撇 from the top peak to the bottom-left tail', s1a[1] < 0.3 && s1b[0] > s1a[0] && s1c[0] > 0.8 && s1c[1] > 0.4 && s1z[0] < 0.2 && s1z[1] > 0.8 && s2a[1] < 0.15 && s2a[0] > 0.6 && s2z[0] < 0.1 && s2z[1] > 0.85, { s1a, s1b, s1c, s1z, s2a, s2z });
+  at(T.land - 0.02); const before = document.querySelector('#start .mark .ren').classList.contains('land');
+  at(T.land + 0.01); const after = document.querySelector('#start .mark .ren').classList.contains('land');
+  ok('the 人 lands only after both strokes are written', !before && after);
+  at(T.land + 1);
+  return c;
 }));
 await page.click('[data-lang="hans"]'); await page.waitForTimeout(200);
 ok('logo in 简体: 纸 in the text and in the bleed glyph alike', await page.evaluate(() => document.querySelector('#start h1.logo').textContent === '力透纸背' && [...document.querySelectorAll('#start h1.logo > span')].map(s => s.dataset.g).join('') === '力透纸背'));

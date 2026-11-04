@@ -115,7 +115,7 @@
     if (game.state === 'play') game.saveRun(game.dim === 2 ? {} : { page: 0 });
     game.state = 'start'; game.tutor = null;
     ['hud', 'dead', 'win', 'reward', 'dimcard', 'prologue'].forEach(id => show(id, false)); show('start', true);
-    renderStart();
+    renderStart(); MARK.play();   // 回到主頁，標誌再寫一次
   }
   // opts：{ prologue: 從序章開始, tutorial: 一維教程, dim: 直接從第幾章開始（四維樣板鈕） }
   function begin(cont, opts) {
@@ -796,6 +796,7 @@
     spans[0].appendChild(sp);
   }
   initLogo();
+  MARK.mount(document.querySelector('#start .mark')); MARK.play();
   renderStart();
   buildStrokebar();
   if (params.get('diff') && R.DIFF[params.get('diff')]) game.diff = params.get('diff');
