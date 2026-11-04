@@ -7,10 +7,39 @@
 <title>力透紙背 · Through the Page</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&text=%E5%8A%9B%E9%80%8F%E7%B4%99%E8%83%8C%E7%BA%B8&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&family=Noto+Serif+TC:wght@400;700&family=Noto+Serif+JP:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- 標題與印章的墨（v0.8.1）：重墨的毛邊、滲進紙纖維的墨暈、橫掃一筆的飛白、硃砂印沒蓋實的地方 -->
+<svg class="fxdefs" width="0" height="0" aria-hidden="true" focusable="false">
+  <filter id="f-ink" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.62" numOctaves="2" seed="3" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="2" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <filter id="f-bleed" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+    <feMorphology in="SourceGraphic" operator="dilate" radius="1" result="d"/>
+    <feGaussianBlur in="d" stdDeviation="0.9" result="b"/>
+    <feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="3" seed="7" result="n"/>
+    <feDisplacementMap in="b" in2="n" scale="4.5" xChannelSelector="R" yChannelSelector="G" result="w"/>
+    <feComponentTransfer in="w"><feFuncA type="table" tableValues="0 0.5 0.85 1"/></feComponentTransfer>
+  </filter>
+  <filter id="f-dry" x="-2%" y="-30%" width="104%" height="160%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.003 0.2" numOctaves="2" seed="9" result="s"/>
+    <feColorMatrix in="s" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -10 0 0 0 5.7" result="m"/>
+    <feComposite in="SourceGraphic" in2="m" operator="in" result="c"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="4" result="n"/>
+    <feDisplacementMap in="c" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <filter id="f-stamp" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="11" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="1.4" xChannelSelector="R" yChannelSelector="G" result="r"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="3" seed="5" result="m"/>
+    <feColorMatrix in="m" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -20 0 0 0 13.6" result="mask"/>
+    <feComposite in="r" in2="mask" operator="in"/>
+  </filter>
+</svg>
 <canvas id="world"></canvas>
 
 <div id="hud" class="hidden">
@@ -70,6 +99,22 @@
     <h2 id="reward-title">識字</h2>
     <p class="dim small" id="reward-sub">三選一。點一張，或按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。</p>
     <div id="reward-cards"></div>
+  </div>
+</div>
+
+<div id="practice" class="overlay hidden">
+  <div class="panel pracpanel">
+    <div class="coach-top"><h2 data-en="Practice" data-ja="習字">習字</h2><span id="prac-count" class="dim small"></span></div>
+    <p class="dim small" data-en="Pick a character and write it stroke by stroke with keys 1–0, in the standard order. A wrong key stops at that stroke: the lit key is the one. No enemies, no HP; how many times you have written each character is remembered. Every character is the same in Traditional and Simplified, with the same stroke order on both sides of the strait." data-ja="字を選び、キー 1–0 で筆順どおりに一画ずつ書く。間違えるとその画で止まる：光っているキーが正しい。敵も HP もなく、何回書いたかは記録される。どの字も繁体・簡体で同じ形・同じ筆順（中国語の筆順。王・玉・主は日本と違う）。">挑一個字，照筆順按 1–0，一筆一筆寫進米字格；寫錯停在那一筆，亮著的鍵才是。這裡不打仗、不扣血，寫過幾次會記下來。所有字都繁簡一體、兩岸同筆順。</p>
+    <div class="pracbody">
+      <div id="prac-list" class="plist"></div>
+      <div class="pmain">
+        <div id="prac-vis"></div>
+        <div id="prac-keys" class="pkeys"></div>
+        <p id="prac-hint"></p>
+        <div class="row"><button id="prac-again" data-en="Write again" data-ja="もう一度">再寫一次</button><button id="prac-prev" class="ghost" title="上一個字" data-en-title="Previous character" data-ja-title="前の字">←</button><button id="prac-next" class="ghost" title="下一個字" data-en-title="Next character" data-ja-title="次の字">→</button><button id="prac-close" class="ghost" data-en="Back" data-ja="戻る">回去</button><span class="dim small" data-en="Enter: write again · ← →: another character · Esc: back" data-ja="Enter もう一度 · ← → 字を変える · Esc 戻る">Enter 再寫 · ← → 換字 · Esc 回去</span></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -212,8 +257,10 @@
 
 <div id="start" class="overlay">
   <div class="panel title">
+    <!-- 標誌（v0.8.2，使用者挑的）：一張紙捲起來、扭成莫比烏斯環，「人」站在它開始翹起的地方 -->
+    <div class="mark" aria-hidden="true"><img class="rib" src="img/mark-ribbon.png" alt="" width="760" height="514"><img class="ren" src="img/mark-ren.png" alt="" width="760" height="514"></div>
     <p class="series" data-en="The &lt;i&gt;Xieyi&lt;/i&gt; series · Part 3" data-ja="「写意」シリーズ · 第三部">「寫意」系列 · 第三部</p>
-    <h1><span>力</span><span>透</span><span>紙</span><span>背</span></h1>
+    <h1 class="logo"><span>力</span><span>透</span><span>紙</span><span>背</span></h1>
     <p class="en entitle" data-noconv>Through the Page</p>
     <p class="sub" data-en="Paper is the battlefield · the brush the soldier · ink the armor" data-ja="紙は陣 · 筆は兵 · 墨は甲">紙為陣 · 筆為兵 · 墨為甲</p>
     <p class="sub motto" data-en="From point to line · line to plane · plane to solid" data-ja="点から線へ · 線から面へ · 面から立体へ">由點及線 · 由線及面 · 由面及體</p>
@@ -228,6 +275,7 @@
       <button id="btn-new" data-en="Begin" data-ja="筆を下ろす">落筆</button>
       <button id="btn-cont" class="ghost hidden" data-en="Continue" data-ja="続き">續卷</button>
       <button id="btn-pro" class="ghost" title="從序章（零維）開始一局 · Start with the prologue" data-en-title="Start with the prologue (0D)" data-ja-title="序章（零次元）から始める" data-en="Prologue" data-ja="序章">序章</button>
+      <button id="btn-practice" class="ghost" title="習字：不打仗，挑一個字照筆順寫 · Practice writing" data-en-title="Practice: pick a character and write it stroke by stroke, no enemies" data-ja-title="習字：敵なしで、字を選んで筆順どおりに書く" data-en="Practice" data-ja="習字">習字</button>
       <button id="btn-4d" class="ghost" title="直接試第四章（四維）的樣板 · Try the 4D prototype" data-en-title="Try the chapter 4 (4D) prototype" data-ja-title="第四章（四次元）の試作を試す" data-en="4D prototype" data-ja="四次元の試作">四維樣板</button>
       <button id="btn-help" class="ghost" data-en="How to play" data-ja="遊び方">筆陣圖</button>
       <span id="best" class="dim small"></span>
@@ -247,6 +295,7 @@
 <script src="src/space.js"></script>
 <script src="src/tutor.js"></script>
 <script src="src/prologue.js"></script>
+<script src="src/practice.js"></script>
 <script src="src/game.js"></script>
 <script src="src/render.js"></script>
 <script src="src/ui.js"></script>

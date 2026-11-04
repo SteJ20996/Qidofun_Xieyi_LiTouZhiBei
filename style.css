@@ -89,7 +89,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 
 /* 面板 */
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(239,229,207,.55); backdrop-filter: blur(3px); z-index: 10; }
-#help, #book { z-index: 12; }   /* 從起始頁或暫停面板打開時要蓋在上面（原本被起始頁壓在底下） */
+#help, #book, #practice { z-index: 12; }   /* 從起始頁或暫停面板打開時要蓋在上面（原本被起始頁壓在底下） */
 .panel { background: var(--paper); border: 2px solid var(--ink); box-shadow: 8px 8px 0 rgba(28,26,23,.12), 0 20px 50px rgba(0,0,0,.2); padding: 26px 34px; max-width: 860px; width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; position: relative; outline: 1px solid rgba(28,26,23,.35); outline-offset: -8px; }
 .panel h1 { margin: 0; font: 84px/1 var(--font); letter-spacing: .1em; display: flex; gap: .15em; }
 .panel h1 span:first-child { color: var(--red); }
@@ -332,3 +332,80 @@ html.lang-en .hbar b { font: 11px var(--ui); width: 2.6em; }
 .card .mean { margin-top: -2px; }
 .ex .mean { margin-top: 2px; }
 #brush .sk.empty.w { font: 12px var(--ui); font-style: italic; }
+
+/* 習字模式（v0.8） */
+#practice .panel { max-width: 1040px; }
+.pracpanel .coach-top { display: flex; align-items: baseline; gap: 14px; }
+.pracbody { display: grid; grid-template-columns: 292px 1fr; gap: 18px; align-items: start; }
+.plist { max-height: 62vh; overflow: auto; padding-right: 6px; }
+.plist h3 { margin: 6px 0 4px; font-size: 17px; }
+.pchars { display: flex; flex-wrap: wrap; gap: 6px; }
+.panel .pch { position: relative; width: 50px; height: 50px; padding: 0; font: 30px/1 var(--font); display: flex; align-items: center; justify-content: center; border-width: 1.5px; }
+.panel .pch .n { position: absolute; right: 3px; bottom: 1px; font: 10px var(--ui); color: var(--gold); }
+.panel .pch.on { background: var(--ink); color: var(--paper); }
+.panel .pch.done { border-color: var(--gold); }
+.panel .pch.on .n { color: var(--paper); }
+#prac-vis { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px; min-height: 250px; }
+#prac-vis .pg { width: 240px; height: 240px; }
+.okmark { font: 64px/1 var(--font); color: var(--red); }
+.pkeys { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 8px 0 2px; }
+.panel .pkeys .pk { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 6px; min-width: 52px; font: 12px var(--ui); background: transparent; color: var(--ink); border: 1.5px solid var(--ink-2); opacity: .38; filter: grayscale(1); }
+.panel .pkeys .pk b { font-size: 13px; } .pkeys .pk .sv { width: 26px; height: 26px; } .pkeys .pk span { font-size: 11px; color: var(--ink-2); }
+.panel .pkeys .pk.next { opacity: 1; filter: none; background: #fff0d8; border-color: var(--red); box-shadow: 0 0 0 3px rgba(180,57,42,.55); animation: pk-pulse 1s ease-in-out infinite; z-index: 1; }   /* 只閃光暈、不動位置：動的元素點不到（測試會等它停） */
+@keyframes pk-pulse { 0%, 100% { box-shadow: 0 0 0 3px rgba(180,57,42,.55); } 50% { box-shadow: 0 0 0 6px rgba(180,57,42,.25), 0 0 18px 4px rgba(180,57,42,.35); } }
+.panel .pkeys .pk.next b { color: var(--red); }
+.panel .pkeys .pk:hover { opacity: 1; filter: none; transform: none; background: var(--red); color: var(--paper); }
+.panel .pkeys.ok .pk { opacity: .7; filter: none; }
+#prac-hint { min-height: 1.7em; font: 16px/1.6 var(--font); margin: 6px 0; text-align: center; }
+#prac-hint.wrong { color: var(--red); }
+#prac-hint.ok { color: var(--red-2); }
+@media (max-width: 760px) { .pracbody { grid-template-columns: 1fr; } .plist { max-height: 150px; } #prac-vis .pg { width: 180px; height: 180px; } }
+@media (prefers-reduced-motion: reduce) { .panel .pkeys .pk.next { animation: none; } }
+
+/* 標題（v0.8.1）：力透紙背——筆力透過紙背。重墨（粗體、毛邊）、墨暈滲進紙、紙背透過來的反字、
+   身後橫掃一筆帶飛白、「力」落下時濺出硃砂。進場：先掃一筆，力砸下來（整行一震），透紙背接著落 */
+.fxdefs { position: absolute; width: 0; height: 0; overflow: hidden; }
+#start h1.logo { position: relative; isolation: isolate; width: fit-content; font-weight: 700; padding: 10px 0 14px; align-items: flex-end; animation: logo-thud .28s .4s ease-out both; }
+#start h1.logo > span { position: relative; display: inline-block; filter: url(#f-ink); animation: logo-slam .34s var(--d) cubic-bezier(.2, .9, .3, 1.2) both; }
+#start h1.logo > span:nth-of-type(1) { --d: .16s; font-size: 1.22em; rotate: -5deg; margin-right: -.02em; translate: 0 .04em; }
+#start h1.logo > span:nth-of-type(2) { --d: .5s; rotate: 1.5deg; }
+#start h1.logo > span:nth-of-type(3) { --d: .6s; font-size: .95em; rotate: -1deg; translate: 0 .03em; }
+#start h1.logo > span:nth-of-type(4) { --d: .7s; font-size: 1.04em; rotate: 2deg; }
+/* 墨暈：同一個字放粗、模糊、照紙的纖維扭開，淡淡地墊在底下，落下以後才慢慢滲開 */
+#start h1.logo > span::after { content: attr(data-g); position: absolute; inset: 0; z-index: -1; filter: url(#f-bleed); opacity: .2; animation: logo-soak 1.5s calc(var(--d) + .2s) ease-out both; }
+/* 紙背：反過來的字從紙的另一面透過來（第二章紙背的反字也是這樣） */
+#start h1.logo > span::before { content: attr(data-g); position: absolute; inset: 0; z-index: -2; transform: scaleX(-1) translate(.06em, .07em); filter: blur(1.2px); opacity: .09; animation: logo-soak-b 2s calc(var(--d) + .5s) ease-out both; }
+#start h1.logo .sweep { position: absolute; left: -7%; width: 116%; top: 30%; height: 66%; z-index: -3; pointer-events: none; overflow: visible; animation: logo-sweep .32s .02s cubic-bezier(.3, .7, .2, 1) both; }
+#start h1.logo .splat { position: absolute; left: -38%; top: -38%; width: 176%; height: 176%; z-index: -1; pointer-events: none; overflow: visible; rotate: 4deg; }
+#start h1.logo .splat > * { transform-box: fill-box; transform-origin: center; animation: logo-splat .2s calc(.38s + var(--i, 0) * .02s) cubic-bezier(.2, .8, .3, 1.3) both; }
+@keyframes logo-slam { 0% { opacity: 0; transform: translateY(-22%) scale(1.9); } 55% { opacity: 1; transform: translateY(3%) scale(.92); } 100% { opacity: 1; transform: none; } }
+@keyframes logo-soak { from { opacity: 0; transform: scale(.88); } to { opacity: .2; transform: none; } }
+@keyframes logo-soak-b { from { opacity: 0; } to { opacity: .09; } }
+@keyframes logo-sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-20% -2% -20% 0); } }
+@keyframes logo-thud { 0%, 100% { transform: none; } 20% { transform: translate(0, 5px); } 45% { transform: translate(-3px, -1px); } 70% { transform: translate(1px, 1px); } }
+@keyframes logo-splat { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: none; } }
+html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; letter-spacing: .1em; }
+@media (max-width: 720px) { #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 50px; letter-spacing: .04em; } }
+/* 硃砂印：邊是毛的，有幾處沒蓋實 */
+#seal { filter: url(#f-stamp); }
+@media (prefers-reduced-motion: reduce) { #start h1.logo, #start h1.logo > span, #start h1.logo > span::after, #start h1.logo > span::before, #start h1.logo .sweep, #start h1.logo .splat > * { animation: none; } }
+
+/* 標誌（v0.8.2）：紙從平放捲起來、扭成莫比烏斯環，毛筆由左往右寫出帶子；最後「人」落在帶子翹起的地方。
+   兩張圖疊在一起（帶子、人），「人」才能自己落下。寬螢幕放在標題右邊，窄螢幕放在標題上面 */
+#start .panel.title { position: relative; --mark-w: min(32vw, 340px); }
+#start .mark { position: absolute; top: 22px; right: 30px; width: var(--mark-w); aspect-ratio: 760 / 514; pointer-events: none; z-index: 0; }
+#start .mark img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#start .mark .rib { transform-origin: 20% 80%; animation: mark-curl 1.05s .05s cubic-bezier(.22, .8, .25, 1) both; }
+#start .mark .ren { transform-origin: 31.6% 67%; animation: mark-ren .34s 1.02s cubic-bezier(.2, .9, .3, 1.25) both; }
+#start .panel.title > :not(.mark) { position: relative; z-index: 1; }
+/* 標題那幾行讓出標誌的位置（英文的副標很長，不讓它鑽到帶子底下） */
+@media (min-width: 721px) { #start .panel.title > .series, #start .panel.title > .entitle, #start .panel.title > .sub { max-width: calc(100% - var(--mark-w) - 16px); } }
+@keyframes mark-curl {
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); transform: perspective(700px) rotateX(72deg) rotateZ(-8deg) scale(.86); }
+  25% { opacity: 1; }
+  60% { clip-path: inset(0 0 0 0); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; }
+}
+@keyframes mark-ren { 0% { opacity: 0; transform: translateY(-40%) scale(2.2); } 60% { opacity: 1; transform: translateY(2%) scale(.92); } 100% { opacity: 1; transform: none; } }
+@media (max-width: 720px) { #start .mark { position: relative; top: auto; right: auto; width: 64%; margin: -4px auto 6px; } }
+@media (prefers-reduced-motion: reduce) { #start .mark .rib, #start .mark .ren { animation: none; } }

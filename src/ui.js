@@ -493,6 +493,42 @@
     ui.barSig = '';
   }
 
+  // ---------- 習字（v0.8） ----------
+  // 字表只在換語言、第一次開時重畫；選到的字、寫過幾次每次都更新
+  function renderPractice() {
+    const v = PRACTICE.view(); if (!v) return;
+    const list = $('prac-list');
+    if (list.dataset.lang !== EN.lang || !list.children.length) {
+      list.dataset.lang = EN.lang; list.innerHTML = '';
+      for (const grp of PRACTICE.groups()) {
+        const h = document.createElement('h3'); h.textContent = T(cn(grp.n) + '筆', grp.n + (grp.n > 1 ? ' strokes' : ' stroke'), grp.n + ' 画'); list.appendChild(h);
+        const box = document.createElement('div'); box.className = 'pchars';
+        for (const ch of grp.chars) { const b = document.createElement('button'); b.className = 'pch ghost'; b.dataset.ch = ch; b.innerHTML = '<span class="c">' + ch + '</span><span class="n"></span>'; box.appendChild(b); }
+        list.appendChild(box);
+      }
+    }
+    for (const b of list.querySelectorAll('.pch')) {
+      const ch = b.dataset.ch, n = PRACTICE.count(ch), m = EN.on && EN.meanOf(ch);
+      b.classList.toggle('on', ch === v.ch); b.classList.toggle('done', n > 0); b.querySelector('.n').textContent = n ? String(n) : '';
+      b.title = (m ? ch + ' ' + m[0] + (EN.ja ? '／' : ' · ') + m[1] + ' · ' : ch + ' · ') + seqNamesT(R.SEQ[ch]) + (n ? T('（寫過 ' + n + ' 次）', ' (written ' + n + '×)', '（' + n + ' 回）') : '');
+    }
+    const seq = v.seq;
+    let h = gridChar(v.ch, v.k) + '<div class="pcol"><span class="bigch">' + v.ch + '</span>' + meanHtml(v.ch) + seqHtml(seq, v.k, true) + '</div>';
+    h += v.ok ? '<div class="pcol nextk"><span class="dim small">' + T('共' + cn(seq.length) + '筆', seq.length + ' strokes', '全 ' + seq.length + ' 画') + '</span><span class="okmark">' + T('正', '正', '正') + '</span><span class="dim small">' + T('第 ' + v.count + ' 次', 'time ' + v.count, v.count + ' 回目') + '</span></div>' : nextKey({ ch: v.ch }, v);
+    $('prac-vis').innerHTML = h;
+    $('prac-keys').className = 'pkeys' + (v.ok ? ' ok' : '');
+    $('prac-keys').innerHTML = R.STROKE_ORDER.map(c => { const s = R.STROKES[c]; return '<button class="pk' + (!v.ok && seq[v.k] === c ? ' next' : '') + '" data-code="' + c + '" title="' + s.key + '：' + sName(c) + '"><b>' + s.key + '</b>' + strokeSvg(c) + '<span' + (EN.on ? ' data-noconv' : '') + '>' + T(s.name, s.short, s.shortJa) + '</span></button>'; }).join('');
+    const hint = $('prac-hint');
+    hint.className = v.ok ? 'ok' : v.wrong ? 'wrong' : '';
+    hint.textContent = v.ok
+      ? T('寫好了：「' + v.ch + '」第 ' + v.count + ' 次。Enter 再寫一次，← → 換一個字。', 'Done: ' + v.ch + ', time ' + v.count + '. Enter to write it again, ← → for another character.', '書けた：「' + v.ch + '」' + v.count + ' 回目。Enter でもう一度、← → で別の字。')
+      : v.wrong
+      ? T('這是' + R.STROKES[v.wrong].name + '（' + R.STROKES[v.wrong].key + '）；「' + v.ch + '」的第' + cn(v.k + 1) + '筆是' + R.STROKES[seq[v.k]].name + '，按亮著的 ' + R.STROKES[seq[v.k]].key, 'That was ' + R.STROKES[v.wrong].en + ' (key ' + R.STROKES[v.wrong].key + '); stroke ' + (v.k + 1) + ' of ' + v.ch + ' is ' + R.STROKES[seq[v.k]].en + ': press the lit key ' + R.STROKES[seq[v.k]].key, 'それは' + R.STROKES[v.wrong].ja + '（' + R.STROKES[v.wrong].key + '）。「' + v.ch + '」の' + (v.k + 1) + '画目は' + R.STROKES[seq[v.k]].ja + '：光っている ' + R.STROKES[seq[v.k]].key + ' を押す')
+      : T('照筆順按鍵，寫到第' + cn(v.k + 1) + '筆。', 'Press the keys in stroke order; stroke ' + (v.k + 1) + ' next.', '筆順どおりにキーを押す。次は ' + (v.k + 1) + ' 画目。');
+    $('prac-count').textContent = T('寫過 ' + PRACTICE.total() + '／' + R.WRITABLE.length + ' 個字', PRACTICE.total() + ' of ' + R.WRITABLE.length + ' characters written', '書いた字 ' + PRACTICE.total() + '／' + R.WRITABLE.length);
+  }
+  function openPractice(ch) { PRACTICE.open(ch); renderPractice(); openPanel('practice'); }
+
   // ---------- 筆跡欄、字列 ----------
   function renderBrush() {
     const sig = game.dim + '|' + EN.on + '|' + game.buf.join('');
@@ -635,6 +671,15 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].indexOf(c) >= 0) e.preventDefault();
     if (e.target && e.target.tagName === 'INPUT') return;
     SFX.init();
+    if (ui.panel === 'practice') {   // 習字：數字鍵寫筆、← → 換字、Enter 再寫、Esc 回去
+      if (c === 'Escape') { closePanel(); return; }
+      const code = ZHAN_INPUT.strokeFromKey(c);
+      if (code) { if (!e.repeat) { PRACTICE.stroke(code); renderPractice(); } return; }
+      if (c === 'ArrowLeft' || c === 'ArrowUp') { PRACTICE.step(-1); renderPractice(); return; }
+      if (c === 'ArrowRight' || c === 'ArrowDown') { PRACTICE.step(1); renderPractice(); return; }
+      if (c === 'Enter' || c === 'Space') { if (PRACTICE.view().ok) { PRACTICE.again(); renderPractice(); } return; }
+      return;
+    }
     if (!$('start').classList.contains('hidden')) {
       if (c === 'Enter') begin(!!Game.savedRun(game.slot));
       else if (c === 'KeyH') { renderHelp(); openPanel('help'); } else if (c === 'Escape') closePanel();
@@ -676,6 +721,13 @@
   $('pro-skip').addEventListener('click', () => PROLOGUE.skip(game));
   $('pro-next').addEventListener('click', () => PROLOGUE.advance(game));
   $('btn-help').addEventListener('click', () => { renderHelp(); openPanel('help'); });
+  $('btn-practice').addEventListener('click', () => openPractice());
+  $('prac-close').addEventListener('click', closePanel);
+  $('prac-again').addEventListener('click', () => { PRACTICE.again(); renderPractice(); });
+  $('prac-prev').addEventListener('click', () => { PRACTICE.step(-1); renderPractice(); });
+  $('prac-next').addEventListener('click', () => { PRACTICE.step(1); renderPractice(); });
+  $('prac-list').addEventListener('click', (ev) => { const b = ev.target.closest('.pch'); if (b) { PRACTICE.pick(b.dataset.ch); renderPractice(); } });
+  $('prac-keys').addEventListener('click', (ev) => { const b = ev.target.closest('.pk'); if (b) { SFX.init(); PRACTICE.stroke(b.dataset.code); renderPractice(); b.blur(); } });
   $('help-close').addEventListener('click', closePanel);
   $('book-close').addEventListener('click', closePanel);
   $('dimcard-go').addEventListener('click', closePanel);
@@ -701,6 +753,7 @@
     if (game.pro && !$('prologue').classList.contains('hidden')) renderPrologue(PROLOGUE.view(game));
     if (game.tutor && game.tutor.step) renderCoach(TUTOR.view(game));
     if (ui.panel === 'book') renderBook();
+    if (ui.panel === 'practice') renderPractice();
   });
 
   // ---------- 主迴圈 ----------
@@ -712,11 +765,42 @@
     hud();
     requestAnimationFrame(frame);
   }
+  // ---------- 標題（v0.8.1） ----------
+  // 每個字的 data-g 是墨暈與紙背反字用的（::after／::before 的 content）；簡體轉換改了字就跟著改
+  function initLogo() {
+    const h1 = document.querySelector('#start h1.logo'); if (!h1) return;
+    const spans = [...h1.querySelectorAll(':scope > span')];
+    const sync = () => spans.forEach(s => { const t = s.firstChild && s.firstChild.nodeValue; if (t && s.dataset.g !== t) s.dataset.g = t; });
+    sync(); new MutationObserver(sync).observe(h1, { subtree: true, characterData: true, childList: true });
+    const NS = 'http://www.w3.org/2000/svg', f = (v) => v.toFixed(1);
+    // 身後橫掃一筆：用遊戲自己的毛筆（BRUSH）寫一個大大的橫，頭實尾虛（飛白）
+    const sh = BRUSH.shape('H', [[40, 132], [968, 92]], 96, 1, 2024);
+    const d = sh.polys.map(P => 'M' + P.map(q => f(q[0]) + ' ' + f(q[1])).join(' L') + 'Z').join(' ');
+    const dry = sh.dry.map(S => 'M' + S.map(q => f(q[0]) + ' ' + f(q[1])).join(' L')).join(' ');
+    const sw = document.createElementNS(NS, 'svg');
+    sw.setAttribute('class', 'sweep'); sw.setAttribute('viewBox', '0 0 1000 200'); sw.setAttribute('preserveAspectRatio', 'none'); sw.setAttribute('aria-hidden', 'true');
+    sw.innerHTML = '<defs><linearGradient id="sweep-g" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="sweep-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="200"><rect width="1000" height="200" fill="url(#sweep-g)"/></mask></defs>' +
+      '<g fill="rgba(28,26,23,.15)"><path d="' + d + '" filter="url(#f-dry)"/><path d="' + d + '" mask="url(#sweep-m)"/></g>' +
+      '<path d="' + dry + '" fill="none" stroke="rgba(239,229,207,.9)" stroke-width="3.2" stroke-linecap="round"/>';
+    h1.appendChild(sw);   // 放在最後：「力」仍是第一個子元素（span:first-child 是硃砂色）
+    // 「力」落下濺出的硃砂：大點帶一道往外甩的尾巴，小點散在外圍（座標以「力」的字框 0–100 為準）
+    const DROPS = [[-8, 96, 5.2], [-21, 86, 2.6], [-2, 112, 2], [-26, 104, 1.4], [-14, 70, 1.1], [112, 30, 3.4], [124, 18, 1.5], [104, 100, 2.2], [118, 92, 1.1]];
+    const C = [48, 54];
+    const sp = document.createElementNS(NS, 'svg');
+    sp.setAttribute('class', 'splat'); sp.setAttribute('viewBox', '-38 -38 176 176'); sp.setAttribute('aria-hidden', 'true');
+    sp.innerHTML = DROPS.map(([x, y, r], i) => {
+      const a = Math.atan2(y - C[1], x - C[0]) * 180 / Math.PI;
+      return '<g style="--i:' + i + '" fill="#b4392a" opacity="' + (r > 2 ? .85 : .7) + '"><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>' +
+        (r > 1.5 ? '<path d="M' + f(x) + ' ' + f(y - r * .55) + ' L' + f(x - r * 3.4) + ' ' + f(y) + ' L' + f(x) + ' ' + f(y + r * .55) + 'Z" transform="rotate(' + f(a + 180) + ' ' + f(x) + ' ' + f(y) + ')"/>' : '') + '</g>';
+    }).join('');
+    spans[0].appendChild(sp);
+  }
+  initLogo();
   renderStart();
   buildStrokebar();
   if (params.get('diff') && R.DIFF[params.get('diff')]) game.diff = params.get('diff');
   if (params.get('autostart') === '1') begin(false, { prologue: params.get('pro') === '1', tutorial: params.get('tut') === '1' });
   requestAnimationFrame(frame);
 
-  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, goHome, begin, renderBook, toast, cn, where, strokeSvg, levelName } };
+  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, goHome, begin, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice } };
 })();
