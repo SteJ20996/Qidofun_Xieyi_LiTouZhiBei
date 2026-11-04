@@ -361,3 +361,31 @@ html.lang-en .hbar b { font: 11px var(--ui); width: 2.6em; }
 #prac-hint.ok { color: var(--red-2); }
 @media (max-width: 760px) { .pracbody { grid-template-columns: 1fr; } .plist { max-height: 150px; } #prac-vis .pg { width: 180px; height: 180px; } }
 @media (prefers-reduced-motion: reduce) { .panel .pkeys .pk.next { animation: none; } }
+
+/* 標題（v0.8.1）：力透紙背——筆力透過紙背。重墨（粗體、毛邊）、墨暈滲進紙、紙背透過來的反字、
+   身後橫掃一筆帶飛白、「力」落下時濺出硃砂。進場：先掃一筆，力砸下來（整行一震），透紙背接著落 */
+.fxdefs { position: absolute; width: 0; height: 0; overflow: hidden; }
+#start h1.logo { position: relative; isolation: isolate; width: fit-content; font-weight: 700; padding: 10px 0 14px; align-items: flex-end; animation: logo-thud .28s .4s ease-out both; }
+#start h1.logo > span { position: relative; display: inline-block; filter: url(#f-ink); animation: logo-slam .34s var(--d) cubic-bezier(.2, .9, .3, 1.2) both; }
+#start h1.logo > span:nth-of-type(1) { --d: .16s; font-size: 1.22em; rotate: -5deg; margin-right: -.02em; translate: 0 .04em; }
+#start h1.logo > span:nth-of-type(2) { --d: .5s; rotate: 1.5deg; }
+#start h1.logo > span:nth-of-type(3) { --d: .6s; font-size: .95em; rotate: -1deg; translate: 0 .03em; }
+#start h1.logo > span:nth-of-type(4) { --d: .7s; font-size: 1.04em; rotate: 2deg; }
+/* 墨暈：同一個字放粗、模糊、照紙的纖維扭開，淡淡地墊在底下，落下以後才慢慢滲開 */
+#start h1.logo > span::after { content: attr(data-g); position: absolute; inset: 0; z-index: -1; filter: url(#f-bleed); opacity: .2; animation: logo-soak 1.5s calc(var(--d) + .2s) ease-out both; }
+/* 紙背：反過來的字從紙的另一面透過來（第二章紙背的反字也是這樣） */
+#start h1.logo > span::before { content: attr(data-g); position: absolute; inset: 0; z-index: -2; transform: scaleX(-1) translate(.06em, .07em); filter: blur(1.2px); opacity: .09; animation: logo-soak-b 2s calc(var(--d) + .5s) ease-out both; }
+#start h1.logo .sweep { position: absolute; left: -7%; width: 116%; top: 30%; height: 66%; z-index: -3; pointer-events: none; overflow: visible; animation: logo-sweep .32s .02s cubic-bezier(.3, .7, .2, 1) both; }
+#start h1.logo .splat { position: absolute; left: -38%; top: -38%; width: 176%; height: 176%; z-index: -1; pointer-events: none; overflow: visible; rotate: 4deg; }
+#start h1.logo .splat > * { transform-box: fill-box; transform-origin: center; animation: logo-splat .2s calc(.38s + var(--i, 0) * .02s) cubic-bezier(.2, .8, .3, 1.3) both; }
+@keyframes logo-slam { 0% { opacity: 0; transform: translateY(-22%) scale(1.9); } 55% { opacity: 1; transform: translateY(3%) scale(.92); } 100% { opacity: 1; transform: none; } }
+@keyframes logo-soak { from { opacity: 0; transform: scale(.88); } to { opacity: .2; transform: none; } }
+@keyframes logo-soak-b { from { opacity: 0; } to { opacity: .09; } }
+@keyframes logo-sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-20% -2% -20% 0); } }
+@keyframes logo-thud { 0%, 100% { transform: none; } 20% { transform: translate(0, 5px); } 45% { transform: translate(-3px, -1px); } 70% { transform: translate(1px, 1px); } }
+@keyframes logo-splat { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: none; } }
+html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; letter-spacing: .1em; }
+@media (max-width: 720px) { #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 50px; letter-spacing: .04em; } }
+/* 硃砂印：邊是毛的，有幾處沒蓋實 */
+#seal { filter: url(#f-stamp); }
+@media (prefers-reduced-motion: reduce) { #start h1.logo, #start h1.logo > span, #start h1.logo > span::after, #start h1.logo > span::before, #start h1.logo .sweep, #start h1.logo .splat > * { animation: none; } }

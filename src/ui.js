@@ -765,6 +765,37 @@
     hud();
     requestAnimationFrame(frame);
   }
+  // ---------- 標題（v0.8.1） ----------
+  // 每個字的 data-g 是墨暈與紙背反字用的（::after／::before 的 content）；簡體轉換改了字就跟著改
+  function initLogo() {
+    const h1 = document.querySelector('#start h1.logo'); if (!h1) return;
+    const spans = [...h1.querySelectorAll(':scope > span')];
+    const sync = () => spans.forEach(s => { const t = s.firstChild && s.firstChild.nodeValue; if (t && s.dataset.g !== t) s.dataset.g = t; });
+    sync(); new MutationObserver(sync).observe(h1, { subtree: true, characterData: true, childList: true });
+    const NS = 'http://www.w3.org/2000/svg', f = (v) => v.toFixed(1);
+    // 身後橫掃一筆：用遊戲自己的毛筆（BRUSH）寫一個大大的橫，頭實尾虛（飛白）
+    const sh = BRUSH.shape('H', [[40, 132], [968, 92]], 96, 1, 2024);
+    const d = sh.polys.map(P => 'M' + P.map(q => f(q[0]) + ' ' + f(q[1])).join(' L') + 'Z').join(' ');
+    const dry = sh.dry.map(S => 'M' + S.map(q => f(q[0]) + ' ' + f(q[1])).join(' L')).join(' ');
+    const sw = document.createElementNS(NS, 'svg');
+    sw.setAttribute('class', 'sweep'); sw.setAttribute('viewBox', '0 0 1000 200'); sw.setAttribute('preserveAspectRatio', 'none'); sw.setAttribute('aria-hidden', 'true');
+    sw.innerHTML = '<defs><linearGradient id="sweep-g" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="sweep-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="200"><rect width="1000" height="200" fill="url(#sweep-g)"/></mask></defs>' +
+      '<g fill="rgba(28,26,23,.15)"><path d="' + d + '" filter="url(#f-dry)"/><path d="' + d + '" mask="url(#sweep-m)"/></g>' +
+      '<path d="' + dry + '" fill="none" stroke="rgba(239,229,207,.9)" stroke-width="3.2" stroke-linecap="round"/>';
+    h1.appendChild(sw);   // 放在最後：「力」仍是第一個子元素（span:first-child 是硃砂色）
+    // 「力」落下濺出的硃砂：大點帶一道往外甩的尾巴，小點散在外圍（座標以「力」的字框 0–100 為準）
+    const DROPS = [[-8, 96, 5.2], [-21, 86, 2.6], [-2, 112, 2], [-26, 104, 1.4], [-14, 70, 1.1], [112, 30, 3.4], [124, 18, 1.5], [104, 100, 2.2], [118, 92, 1.1]];
+    const C = [48, 54];
+    const sp = document.createElementNS(NS, 'svg');
+    sp.setAttribute('class', 'splat'); sp.setAttribute('viewBox', '-38 -38 176 176'); sp.setAttribute('aria-hidden', 'true');
+    sp.innerHTML = DROPS.map(([x, y, r], i) => {
+      const a = Math.atan2(y - C[1], x - C[0]) * 180 / Math.PI;
+      return '<g style="--i:' + i + '" fill="#b4392a" opacity="' + (r > 2 ? .85 : .7) + '"><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>' +
+        (r > 1.5 ? '<path d="M' + f(x) + ' ' + f(y - r * .55) + ' L' + f(x - r * 3.4) + ' ' + f(y) + ' L' + f(x) + ' ' + f(y + r * .55) + 'Z" transform="rotate(' + f(a + 180) + ' ' + f(x) + ' ' + f(y) + ')"/>' : '') + '</g>';
+    }).join('');
+    spans[0].appendChild(sp);
+  }
+  initLogo();
   renderStart();
   buildStrokebar();
   if (params.get('diff') && R.DIFF[params.get('diff')]) game.diff = params.get('diff');
