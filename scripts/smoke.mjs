@@ -900,6 +900,11 @@ merge(await page.evaluate(() => {
   ok('logo and seal filters exist; the seal is stamped through #f-stamp', ['f-ink', 'f-bleed', 'f-dry', 'f-stamp'].every(id => document.getElementById(id) && document.getElementById(id).tagName === 'filter') && /f-stamp/.test(getComputedStyle(document.getElementById('seal')).filter));
   return c;
 }));
+ok('mark (v0.8.2): the ribbon and the 人 both load, sit right of the title and clear of every header line', await page.evaluate(() => {
+  const m = document.querySelector('#start .mark'), imgs = [...m.querySelectorAll('img')], r = m.getBoundingClientRect();
+  const hit = (e) => { const q = e.getBoundingClientRect(); return !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom); };
+  return m.getAttribute('aria-hidden') === 'true' && imgs.length === 2 && imgs.every(i => i.complete && i.naturalWidth === 760) && [...document.querySelectorAll('#start .panel.title > .series, #start h1.logo, #start .panel.title > .entitle, #start .panel.title > .sub')].every(e => !hit(e)) && r.left > document.querySelector('#start h1.logo').getBoundingClientRect().right;
+}));
 await page.click('[data-lang="hans"]'); await page.waitForTimeout(200);
 ok('logo in 简体: 纸 in the text and in the bleed glyph alike', await page.evaluate(() => document.querySelector('#start h1.logo').textContent === '力透纸背' && [...document.querySelectorAll('#start h1.logo > span')].map(s => s.dataset.g).join('') === '力透纸背'));
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
@@ -909,6 +914,7 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300);
 await shot('22-phone');
 ok('phone width: no horizontal page scroll; the stroke bar fits', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.getElementById('strokebar').getBoundingClientRect().right <= window.innerWidth));
+ok('phone width: the mark sits above the title inside the panel', await page.evaluate(() => { const m = document.querySelector('#start .mark').getBoundingClientRect(), s = document.querySelector('#start .panel.title > .series').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return m.bottom <= s.top + 1 && m.left >= p.left && m.right <= p.right && m.width > 150; }));
 ok('phone width: the logo shrinks to fit the start panel', await page.evaluate(() => { const r = document.querySelector('#start h1.logo').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return parseFloat(getComputedStyle(document.querySelector('#start h1.logo')).fontSize) <= 52 && r.right <= p.right; }));
 
 } catch (e) { checks.push('FAIL harness stopped: ' + e.message.split('\n')[0]); }

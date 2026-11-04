@@ -389,3 +389,23 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; lett
 /* 硃砂印：邊是毛的，有幾處沒蓋實 */
 #seal { filter: url(#f-stamp); }
 @media (prefers-reduced-motion: reduce) { #start h1.logo, #start h1.logo > span, #start h1.logo > span::after, #start h1.logo > span::before, #start h1.logo .sweep, #start h1.logo .splat > * { animation: none; } }
+
+/* 標誌（v0.8.2）：紙從平放捲起來、扭成莫比烏斯環，毛筆由左往右寫出帶子；最後「人」落在帶子翹起的地方。
+   兩張圖疊在一起（帶子、人），「人」才能自己落下。寬螢幕放在標題右邊，窄螢幕放在標題上面 */
+#start .panel.title { position: relative; --mark-w: min(32vw, 340px); }
+#start .mark { position: absolute; top: 22px; right: 30px; width: var(--mark-w); aspect-ratio: 760 / 514; pointer-events: none; z-index: 0; }
+#start .mark img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#start .mark .rib { transform-origin: 20% 80%; animation: mark-curl 1.05s .05s cubic-bezier(.22, .8, .25, 1) both; }
+#start .mark .ren { transform-origin: 31.6% 67%; animation: mark-ren .34s 1.02s cubic-bezier(.2, .9, .3, 1.25) both; }
+#start .panel.title > :not(.mark) { position: relative; z-index: 1; }
+/* 標題那幾行讓出標誌的位置（英文的副標很長，不讓它鑽到帶子底下） */
+@media (min-width: 721px) { #start .panel.title > .series, #start .panel.title > .entitle, #start .panel.title > .sub { max-width: calc(100% - var(--mark-w) - 16px); } }
+@keyframes mark-curl {
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); transform: perspective(700px) rotateX(72deg) rotateZ(-8deg) scale(.86); }
+  25% { opacity: 1; }
+  60% { clip-path: inset(0 0 0 0); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; }
+}
+@keyframes mark-ren { 0% { opacity: 0; transform: translateY(-40%) scale(2.2); } 60% { opacity: 1; transform: translateY(2%) scale(.92); } 100% { opacity: 1; transform: none; } }
+@media (max-width: 720px) { #start .mark { position: relative; top: auto; right: auto; width: 64%; margin: -4px auto 6px; } }
+@media (prefers-reduced-motion: reduce) { #start .mark .rib, #start .mark .ren { animation: none; } }
