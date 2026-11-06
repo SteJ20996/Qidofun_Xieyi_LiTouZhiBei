@@ -206,7 +206,7 @@
     }
     // 章裡換關的轉場：flip（力透紙背，翻到紙背）、mobius（紙條扭成環）、tess（看出正方體是超正方體的一個胞）、cell（換一個胞）
     levelShift(kind, page) {
-      const T = { flip: 3.2, mobius: 3.4, tess: 4.6, cell: 2.2 }[kind] || 2;
+      const T = { flip: 3.2, mobius: 5.4, tess: 4.6, cell: 2.2 }[kind] || 2;   // mobius：扭成環以後還要降到環面（v0.8.4）
       this.state = 'shift'; this.shift = { kind, from: this.dim, to: this.dim, page, t: 0, T };
       this.keys.clear();
       if (kind === 'flip') this.award('力透紙背');

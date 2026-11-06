@@ -350,6 +350,18 @@ await run('foes2d', async () => {
   ok('on the back a stray 丿 lies like 捺 (its axis is mirrored)', e.mirror && e.u[0] > 0 && e.u[1] > 0);
   e = put('口', p.x + 3, p.y);
   ok('錯字 on the back are mirror images', e.mirror === true);
+  // 莫比烏斯環的轉場（v0.8.4）：扭成環、鏡頭降到「人」站的環面、攤成這一關的紙；最後一幀就是這一關的畫面
+  {
+    quiet(1); g.levelShift('mobius', 2);
+    ok('Möbius transition: twist into a ring, then descend to the surface (5.4 s)', g.state === 'shift' && g.shift.kind === 'mobius' && g.shift.T >= 5);
+    const cv = ZHAN.render.cv, c2 = cv.getContext('2d'), snap = () => c2.getImageData(0, 0, cv.width, cv.height).data, fr = [];
+    const diff = (A, B) => { let s = 0, n = 0; for (let i = 0; i < A.length; i += 16) { s += Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]); n += 3; } return s / n; };
+    g.update = () => {}; let err = null;
+    try { for (const t of [0.5, 2.8, 3.4, 3.9, 4.4, 4.9, g.shift.T - 0.01]) { g.shift.t = t; ZHAN.render.draw(g); fr.push(snap()); } } catch (x) { err = x.message; }
+    delete g.update; g.shift.t = g.shift.T; g.afterShift(); g.foes = []; g.boss = null; g.introT = 99; ZHAN.render.draw(g);
+    const lvl = snap(), d0 = err ? 0 : diff(fr[1], lvl), d1 = err ? 99 : diff(fr[fr.length - 1], lvl);   // fr[1]：剛扭成環
+    ok('…the ring looks nothing like the page, the last frame is the page itself (same paper, 人, little ring)', !err && g.mob && d0 > 5 && d1 < 1, [err, d0.toFixed(2), d1.toFixed(2)]);
+  }
   // 莫比烏斯環
   quiet(2);
   ok('the Möbius level has no left or right edge', g.mob && (g.clampX(-5, 0) === -5));
