@@ -372,12 +372,22 @@
       const T = this.T, N = this.NET(), s = N.s, cx = this.sx(R.W / 2), cy = this.sy(R.H / 2);
       const cut = U.smooth(U.clamp(u / 0.14, 0, 1)), a = U.smooth(U.clamp((u - 0.14) / 0.42, 0, 1)) * Math.PI / 2, b = U.smooth(U.clamp((u - 0.56) / 0.2, 0, 1)) * Math.PI / 2;
       const dive = U.smooth(U.clamp((u - 0.76) / 0.24, 0, 1)), turn = Math.sin(Math.PI * U.clamp((u - 0.1) / 0.7, 0, 1));
-      if (dive > 0.55) { SPACE.draw(this, g, { back: U.lerp(40, R.SPACE.camBack, U.clamp((dive - 0.55) / 0.45, 0, 1)), empty: true }); if (dive >= 1) return; ctx.save(); ctx.globalAlpha = 1 - (dive - 0.55) / 0.45; }
+      if (dive > 0.55) {   // 鏡頭鑽進正方體：人已經在三維的起點（第三章開頭 SPACE.start 放的地方），這裡先借來畫，免得用二維的座標畫歪
+        const p = g.p, keep = [p.x, p.y, p.z]; p.x = R.SPACE.X / 2; p.y = R.SPACE.Y / 2; p.z = R.SPACE.startZ;
+        SPACE.draw(this, g, { back: U.lerp(40, R.SPACE.camBack, U.clamp((dive - 0.55) / 0.45, 0, 1)), empty: true });
+        [p.x, p.y, p.z] = keep;
+        if (dive >= 1) return; ctx.save(); ctx.globalAlpha = 1 - (dive - 0.55) / 0.45;
+      }
       else { ctx.save(); ctx.globalAlpha = P ? 0 : 0.3 * (1 - cut); if (!P) this.sheet(ctx); ctx.globalAlpha = 1; }   // 從環來的沒有那張紙：展開圖是紙條撕出來的
       const yaw = 0.55 * turn, pitch = -0.32 * turn, D = U.lerp(5 * s, 1.08 * s, dive);
       // 以 F 的中心為原點、紙面 z = 0、往你這邊是 −z；四面繞 F 的邊轉 a，最後一格（K）先繞 R 的外邊轉 b、再跟著 R 轉
       const rot = (u0, z0, ang) => [u0 * Math.cos(ang) + z0 * Math.sin(ang), -u0 * Math.sin(ang) + z0 * Math.cos(ang)];
       const fx = N.x0 + 1.5 * s, fy = 1.5 * s;
+      const view = (X, Y, Z) => {   // 正方體空間裡的一點 → 畫面
+        let zc = Z + s / 2; [X, zc] = [X * Math.cos(yaw) + zc * Math.sin(yaw), -X * Math.sin(yaw) + zc * Math.cos(yaw)]; [Y, zc] = [Y * Math.cos(pitch) - zc * Math.sin(pitch), Y * Math.sin(pitch) + zc * Math.cos(pitch)]; Z = zc - s / 2;
+        const k = D / Math.max(0.05, Z + D);
+        return [cx + X * T * k, cy + Y * T * k, Z, k];
+      };
       const fold = (face, x, y) => {
         let X = x - fx, Y = y - fy, Z = 0;
         if (face === 'L') { const [uu, zz] = rot(-(X + s / 2), 0, a); X = -s / 2 - uu; Z = zz; }
@@ -388,21 +398,38 @@
         } else if (face === 'T') { const [uu, zz] = rot(-(Y + s / 2), 0, a); Y = -s / 2 - uu; Z = zz; }
         else if (face === 'B') { const [uu, zz] = rot(Y - s / 2, 0, a); Y = s / 2 + uu; Z = zz; }
         // 整個轉一點角度看得出立體；轉軸穿過正方體中心 (0, 0, −s/2)
-        let zc = Z + s / 2; [X, zc] = [X * Math.cos(yaw) + zc * Math.sin(yaw), -X * Math.sin(yaw) + zc * Math.cos(yaw)]; [Y, zc] = [Y * Math.cos(pitch) - zc * Math.sin(pitch), Y * Math.sin(pitch) + zc * Math.cos(pitch)]; Z = zc - s / 2;
-        const k = D / Math.max(0.05, Z + D);
-        return [cx + X * T * k, cy + Y * T * k, Z];
+        return view(X, Y, Z);
       };
       const faces = Object.keys(N.sq).map(f => {
         const [x0, y0] = N.sq[f], q = [[x0, y0], [x0 + s, y0], [x0 + s, y0 + s], [x0, y0 + s]].map(([x, y]) => fold(f, x, y));
         return { f, q, z: q.reduce((t, v) => t + v[2], 0) / 4 };
       }).sort((A, B) => B.z - A.z);
-      for (const F of faces) {
-        const back = F.f === 'K' && b > Math.PI / 4;   // 蓋上來的那一格，你看到的是它的背面
+      // 「人」脫離紙面、步入正方體（v0.9.1，使用者要的）：四面摺起來時，人從前面那一格（F，紙面 z = 0）浮起、站起來，
+      // 紙上的墨印慢慢淡掉、背後留一團影子；接著一步一步往你這邊（−z）走進正方體裡，站到等一下鏡頭鑽進來的那一頭——第三章開頭人站的地方。
+      // 蓋子合上時隔著紙看得到它（力透紙背）；鏡頭鑽進去時大小、位置跟三維裡的人對上
+      const lift = U.smooth(U.clamp((u - 0.1) / 0.28, 0, 1)), walk = U.smooth(U.clamp((u - 0.32) / 0.42, 0, 1));
+      const step = walk > 0 && walk < 1 ? Math.abs(Math.sin(walk * Math.PI * 5)) : 0;   // 走路一顛一顛
+      const man = view(0, -0.05 * s * step, -s * (0.32 * lift + 0.5 * walk));
+      const mSize = 1.3 * T * U.lerp(man[3], 1, U.clamp(dive / 0.55, 0, 1)) * (1 + 0.04 * step);
+      const drawMan = (al) => { if (al > 0.01 && lift > 0) this.glyph(ctx, '人', man[0], man[1] - 0.04 * s * T * step, mSize, 'rgba(' + INK + ',' + al + ')'); };
+      const order = faces.map(F => ({ z: F.z, F })); order.push({ z: man[2], man: true }); order.sort((A, B) => B.z - A.z);
+      for (const it of order) {
+        if (it.man) { drawMan(0.92); continue; }
+        const F = it.F, back = F.f === 'K' && b > Math.PI / 4;   // 蓋上來的那一格，你看到的是它的背面
         ctx.fillStyle = back ? 'rgba(226,214,186,0.97)' : F.f === 'F' ? 'rgba(250,244,230,0.97)' : 'rgba(243,235,215,0.95)';
         ctx.strokeStyle = 'rgba(' + INK + ',0.75)'; ctx.lineWidth = 1.6;
         ctx.beginPath(); F.q.forEach((v, i) => i ? ctx.lineTo(v[0], v[1]) : ctx.moveTo(v[0], v[1])); ctx.closePath(); ctx.fill(); ctx.stroke();
-        if (F.f === 'F' && b < Math.PI / 4) { const c0 = F.q.reduce((t, v) => [t[0] + v[0] / 4, t[1] + v[1] / 4], [0, 0]); this.glyph(ctx, '人', c0[0], c0[1], 1.3 * T, 'rgba(' + INK + ',0.9)'); }
+        if (F.f === 'F') {
+          const c0 = F.q.reduce((t, v) => [t[0] + v[0] / 4, t[1] + v[1] / 4], [0, 0]), kF = view(0, 0, 0)[3];
+          if (lift < 1) this.glyph(ctx, '人', c0[0], c0[1], 1.3 * T * kF, 'rgba(' + INK + ',' + 0.9 * (1 - lift) + ')');   // 紙上的墨印
+          if (lift > 0) {   // 背牆上的影子：人離紙越遠越淡、越散
+            const gr = ctx.createRadialGradient(c0[0], c0[1], 0, c0[0], c0[1], (0.9 + 1.2 * lift) * T * kF);
+            gr.addColorStop(0, 'rgba(' + INK + ',' + 0.16 * lift * (1 - 0.6 * walk) + ')'); gr.addColorStop(1, 'rgba(' + INK + ',0)');
+            ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(c0[0], c0[1], (0.9 + 1.2 * lift) * T * kF, 0, 7); ctx.fill();
+          }
+        }
       }
+      if (b > Math.PI / 4) drawMan(0.42 * U.clamp((b - Math.PI / 4) / (Math.PI / 8), 0, 1));   // 蓋上了：隔著紙看得到裡面的人
       ctx.restore();
     }
     // 三維 → 四維：八個胞都寫完、填滿了，超正方體合起來；它在四維裡轉著漲大，直到你在它的裡面
