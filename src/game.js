@@ -818,7 +818,7 @@
       this.hitFoe(e, c.dmg, { stagger: 1 }); this.hitStop = 0.05;
     },
     ink(c) { const p = this.p; p.ink = Math.min(p.inkMax, p.ink + c.n); this.text('墨 +' + c.n, p.x, p.y - 0.8); },
-    pull(c) {   // 于：拉到身邊
+    pull(c) {   // 合（v0.9 以前是于）：拉到身邊
       const p = this.p;
       for (const e of this.foes) if (!e.ally && e.live && e.spawnT <= 0 && U.dist(e.x, e.y, p.x, p.y) <= c.r + e.r) {
         const d = U.dist(e.x, e.y, p.x, p.y), [nx, ny] = U.norm(p.x - e.x, p.y - e.y), k = Math.max(0, d - 1.3) * 8 * (e.d.dim === 3 ? 0.1 : 1);
