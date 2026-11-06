@@ -353,7 +353,7 @@ await run('foes2d', async () => {
   // 莫比烏斯環的轉場（v0.8.4）：扭成環、鏡頭降到「人」站的環面、攤成這一關的紙；最後一幀就是這一關的畫面
   {
     quiet(1); g.levelShift('mobius', 2);
-    ok('Möbius transition: twist into a ring, then descend to the surface (5.4 s)', g.state === 'shift' && g.shift.kind === 'mobius' && g.shift.T >= 5);
+    ok('Möbius transition: twist into a ring, then descend to the surface (5.8 s)', g.state === 'shift' && g.shift.kind === 'mobius' && g.shift.T >= 5);
     const cv = ZHAN.render.cv, c2 = cv.getContext('2d'), snap = () => c2.getImageData(0, 0, cv.width, cv.height).data, fr = [];
     const diff = (A, B) => { let s = 0, n = 0; for (let i = 0; i < A.length; i += 16) { s += Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]); n += 3; } return s / n; };
     g.update = () => {}; let err = null;
