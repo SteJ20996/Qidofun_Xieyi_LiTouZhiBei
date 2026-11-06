@@ -396,7 +396,7 @@ merge(await page.evaluate(() => {
   try { for (const t of [0, 0.5, 1.2, 1.7, 2.2, 2.6, 4.0, g.shift.T - 0.01]) { g.shift.t = t; ZHAN.render.draw(g); if (t === 0) B = snap(); if (t === 2.6) mid = snap(); } } catch (x) { err = x.message; }
   const T0 = g.shift.T, d0 = err ? 99 : diff(A, B), d1 = err ? 0 : diff(A, mid);
   g.state = 'ascend'; g.shift = null; delete g.update;   // 退回去，下面照舊按空白鍵
-  ok('ring → cube: the first frame is the Möbius page just cleared (人 at x=' + px.toFixed(1) + '), then the ring is cut, torn into six squares and folded (6.4 s)', !err && T0 >= 6 && d0 < 2 && d1 > 5, [err, T0, d0.toFixed(2), d1.toFixed(2)]);
+  ok('ring → cube: the first frame is the Möbius page just cleared (人 at x=' + px.toFixed(1) + '), then the ring is cut, torn into six squares and folded (7 s)', !err && T0 >= 6 && d0 < 2 && d1 > 5, [err, T0, d0.toFixed(2), d1.toFixed(2)]);
   return T.checks.splice(0);
 }));
 await page.keyboard.press('Space');

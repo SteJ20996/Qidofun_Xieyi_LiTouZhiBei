@@ -370,8 +370,9 @@
       if (st < P) { this.foldIntro(ctx, g, st, now); return; }
       u = (st - P) / (g.shift.T - P);
       const T = this.T, N = this.NET(), s = N.s, cx = this.sx(R.W / 2), cy = this.sy(R.H / 2);
-      const cut = U.smooth(U.clamp(u / 0.14, 0, 1)), a = U.smooth(U.clamp((u - 0.14) / 0.42, 0, 1)) * Math.PI / 2, b = U.smooth(U.clamp((u - 0.56) / 0.2, 0, 1)) * Math.PI / 2;
-      const dive = U.smooth(U.clamp((u - 0.76) / 0.24, 0, 1)), turn = Math.sin(Math.PI * U.clamp((u - 0.1) / 0.7, 0, 1));
+      // v0.9.2：人先浮出紙面（0.06–0.34），四面再摺（0.24–0.6）、蓋上（0.6–0.78），鏡頭鑽進去（0.78–1）
+      const cut = U.smooth(U.clamp(u / 0.14, 0, 1)), a = U.smooth(U.clamp((u - 0.24) / 0.36, 0, 1)) * Math.PI / 2, b = U.smooth(U.clamp((u - 0.6) / 0.18, 0, 1)) * Math.PI / 2;
+      const dive = U.smooth(U.clamp((u - 0.78) / 0.22, 0, 1)), turn = Math.sin(Math.PI * U.clamp((u - 0.1) / 0.72, 0, 1));
       if (dive > 0.55) {   // 鏡頭鑽進正方體：人已經在三維的起點（第三章開頭 SPACE.start 放的地方），這裡先借來畫，免得用二維的座標畫歪
         const p = g.p, keep = [p.x, p.y, p.z]; p.x = R.SPACE.X / 2; p.y = R.SPACE.Y / 2; p.z = R.SPACE.startZ;
         SPACE.draw(this, g, { back: U.lerp(40, R.SPACE.camBack, U.clamp((dive - 0.55) / 0.45, 0, 1)), empty: true });
@@ -379,6 +380,8 @@
         if (dive >= 1) return; ctx.save(); ctx.globalAlpha = 1 - (dive - 0.55) / 0.45;
       }
       else { ctx.save(); ctx.globalAlpha = P ? 0 : 0.3 * (1 - cut); if (!P) this.sheet(ctx); ctx.globalAlpha = 1; }   // 從環來的沒有那張紙：展開圖是紙條撕出來的
+      const zoom = 1 + 0.75 * Math.sin(Math.PI * U.clamp((u - 0.02) / 0.52, 0, 1));   // 人浮出紙面時鏡頭推近看它，四面摺起時再拉回來（v0.9.2）
+      ctx.translate(cx, cy); ctx.scale(zoom, zoom); ctx.translate(-cx, -cy);
       const yaw = 0.55 * turn, pitch = -0.32 * turn, D = U.lerp(5 * s, 1.08 * s, dive);
       // 以 F 的中心為原點、紙面 z = 0、往你這邊是 −z；四面繞 F 的邊轉 a，最後一格（K）先繞 R 的外邊轉 b、再跟著 R 轉
       const rot = (u0, z0, ang) => [u0 * Math.cos(ang) + z0 * Math.sin(ang), -u0 * Math.sin(ang) + z0 * Math.cos(ang)];
@@ -407,11 +410,20 @@
       // 「人」脫離紙面、步入正方體（v0.9.1，使用者要的）：四面摺起來時，人從前面那一格（F，紙面 z = 0）浮起、站起來，
       // 紙上的墨印慢慢淡掉、背後留一團影子；接著一步一步往你這邊（−z）走進正方體裡，站到等一下鏡頭鑽進來的那一頭——第三章開頭人站的地方。
       // 蓋子合上時隔著紙看得到它（力透紙背）；鏡頭鑽進去時大小、位置跟三維裡的人對上
-      const lift = U.smooth(U.clamp((u - 0.1) / 0.28, 0, 1)), walk = U.smooth(U.clamp((u - 0.32) / 0.42, 0, 1));
+      const lift = U.smooth(U.clamp((u - 0.06) / 0.28, 0, 1)), walk = U.smooth(U.clamp((u - 0.36) / 0.4, 0, 1));
       const step = walk > 0 && walk < 1 ? Math.abs(Math.sin(walk * Math.PI * 5)) : 0;   // 走路一顛一顛
-      const man = view(0, -0.05 * s * step, -s * (0.32 * lift + 0.5 * walk));
-      const mSize = 1.3 * T * U.lerp(man[3], 1, U.clamp(dive / 0.55, 0, 1)) * (1 + 0.04 * step);
-      const drawMan = (al) => { if (al > 0.01 && lift > 0) this.glyph(ctx, '人', man[0], man[1] - 0.04 * s * T * step, mSize, 'rgba(' + INK + ',' + al + ')'); };
+      const man = view(0, -0.05 * s * step, -s * (0.42 * lift + 0.4 * walk));
+      const pop = 1 + 0.3 * Math.sin(Math.PI * Math.min(1, lift)) * (1 - walk) + 0.12 * lift * (1 - walk);   // 浮起來時大一點，走進去時收回
+      const mSize = 1.3 * T * U.lerp(man[3] * pop, 1, U.clamp(dive / 0.55, 0, 1)) * (1 + 0.04 * step);
+      const stand = 0.25 + 0.75 * U.smooth(U.clamp(lift * 1.25, 0, 1));   // 從平躺在紙上（扁）站起來
+      const drawMan = (al) => {
+        if (al <= 0.01 || lift <= 0) return;
+        const y = man[1] - 0.04 * s * T * step;
+        ctx.save(); ctx.translate(man[0], y + mSize * 0.5); ctx.scale(1, stand); ctx.translate(-man[0], -(y + mSize * 0.5));
+        this.glyph(ctx, '人', man[0], y, mSize * 1.16, 'rgba(250,244,230,' + 0.85 * al + ')');   // 紙色的邊：跟紙面分開
+        this.glyph(ctx, '人', man[0], y, mSize, 'rgba(' + INK + ',' + al + ')');
+        ctx.restore();
+      };
       const order = faces.map(F => ({ z: F.z, F })); order.push({ z: man[2], man: true }); order.sort((A, B) => B.z - A.z);
       for (const it of order) {
         if (it.man) { drawMan(0.92); continue; }
@@ -422,10 +434,11 @@
         if (F.f === 'F') {
           const c0 = F.q.reduce((t, v) => [t[0] + v[0] / 4, t[1] + v[1] / 4], [0, 0]), kF = view(0, 0, 0)[3];
           if (lift < 1) this.glyph(ctx, '人', c0[0], c0[1], 1.3 * T * kF, 'rgba(' + INK + ',' + 0.9 * (1 - lift) + ')');   // 紙上的墨印
-          if (lift > 0) {   // 背牆上的影子：人離紙越遠越淡、越散
-            const gr = ctx.createRadialGradient(c0[0], c0[1], 0, c0[0], c0[1], (0.9 + 1.2 * lift) * T * kF);
-            gr.addColorStop(0, 'rgba(' + INK + ',' + 0.16 * lift * (1 - 0.6 * walk) + ')'); gr.addColorStop(1, 'rgba(' + INK + ',0)');
-            ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(c0[0], c0[1], (0.9 + 1.2 * lift) * T * kF, 0, 7); ctx.fill();
+          if (lift > 0) {   // 紙上的影子：人浮得越高，影子越往右下偏、越糊、越淡（一看就知道人離開紙面了）
+            const h = lift * (1 + 0.6 * walk), sh = [c0[0] + 0.55 * h * T * kF, c0[1] + 0.75 * h * T * kF];
+            ctx.save(); ctx.filter = 'blur(' + (1.5 + 5 * h).toFixed(1) + 'px)';
+            this.glyph(ctx, '人', sh[0], sh[1], 1.3 * T * kF * (1 + 0.15 * h), 'rgba(' + INK + ',' + 0.45 * lift * (1 - 0.55 * walk) + ')');
+            ctx.restore();
           }
         }
       }
@@ -477,11 +490,13 @@
       const F0 = Math.min(R.W, R.H * 1.6) * T * 0.36 * 4 / 3, F1 = R.W * T / 2.4, bump = Math.sin(Math.PI * Math.min(1, d / 0.92));
       const F = e < 1 ? U.lerp(F1, F0, es) : U.lerp(F0, F1, d) * (1 + 0.8 * Math.pow(bump, 1.4)), D = U.lerp(4, 1.8, 0.85 * bump);
       const t = d > 0 ? 1 - U.smooth(U.clamp((dive - 0.35) / 0.65, 0, 1)) : form;
+      const lvl = 1 - U.smooth(U.clamp(dive / 0.35, 0, 1));   // 攤平（dive 0.35 起）之前鏡頭先放平、轉正：環前面那片紙擋住正後方的接縫，剪開時看不到（v0.9.2）
       this.mobiusMesh(ctx, cx, cy, F * (D - 1) / D, t, {
-        spin: 0.4 * Math.sin(1.9 * form) * (1 - d), ringSpin: -phiA * d, tilt: 0.5 * es * (1 - d), D,
+        spin: 0.4 * Math.sin(1.9 * form) * lvl, ringSpin: -phiA * d, tilt: 0.5 * es * lvl, D,
         c: d > 0 ? phiA : 0, wf: e < 1 ? U.lerp(R.H * 1.6 / L, 0.32, es) : U.lerp(0.32, R.H * 1.6 / L, d),   // 攤平：一圈 L 格是 3.2 寬，紙高 R.H 格
         span: e < 1 ? U.lerp(R.W, L, es) : L, flipV: !!q.flip,
         grid: U.clamp((dive - 0.15) / 0.4, 0, 1), edge: U.clamp((dive - 0.2) / 0.5, 0, 1), flat: e < 1 ? 1 - es : d, alpha: q.alpha === undefined ? 1 : q.alpha,
+        fillA: U.lerp(0.92, 0.995, 1 - lvl),   // 放平時紙不透明：後面交叉的邊不要透出來
         keep: d > 0 ? [q.at, R.W / 2, U.clamp((dive - 0.45) / 0.4, 0, 1)] : null,   // 攤平時，畫面外那一截紙先淡掉
         man: q.man, clip: q.clip,
       });
@@ -496,7 +511,7 @@
       const dive = U.clamp((s - 3.3) / 1.8, 0, 1), d = U.smooth(dive);   // 鏡頭降到環面
       const land = U.smooth(U.clamp((s - 5.0) / 0.7, 0, 1));             // 接到這一關的畫面
       const walk = U.smooth(U.clamp((s - 0.4) / 2.4, 0, 1));             // 人從紙背上站的地方走到落點
-      const man = { x: R.W / 2, y: R.H / 2 };                              // 下一關「人」站的地方（startPage 放在正中）
+      const man = { x: L / 2, y: R.H / 2 };                                // 下一關「人」站的地方（startPage：環上放在紙條正中，v0.9.2）
       // 紙背：剛打完的那一張；紙條長出來時淡掉（留一點紙的影子）
       ctx.save(); ctx.globalAlpha = U.lerp(1, 0.25, U.smooth(Math.min(1, s / 0.45))) * (1 - form); this.sheet(ctx, true); ctx.restore();
       this.mobRig(ctx, {
@@ -504,11 +519,12 @@
         man: { x: U.lerp(p.x + (L - R.W) / 2, man.x, walk), y: U.lerp(p.y, man.y, walk), a: 1 - land, big: form * (1 - d), min: 0.75 * T },   // 紙背的 x 0–R.W 是紙條中間那一段
         clip: land > 0 ? [this.ox, this.oy, R.W * T, R.H * T, land] : null,
       });
-      if (land > 0) {   // 這一關的紙、「人」、小環淡進來（幾何上跟攤平的環面疊得剛好）
+      if (land > 0) {   // 這一關的紙、「人」、小環淡進來（幾何上跟攤平的環面疊得剛好；鏡頭照這一關：人在畫面正中）
+        const c0 = this.camX; this.camX = man.x - R.W / 2;
         ctx.save(); ctx.globalAlpha = land; this.band(ctx, g, now);
         this.glyph(ctx, '人', this.sx(man.x), this.sy(man.y), 1.3 * T, 'rgba(' + INK + ',1)');
         this.mobiusMini(ctx, { p: man, boss: null }, now);
-        ctx.restore();
+        ctx.restore(); this.camX = c0;
       }
     }
     // 超正方體：轉 90 度，下一個胞翻到裡面來；reveal：第一次，從那個正方體長出整個超正方體
@@ -563,7 +579,7 @@
         const q = Q.q, xm = (Q.xa + Q.xb) / 2, sh = U.lerp(0.82 + 0.18 * Math.cos(xm / L * Math.PI * 2), 1, flat);
         let al = al0;
         if (o.keep) { const dx = ((xm - o.keep[0] + 1.5 * L) % L) - L / 2; if (Math.abs(dx) > o.keep[1]) al *= 1 - o.keep[2]; if (al <= 0.01) continue; }   // keep：[中心, 半寬, 淡多少]，環上會繞
-        ctx.fillStyle = 'rgba(' + Math.round(250 * sh) + ',' + Math.round(242 * sh) + ',' + Math.round(222 * sh) + ',' + 0.92 * al + ')';
+        ctx.fillStyle = 'rgba(' + Math.round(250 * sh) + ',' + Math.round(242 * sh) + ',' + Math.round(222 * sh) + ',' + (o.fillA || 0.92) * al + ')';
         ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let j = 1; j < 4; j++) ctx.lineTo(q[j][0], q[j][1]); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = 'rgba(' + RED + ',' + 0.12 * al * (1 - grid) + ')'; ctx.lineWidth = 1; ctx.stroke();
         if (grid > 0) {   // 紙上的格子：每 2 格一條（直的落在第 4 格的接縫上，橫的照寬的方向）

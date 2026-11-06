@@ -198,7 +198,7 @@
     }
     ascendGo() {
       if (this.state !== 'ascend') return false;
-      this.state = 'shift'; this.shift = { kind: 'dim', from: this.dim, to: this.dim + 1, t: 0, T: [1.8, 2.8, 6.4, 3.6][this.dim] };   // 寫一、圈圍成紙、環剪開撕格再摺成正方體（v0.8.5 多 2.6 息）、八胞合成超正方體
+      this.state = 'shift'; this.shift = { kind: 'dim', from: this.dim, to: this.dim + 1, t: 0, T: [1.8, 2.8, 7.0, 3.6][this.dim] };   // 寫一、圈圍成紙、環剪開撕格再摺成正方體（v0.8.5 多 2.6 息；v0.9.2 人浮出紙面再多 0.6 息）、八胞合成超正方體
       this.keys.clear();
       SFX.ascend();
       this.emit('shift', this.shift);
@@ -238,7 +238,7 @@
       this.run.page = i;
       this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.buf = []; this.bufT = 0; this.boss = null;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 1.6;
-      const p = this.p; p.x = R.W / 2; p.y = R.H / 2; p.ink = p.inkMax;
+      const p = this.p; p.x = this.mob ? R.MOBIUS.L / 2 : R.W / 2; p.y = R.H / 2; p.ink = p.inkMax;   // 環上從紙條正中起：接縫在環的正後方，進環時看不到它被剪開（v0.9.2）
       this.state = 'play'; this.saveRun({ dim: 2, page: i, reward: false });
       this.emit('page', this.pageInfo());
     }
