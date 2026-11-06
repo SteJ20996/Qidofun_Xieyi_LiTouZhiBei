@@ -63,7 +63,7 @@ await shot('01-start');
 merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const R = ZHAN.R, I = ZHAN_INPUT, TS = SPACE.TESS;
-  ok('start page: 力透紙背 / Through the Page, series, no rare 矟, an English line', document.querySelector('#start h1').textContent === '力透紙背' && /Through the Page/.test(document.querySelector('#start .entitle').textContent) && /寫意.*第三部/.test(document.querySelector('#start .series').textContent) && !/矟/.test(document.getElementById('start').textContent) && /You are 人/.test(document.querySelector('#start p.en:not(.entitle)').textContent));
+  ok('start page: 力透紙背 / Through the Page, series, no rare 矟, an English line', document.querySelector('#start h1').textContent === '力透紙背' && /Through the Page/.test(document.querySelector('#start .entitle').textContent) && /寫意.*第二部/.test(document.querySelector('#start .series').textContent) && !/矟/.test(document.getElementById('start').textContent) && /You are 人/.test(document.querySelector('#start p.en:not(.entitle)').textContent));
   ok('no saved run on a clean slate: continue hidden', document.getElementById('btn-cont').classList.contains('hidden'));
   ok('seven achievements, all still locked', document.querySelectorAll('#achrow .ach').length === 7 && R.ACH_ORDER.join() === '由點及線,由線及面,力透紙背,由面及體,眼觀六路,耳聽八方,心領神會' && !document.querySelector('#achrow .ach.on'));
   ok('the old 八胞歸一 is read as 耳聽八方', R.ACH_OLD['八胞歸一'] === '耳聽八方');

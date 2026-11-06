@@ -4,13 +4,13 @@
 
 > 紙為陣 · 筆為兵 · 墨為甲　　由點及線 · 由線及面 · 由面及體
 >
-> **「寫意」系列 · 第三部**
+> **「寫意」系列 · 第二部**
 
 > 字本是平的。塗來了：一團不成字的墨，所過之處，字被抹回散亂的筆畫與墨點。你是紙上剩下的一個「人」。從一個點學會十種筆畫，補上「九九歸一」的那個「一」；點拉成線，敵從兩頭來，線寫到後來首尾相接成圈；圈圍出一張紙，寫穿紙背、繞過莫比烏斯環，紙沿摺痕摺成正方體；走過超正方體的八個胞，八胞合一，你走進它的裡面——第四個方向。
 
 一個**以筆順為招式的漢字戰鬥遊戲**。鍵盤 1 到 0 是十種筆畫，照教育部標準筆順把筆寫成字：一維寫對面前那個敵的字，它就正了；二維每一筆都打得到敵，寫成字就出招；三維寫出遠處敵身上的字，字會飛過去；四維（樣板）多一個看不見的方向 w，別的 w 上的敵只剩影子。筆畫照楷書的運筆畫成毛筆的形（起筆斜落、折處頓肩、收筆或頓或圓或出鋒）。所有寫來禦敵的字都是**繁簡一體**、兩岸筆順相同的字：介面選繁體還是簡體，寫的都是同一個字。純瀏覽器單頁，零依賴，雙擊就能玩。預設繁體（台灣用語），可切換成簡體中文、**英文**或**日文**：英文版整個介面換成英文，筆畫附英文名、拼音與寫法，每個字附拼音與字義，序章還多六關試寫（大天火中王子），不讀中文也玩得下去；日文版（v0.7）字旁邊是音讀・訓讀，序章多六關試寫大火中王玉主——後三個字日本的筆順跟這裡不同，遊戲照台灣筆順、在序章裡明說。
 
-系列前兩部是《山海有形》（生存沙盒）與《人間塵世》（模擬經營），這一部是戰鬥。
+系列第一部是《山海有形》（生存沙盒），這一部是第二部、是戰鬥。原本排第二部的《人間塵世》（模擬經營）暫停開發了。
 
 *English: choose **English** on the start page. You are 人, the Chinese character for "person". Keys 1–0 write ten brush strokes; strokes in the right order make a character. A point, a line, a page (front, back, and a Möbius strip), the eight cubic cells of a tesseract, and (as a prototype) the inside of the tesseract, where Y and U move you along a fourth direction. The prologue teaches every stroke in Chinese and English, lighting up only the key to press next.*
 
