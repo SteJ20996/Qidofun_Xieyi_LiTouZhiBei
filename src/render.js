@@ -309,12 +309,71 @@
       ctx.stroke(); ctx.setLineDash([]); ctx.restore();
     }
     // 二維 → 三維：照紙上的摺痕剪下展開圖，四面往你這邊摺起來成牆，最後一格蓋上來；你穿過那一格（又一次力透紙背）進到正方體裡
+    // 莫比烏斯環打完 → 正方體的前半段（v0.8.5，使用者要的：「紙張截斷開，撕兩個小正方形形成六個正方形組合成正方體」）：
+    // 鏡頭從環面升起、看得到整個環 → 從接縫剪開、攤平成一條紙條 → 紙條分成六格 → 尾巴兩格撕下來，貼到第二格的上下，排成展開圖 → 接著照原本的摺法摺成正方體。
+    // 一條繞一圈的紙條正好是正方體的四個側面，多出來的兩格當頂與底。
+    foldIntro(ctx, g, s, now) {
+      const T = this.T, L = R.MOBIUS.L, p = g.p, N = this.NET(), sq = N.s, cx = this.sx(R.W / 2), cy = this.sy(R.H / 2);
+      const xm = ((p.x % (2 * L)) + 2 * L) % (2 * L), flip = xm >= L, at = flip ? xm - L : xm, my = flip ? R.H - p.y : p.y;   // 人在環上的哪裡；第奇數圈上下顛倒
+      const rise = U.clamp(s / 0.8, 0, 1);                                // 鏡頭升起
+      const open = U.smooth(U.clamp((s - 0.95) / 0.6, 0, 1));             // 剪開、攤平
+      const cut = U.clamp((s - 0.75) / 0.15, 0, 1) * (1 - U.clamp((s - 1.05) / 0.25, 0, 1));
+      const cells = U.smooth(U.clamp((s - 1.55) / 0.3, 0, 1));            // 分成六格
+      const tear = U.smooth(U.clamp((s - 1.85) / 0.25, 0, 1)), fly = U.smooth(U.clamp((s - 2.05) / 0.55, 0, 1));   // 撕開、排成展開圖
+      const F0 = Math.min(R.W, R.H * 1.6) * T * 0.36 * 4 / 3, Fs = 6 * sq * T / 3.2, wS = 3.2 / 12;   // 攤平成六格長、一格寬
+      // 人在攤平的紙條上的位置（畫面座標）
+      const manFlat = [cx + (at - L / 2) * 0.1 * Fs, cy - (flip ? -1 : 1) * (1 - 2 * my / R.H) * wS * Fs];
+      if (cells < 1) {
+        if (open <= 0) {
+          if (s < 0.4) {   // 剛打完的這一關（同一個畫面）淡掉，換成環面；「人」由環面那一個畫（同一個位置）
+            const k = 1 - U.smooth(s / 0.4), c0 = this.camX; this.camX = p.x - R.W / 2;
+            ctx.save(); ctx.globalAlpha = k; this.band(ctx, g, now); this.mobiusMini(ctx, g, now); ctx.restore();
+            this.camX = c0;
+          }
+          this.mobRig(ctx, { dive: 1 - rise, at, flip, alpha: U.smooth(Math.min(1, s / 0.4)), man: { x: at, y: my, a: 1, big: U.smooth(rise) * 0.8, min: 0.75 * T } });
+        } else {   // 剪開：照扭成環的路倒回去（接縫就在紙條頭尾），同時擺正、縮成六格長一格寬
+          this.mobiusMesh(ctx, cx, cy, U.lerp(F0, Fs, open) * 0.75, 1 - open, {
+            spin: 0.4 * Math.sin(1.9) * (1 - open), tilt: 0.5 * (1 - open), wf: U.lerp(0.32, wS, open), flat: open, flipV: flip, alpha: 1 - cells,
+            man: open < 1 ? { x: at, y: my, a: 1 - open, big: 0.8 * (1 - open), min: 0.75 * T } : null, cut,
+          });
+        }
+      }
+      if (open >= 1 || cells > 0) {
+        // 六格：0–3 留著當四個側面（左、前、右、後），4、5 撕下來當頂與底
+        const X0 = R.W / 2 - 3 * sq, dst = [N.sq.L, N.sq.F, N.sq.R, N.sq.K, N.sq.T, N.sq.B];
+        const jag = (x, y0, y1, k) => { const n = 7, pts = []; for (let j = 0; j <= n; j++) pts.push([x + (j % 2 ? 0.16 : -0.16) * k * sq, y0 + (y1 - y0) * j / n]); return pts; };
+        for (let i = 0; i < 6; i++) {
+          const start = [X0 + i * sq + (i >= 4 ? tear * 0.35 * sq * (i - 3) : 0), sq], end = dst[i];
+          let x = U.lerp(start[0], end[0], fly), y = U.lerp(start[1], end[1], fly), rot = 0;
+          if (i >= 4) { y -= Math.sin(Math.PI * fly) * 0.8 * sq * (i === 4 ? 1 : -0.6); rot = Math.sin(Math.PI * fly) * (i === 4 ? -0.5 : 0.45); }   // 撕下來的兩格飛過去、轉一下
+          const k = (i === 3 || i === 4 || i === 5) ? tear * (1 - fly) : 0;   // 撕開的邊是毛的，貼好了就直了
+          const left = i >= 4 && k > 0 ? jag(x, y + sq, y, k) : [[x, y + sq], [x, y]], right = (i === 3 || i === 4) && k > 0 ? jag(x + sq, y, y + sq, k) : [[x + sq, y], [x + sq, y + sq]];
+          const poly = [...left, ...right];
+          const ccx = this.sx(x + sq / 2), ccy = this.sy(y + sq / 2);
+          ctx.save(); ctx.translate(ccx, ccy); ctx.rotate(rot); ctx.translate(-ccx, -ccy);
+          ctx.globalAlpha = Math.max(cells, open >= 1 ? 1 : 0);
+          if (i >= 4 && fly > 0 && fly < 1) { ctx.fillStyle = 'rgba(' + INK + ',0.08)'; ctx.fillRect(this.sx(x) + 6, this.sy(y) + 8, sq * T, sq * T); }   // 拿起來的影子
+          ctx.fillStyle = i === 1 ? 'rgba(250,244,230,0.97)' : 'rgba(243,235,215,0.95)'; ctx.strokeStyle = 'rgba(' + INK + ',0.75)'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); poly.forEach(([a, b], j) => j ? ctx.lineTo(this.sx(a), this.sy(b)) : ctx.moveTo(this.sx(a), this.sy(b))); ctx.closePath(); ctx.fill();
+          ctx.globalAlpha *= U.lerp(0.35, 1, cells); ctx.stroke();
+          ctx.restore();
+        }
+        // 人走到第二格（前面那一格）的中間，變回遊戲裡的大小
+        const fc = [this.sx(N.sq.F[0] + sq / 2), this.sy(N.sq.F[1] + sq / 2)], w2 = U.smooth(U.clamp((s - 1.55) / 1.05, 0, 1));
+        const m0 = [manFlat[0], manFlat[1]], m1 = [this.sx(X0 + 1.5 * sq), cy];
+        const mp = w2 < 0.5 ? [U.lerp(m0[0], m1[0], w2 * 2), U.lerp(m0[1], m1[1], w2 * 2)] : [U.lerp(m1[0], fc[0], (w2 - 0.5) * 2), U.lerp(m1[1], fc[1], (w2 - 0.5) * 2)];
+        this.glyph(ctx, '人', mp[0], mp[1], U.lerp(1.3 * 2 * wS * Fs / R.H, 1.3 * T, w2), 'rgba(' + INK + ',0.9)');
+      }
+    }
     shiftFold(ctx, g, u, now) {
+      const P = g.mob ? 2.6 : 0, st = u * g.shift.T;   // 從莫比烏斯環來：前 2.6 息剪環、撕格、排成展開圖（foldIntro）
+      if (st < P) { this.foldIntro(ctx, g, st, now); return; }
+      u = (st - P) / (g.shift.T - P);
       const T = this.T, N = this.NET(), s = N.s, cx = this.sx(R.W / 2), cy = this.sy(R.H / 2);
       const cut = U.smooth(U.clamp(u / 0.14, 0, 1)), a = U.smooth(U.clamp((u - 0.14) / 0.42, 0, 1)) * Math.PI / 2, b = U.smooth(U.clamp((u - 0.56) / 0.2, 0, 1)) * Math.PI / 2;
       const dive = U.smooth(U.clamp((u - 0.76) / 0.24, 0, 1)), turn = Math.sin(Math.PI * U.clamp((u - 0.1) / 0.7, 0, 1));
       if (dive > 0.55) { SPACE.draw(this, g, { back: U.lerp(40, R.SPACE.camBack, U.clamp((dive - 0.55) / 0.45, 0, 1)), empty: true }); if (dive >= 1) return; ctx.save(); ctx.globalAlpha = 1 - (dive - 0.55) / 0.45; }
-      else { ctx.save(); ctx.globalAlpha = 0.3 * (1 - cut); this.sheet(ctx); ctx.globalAlpha = 1; }
+      else { ctx.save(); ctx.globalAlpha = P ? 0 : 0.3 * (1 - cut); if (!P) this.sheet(ctx); ctx.globalAlpha = 1; }   // 從環來的沒有那張紙：展開圖是紙條撕出來的
       const yaw = 0.55 * turn, pitch = -0.32 * turn, D = U.lerp(5 * s, 1.08 * s, dive);
       // 以 F 的中心為原點、紙面 z = 0、往你這邊是 −z；四面繞 F 的邊轉 a，最後一格（K）先繞 R 的外邊轉 b、再跟著 R 轉
       const rot = (u0, z0, ang) => [u0 * Math.cos(ang) + z0 * Math.sin(ang), -u0 * Math.sin(ang) + z0 * Math.cos(ang)];
@@ -380,30 +439,44 @@
       ctx.restore();
       if (u > 0.82) this.glyph(ctx, '人', cx, cy, 1.3 * T, 'rgba(' + INK + ',' + U.clamp((u - 0.82) / 0.18, 0, 1) + ')');
     }
-    // 紙條扭半圈、頭尾接起來：莫比烏斯環。環合起來以後，「人」站在環面上；鏡頭轉向「人」、徐徐降到環面，
-    // 環面在腳下攤平、撐開，就是這一關的紙（一圈 L 格，畫面看得到 R.W 格），大環縮成右上角的小環，接著打（v0.8.4，使用者要的）
-    shiftMobius(ctx, g, u, now) {
-      const T = this.T, cx = this.sx(R.W / 2), cy = this.sy(R.H / 2), s = u * g.shift.T, L = R.MOBIUS.L;
-      const form = U.smooth(U.clamp((s - 0.3) / 2.4, 0, 1));            // 紙條扭成環
-      const dive = U.clamp((s - 2.9) / 1.8, 0, 1), d = U.smooth(dive);  // 鏡頭降到環面
-      const land = U.smooth(U.clamp((s - 4.6) / 0.7, 0, 1));           // 接到這一關的畫面
-      const man = { x: R.W / 2, y: R.H / 2 };                              // 下一關「人」站的地方（startPage 放在正中）
-      const phiM = 2 * Math.PI * man.x / L - Math.PI;                      // 「人」在環上的角度（紙條中線 x = L/2 對著鏡頭）
-      ctx.save(); ctx.globalAlpha = 0.25 * (1 - form); this.sheet(ctx, true); ctx.restore();
-      // 鏡頭：正面看著「人」那一點的放大倍率 F，先推近再回到這一關的大小；越近透視越強（D 越小）
-      const F0 = Math.min(R.W, R.H * 1.6) * T * 0.36 * 4 / 3, F1 = R.W * T / 2.4;
-      const F = U.lerp(F0, F1, d) * (1 + 0.8 * Math.pow(Math.sin(Math.PI * Math.min(1, d / 0.92)), 1.4));   // F1：紙寬 R.W 格剛好是紙的寬
-      const D = U.lerp(4, 1.8, 0.85 * Math.sin(Math.PI * Math.min(1, d / 0.92)));
-      const o = {
-        spin: 0.4 * Math.sin(Math.min(s, 2.9) / 3.4 * 2.2) * (1 - d), ringSpin: -phiM * d, tilt: 0.5 * (1 - d), D,
-        c: d > 0 ? phiM : 0, wf: U.lerp(0.32, R.H * 1.6 / L, d),   // 攤平：一圈 L 格是 3.2 寬，紙高 R.H 格
-        grid: U.clamp((dive - 0.15) / 0.4, 0, 1), edge: U.clamp((dive - 0.2) / 0.5, 0, 1), flat: d, alpha: 1 - land,
-        man: form >= 1 ? { phi: phiM, v: 1 - 2 * man.y / R.H, a: U.clamp((s - 2.6) / 0.4, 0, 1) * (1 - land), big: 1 - d } : null,
-        keep: [man.x - R.W / 2, man.x + R.W / 2, U.clamp((dive - 0.45) / 0.4, 0, 1)],   // 攤平時，畫面外那一截紙先淡掉
-        clip: land > 0 ? [this.ox, this.oy, R.W * T, R.H * T, land] : null,
-      };
+    // 莫比烏斯環的鏡頭（進環 shiftMobius 與離開環 foldIntro 共用）。
+    // e：紙背拉長成紙條（0 是這一關的紙那麼大、1 是一整條）；form：扭成環；dive：鏡頭降到環面（1 是攤成這一關的紙，照 at 這一點攤）；
+    // at：鏡頭對著紙條上哪一點（環上的格，0–L）；flip：人在第奇數圈（畫面上下顛倒）；man：{ x, y, a, big }「人」在紙條上的哪裡
+    mobRig(ctx, q) {
+      const T = this.T, cx = this.sx(R.W / 2), cy = this.sy(R.H / 2), L = R.MOBIUS.L;
+      const e = q.e === undefined ? 1 : q.e, es = U.smooth(e), form = q.form === undefined ? 1 : q.form, dive = q.dive || 0, d = U.smooth(dive);
+      const phiA = 2 * Math.PI * q.at / L - Math.PI;
+      // 鏡頭：正面看著那一點的放大倍率 F，降下去時先推近再回到這一關的大小；越近透視越強（D 越小）。F1：紙寬 R.W 格剛好是紙的寬
+      const F0 = Math.min(R.W, R.H * 1.6) * T * 0.36 * 4 / 3, F1 = R.W * T / 2.4, bump = Math.sin(Math.PI * Math.min(1, d / 0.92));
+      const F = e < 1 ? U.lerp(F1, F0, es) : U.lerp(F0, F1, d) * (1 + 0.8 * Math.pow(bump, 1.4)), D = U.lerp(4, 1.8, 0.85 * bump);
       const t = d > 0 ? 1 - U.smooth(U.clamp((dive - 0.35) / 0.65, 0, 1)) : form;
-      this.mobiusMesh(ctx, cx, cy, F * (D - 1) / D, t, o);
+      this.mobiusMesh(ctx, cx, cy, F * (D - 1) / D, t, {
+        spin: 0.4 * Math.sin(1.9 * form) * (1 - d), ringSpin: -phiA * d, tilt: 0.5 * es * (1 - d), D,
+        c: d > 0 ? phiA : 0, wf: e < 1 ? U.lerp(R.H * 1.6 / L, 0.32, es) : U.lerp(0.32, R.H * 1.6 / L, d),   // 攤平：一圈 L 格是 3.2 寬，紙高 R.H 格
+        span: e < 1 ? U.lerp(R.W, L, es) : L, flipV: !!q.flip,
+        grid: U.clamp((dive - 0.15) / 0.4, 0, 1), edge: U.clamp((dive - 0.2) / 0.5, 0, 1), flat: e < 1 ? 1 - es : d, alpha: q.alpha === undefined ? 1 : q.alpha,
+        keep: d > 0 ? [q.at, R.W / 2, U.clamp((dive - 0.45) / 0.4, 0, 1)] : null,   // 攤平時，畫面外那一截紙先淡掉
+        man: q.man, clip: q.clip,
+      });
+    }
+    // 紙背打完：這張紙拉長成一條紙條（人走到落點）、扭半圈、頭尾接起來成莫比烏斯環（v0.8.5，使用者要「紙張應該有個變長然後組合成莫比烏斯環」）。
+    // 環合起來以後「人」站在環面上；鏡頭轉向「人」、徐徐降到環面，環面在腳下攤平、撐開，就是這一關的紙（一圈 L 格，畫面看得到 R.W 格），
+    // 大環縮成右上角的小環，接著打（v0.8.4，使用者要的）
+    shiftMobius(ctx, g, u, now) {
+      const T = this.T, s = u * g.shift.T, L = R.MOBIUS.L, p = g.p;
+      const e = U.clamp(s / 1.0, 0, 1);                                   // 紙背拉長成紙條
+      const form = U.smooth(U.clamp((s - 1.0) / 2.0, 0, 1));             // 扭成環
+      const dive = U.clamp((s - 3.3) / 1.8, 0, 1), d = U.smooth(dive);   // 鏡頭降到環面
+      const land = U.smooth(U.clamp((s - 5.0) / 0.7, 0, 1));             // 接到這一關的畫面
+      const walk = U.smooth(U.clamp((s - 0.4) / 2.4, 0, 1));             // 人從紙背上站的地方走到落點
+      const man = { x: R.W / 2, y: R.H / 2 };                              // 下一關「人」站的地方（startPage 放在正中）
+      // 紙背：剛打完的那一張；紙條長出來時淡掉（留一點紙的影子）
+      ctx.save(); ctx.globalAlpha = U.lerp(1, 0.25, U.smooth(Math.min(1, s / 0.45))) * (1 - form); this.sheet(ctx, true); ctx.restore();
+      this.mobRig(ctx, {
+        e, form, dive, at: man.x, alpha: (1 - land) * U.smooth(Math.min(1, s / 0.3)),
+        man: { x: U.lerp(p.x + (L - R.W) / 2, man.x, walk), y: U.lerp(p.y, man.y, walk), a: 1 - land, big: form * (1 - d), min: 0.75 * T },   // 紙背的 x 0–R.W 是紙條中間那一段
+        clip: land > 0 ? [this.ox, this.oy, R.W * T, R.H * T, land] : null,
+      });
       if (land > 0) {   // 這一關的紙、「人」、小環淡進來（幾何上跟攤平的環面疊得剛好）
         ctx.save(); ctx.globalAlpha = land; this.band(ctx, g, now);
         this.glyph(ctx, '人', this.sx(man.x), this.sy(man.y), 1.3 * T, 'rgba(' + INK + ',1)');
@@ -427,8 +500,11 @@
       o = o || {};
       const L = R.MOBIUS.L, w = 0.32, Rm = 1, spin = o.spin || 0, tilt = o.tilt === undefined ? 0.5 : o.tilt, D = o.D || 4;
       // ringSpin：只轉環（攤平的紙條不跟著轉），把環上某一點轉到正面；c：攤平時以哪一點為中心；wf：攤平時紙條半寬
-      const rs = o.ringSpin || 0, c = o.c || 0, wf = o.wf || w, cr = Math.cos(rs), sr = Math.sin(rs);
+      const rs = o.ringSpin || 0, c = o.c || 0, wf = o.wf || w, cr = Math.cos(rs), sr = Math.sin(rs), fv = o.flipV ? -1 : 1;
+      const span = o.span || L, ph0 = -Math.PI * span / L;   // span：只畫紙條中間這麼長（格）——紙背拉長成紙條時用
+      const xOf = (phi) => (phi + Math.PI) / (2 * Math.PI) * L;   // 紙條上的 x（環上的格，0–L）
       const pt = (phi, v) => {
+        v *= fv;
         const rh = [Math.sin(phi), 0, Math.cos(phi)];
         const n = [Math.sin(phi / 2) * rh[0], Math.cos(phi / 2), Math.sin(phi / 2) * rh[2]];
         let m = [Rm * rh[0] + v * w * n[0], v * w * n[1], Rm * rh[2] + v * w * n[2]];
@@ -446,9 +522,9 @@
       const col = (x) => { const k = 0.5 + 0.5 * Math.cos(Math.PI * x / L); return [Math.round(180 * k + 60 * (1 - k)), Math.round(57 * k + 100 * (1 - k)), Math.round(42 * k + 150 * (1 - k))]; };
       const mix = (a, b, k) => a.map((v, i) => Math.round(U.lerp(v, b[i], k))).join(',');
       for (let i = 0; i < N; i++) {
-        const a = -Math.PI + (i / N) * Math.PI * 2, b = -Math.PI + ((i + 1) / N) * Math.PI * 2;
+        const a = ph0 + (i / N) * -2 * ph0, b = ph0 + ((i + 1) / N) * -2 * ph0;
         const q = [pt(a, -1), pt(b, -1), pt(b, 1), pt(a, 1)];
-        quads.push({ q, z: (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4, i, a, b });
+        quads.push({ q, z: (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4, i, a, b, xa: xOf(a), xb: xOf(b) });
       }
       quads.sort((A, B) => A.z - B.z);
       const al0 = o.alpha === undefined ? 1 : o.alpha, al = al0;
@@ -457,24 +533,25 @@
         ctx.save(); ctx.beginPath(); ctx.rect(X - m, Y - m, W + 2 * m, H + 2 * m); ctx.clip();
       }
       for (const Q of quads) {
-        const q = Q.q, sh = U.lerp(0.82 + 0.18 * Math.cos(Q.i / N * Math.PI * 2), 1, flat);
+        const q = Q.q, xm = (Q.xa + Q.xb) / 2, sh = U.lerp(0.82 + 0.18 * Math.cos(xm / L * Math.PI * 2), 1, flat);
         let al = al0;
-        if (o.keep) { const x = (Q.i + 0.5) / N * L; if (x < o.keep[0] || x > o.keep[1]) al *= 1 - o.keep[2]; if (al <= 0.01) continue; }
+        if (o.keep) { const dx = ((xm - o.keep[0] + 1.5 * L) % L) - L / 2; if (Math.abs(dx) > o.keep[1]) al *= 1 - o.keep[2]; if (al <= 0.01) continue; }   // keep：[中心, 半寬, 淡多少]，環上會繞
         ctx.fillStyle = 'rgba(' + Math.round(250 * sh) + ',' + Math.round(242 * sh) + ',' + Math.round(222 * sh) + ',' + 0.92 * al + ')';
         ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let j = 1; j < 4; j++) ctx.lineTo(q[j][0], q[j][1]); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = 'rgba(' + RED + ',' + 0.12 * al * (1 - grid) + ')'; ctx.lineWidth = 1; ctx.stroke();
         if (grid > 0) {   // 紙上的格子：每 2 格一條（直的落在第 4 格的接縫上，橫的照寬的方向）
           ctx.strokeStyle = 'rgba(' + RED + ',' + 0.16 * grid * al + ')'; ctx.lineWidth = 1; ctx.beginPath();
-          if (Q.i % 4 === 0 && Q.i) { ctx.moveTo(q[0][0], q[0][1]); ctx.lineTo(q[3][0], q[3][1]); }
+          const xg = 2 * Math.ceil(Q.xa / 2 - 1e-9);   // 這一格裡有沒有落在偶數格上的直線
+          if (xg > 0.01 && xg < Q.xb - 1e-9) { const ph = 2 * Math.PI * xg / L - Math.PI, A = pt(ph, -1), B = pt(ph, 1); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); }
           for (const v of HV) { const A = pt(Q.a, v), B = pt(Q.b, v); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); }
           ctx.stroke();
-          if (Q.i === 0) {   // 接縫：紙條頭尾黏起來的那一道（遊戲裡金色虛線「接」）
+          if (Q.i === 0 && span >= L) {   // 接縫：紙條頭尾黏起來的那一道（遊戲裡金色虛線「接」）
             ctx.strokeStyle = 'rgba(' + GOLD + ',' + 0.5 * grid * al + ')'; ctx.setLineDash([4, 6]); ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); ctx.lineTo(q[3][0], q[3][1]); ctx.stroke(); ctx.setLineDash([]);
           }
         }
-        // 上下兩條邊：本來是墨線，降到環面時換成遊戲裡那兩條會變色的邊（上邊 col(x)、下邊 col(x + L)）
-        const xm = (Q.i + 0.5) / N * L, ink = [28, 26, 23];
+        // 上下兩條邊：本來是墨線，降到環面時換成遊戲裡那兩條會變色的邊（上邊 col(x)、下邊 col(x + L)；第奇數圈 flipV 翻過來剛好也對）
+        const ink = [28, 26, 23];
         ctx.lineWidth = U.lerp(1.6, 4, edge);
         ctx.strokeStyle = 'rgba(' + mix(ink, col(xm + L), edge) + ',' + U.lerp(0.75, 0.8, edge) * al + ')';
         ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); ctx.lineTo(q[1][0], q[1][1]); ctx.stroke();
@@ -486,9 +563,15 @@
         const phi = 2 * Math.PI * d.x / L - Math.PI, v = (0.5 - d.y / R.H) * 2, q = pt(phi, v);
         ctx.fillStyle = 'rgba(' + d.col + ',1)'; ctx.beginPath(); ctx.arc(q[0], q[1], d.r || 3.5, 0, 7); ctx.fill();
       }
-      if (o.man && o.man.a > 0) {   // 站在環面上的「人」：大小跟著環面在那裡的寬（攤平時正好是遊戲裡的大小）
-        const top = pt(o.man.phi, 1), bot = pt(o.man.phi, -1), at = pt(o.man.phi, o.man.v);
-        const unit = Math.hypot(top[0] - bot[0], top[1] - bot[1]) / R.H, big = o.man.big || 0;
+      if (o.cut > 0) {   // 剪開：接縫上一道墨（接縫在紙條頭尾，φ = ±π）
+        const A = pt(Math.PI - 1e-4, -1.35), B = pt(Math.PI - 1e-4, 1.35);
+        ctx.strokeStyle = 'rgba(' + INK + ',' + 0.9 * o.cut + ')'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); ctx.lineCap = 'butt';
+      }
+      if (o.man && o.man.a > 0) {   // 站在環面上的「人」：大小跟著環面在那裡的寬（攤平時正好是遊戲裡的大小）；x、y 是紙條上的格
+        const mphi = 2 * Math.PI * o.man.x / L - Math.PI, mv = 1 - 2 * o.man.y / R.H;
+        const top = pt(mphi, 1), bot = pt(mphi, -1), at = pt(mphi, mv);
+        const unit = Math.max(o.man.min || 0, Math.hypot(top[0] - bot[0], top[1] - bot[1]) / R.H), big = o.man.big || 0;   // min：紙條窄的時候人也別縮成一點
         if (big > 0) {   // 環上看「人」太小：先放大一點、底下一個紅點（跟小環上的你一樣），降下去時收回遊戲裡的大小
           ctx.fillStyle = 'rgba(' + RED + ',' + 0.85 * big * o.man.a + ')'; ctx.beginPath(); ctx.ellipse(at[0], at[1] + 1.3 * unit * (1 + big) * 0.42, 5 + 3 * big, 2.2 + big, 0, 0, 7); ctx.fill();
         }

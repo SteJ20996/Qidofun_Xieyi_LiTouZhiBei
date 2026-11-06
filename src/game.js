@@ -198,7 +198,7 @@
     }
     ascendGo() {
       if (this.state !== 'ascend') return false;
-      this.state = 'shift'; this.shift = { kind: 'dim', from: this.dim, to: this.dim + 1, t: 0, T: [1.8, 2.8, 3.8, 3.6][this.dim] };   // 寫一、圈圍成紙、紙摺成正方體、八胞合成超正方體
+      this.state = 'shift'; this.shift = { kind: 'dim', from: this.dim, to: this.dim + 1, t: 0, T: [1.8, 2.8, 6.4, 3.6][this.dim] };   // 寫一、圈圍成紙、環剪開撕格再摺成正方體（v0.8.5 多 2.6 息）、八胞合成超正方體
       this.keys.clear();
       SFX.ascend();
       this.emit('shift', this.shift);
@@ -206,7 +206,7 @@
     }
     // 章裡換關的轉場：flip（力透紙背，翻到紙背）、mobius（紙條扭成環）、tess（看出正方體是超正方體的一個胞）、cell（換一個胞）
     levelShift(kind, page) {
-      const T = { flip: 3.2, mobius: 5.4, tess: 4.6, cell: 2.2 }[kind] || 2;   // mobius：扭成環以後還要降到環面（v0.8.4）
+      const T = { flip: 3.2, mobius: 5.8, tess: 4.6, cell: 2.2 }[kind] || 2;   // mobius：紙背拉長、扭成環、降到環面（v0.8.4、v0.8.5）
       this.state = 'shift'; this.shift = { kind, from: this.dim, to: this.dim, page, t: 0, T };
       this.keys.clear();
       if (kind === 'flip') this.award('力透紙背');

@@ -383,10 +383,23 @@ await run('foes2d', async () => {
   ok('塗 dies → 第二章 cleared → achievement 由面及體 → waiting for 三維', g.state === 'ascend' && achs.indexOf('由面及體') >= 0 && JSON.parse(localStorage.getItem('xieyi.zhan.run')).dim === 3);
   return T.checks.splice(0);
 });
+// 環打完 → 正方體（v0.8.5）：鏡頭升起看到環、從接縫剪開、分六格、撕兩格排成展開圖、摺成正方體；第一幀就是剛打完的那一張
+merge(await page.evaluate(() => {
+  const { g, ok } = T, cv = ZHAN.render.cv, c2 = cv.getContext('2d'), snap = () => c2.getImageData(0, 0, cv.width, cv.height).data;
+  const diff = (A, B) => { let s = 0, n = 0; for (let i = 0; i < A.length; i += 16) { s += Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]); n += 3; } return s / n; };
+  g.foes = []; g.hz = []; g.sp = []; g.drops = []; g.marks = []; g.flies = []; g.texts = []; g.boss = null; g.shake = 0; if (g.fx) g.fx = [];
+  g.update = () => {}; ZHAN.render.draw(g); const A = snap(), px = g.p.x;
+  g.ascendGo(); let err = null, B = null, mid = null;
+  try { for (const t of [0, 0.5, 1.2, 1.7, 2.2, 2.6, 4.0, g.shift.T - 0.01]) { g.shift.t = t; ZHAN.render.draw(g); if (t === 0) B = snap(); if (t === 2.6) mid = snap(); } } catch (x) { err = x.message; }
+  const T0 = g.shift.T, d0 = err ? 99 : diff(A, B), d1 = err ? 0 : diff(A, mid);
+  g.state = 'ascend'; g.shift = null; delete g.update;   // 退回去，下面照舊按空白鍵
+  ok('ring → cube: the first frame is the Möbius page just cleared (人 at x=' + px.toFixed(1) + '), then the ring is cut, torn into six squares and folded (6.4 s)', !err && T0 >= 6 && d0 < 2 && d1 > 5, [err, T0, d0.toFixed(2), d1.toFixed(2)]);
+  return T.checks.splice(0);
+}));
 await page.keyboard.press('Space');
 await page.waitForTimeout(1000);
 await shot('10-shift23');
-await page.waitForFunction(() => ZHAN.game.dim === 3 && ZHAN.game.state === 'play', null, { timeout: 5000 });
+await page.waitForFunction(() => ZHAN.game.dim === 3 && ZHAN.game.state === 'play', null, { timeout: 9000 });
 await page.waitForTimeout(200);
 ok('三維 opens with its explanation card', await page.evaluate(() => !document.getElementById('dimcard').classList.contains('hidden')));
 await page.keyboard.press('Enter');
@@ -862,21 +875,21 @@ merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const R = ZHAN.R;
   const bad = R.WRITABLE.filter(ch => !PROLOGUE.GLYPHS[ch] || PROLOGUE.GLYPHS[ch].map(s => s[0]).join('') !== R.SEQ[ch] || !PROLOGUE.GLYPHS[ch].every(s => s.length >= 3 && s.slice(1).every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)));
-  ok('every writable character (56) has a grid glyph whose strokes match its stroke order and stay inside the grid', R.WRITABLE.length === 56 && bad.length === 0, bad);
-  ok('practice list: the 56 characters in five stroke-count groups, each character once', PRACTICE.ORDER.length === 56 && new Set(PRACTICE.ORDER).size === 56 && PRACTICE.groups().map(g => g.n).join('') === '12345' && PRACTICE.groups().every(g => g.chars.every(ch => R.SEQ[ch].length === g.n)));
+  ok('every writable character (55) has a grid glyph whose strokes match its stroke order and stay inside the grid', R.WRITABLE.length === 55 && bad.length === 0, bad);
+  ok('practice list: the 55 characters in five stroke-count groups, each character once', PRACTICE.ORDER.length === 55 && new Set(PRACTICE.ORDER).size === 55 && PRACTICE.groups().map(g => g.n).join('') === '12345' && PRACTICE.groups().every(g => g.chars.every(ch => R.SEQ[ch].length === g.n)));
   return c;
 }));
 const runBefore = await page.evaluate(() => localStorage.getItem('xieyi.zhan.run'));
 await page.click('#btn-practice'); await page.waitForTimeout(300);
 await shot('25-practice');
-ok('習字 opens from the start page and sits above it: 56 character buttons, 一 selected, nothing written, no run started', await page.evaluate(() => ZHAN.game.state === 'start' && !document.getElementById('practice').classList.contains('hidden') && document.querySelectorAll('#prac-list .pch').length === 56 && document.querySelector('#prac-list .pch.on').dataset.ch === '一' && document.querySelectorAll('#prac-vis .pg path.next').length === 1 && document.querySelectorAll('#prac-vis .pg path.done').length === 0 && document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.overlay').id === 'practice' && /0／56/.test(document.getElementById('prac-count').textContent)));
+ok('習字 opens from the start page and sits above it: 55 character buttons, 一 selected, nothing written, no run started', await page.evaluate(() => ZHAN.game.state === 'start' && !document.getElementById('practice').classList.contains('hidden') && document.querySelectorAll('#prac-list .pch').length === 55 && document.querySelector('#prac-list .pch.on').dataset.ch === '一' && document.querySelectorAll('#prac-vis .pg path.next').length === 1 && document.querySelectorAll('#prac-vis .pg path.done').length === 0 && document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.overlay').id === 'practice' && /0／55/.test(document.getElementById('prac-count').textContent)));
 await page.click('#prac-list .pch[data-ch="永"]'); await page.waitForTimeout(100);
 await page.keyboard.press('Digit3'); await page.waitForTimeout(100);
 ok('a wrong key on 永 stays at stroke 1, says which key is lit, and only key 4 is lit', await page.evaluate(() => { const v = PRACTICE.view(); return v.ch === '永' && v.k === 0 && v.wrong === 'P' && document.getElementById('prac-hint').classList.contains('wrong') && /按亮著的 4/.test(document.getElementById('prac-hint').textContent) && document.querySelectorAll('#prac-keys .pk.next').length === 1 && document.querySelector('#prac-keys .pk.next').dataset.code === 'D' && document.querySelectorAll('#prac-vis .pg path.done').length === 0; }));
 for (const k of ['Digit4', 'Digit9', 'Digit0', 'Digit3']) { await page.keyboard.press(k); await page.waitForTimeout(60); }
 ok('four right keys: four strokes inked in the grid, stroke 5 (捺, key 5) lit', await page.evaluate(() => { const v = PRACTICE.view(); return v.k === 4 && !v.ok && !v.wrong && document.querySelectorAll('#prac-vis .pg path.done').length === 4 && document.querySelector('#prac-keys .pk.next').dataset.code === 'N' && !document.getElementById('prac-hint').classList.contains('wrong'); }));
 await page.keyboard.press('Digit5'); await page.waitForTimeout(100);
-ok('the last key finishes 永: 正, count 1, saved in xieyi.zhan.copy, the list marks it, no key lit', await page.evaluate(() => { const v = PRACTICE.view(); return v.ok && v.count === 1 && JSON.parse(localStorage.getItem('xieyi.zhan.copy'))['永'] === 1 && document.querySelector('#prac-list .pch[data-ch="永"]').classList.contains('done') && document.querySelector('#prac-list .pch[data-ch="永"] .n').textContent === '1' && /1／56/.test(document.getElementById('prac-count').textContent) && document.querySelectorAll('#prac-keys .pk.next').length === 0 && document.querySelector('#prac-vis .okmark') !== null; }));
+ok('the last key finishes 永: 正, count 1, saved in xieyi.zhan.copy, the list marks it, no key lit', await page.evaluate(() => { const v = PRACTICE.view(); return v.ok && v.count === 1 && JSON.parse(localStorage.getItem('xieyi.zhan.copy'))['永'] === 1 && document.querySelector('#prac-list .pch[data-ch="永"]').classList.contains('done') && document.querySelector('#prac-list .pch[data-ch="永"] .n').textContent === '1' && /1／55/.test(document.getElementById('prac-count').textContent) && document.querySelectorAll('#prac-keys .pk.next').length === 0 && document.querySelector('#prac-vis .okmark') !== null; }));
 await page.keyboard.press('Digit1'); await page.waitForTimeout(60);
 ok('keys after 正 change nothing', await page.evaluate(() => { const v = PRACTICE.view(); return v.ok && v.k === 5 && v.count === 1; }));
 await page.keyboard.press('Enter'); await page.waitForTimeout(80);
@@ -890,11 +903,11 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 ok('Esc closes 習字; still on the start page, the run save untouched', await page.evaluate((before) => document.getElementById('practice').classList.contains('hidden') && ZHAN.game.state === 'start' && localStorage.getItem('xieyi.zhan.run') === before, runBefore));
 await page.click('[data-enlang="ja"]'); await page.waitForTimeout(150);
 await page.click('#btn-practice'); await page.waitForTimeout(200);
-ok('習字 in Japanese: title, count, hint and key names; reopening keeps 可 at stroke 2', await page.evaluate(() => document.querySelector('#practice h2').textContent === '習字' && /書いた字 1／56/.test(document.getElementById('prac-count').textContent) && /次は 2 画目/.test(document.getElementById('prac-hint').textContent) && PRACTICE.view().ch === '可' && PRACTICE.view().k === 1 && document.querySelector('#prac-keys .pk span').textContent === '横' && document.getElementById('btn-practice').textContent === '習字'));
+ok('習字 in Japanese: title, count, hint and key names; reopening keeps 可 at stroke 2', await page.evaluate(() => document.querySelector('#practice h2').textContent === '習字' && /書いた字 1／55/.test(document.getElementById('prac-count').textContent) && /次は 2 画目/.test(document.getElementById('prac-hint').textContent) && PRACTICE.view().ch === '可' && PRACTICE.view().k === 1 && document.querySelector('#prac-keys .pk span').textContent === '横' && document.getElementById('btn-practice').textContent === '習字'));
 await page.keyboard.press('Escape');
 await page.click('[data-enlang="en"]'); await page.waitForTimeout(150);
 await page.click('#btn-practice'); await page.waitForTimeout(200);
-ok('Practice in English: title, count, hint, key names, readings', await page.evaluate(() => document.querySelector('#practice h2').textContent === 'Practice' && /1 of 56 characters written/.test(document.getElementById('prac-count').textContent) && /stroke 2 next/.test(document.getElementById('prac-hint').textContent) && document.querySelector('#prac-keys .pk span').textContent === 'horiz.' && /kě/.test(document.getElementById('prac-vis').textContent) && document.getElementById('btn-practice').textContent === 'Practice'));
+ok('Practice in English: title, count, hint, key names, readings', await page.evaluate(() => document.querySelector('#practice h2').textContent === 'Practice' && /1 of 55 characters written/.test(document.getElementById('prac-count').textContent) && /stroke 2 next/.test(document.getElementById('prac-hint').textContent) && document.querySelector('#prac-keys .pk span').textContent === 'horiz.' && /kě/.test(document.getElementById('prac-vis').textContent) && document.getElementById('btn-practice').textContent === 'Practice'));
 await page.keyboard.press('Escape');
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
 await page.reload({ waitUntil: 'load' });
