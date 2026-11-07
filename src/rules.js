@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.10.1';
+  R.VERSION = '0.10.2';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -359,7 +359,8 @@
   // v0.6 改名（使用者定）：簡單 → 入門、一般 → 深造、困難 → 爐火純青，另加「故事」（約爐火純青的 18%，只為看完一卷）。鍵名不動，舊存檔讀得到。
   // 指數（R.diffIndex）只給開發與測試看，使用者要玩家看不到：按鈕、說明、狀態列都不寫。useRegen：招字的次數幾息回一次（§2.21）。
   R.DIFF = {
-    story: { name: '故事', foeHp: 0.7, foeDmg: 0.55, count: 0.9, spd: 0.88, inkRegen: 1, heal: 1, useRegen: 5, desc: '只為把一卷看完。敵的命七成、傷五成五、數目九成、慢一成二。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 70% HP, deal 55% damage, come 10% less often and move 12% slower.' },
+    // 故事：v0.6 是 18，v0.10.2 使用者要「再降一些，大概是 8/100」——命 0.7→0.5、傷 0.55→0.4、數 0.9→0.85、快 0.88→0.85，壓力 0.1445，指數 8
+    story: { name: '故事', foeHp: 0.5, foeDmg: 0.4, count: 0.85, spd: 0.85, inkRegen: 1, heal: 1, useRegen: 5, desc: '只為把一卷看完。敵的命五成、傷四成、數目八成五、慢一成五。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 50% HP, deal 40% damage, come 15% less often and move 15% slower.' },
     easy: { name: '入門', foeHp: 0.85, foeDmg: 0.82, count: 0.97, spd: 0.95, inkRegen: 1, heal: 1, useRegen: 7, desc: '給一筆要想半秒的人。敵的命八成五、傷八成二、快九成五。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 85% HP, deal 82% damage and move at 95% speed.' },
     normal: { name: '深造', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, useRegen: 9, desc: '照筆陣圖寫。', en: 'Advanced', descEn: 'For a steady hand.' },
     hard: { name: '爐火純青', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, useRegen: 12, desc: '敵的命多一成五、傷多兩成五、數目多一成、快近一成。', en: 'Mastery', descEn: 'Enemies have 15% more HP, deal 25% more damage, come 10% more often and move almost 10% faster.' },
@@ -494,7 +495,7 @@
   };
   for (const n in BOONS_JA) { const [ja, descJa] = BOONS_JA[n]; Object.assign(R.BOONS[n], { ja, descJa }); }
   const DIFF_JA = {
-    story: ['物語', '巻を最後まで見るためだけに。敵の HP 七割、ダメージ五割五分、数九割、速さ一割二分減。'],
+    story: ['物語', '巻を最後まで見るためだけに。敵の HP 五割、ダメージ四割、数八割五分、速さ一割五分減。'],
     easy: ['入門', '一画に半秒かかる人へ。敵の HP 八割五分、ダメージ八割二分、速さ九割五分。'],
     normal: ['上級', '筆陣図のとおりに書く人へ。'],
     hard: ['達人', '敵の HP 一割五分増、ダメージ二割五分増、数一割増、速さ一割近く増。'],
