@@ -62,14 +62,22 @@
   const game = new Game();
   const render = new Renderer($('world'));
   TUTOR.attach(game);
-  const ui = { panel: null, pauseOpen: false, lastSig: '', bufSig: '', cardSeen: {}, statSig: '', barSig: '', proSig: '' };
+  const ui = { panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, statSig: '', barSig: '', proSig: '' };
 
   // ---------- 面板 ----------
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
   function syncPause() { game.paused = (game.state === 'play' || game.state === 'ascend') && (!!ui.panel || ui.pauseOpen); if (game.paused) game.keys.clear(); }
   function openPanel(id) { if (ui.panel) show(ui.panel, false); ui.panel = id; show(id, true); syncPause(); }
   function closePanel() { if (ui.panel) show(ui.panel, false); ui.panel = null; syncPause(); }
-  function setPause(on) { ui.pauseOpen = on && (game.state === 'play' || game.state === 'ascend'); show('pause', ui.pauseOpen); syncPause(); }
+  function setPause(on) {
+    ui.pauseOpen = on && (game.state === 'play' || game.state === 'ascend');
+    if (!ui.pauseOpen) { ui.look = false; render.orbit = null; }   // 繼續：繞開的鏡頭轉回選定的視角
+    show('lookbar', ui.look); show('pause', ui.pauseOpen && !ui.look); $('pause-look').classList.toggle('hidden', !canOrbit()); syncPause();
+  }
+  // ---------- 繞著看（v0.9.5，使用者同意的折衷：打仗時 V 換三種視角；要自由看就暫停後繞著看，或打仗時按住拖曳偷看、放開彈回） ----------
+  const canOrbit = () => game.dim >= 3 && !!game.p && !!game.space && (game.state === 'play' || game.state === 'ascend');
+  // 暫停時收起面板看四周（遊戲照樣停著）：拖曳畫面或方向鍵轉，V 換視角，Esc 或「繼續」接著打，「回暫停」回到面板
+  function lookAround(on) { ui.look = !!on && ui.pauseOpen && canOrbit(); show('lookbar', ui.look); show('pause', ui.pauseOpen && !ui.look); }
 
   function bestText(b) {
     if (!b.reach) return '';
@@ -624,11 +632,12 @@
   // 身後 → 高處 → 斜側 → 身後；鏡頭約半秒轉過去（space.js 的 view()）。換了記在 xieyi.zhan.view
   const viewName = (v) => T(v.name, v.en, v.ja);
   function cycleView() {
-    const v = game.setView(game.view + 1);
+    const v = game.setView(game.view + 1); render.orbit = null;   // 換視角就從那個視角的正位看起
     toast(T('視角：' + v.name + ' · ' + v.tip, 'View: ' + v.en + ' · ' + v.tipEn, '視点：' + v.ja + ' · ' + v.tipJa), 'dim');
     syncViewBtn();
   }
   function syncViewBtn() {
+    if (render.orbit && !canOrbit()) { render.orbit = null; drag = null; }   // 轉場、三選一、回到主頁：繞開的鏡頭不留
     const b = $('btn-view'), on = game.dim >= 3 && !!game.p && game.state !== 'start';
     if (b.classList.contains('hidden') === on) b.classList.toggle('hidden', !on);
     if (on) setT(b, T('視角 · ', 'View · ', '視点 · ') + viewName(R.VIEWS[game.view] || R.VIEWS[0]));
@@ -711,6 +720,12 @@
     if (c === 'Tab') { if (ui.panel === 'book') closePanel(); else { renderBook(); openPanel('book'); } return; }
     if (c === 'KeyN') { toast(SFX.toggle() ? T('靜音', 'Muted', '消音') : T('有聲', 'Sound on', '音あり'), 'dim'); return; }
     if (c === 'KeyV') { if (!ui.panel && game.dim >= 3 && game.p) cycleView(); return; }   // 暫停時也能換，停下來繞著看
+    if (ui.pauseOpen && !ui.panel && canOrbit() && /^Arrow/.test(c)) {   // 暫停時按方向鍵：收起面板、繞著看
+      if (!ui.look) lookAround(true);
+      const o = render.orbit || { yaw: 0, pitch: 0 }, s = R.ORBIT.step;
+      SPACE.orbitTo(render, game, o.yaw + (c === 'ArrowRight' ? s : c === 'ArrowLeft' ? -s : 0), o.pitch + (c === 'ArrowDown' ? s : c === 'ArrowUp' ? -s : 0));
+      return;
+    }
     if (ui.panel || ui.pauseOpen) return;
     if (e.repeat && NO_REPEAT.test(c)) return;   // 按住不放不連寫：一筆一按
     game.keyDown(c);
@@ -719,7 +734,23 @@
   window.addEventListener('blur', () => { game.keys.clear(); if (game.state === 'play' && !ui.panel) setPause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'play' && !ui.panel) setPause(true); });
   const cv = $('world');
-  cv.addEventListener('pointerdown', () => SFX.init());   // 紙上點、拖都不寫筆（v0.7.1）；只開聲音
+  // 紙上點、拖都不寫筆（v0.7.1）。三維、四維在畫面上拖曳是繞著看（v0.9.5）：打仗時是偷看，放開就彈回；暫停後「看看四周」時停在拖到的角度。
+  // 往右拖，場景跟著往右轉（鏡頭繞到左邊）；往下拖，鏡頭升高、從上往下看
+  let drag = null;
+  cv.addEventListener('pointerdown', (e) => {
+    SFX.init();
+    if (!canOrbit() || ui.panel || (ui.pauseOpen && !ui.look)) return;
+    const o = render.orbit || { yaw: 0, pitch: 0 };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: o.yaw, pitch: o.pitch };
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 舊瀏覽器 */ }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!canOrbit()) { drag = null; render.orbit = null; return; }
+    SPACE.orbitTo(render, game, drag.yaw + (e.clientX - drag.x) / innerWidth * R.ORBIT.dragYaw, drag.pitch + (e.clientY - drag.y) / innerHeight * R.ORBIT.dragPitch);
+  });
+  const endDrag = (e) => { if (!drag || (e && e.pointerId !== drag.id)) return; drag = null; if (!ui.look) render.orbit = null; };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- 按鈕 ----------
@@ -751,6 +782,9 @@
   $('btn-pause').addEventListener('click', () => setPause(true));
   $('btn-view').addEventListener('click', (e) => { cycleView(); e.currentTarget.blur(); });   // blur：免得之後按空白鍵（向前）又按到這顆鈕
   $('pause-resume').addEventListener('click', () => setPause(false));
+  $('pause-look').addEventListener('click', () => lookAround(true));
+  $('look-back').addEventListener('click', () => lookAround(false));
+  $('look-go').addEventListener('click', () => setPause(false));
   $('pause-help').addEventListener('click', () => { renderHelp(); openPanel('help'); });
   $('pause-home').addEventListener('click', goHome);
   $('dead-again').addEventListener('click', () => begin(false, { prologue: false, tutorial: false }));

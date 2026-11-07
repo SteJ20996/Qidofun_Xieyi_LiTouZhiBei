@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.9.4';
+  R.VERSION = '0.9.5';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -282,6 +282,12 @@
     { key: 'side', name: '斜側', en: 'Side', ja: '斜め', tip: '從右後方斜看：前後拉開成左右，看得出誰在你這一張紙上', tipEn: 'From the back right: depth opens up into left and right, so you can see who is on your sheet', tipJa: '右後ろから斜めに：前後が左右に開き、自分の紙の上に誰がいるかわかる',
       yaw: -0.8, pitch: 0.3, dist: 40, zoom: 0.64, follow: 0.25, ahead: 2.5, followZ: 0.4, cz: 7.7 },
   ];
+
+  // 繞著看（v0.9.5，使用者同意的折衷）：打仗時視角用 V 換三種，手不必離開鍵盤；要自由看就暫停、按「看看四周」或方向鍵，
+  // 停著拖曳畫面繞著看；打仗中也可以在畫面上按住拖曳偷看一眼，放開就彈回。偏移加在選定的視角上：
+  // 拖過整個畫面寬轉 yaw 2.4 弧度、高轉 pitch 1.6；方向鍵一下 0.15。總角度夾在 yaw ±1.45（不轉到紙的背面，筆跡才不會反過來）、
+  // pitch −0.15–1.3（略低於平看到幾乎正上方）。繞得越開（偏到 widen 弧度就全退），鏡頭往 wide 的取景退，近處的角才不會撐爆
+  R.ORBIT = { yaw: [-1.45, 1.45], pitch: [-0.15, 1.3], dragYaw: 2.4, dragPitch: 1.6, step: 0.15, widen: 0.5, wide: { dist: 40, zoom: 0.62, follow: 0.25, ahead: 2.5, followZ: 0.4, cz: 7.7 } };
 
   R.LOOP = { hp: 0.35, dmg: 0.2, count: 0.25, spd: 0.08 };   // 續卷：每多一卷，敵的命、傷、數目、快各加這麼多
 

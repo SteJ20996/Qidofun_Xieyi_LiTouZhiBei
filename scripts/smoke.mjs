@@ -604,11 +604,52 @@ merge(await page.evaluate(() => {
 await page.keyboard.press('KeyV'); await page.keyboard.press('KeyV'); await page.keyboard.press('KeyV');
 ok('V three times comes back round to 身後', await page.evaluate(() => ZHAN.game.view === 0 && localStorage.getItem('xieyi.zhan.view') === '0'));
 
+// 繞著看（v0.9.5）：打仗時拖曳是偷看、放開彈回；暫停後方向鍵或「看看四周」停著繞著看；角度有界；每個角度都畫得出、看得到
+{
+  const vp = page.viewportSize(), cx = vp.width / 2, cy = vp.height / 2;
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + vp.width * 0.25, cy + vp.height * 0.2, { steps: 4 });
+  await page.waitForTimeout(500);
+  const mid = await page.evaluate(() => [ZHAN.render.orbit && ZHAN.render.orbit.yaw, ZHAN.render.orbit && ZHAN.render.orbit.pitch, ZHAN.render.vcam.yaw]);
+  ok('dragging on the page during play peeks: the camera swings round (right drag = yaw up, down drag = higher)', mid[0] > 0.5 && mid[1] > 0.25 && mid[2] > 0.3, mid);
+  await page.mouse.up(); await page.waitForTimeout(900);
+  ok('…and springs back to the chosen view when you let go', await page.evaluate(() => !ZHAN.render.orbit && Math.abs(ZHAN.render.vcam.yaw) < 0.02 && Math.abs(ZHAN.render.vcam.pitch) < 0.02 && ZHAN.game.state === 'play' && !ZHAN.game.paused));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  ok('paused in 三維: the pause panel has a Look around button', await page.evaluate(() => ZHAN.game.paused && !document.getElementById('pause').classList.contains('hidden') && !document.getElementById('pause-look').classList.contains('hidden')));
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150);
+  ok('an arrow key while paused hides the panel and turns the camera; the game stays paused', await page.evaluate(() => ZHAN.game.paused && document.getElementById('pause').classList.contains('hidden') && !document.getElementById('lookbar').classList.contains('hidden') && Math.abs(ZHAN.render.orbit.yaw - ZHAN.R.ORBIT.step) < 1e-9 && Math.abs(ZHAN.render.orbit.pitch - ZHAN.R.ORBIT.step) < 1e-9));
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx - vp.width * 0.2, cy, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(200);
+  ok('looking around while paused, a drag stays where you leave it', await page.evaluate(() => ZHAN.game.paused && ZHAN.render.orbit && ZHAN.render.orbit.yaw < -0.2));
+  await page.click('#look-back'); await page.waitForTimeout(100);
+  ok('回暫停 brings the pause panel back', await page.evaluate(() => !document.getElementById('pause').classList.contains('hidden') && document.getElementById('lookbar').classList.contains('hidden') && ZHAN.game.paused));
+  await page.click('#pause-look'); await page.waitForTimeout(100);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(900);
+  ok('Esc while looking around resumes, and the camera turns back to the chosen view', await page.evaluate(() => !ZHAN.game.paused && ZHAN.game.state === 'play' && document.getElementById('lookbar').classList.contains('hidden') && document.getElementById('pause').classList.contains('hidden') && !ZHAN.render.orbit && Math.abs(ZHAN.render.vcam.yaw) < 0.02));
+  merge(await page.evaluate(() => {
+    const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+    const g = ZHAN.game, r = ZHAN.render, R = ZHAN.R, O = R.ORBIT, p = g.p, keep = [p.x, p.y, p.z];
+    const o = SPACE.orbitTo(r, g, 9, 9), o2 = SPACE.orbitTo(r, g, -9, -9);
+    ok('orbiting is bounded: never round to the back of the paper, never from far below', Math.abs(o.yaw - O.yaw[1]) < 1e-9 && Math.abs(o.pitch - O.pitch[1]) < 1e-9 && Math.abs(o2.yaw - O.yaw[0]) < 1e-9 && Math.abs(o2.pitch - O.pitch[0]) < 1e-9);
+    const errs = [], out = [];
+    for (let v = 0; v < R.VIEWS.length; v++) for (const [oy, op] of [[9, 9], [-9, 9], [9, -9], [-9, -9], [0, 9], [0.3, 0.2]]) for (const [px, py, pz] of [[7, 7, 1.5], [1, 1, 0], [13, 13, 12], [13, 1, 6]]) {
+      g.view = v; SPACE.orbitTo(r, g, oy, op); r.vcam = null; Object.assign(p, { x: px, y: py, z: pz });
+      try { SPACE.draw(r, g); } catch (e) { errs.push(e.message); }
+      const cam = SPACE.camera(r, g), me = cam.proj(px, py, pz), far = cam.proj(7, 7, 14), x0 = r.sx(0) - r.T, x1 = r.sx(R.W) + r.T, y0 = r.sy(0) - 2 * r.T, y1 = r.sy(R.H) + 2 * r.T;
+      if (!me || me[0] < x0 || me[0] > x1 || me[1] < y0 || me[1] > y1 || !far || far[0] < x0 || far[0] > x1 || far[1] < y0 || far[1] > y1) out.push([v, oy, op, px, py, pz]);
+    }
+    r.orbit = null; g.setView(0); r.vcam = null; Object.assign(p, { x: keep[0], y: keep[1], z: keep[2] });
+    ok('at every bound of every view, everything still draws', errs.length === 0, errs.slice(0, 3));
+    ok('…and you and the far wall stay in sight', out.length === 0, out.slice(0, 4));
+    return c;
+  }));
+}
+
 // ============ I. 二維的關與識字、力透紙背、存讀檔 ============
 await page.goto(base + '?autostart=1&dim=2', { waitUntil: 'load' });
 await page.waitForFunction(() => ZHAN.game.dim === 2 && ZHAN.game.state === 'play', null, { timeout: 5000 });
 await page.keyboard.press('KeyV');
 ok('in 二維 there is no view button and V does nothing', await page.evaluate(() => ZHAN.game.view === 0 && document.getElementById('btn-view').classList.contains('hidden')));
+{ const vp = page.viewportSize(); await page.mouse.move(vp.width / 2, vp.height / 2); await page.mouse.down(); await page.mouse.move(vp.width * 0.8, vp.height * 0.7, { steps: 3 }); await page.mouse.up(); }
+ok('…and a drag on the page does not turn anything (and writes no stroke)', await page.evaluate(() => !ZHAN.render.orbit && ZHAN.game.marks.length === 0));
 await page.evaluate(HELPERS);
 await run('pages', async () => {
   const { g, R, ok, sleep } = T;

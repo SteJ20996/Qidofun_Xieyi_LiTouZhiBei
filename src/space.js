@@ -414,12 +414,25 @@
     view(r, g, back) {
       const V = R.VIEWS, now = performance.now() / 1000;
       if (back) { r.vcam = Object.assign({}, V[0], { dist: back, t: now }); return r.vcam; }
-      const want = V[g.view] || V[0];
+      let want = V[g.view] || V[0];
+      // 繞著看（R.ORBIT，ui.js 寫進 r.orbit）：角度加在選定的視角上；繞得越開，取景越往 wide 退
+      const o = r.orbit;
+      if (o && (o.yaw || o.pitch)) {
+        const O = R.ORBIT, t = U.clamp(Math.max(Math.abs(o.yaw), Math.abs(o.pitch)) / O.widen, 0, 1), w = {};
+        for (const key of VIEW_KEYS) w[key] = O.wide[key] === undefined ? want[key] : U.lerp(want[key], O.wide[key], t);
+        w.yaw = want.yaw + o.yaw; w.pitch = want.pitch + o.pitch; want = w;
+      }
       if (!r.vcam) r.vcam = Object.assign({}, want, { t: now });
       const k = r.still ? 1 : 1 - Math.exp(-U.clamp(now - r.vcam.t, 0, 0.1) * 7);
       for (const key of VIEW_KEYS) r.vcam[key] += (want[key] - r.vcam[key]) * k;
       r.vcam.t = now;
       return r.vcam;
+    },
+    // 繞著看：把偏移設成 (yaw, pitch)，夾成加上選定視角後還在 R.ORBIT 的範圍裡；回傳夾過的偏移
+    orbitTo(r, g, yaw, pitch) {
+      const O = R.ORBIT, v = R.VIEWS[g.view] || R.VIEWS[0];
+      r.orbit = { yaw: U.clamp(v.yaw + yaw, O.yaw[0], O.yaw[1]) - v.yaw, pitch: U.clamp(v.pitch + pitch, O.pitch[0], O.pitch[1]) - v.pitch };
+      return r.orbit;
     },
     // 鏡頭：望著注視點 L，從 L 往後退 dist 格；yaw 繞 y 轉、pitch 往下看。身後（yaw = pitch = 0）就是 v0.9.3 的鏡頭，一個數都沒變。
     // proj → [螢幕 x, 螢幕 y, 一格幾 px, 深度]；seg／poly／rect／ring 先把鏡頭前 NEAR 以內的部分裁掉（斜著看時正方體有一部分在鏡頭後面）

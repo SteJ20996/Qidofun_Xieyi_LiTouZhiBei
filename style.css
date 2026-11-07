@@ -405,3 +405,9 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; lett
 @keyframes mark-ren { 0% { opacity: 0; transform: translateY(-40%) scale(2.2); } 60% { opacity: 1; transform: translateY(2%) scale(.92); } 100% { opacity: 1; transform: none; } }
 @media (max-width: 720px) { #start .mark { position: relative; top: auto; right: auto; width: 64%; margin: -4px auto 6px; } }
 @media (prefers-reduced-motion: reduce) { #start .mark .ren.land { animation: none; opacity: 1; } }
+
+/* 暫停後看四周（v0.9.5）：面板收起來，底下一條說明與兩顆鈕 */
+#lookbar { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 11; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 16px; background: rgba(255,250,238,.95); border: 2px solid var(--ink); box-shadow: 6px 6px 0 rgba(28,26,23,.12); font-size: 15px; }
+#lookbar button { font: 15px var(--font); padding: 4px 14px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 3px; cursor: pointer; }
+#lookbar button.ghost { background: transparent; color: var(--ink); }
+#lookbar button:hover { background: var(--red); border-color: var(--red); color: var(--paper); }
