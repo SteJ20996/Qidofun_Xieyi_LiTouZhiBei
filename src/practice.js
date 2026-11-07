@@ -16,6 +16,7 @@
   const PRACTICE = {
     KEY, ORDER, groups,
     count(ch) { return load()[ch] || 0; },
+    all() { const c = load(); return ORDER.every(ch => c[ch] > 0); },   // 臨池學書：字庫每個字都寫過
     total() { const c = load(); return R.WRITABLE.filter(ch => c[ch] > 0).length; },
     open(ch) { if (ch) PRACTICE.pick(ch); else if (!S.ch) PRACTICE.pick(ORDER[0]); },   // 再開面板接著上次寫到的那一筆
     pick(ch) { if (!R.SEQ[ch]) return; S.ch = ch; S.k = 0; S.ok = false; S.wrong = null; },

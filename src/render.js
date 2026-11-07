@@ -6,6 +6,8 @@
   const FONT = '"LXGW WenKai TC", "BiauKai", "DFKai-SB", "標楷體", "Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", "Noto Serif TC", "Noto Serif SC", "Noto Serif CJK TC", "PingFang TC", serif';
   const L = (s) => (window.I18N ? window.I18N.t(s) : s);   // 畫布上的字：選了簡體就轉
   const INK = '28,26,23', FOE = '52,24,20', RED = '180,57,42', GOLD = '196,150,52', PAPER = '239,229,207';
+  const NUM_CN = '〇一二三四五六七八九';
+  const NET_ORDER = ['F', 'R', 'K', 'L', 'T', 'B'];   // 展開圖點亮的順序：正面前右、背面後左、環頂底（v0.10）
 
   class Renderer {
     constructor(canvas) {
@@ -151,6 +153,26 @@
       this.fxDraw(ctx, g);
       ctx.restore();
       if (g.mob) this.mobiusMini(ctx, g, now);
+      this.netMini(ctx, g);
+    }
+    // 展開圖六格，三關各點亮兩格（v0.10，使用者同意的：關數不加，但看得出這一章走到哪）：正面亮前、右，背面亮後、左，
+    // 莫比烏斯環亮頂、底——正是摺正方體前，從紙條尾巴撕下來補到上下的那兩格。一關打到一半亮第一格，打完亮第二格
+    netLit(g) {
+      if (!g.run || g.dim !== 2) return 0;
+      const n = (R.PAGES[g.run.page] || { waves: [1] }).waves.length, f = g.pageDone || g.state === 'reward' ? 1 : U.clamp(g.wave / n, 0, 1);
+      return Math.min(6, Math.floor((g.run.page + f) * 2 + 1e-6));
+    }
+    netMini(ctx, g) {
+      const lit = this.netLit(g), s = 15, W = 4 * s + 26, H = 3 * s + 34, x0 = this.w - W - 16, y0 = Math.max(this.oy + 120, this.h - H - 170);
+      ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
+      ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
+      this.glyph(ctx, EN.tr('展開圖 ' + lit + '／6', 'net ' + lit + '/6', '展開図 ' + lit + '／6'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
+      const N = this.NET(), bx = x0 + 13, by = y0 + 22;
+      NET_ORDER.forEach((k, i) => {
+        const [qx, qy] = N.sq[k], x = bx + (qx - N.x0) / N.s * s, y = by + qy / N.s * s, on = i < lit;
+        ctx.fillStyle = on ? 'rgba(' + GOLD + ',0.55)' : 'rgba(255,250,238,0.6)'; ctx.fillRect(x, y, s, s);
+        ctx.strokeStyle = on ? 'rgba(' + GOLD + ',0.95)' : 'rgba(' + RED + ',0.35)'; ctx.lineWidth = on ? 1.5 : 1; ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+      });
     }
     // 紙背：正面寫過的筆透過來，左右相反、淡淡的。整份筆跡先畫在另一張畫布上，再以一個固定的淡度疊上來：
     // 筆再多、再重疊，透過來也只有這麼深（原本一筆一筆各疊一成，正面寫得多的地方會透成一團黑，把敵和人都蓋掉）
@@ -186,7 +208,7 @@
     // ---------- 一維：一條線 ----------
     // 線隨進度慢慢捲起來：線長不變、彎成弧，正完最後一個字時首尾相接成一個圈——圈圍出了面，為二維鋪墊。
     // 字像摩天輪的廂一樣保持正立（讀得清楚），只有位置跟著弧走。
-    curlTarget(g) { const L = g.line; if (!L) return 0; return L.done || g.state === 'ascend' ? 1 : U.clamp(L.killed / Math.max(1, L.total), 0, 1); }
+    curlTarget(g) { const L = g.line; if (!L) return 0; return g.state === 'ascend' ? 1 : LINE.curl(g); }   // v0.10：三段各 120°（LINE.curl）
     curlStep(g, now) {
       const tg = this.curlTarget(g), dt = this._curlNow ? Math.min(0.1, now - this._curlNow) : 0; this._curlNow = now;
       if (!g.line || g.line.wave < 0 && !g.line.killed) this.curl = tg; else this.curl = (this.curl || 0) + (tg - (this.curl || 0)) * Math.min(1, dt * 2.2);
@@ -203,6 +225,10 @@
     // 捲著的線：兩頭收尖；還沒接上的那一段用淡淡的虛線預告（首尾會在那裡相接）
     curledLine(ctx, alpha, c) {
       const T = this.T, w = 0.15 * T, N = 120, up = [], dn = [];
+      if (c > 2 / 3 && c < 0.999) {   // 第三段「合」：圈裡隱約出現紙面，替二維鋪墊（v0.10）
+        const th = 2 * Math.PI * c, Rr = R.W * T / th, k = U.smooth(U.clamp((c - 2 / 3) * 3, 0, 1)), ccy = this.lineAt(R.W / 2, c)[1] - Rr;
+        ctx.fillStyle = 'rgba(255,250,238,' + 0.4 * k * alpha + ')'; ctx.beginPath(); ctx.arc(this.sx(R.W / 2), ccy, Rr * 0.97, 0, 7); ctx.fill();
+      }
       for (let i = 0; i <= N; i++) {
         const x = 0.1 + (R.W - 0.2) * i / N, [px, py, phi] = this.lineAt(x, c), e = Math.min(i, N - i) / N, wi = w * (e < 0.08 ? 0.35 + 0.65 * e / 0.08 : 1) / 2;
         const nx = -Math.sin(phi), ny = -Math.cos(phi);
@@ -264,10 +290,27 @@
       if (sh.kind === 'flip') { this.shiftFlip(ctx, g, sh.t / sh.T, now); return; }
       if (sh.kind === 'mobius') { this.shiftMobius(ctx, g, sh.t / sh.T, now); return; }
       if (sh.kind === 'tess' || sh.kind === 'cell') { this.shiftTess(ctx, g, sh.t / sh.T, now, sh.kind === 'tess'); return; }
+      if (sh.kind === 'arc' || sh.kind === 'seg') { this.shiftStep(ctx, g, sh, now); return; }
       if (sh.to === 1) this.shiftOne(ctx, g, sh.t / sh.T, now);
       else if (sh.to === 2) this.shiftDisc(ctx, g, sh.t / sh.T, now);
       else if (sh.to === 3) this.shiftFold(ctx, g, sh.t / sh.T, now);
       else this.shiftHyper(ctx, g, sh.t / sh.T, now);
+    }
+    // 一維換一段（線停在 120°、240°，接著捲）與四維換一段（v0.10）：場面照舊，正中一塊紙寫下一段的名字，淡進淡出。
+    // 大字一律是漢字（起承合、入遊歸），外語版的意思寫在底下那一行
+    shiftStep(ctx, g, sh, now) {
+      const arc = sh.kind === 'arc', T = this.T, u = sh.t / sh.T, al = U.smooth(U.clamp(u / 0.25, 0, 1)) * U.smooth(U.clamp((1 - u) / 0.3, 0, 1));
+      if (arc) this.drawLine(ctx, g, now); else SPACE.draw(this, g);
+      const lv = arc ? R.LINE.arcs[sh.page] : R.HYPER.levels[sh.page]; if (!lv || al <= 0.01) return;
+      const cx = this.sx(R.W / 2), cy = this.sy(R.H / 2) - 0.6 * T, n = sh.page + 1;
+      const sub = arc ? EN.tr('第' + NUM_CN[n] + '段 · 線已捲到 ' + R.LINE.arcs[sh.page - 1].deg + '°', 'Stretch ' + n + ' · ' + lv.en + ' · the line has curled ' + R.LINE.arcs[sh.page - 1].deg + '°', '第' + NUM_CN[n] + '段 · 線は ' + R.LINE.arcs[sh.page - 1].deg + '° まで巻いた')
+        : EN.tr('第四章 · 第' + NUM_CN[n] + '段', 'Chapter 4 · stretch ' + n + ' · ' + lv.en, '第四章 · 第' + NUM_CN[n] + '段');
+      // 大字放在橫幅（標題與說明）上面，不跟它疊在一起
+      const gy = cy - 4.3 * T - 0.3 * T * (1 - al), g0 = ctx.createRadialGradient(cx, gy, 0, cx, gy, 2.4 * T);
+      g0.addColorStop(0, 'rgba(' + PAPER + ',' + 0.9 * al + ')'); g0.addColorStop(0.7, 'rgba(' + PAPER + ',' + 0.55 * al + ')'); g0.addColorStop(1, 'rgba(' + PAPER + ',0)');
+      ctx.fillStyle = g0; ctx.beginPath(); ctx.arc(cx, gy, 2.4 * T, 0, 7); ctx.fill();
+      this.glyph(ctx, EN.ja ? lv.ja : lv.name, cx, gy, 2.8 * T, 'rgba(' + INK + ',' + 0.9 * al + ')');
+      this.glyph(ctx, sub, cx, cy + 2.0 * T, Math.max(13, 0.48 * T), 'rgba(' + RED + ',' + 0.9 * al + ')');
     }
     // 零維 → 一維：寫「一」。點落到左邊起筆，一筆由左往右寫過去，筆尖就是那個點
     shiftOne(ctx, g, u, now) {
@@ -306,7 +349,15 @@
       ctx.beginPath(); out.forEach((q, i) => { const a = P(q[0], q[1]); i ? ctx.lineTo(a[0], a[1]) : ctx.moveTo(a[0], a[1]); }); ctx.closePath(); ctx.stroke();
       ctx.setLineDash([6, 6]); ctx.beginPath();
       for (const [a, b] of [[[N.x0 + s, s], [N.x0 + s, 2 * s]], [[N.x0 + 2 * s, s], [N.x0 + 2 * s, 2 * s]], [[N.x0 + 3 * s, s], [N.x0 + 3 * s, 2 * s]], [[N.x0 + s, s], [N.x0 + 2 * s, s]], [[N.x0 + s, 2 * s], [N.x0 + 2 * s, 2 * s]]]) { const A = P(a[0], a[1]), B = P(b[0], b[1]); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); }
-      ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+      ctx.stroke(); ctx.setLineDash([]);
+      // 點亮了的格子：淡淡的金（v0.10）
+      const lit = this.netLit(g);
+      NET_ORDER.slice(0, lit).forEach((key) => {
+        const [qx, qy] = N.sq[key], a = P(qx, qy), b = P(qx + s, qy + s);
+        ctx.fillStyle = 'rgba(' + GOLD + ',0.08)'; ctx.fillRect(Math.min(a[0], b[0]), a[1], Math.abs(b[0] - a[0]), b[1] - a[1]);
+        ctx.strokeStyle = 'rgba(' + GOLD + ',0.45)'; ctx.lineWidth = 1.5; ctx.strokeRect(Math.min(a[0], b[0]) + 1, a[1] + 1, Math.abs(b[0] - a[0]) - 2, b[1] - a[1] - 2);
+      });
+      ctx.restore();
     }
     // 二維 → 三維：照紙上的摺痕剪下展開圖，四面往你這邊摺起來成牆，最後一格蓋上來；你穿過那一格（又一次力透紙背）進到正方體裡
     // 莫比烏斯環打完 → 正方體的前半段（v0.8.5，使用者要的：「紙張截斷開，撕兩個小正方形形成六個正方形組合成正方體」）：

@@ -17,9 +17,10 @@
   }
   const dimName = (d) => EN.ja ? R.DIMS[d].chapterJa + ' · ' + R.DIMS[d].ja : EN.on ? R.DIMS[d].chapterEn + ' · ' + R.DIMS[d].en : R.DIMS[d].chapter + ' · ' + R.DIMS[d].name + ' · ' + R.DIMS[d].place;
   function levelName(dim, page) {
+    if (dim === 1 && R.LINE.arcs[page]) { const a = R.LINE.arcs[page]; return T('第' + cn(page + 1) + '段 · ' + a.name, 'Stretch ' + (page + 1) + ' · ' + a.en, '第' + cn(page + 1) + '段 · ' + a.ja); }   // v0.10 一維分三段
     if (dim === 2 && R.PAGES[page]) return T(R.PAGES[page].name, R.PAGES[page].en, R.PAGES[page].ja);
     if (dim === 3 && R.SPACE.CELLS[page]) { const c = R.SPACE.CELLS[page]; return T('第' + cn(page + 1) + '胞 · ' + c.name + ' · ' + c.nat, 'Cell ' + (page + 1) + ' · ' + c.pinyin + ' ' + c.name + ' · ' + c.en, '第' + cn(page + 1) + '胞 · ' + c.name + '（' + c.yomi + '）· ' + c.natJa); }
-    if (dim === 4) return T(R.HYPER.level.name + ' · ' + R.HYPER.level.nat, R.HYPER.level.en + ' · ' + R.HYPER.level.natEn, R.HYPER.level.ja + ' · ' + R.HYPER.level.natJa);
+    if (dim === 4) { const l = R.HYPER.levels[page] || R.HYPER.levels[0]; return T('第' + cn(page + 1) + '段 · ' + l.name + ' · ' + l.nat, 'Stretch ' + (page + 1) + ' · ' + l.en + ' · ' + l.natEn, '第' + cn(page + 1) + '段 · ' + l.ja + ' · ' + l.natJa); }   // v0.10 四維分三段
     return '';
   }
   function where(loop, dim, page) {
@@ -32,7 +33,8 @@
     const k = EN.ja ? 'loreJa' : 'loreEn';
     if (info.dim === 2 && R.PAGES[info.page]) return R.PAGES[info.page][k];
     if (info.dim === 3 && R.SPACE.CELLS[info.page]) return R.SPACE.CELLS[info.page][k];
-    if (info.dim === 4) return R.HYPER.level[k];
+    if (info.dim === 1 && R.LINE.arcs[info.page]) return R.LINE.arcs[info.page][k];
+    if (info.dim === 4) return (R.HYPER.levels[info.page] || R.HYPER.levels[0])[k];
     return R.DIMS[info.dim][k];
   }
   // 一筆的圖示（SVG）：照 R.STROKES 的筆形、用 BRUSH 的毛筆輪廓畫，不靠字型，筆畫字元缺字也不怕
@@ -73,6 +75,7 @@
     ui.pauseOpen = on && (game.state === 'play' || game.state === 'ascend');
     if (!ui.pauseOpen) { ui.look = false; render.orbit = null; }   // 繼續：繞開的鏡頭轉回選定的視角
     show('lookbar', ui.look); show('pause', ui.pauseOpen && !ui.look); $('pause-look').classList.toggle('hidden', !canOrbit()); syncPause();
+    clearTimeout(ui.diffArmT); ui.diffArm = null; if (ui.pauseOpen) renderPauseDiff();
   }
   // ---------- 繞著看（v0.9.5，使用者同意的折衷：打仗時 V 換三種視角；要自由看就暫停後繞著看，或打仗時按住拖曳偷看、放開彈回） ----------
   const canOrbit = () => game.dim >= 3 && !!game.p && !!game.space && (game.state === 'play' || game.state === 'ascend');
@@ -111,16 +114,89 @@
     $('best').textContent = bestText(Game.best());
     document.querySelectorAll('[data-diff]').forEach(x => { x.classList.toggle('on', x.dataset.diff === game.diff); x.innerHTML = diffName(x.dataset.diff); });   // 指數不給玩家看（使用者定）
     $('diff-desc').textContent = T(R.DIFF[game.diff].desc, R.DIFF[game.diff].descEn, R.DIFF[game.diff].descJa);
+    const dh = $('diff-hint'); dh.innerHTML = startDiffHint(game.diff); dh.toggleAttribute('data-noconv', EN.on);
     renderAchRow();
   }
-  // 成就：七顆印，得了的是紅印，沒得的是虛線框（外語版寫那一語的名字）
+  // 成就（v0.10 使用者：收成一顆鈕，點開才是清單）：起始頁只有「成就 n／15」，清單在 #achpanel。
+  // 每一條一方小印（四個字照印章讀法右起直下，得了是朱印、沒得是虛線框）、怎麼得、什麼時候在哪個難度得的
   function renderAchRow() {
-    const got = Game.achs();
-    $('achrow').innerHTML = '<span class="dim small">' + T('成就', 'Achievements', '実績') + '</span>' + R.ACH_ORDER.map(n => '<span class="ach' + (got[n] ? ' on' : '') + '" title="' + T(R.ACH[n].desc + ' · ' + R.ACH[n].en, n + ' · ' + R.ACH[n].descEn, n + ' · ' + R.ACH[n].descJa) + '"' + (EN.on ? ' data-noconv' : '') + '>' + T(n, R.ACH[n].en, R.ACH[n].ja) + '</span>').join('');
+    const got = Game.achs(), N = R.ACH_ORDER.length, n = R.ACH_ORDER.filter(k => got[k]).length;
+    $('ach-n').textContent = n + '／' + N;
+    $('ach-count').textContent = T('得了 ' + n + '／' + N, n + ' of ' + N + ' earned', n + '／' + N + ' 獲得');
+    const day = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const box = $('achrow');
+    box.innerHTML = R.ACH_ORDER.map(k => {
+      const a = R.ACH[k], g = got[k];
+      const meta = g ? T('得於 ', 'Earned ', '獲得 ') + (g.t > 1e11 ? day(g.t) : '') + (g.diff && R.DIFF[g.diff] ? ' · ' + diffName(g.diff) : '') : T('還沒得', 'Not yet', 'まだ');
+      return '<div class="ach' + (g ? ' on' : '') + '"><span class="aseal">' + k.split('').map(c => '<span>' + c + '</span>').join('') + '</span><div class="abody">' +
+        '<b>' + T(k, a.en, a.ja) + '</b><p>' + T(a.desc, a.descEn, a.descJa) + '</p><small>' + meta + '</small></div></div>';
+    }).join('');
+    box.toggleAttribute('data-noconv', EN.on);
+  }
+
+  // ---------- 難度（v0.10，使用者定：像《墨畫蒼生》一樣隨時可換，開局與換之前都提醒；全程爐火純青另有成就） ----------
+  const achName = (n) => EN.on && !EN.ja ? '“' + R.ACH[n].en + '”' : '「' + T(n, R.ACH[n].en, R.ACH[n].ja) + '」';
+  // 起始頁：照選著的難度說一句（開局的提醒）
+  function startDiffHint(k) {
+    const top = achName('入木三分'), mid = achName('登堂入室');
+    if (k === 'hard') return T('全程爐火純青寫完一卷，得' + top + '，也得' + mid + '。難度在暫停時可以換，換了就不算全程。',
+      'Finish a whole scroll on Mastery and you earn ' + top + ', and ' + mid + ' with it. You can change the difficulty while paused, but then it is no longer the whole scroll.',
+      '巻を通して爐火純青で書き終えると' + top + '、あわせて' + mid + '。難易度は一時停止で変えられるが、変えると「通して」ではなくなる。');
+    if (k === 'normal') return T('只在深造與爐火純青之間換著寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。難度在暫停時可以換。',
+      'Finish a scroll switching only between Advanced and Mastery and you earn ' + mid + '; all of it on Mastery earns ' + top + ' too. You can change the difficulty while paused.',
+      '深造と爐火純青だけで一巻を書き終えると' + mid + '。通して爐火純青なら' + top + 'も。難易度は一時停止で変えられる。');
+    return T('難度在暫停時可以換。只用深造、爐火純青寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。',
+      'You can change the difficulty while paused. Finish a scroll using only Advanced and Mastery to earn ' + mid + '; all of it on Mastery earns ' + top + ' too.',
+      '難易度は一時停止で変えられる。深造と爐火純青だけで一巻を書き終えると' + mid + '、通して爐火純青なら' + top + 'も。');
+  }
+  // 暫停面板：一排四鈕，按兩次才換（三秒半內）；會丟掉「全程」的那一下先說清楚
+  function renderPauseDiff() {
+    const r = game.run, box = $('pause-diff'), hint = $('pause-diff-hint'); if (!r) return;
+    box.innerHTML = '<span class="dim">' + T('難度', 'Difficulty', '難易度') + '</span>';
+    for (const k of ['story', 'easy', 'normal', 'hard']) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.pdiff = k;
+      b.className = 'ghost' + (k === r.diff ? ' on' : '') + (ui.diffArm === k ? ' arm' : '');
+      b.textContent = ui.diffArm === k ? T('再按一次換成' + R.DIFF[k].name, 'Again: switch to ' + R.DIFF[k].en, 'もう一度で' + R.DIFF[k].ja + 'に') : diffName(k);
+      b.toggleAttribute('data-noconv', EN.on);
+      b.addEventListener('click', () => pauseDiff(k)); box.appendChild(b);
+    }
+    hint.innerHTML = pauseDiffHint(r, ui.diffArm); hint.toggleAttribute('data-noconv', EN.on);
+    hint.classList.toggle('warn', !!(ui.diffArm && lostBy(r, ui.diffArm).length));
+  }
+  // 換成 k 會丟掉哪幾個（無敵格、跳關開的局本來就不算）
+  function lostBy(r, k) {
+    if (r.god || r.skip) return [];
+    const out = [];
+    if (r.hardOnly && k !== 'hard') out.push('入木三分');
+    if (r.noEasy && (k === 'story' || k === 'easy')) out.push('登堂入室');
+    return out;
+  }
+  function pauseDiffHint(r, arm) {
+    if (arm) {
+      const lost = lostBy(r, arm);
+      if (lost.length) return T('換成' + R.DIFF[arm].name + '，這一卷寫完就不得' + lost.map(achName).join('、') + '了（要' + (lost[0] === '入木三分' ? '全程爐火純青' : '沒用過故事與入門') + '才算）。真要換，再按一次。',
+        'Switch to ' + R.DIFF[arm].en + ' and finishing this scroll will no longer earn ' + lost.map(achName).join(' or ') + ' (' + (lost[0] === '入木三分' ? 'it takes Mastery all the way' : 'it takes never using Story or Beginner') + '). Press again if you mean it.',
+        R.DIFF[arm].ja + 'に変えると、この巻を書き終えても' + lost.map(achName).join('・') + 'はもう得られない（' + (lost[0] === '入木三分' ? '通して爐火純青' : '故事と入門を使わない') + 'ことが条件）。本当に変えるならもう一度。');
+      return T('再按一次就換：從這一刻起照' + R.DIFF[arm].name + '算。', 'Press again to switch: from now on it plays as ' + R.DIFF[arm].en + '.', 'もう一度で変わる：この時点から' + R.DIFF[arm].ja + 'で。');
+    }
+    const note = T('換難度只換數值（敵的命與傷、數目、快慢、招字回得多快），按兩次才換，換了立刻算、記進存檔。',
+      'Changing difficulty only changes the numbers (enemy HP and damage, how many, how fast, how quickly characters recharge). Press twice; it takes effect at once and is saved.',
+      '難易度で変わるのは数値だけ（敵の HP と攻撃、数、速さ、技字の回復）。二度押すと変わり、すぐに効いてセーブされる。');
+    if (r.god) return T('無敵格：不算成就。', 'God slot: no achievements.', '無敵の枠：実績はつかない。') + ' ' + note;
+    if (r.skip) return T('這一局是跳關開的，寫完不算全程。', 'This run skipped ahead, so finishing it does not count as the whole scroll.', 'この局は途中から始めたので、通しには数えない。') + ' ' + note;
+    if (r.hardOnly) return T('這一卷到現在都是爐火純青：寫完得' + achName('入木三分') + '與' + achName('登堂入室') + '。', 'This scroll has been on Mastery all the way: finish it for ' + achName('入木三分') + ' and ' + achName('登堂入室') + '.', 'この巻はここまでずっと爐火純青：書き終えれば' + achName('入木三分') + 'と' + achName('登堂入室') + '。') + ' ' + note;
+    if (r.noEasy) return T('這一卷沒用過故事與入門：寫完得' + achName('登堂入室') + '。', 'This scroll has never used Story or Beginner: finish it for ' + achName('登堂入室') + '.', 'この巻は故事も入門も使っていない：書き終えれば' + achName('登堂入室') + '。') + ' ' + note;
+    return note;
+  }
+  function pauseDiff(k) {
+    if (!game.run || k === game.run.diff) return;
+    clearTimeout(ui.diffArmT);
+    if (ui.diffArm !== k) { ui.diffArm = k; renderPauseDiff(); ui.diffArmT = setTimeout(() => { ui.diffArm = null; if (ui.pauseOpen) renderPauseDiff(); }, 3500); return; }
+    ui.diffArm = null; game.setDiff(k); ui.statSig = ''; renderPauseDiff();
   }
   function goHome() {
     setPause(false); closePanel();
-    if (game.state === 'play') game.saveRun(game.dim === 2 ? {} : { page: 0 });
+    if (game.state === 'play') game.saveRun(game.homeSave());
     game.state = 'start'; game.tutor = null;
     ['hud', 'dead', 'win', 'reward', 'dimcard', 'prologue'].forEach(id => show(id, false)); show('start', true);
     renderStart(); MARK.play();   // 回到主頁，標誌再寫一次
@@ -135,6 +211,7 @@
     if (params.get('learn') === 'all') game.run.learned = Object.keys(R.CHARS);
     // 直接從某一章開始：網址 ?dim= 不跳說明卡（測試用），四維樣板鈕要跳
     const dim = (opts && opts.dim) || parseInt(params.get('dim'), 10), pg = parseInt(params.get('page'), 10);
+    if (!cont && (dim >= 2 || pg > 0 || params.get('learn') === 'all')) game.run.skip = true;   // 跳關開的局寫完不算「全程」（入木三分、登堂入室）
     if (!cont && dim >= 1 && dim <= 4) { game.tutor = null; ui.cardSeen[dim] = opts && opts.dim ? false : params.get('card') !== '1'; game.enterDim(dim, { page: pg > 0 ? pg : 0, tutorial: false }); }
     ui.bufSig = ''; ui.lastSig = ''; ui.barSig = ''; ui.proSig = ''; buildStrokebar(); renderBrush(); renderCopybook();
   }
@@ -172,7 +249,7 @@
       b.classList.toggle('lock', !game.strokeOpen(c));
       b.classList.toggle('next', c === next);
       const s = R.STROKES[c];
-      b.title = T('鍵 ' + s.key + '：' + s.name + '（' + s.en + '）' + (game.strokeOpen(c) ? ' · ' + s.trait : ' · 到第二章才開'), 'Key ' + s.key + ': ' + s.en + ' (' + s.name + ', ' + s.pinyin + ')' + (game.strokeOpen(c) ? ' · ' + s.traitEn : ' · opens in chapter 2'), 'キー ' + s.key + '：' + s.ja + '（' + s.name + '）' + (game.strokeOpen(c) ? ' · ' + s.traitJa : ' · 第二章で開く'));
+      b.title = T('鍵 ' + s.key + '：' + s.name + (game.strokeOpen(c) ? ' · ' + s.trait : ' · 到第二章才開'), 'Key ' + s.key + ': ' + s.en + ' (' + s.name + ', ' + s.pinyin + ')' + (game.strokeOpen(c) ? ' · ' + s.traitEn : ' · opens in chapter 2'), 'キー ' + s.key + '：' + s.ja + '（' + s.name + '）' + (game.strokeOpen(c) ? ' · ' + s.traitJa : ' · 第二章で開く'));
     }
   }
   function flashKey(code, cls) {
@@ -209,18 +286,25 @@
   game.on('reward', (offers) => renderReward(offers));
   game.on('tutor', (v) => renderCoach(v));
   game.on('prologue', (v) => renderPrologue(v));
-  game.on('ach', (n) => {
+  // 成就卡一張一張跳（v0.10：卷終時可能一口氣得三、四個——心領神會、登堂入室、入木三分、周而復始——排隊，不互相蓋掉）
+  const achQ = [];
+  function achNext() {
+    const n = achQ.shift(), a = $('achpop'); if (!n) { ui.achBusy = false; return; }
+    ui.achBusy = true;
     $('achpop-name').textContent = n; $('achpop-desc').textContent = T(R.ACH[n].desc, R.ACH[n].en, R.ACH[n].ja); $('achpop-en').textContent = T(R.ACH[n].en, R.ACH[n].descEn, R.ACH[n].descJa);
-    const a = $('achpop'); a.classList.add('hidden'); void a.offsetWidth; a.classList.remove('hidden');
-    clearTimeout(ui.achT); ui.achT = setTimeout(() => a.classList.add('hidden'), 3600);
+    a.classList.add('hidden'); void a.offsetWidth; a.classList.remove('hidden');
     SFX.win();
-  });
+    clearTimeout(ui.achT); ui.achT = setTimeout(() => { a.classList.add('hidden'); setTimeout(achNext, 250); }, achQ.length ? 2600 : 3600);
+  }
+  game.on('ach', (n) => { achQ.push(n); if (!ui.achBusy) achNext(); renderAchRow(); });
   game.on('ascend', (o) => {
     $('ascend-title').textContent = dimName(o.from) + T(' · 寫完了', ' · complete', ' · 書き終えた');
     $('ascend-sub').textContent = T('升維 → ', 'Ascend → ', '次元を上げる → ') + dimName(o.to) + T(['', '：點拉成一條線', '：圈圍出紙，十種筆畫全開', '：紙摺成正方體，你在裡面', '：八胞合成超正方體，走進它的裡面'], ['', ': the point stretches into a line', ': the circle becomes a page; all ten strokes open', ': the page folds into a cube around you', ': the eight cells close into a tesseract'], ['', '：点が線に伸びる', '：輪が紙を囲み、十画がすべて開く', '：紙が立方体に折れ、あなたはその中に', '：八つの胞が超立方体に閉じ、その内側へ'])[o.to];
     show('ascend', true);
   });
   const SHIFT_TEXT = {
+    arc: ['線捲起來', '一段寫完，線停在這個角度；下一段接著捲，三段捲成一圈。', 'The Line Curls', 'One stretch done: the line holds at this angle, and the next carries on. Three stretches make a full circle.', '線が巻く', '一段を書き終え、線はこの角度で止まる。次の段がまた巻き、三段で一つの輪になる。'],   // v0.10
+    seg: ['往下一段', '一段寫完，往超正方體的更深處去。', 'Onward', 'One stretch done: on, deeper into the tesseract.', '次の段へ', '一段を書き終え、超立方体のさらに奥へ。'],   // v0.10
     flip: ['力透紙背', '一筆寫穿了紙：翻到背面，正面的字透過來，都是反的。', 'Through the Page', 'One stroke pierces the paper: on the back, the characters of the front show through, mirrored.', '紙背に透る', '一画が紙を書き抜いた：裏へめくると、表の字が透けて見える。みな鏡文字。'],
     mobius: ['莫比烏斯環', '紙條扭半圈、頭尾接起來：正面與背面原來是同一面。', 'Möbius Strip', 'Twist the strip half a turn and join its ends: front and back were one side all along.', 'メビウスの帯', '帯を半回転ひねって端をつなぐ：表と裏はもともと同じ一つの面。'],
     tess: ['超正方體', '這個正方體只是超正方體的八個胞之一。轉過四維，下一個胞翻到裡面來。', 'Tesseract', 'This cube is only one of the eight cells of a tesseract. Turn through the fourth dimension and the next cell rolls in.', '超立方体', 'この立方体は超立方体の八つの胞の一つにすぎない。四次元を回ると、次の胞が内側へめくれてくる。'],
@@ -229,7 +313,7 @@
   game.on('shift', (sh) => {
     show('ascend', false);
     const st = SHIFT_TEXT[sh.kind], e = EN.ja ? 4 : EN.on ? 2 : 0;
-    const tx = sh.kind === 'dim' ? [T('升維 · ', 'Ascend · ', '次元を上げる · ') + dimName(sh.to), T(R.DIMS[sh.to].lore, R.DIMS[sh.to].loreEn, R.DIMS[sh.to].loreJa)] : [st[e] + (sh.kind === 'cell' || sh.kind === 'tess' ? ' · ' + levelName(3, sh.page) : ''), st[e + 1]];
+    const tx = sh.kind === 'dim' ? [T('升維 · ', 'Ascend · ', '次元を上げる · ') + dimName(sh.to), T(R.DIMS[sh.to].lore, R.DIMS[sh.to].loreEn, R.DIMS[sh.to].loreJa)] : [st[e] + (sh.kind === 'cell' || sh.kind === 'tess' ? ' · ' + levelName(3, sh.page) : sh.kind === 'arc' ? ' · ' + levelName(1, sh.page) : sh.kind === 'seg' ? ' · ' + levelName(4, sh.page) : ''), st[e + 1]];
     showBanner(tx[0], tx[1], Math.max(2400, sh.T * 1000), false);
   });
   game.on('dim', (d) => {
@@ -271,7 +355,7 @@
     let h = '';
     if (vis.glyph) h = '<span class="bigch">' + vis.glyph + '</span>';
     if (vis.bar) h = R.STROKE_ORDER.map((c, i) => '<span class="kc' + (i >= 5 ? ' lock' : '') + '"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>').join('');
-    if (vis.keys) { const c = vis.keys; h = '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span><span class="nm">' + sName(c) + '<small data-noconv>' + T(R.STROKES[c].en, R.STROKES[c].name + ' · ' + R.STROKES[c].pinyin, R.STROKES[c].name + ' · ' + R.STROKES[c].en) + '</small></span>'; }
+    if (vis.keys) { const c = vis.keys; h = '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span><span class="nm">' + sName(c) + '<small data-noconv>' + T('', R.STROKES[c].name + ' · ' + R.STROKES[c].pinyin, '') + '</small></span>'; }
     if (vis.ch) h = (vis.turn ? '<span class="kc big"><b>←</b></span><span class="op">→</span>' : '') + R.SEQ[vis.ch].split('').map(c => '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>').join('<span class="op">＋</span>') + '<span class="op">＝</span><span class="bigch">' + vis.ch + '</span>' + meanHtml(vis.ch) + (vis.wrong ? '<span class="dim small">' + T('（1 1 才是「二」；1 2 寫錯了）', '(1 1 makes 二; 1 2 is wrong)', '（1 1 が「二」。1 2 は間違い）') + '</span>' : '');
     if (vis.both) h = '<span class="bigch sm">二</span>' + seqHtml(R.SEQ['二']) + '<span class="op">　</span><span class="bigch sm">卜</span>' + seqHtml(R.SEQ['卜']);
     $('coach-vis').innerHTML = h;
@@ -489,7 +573,7 @@
     const key = (c) => '<span class="kc big' + (v.ok ? ' ok' : '') + '"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>';
     const exCh = (c) => '<span class="exch"><span class="bigch sm">' + c + '</span>' + meanHtml(c, 'mean tiny') + '</span>';
     if (st.kind === 'intro') h = '<span class="bigdot"></span>';
-    else if (st.kind === 'stroke') h = bigStroke(st.code, v.ok) + '<div class="pcol">' + key(st.code) + '<span class="nm">' + sName(st.code) + '<small data-noconv>' + T(R.STROKES[st.code].en, R.STROKES[st.code].name + ' · ' + R.STROKES[st.code].pinyin, R.STROKES[st.code].name + ' · ' + R.STROKES[st.code].en) + '</small></span><span class="exs">' + st.ex.split('').map(exCh).join('') + '</span></div>';
+    else if (st.kind === 'stroke') h = bigStroke(st.code, v.ok) + '<div class="pcol">' + key(st.code) + '<span class="nm">' + sName(st.code) + '<small data-noconv>' + T('', R.STROKES[st.code].name + ' · ' + R.STROKES[st.code].pinyin, '') + '</small></span><span class="exs">' + st.ex.split('').map(exCh).join('') + '</span></div>';
     else if (st.kind === 'variant') h = st.items.map((it, j) => '<div class="var"><svg class="pv sm" viewBox="0 0 100 100">' + svgPath(it[1], 'drawn') + '</svg><b>' + T(it[0], st.itemsEn[j][0], st.itemsJa[j][0]) + '</b>' + exCh(it[2]) + '<span class="dim small">' + T(it[3], st.itemsEn[j][1], st.itemsJa[j][1]) + '</span></div>').join('') + '<div class="pcol">' + key(st.code) + '<span class="dim small">' + T('都按 ', 'all key ', 'どれも ') + R.STROKES[st.code].key + '</span></div>';
     else if (st.kind === 'one') h = '<div class="pcol"><span class="idiom">' + '九九歸'.split('').map(c => '<span class="bigch faint">' + c + '</span>').join('') + '</span><span class="dim small">' + T('九九歸一 · 歸根到底', 'jiǔ jiǔ guī yī', '九九帰一 · 根本に帰る') + '<small class="en" data-noconv>' + T('jiǔ jiǔ guī yī · nine nines return to one', 'nine nines return to one', 'きゅうきゅうきいつ') + '</small></span></div>' + gridChar(st.ch, v.k) + nextKey(st, v);
     else h = gridChar(st.ch, v.k) + '<div class="pcol"><span class="bigch">' + st.ch + '</span>' + meanHtml(st.ch) + seqHtml(R.SEQ[st.ch], v.k, true) + '</div>' + nextKey(st, v);
@@ -695,10 +779,11 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].indexOf(c) >= 0) e.preventDefault();
     if (e.target && e.target.tagName === 'INPUT') return;
     SFX.init();
+    if (ui.panel === 'achpanel') { if (c === 'Escape' || c === 'Enter') closePanel(); return; }   // 成就清單：Esc／Enter 回去
     if (ui.panel === 'practice') {   // 習字：數字鍵寫筆、← → 換字、Enter 再寫、Esc 回去
       if (c === 'Escape') { closePanel(); return; }
       const code = ZHAN_INPUT.strokeFromKey(c);
-      if (code) { if (!e.repeat) { PRACTICE.stroke(code); renderPractice(); } return; }
+      if (code) { if (!e.repeat) pracStroke(code); return; }
       if (c === 'ArrowLeft' || c === 'ArrowUp') { PRACTICE.step(-1); renderPractice(); return; }
       if (c === 'ArrowRight' || c === 'ArrowDown') { PRACTICE.step(1); renderPractice(); return; }
       if (c === 'Enter' || c === 'Space') { if (PRACTICE.view().ok) { PRACTICE.again(); renderPractice(); } return; }
@@ -769,12 +854,16 @@
   $('pro-next').addEventListener('click', () => PROLOGUE.advance(game));
   $('btn-help').addEventListener('click', () => { renderHelp(); openPanel('help'); });
   $('btn-practice').addEventListener('click', () => openPractice());
+  $('btn-ach').addEventListener('click', () => { renderAchRow(); openPanel('achpanel'); });
+  $('ach-close').addEventListener('click', () => closePanel());
   $('prac-close').addEventListener('click', closePanel);
   $('prac-again').addEventListener('click', () => { PRACTICE.again(); renderPractice(); });
   $('prac-prev').addEventListener('click', () => { PRACTICE.step(-1); renderPractice(); });
   $('prac-next').addEventListener('click', () => { PRACTICE.step(1); renderPractice(); });
   $('prac-list').addEventListener('click', (ev) => { const b = ev.target.closest('.pch'); if (b) { PRACTICE.pick(b.dataset.ch); renderPractice(); } });
-  $('prac-keys').addEventListener('click', (ev) => { const b = ev.target.closest('.pk'); if (b) { SFX.init(); PRACTICE.stroke(b.dataset.code); renderPractice(); b.blur(); } });
+  $('prac-keys').addEventListener('click', (ev) => { const b = ev.target.closest('.pk'); if (b) { SFX.init(); pracStroke(b.dataset.code); b.blur(); } });
+  // 習字寫一筆；寫完一個字時看看是不是每個字都寫過了（臨池學書）
+  function pracStroke(code) { if (PRACTICE.stroke(code) === 'done' && PRACTICE.all()) game.award('臨池學書', true); renderPractice(); }
   $('help-close').addEventListener('click', closePanel);
   $('book-close').addEventListener('click', closePanel);
   $('dimcard-go').addEventListener('click', closePanel);
@@ -805,16 +894,18 @@
     if (game.tutor && game.tutor.step) renderCoach(TUTOR.view(game));
     if (ui.panel === 'book') renderBook();
     if (ui.panel === 'practice') renderPractice();
+    if (ui.pauseOpen) renderPauseDiff();
   });
 
   // ---------- 主迴圈 ----------
   let last = performance.now();
+  // 一幀出錯不能讓整個遊戲停住（v0.10）：錯誤照樣記在主控台（測試看得到），下一幀照排
+  let frameErrs = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    game.update(dt);
-    render.draw(game);
-    hud();
-    requestAnimationFrame(frame);
+    try { game.update(dt); render.draw(game); hud(); }
+    catch (e) { if (frameErrs++ < 5) console.error(e); }
+    finally { requestAnimationFrame(frame); }
   }
   // ---------- 標題（v0.8.1） ----------
   // 每個字的 data-g 是墨暈與紙背反字用的（::after／::before 的 content）；簡體轉換改了字就跟著改

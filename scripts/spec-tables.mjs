@@ -42,8 +42,10 @@ const tables = {
     PRO.STEPS_JA.map((st, i) => [st, i]).filter(([st]) => st.kind === 'try').map(([st, i]) => [String(i + 1), st.ch, R.MEAN_JA[st.ch][0] + ' · ' + R.MEAN_JA[st.ch][1], R.seqKeys(R.SEQ[st.ch]), /日本の筆順と同じ/.test(st.ja) ? '相同' : '**不同**', st.ja])),
   try_en: table(['步', '字', '拼音 · 字義', '筆順（鍵）', '說明（英文）'],
     PRO.STEPS_EN.map((st, i) => [st, i]).filter(([st]) => st.kind === 'try').map(([st, i]) => [String(i + 1), st.ch, R.meanText(st.ch), R.seqKeys(R.SEQ[st.ch]), st.en])),
-  line: table(['陣', '敵（字）', '數', '從哪邊來', '每隔（息）', '快（格／息）'],
-    R.LINE.waves.map((w, i) => [String(i + 1), w.chars.split('').join(' '), String(w.n), w.sides === 'R' ? '右' : '左右', String(w.every), w.spd.join('–')])),
+  line: table(['段', '陣', '敵（字）', '數', '從哪邊來', '每隔（息）', '快（格／息）'],
+    R.LINE.arcs.reduce((a, arc, j) => a.concat(arc.waves.map((w, i) => [i ? '' : (j + 1) + ' · ' + arc.name + '（' + arc.en + '，捲到 ' + arc.deg + '°）', String(i + 1), w.chars.split('').join(' '), String(w.n), w.sides === 'R' ? '右' : '左右', String(w.every), w.spd.join('–')])), [])),
+  hyper: table(['段', '名', '陣（浮字／射墨／墨點）'],
+    R.HYPER.levels.map((l, i) => [String(i + 1), l.name + '（' + l.en + '）', l.waves.map(w => w.boss ? '塗' : (w.float || 0) + '／' + (w.shoot || 0) + '／' + (w.dots || 0)).join('　')])),
   chars: table(['字', '筆順（鍵）', '筆', '耗墨', '等', '招', '說明'],
     Object.keys(R.CHARS).sort((a, b) => R.CHARS[a].tier - R.CHARS[b].tier || R.SEQ[a].length - R.SEQ[b].length)
       .map(ch => { const c = R.CHARS[ch]; return [ch + (R.START_CHARS.includes(ch) ? '（起手）' : ''), seqCell(R.SEQ[ch]), String(R.SEQ[ch].length), String(R.cost(R.SEQ[ch])), String(c.tier), '`' + c.fx + '`', c.desc]; })),

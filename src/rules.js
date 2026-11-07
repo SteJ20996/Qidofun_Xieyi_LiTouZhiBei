@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.9.5';
+  R.VERSION = '0.10';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -63,8 +63,18 @@
     '眼觀六路': { en: 'Eyes on Six Roads', desc: '三維裡上下左右前後六個方向，各在交手時走滿 25 格', descEn: 'In 3D, walk 25 cells in each of the six directions while fighting' },
     '耳聽八方': { en: 'Ears to Eight Quarters', desc: '寫完超正方體的八個胞，寫完第三章', descEn: 'Clear all eight cells of the tesseract: finish chapter 3' },
     '心領神會': { en: 'Grasped by the Mind', desc: '寫完第四章（四維樣板）：看不見的那一維，用心推出來', descEn: 'Finish chapter 4 (the 4D prototype): the direction you cannot see, grasped by the mind' },
+    // v0.10 的八個（使用者要「十幾個就夠」；難度的兩個是使用者定的，全程爐火純青兩個一起得）
+    '一字不差': { en: 'Not a Stroke Astray', desc: '第一章三段（起、承、合）一筆也沒寫錯', descEn: 'Write all three stretches of chapter 1 (Opening, Development, Closing) without a single wrong stroke' },
+    '表裡如一': { en: 'One Side Only', desc: '在莫比烏斯環上往同一個方向走滿兩圈：表就是裡，走回原來那一面', descEn: 'Walk the Möbius strip round twice in one direction: front is back, and you come back to the side you started on' },
+    '毫髮無傷': { en: 'Not a Hair Harmed', desc: '第二章起，有一關從頭到尾沒挨一下', descEn: 'From chapter 2 on, clear a level without taking a single hit' },
+    '筆走龍蛇': { en: 'Dragons and Snakes', desc: '四息內寫成三個三筆以上的字（成招、正字都算）', descEn: 'Write three characters of three strokes or more within four seconds (casts and corrections both count)' },
+    '登堂入室': { en: 'Up the Hall, Into the Room', desc: '只在深造與爐火純青之間換著寫完一卷（沒用過故事、入門）', descEn: 'Finish a scroll using only Advanced and Mastery (never Story or Beginner)' },
+    '入木三分': { en: 'Deep into the Wood', desc: '全程爐火純青寫完一卷（一起得「登堂入室」）', descEn: 'Finish a whole scroll on Mastery (earns Up the Hall, Into the Room as well)' },
+    '周而復始': { en: 'Round Again', desc: '寫完第二卷：九九歸一，又從線起', descEn: 'Finish a second scroll: the nines return to one, and it starts again from the line' },
+    '臨池學書': { en: 'Ink in the Pond', desc: '習字模式裡，字庫的每一個字都寫過一遍', descEn: 'In Practice, write every character in the book at least once' },
   };
-  R.ACH_ORDER = ['由點及線', '由線及面', '力透紙背', '由面及體', '眼觀六路', '耳聽八方', '心領神會'];
+  R.ACH_ORDER = ['由點及線', '由線及面', '一字不差', '力透紙背', '表裡如一', '由面及體', '毫髮無傷', '筆走龍蛇', '眼觀六路', '耳聽八方', '心領神會', '登堂入室', '入木三分', '周而復始', '臨池學書'];
+  R.ACH_FAST = { n: 3, t: 4, min: 3 };   // 筆走龍蛇：t 息內寫成 n 個 min 筆以上的字
   R.ACH_OLD = { '八胞歸一': '耳聽八方' };   // v0.3 的名字
   R.SIX = { each: 25 };   // 眼觀六路：六個方向各走滿幾格（有敵在場時才算）
 
@@ -187,13 +197,31 @@
   // 敵沿著線從兩頭來，誰也越不過誰；只有最前面那一個寫得到。寫錯一筆就從頭寫，空檔 stall 息，面前的敵往前衝 surge 格。
   R.LINE = {
     y: 7, stop: 0.8, gap: 0.95, hit: 6, hitCd: 1.3, speed: 4, stall: 0.45, surge: 0.6, form: 0.5,
-    waves: [
-      { chars: '一丨丿丶乀', n: 8, sides: 'R', every: 1.7, spd: [0.9, 1.2] },
-      { chars: '一丨丿丶乀二十', n: 10, sides: 'LR', every: 1.5, spd: [1.0, 1.3] },
-      { chars: '二十人八入卜', n: 12, sides: 'LR', every: 1.3, spd: [1.1, 1.5] },
-      { chars: '一丨丿丶乀二十人八入卜', n: 14, sides: 'LR', every: 1.05, spd: [1.2, 1.7] },
+    // 分三段（v0.10，使用者要的：每章的關太少；線捲成圈的那個閉環分三段，每段 120°）：起只從右邊來、一筆的字；
+    // 承兩頭來、多了二十；合是兩筆的字快攻，圈裡隱約出現紙面（替二維鋪墊）。每段兩陣，段與段之間線停在那個角度轉場、存一次檔。
+    // v0.9.5 以前一章四陣 44 個字，現在六陣 59 個
+    arcs: [
+      { name: '起', en: 'Opening', ja: '起', deg: 120,
+        lore: '線的頭一段：敵只從右邊來，都是一筆的字。照筆順寫，寫完線捲起三分之一。', loreEn: 'The first stretch of the line: enemies come only from the right, each a single stroke. Write them in order; when they are gone, the line curls a third of the way round.', loreJa: '線の最初の一段：敵は右からだけ、どれも一画の字。筆順どおりに書けば、線が三分の一まで巻く。',
+        waves: [
+          { chars: '一丨丿', n: 6, sides: 'R', every: 1.8, spd: [0.9, 1.15] },
+          { chars: '一丨丿丶乀', n: 8, sides: 'R', every: 1.65, spd: [0.95, 1.2] },
+        ] },
+      { name: '承', en: 'Development', ja: '承', deg: 240,
+        lore: '第二段：敵從兩頭來，多了二、十。左右轉身，別讓背後那一個貼上來。', loreEn: 'The second stretch: enemies come from both ends, now with 二 and 十. Turn left and right, and don’t let the one behind you close in.', loreJa: '二段目：敵は両端から来て、二・十も加わる。左右に向きを変え、背後の敵を寄せつけない。',
+        waves: [
+          { chars: '一丨丿丶乀', n: 9, sides: 'LR', every: 1.5, spd: [1.0, 1.3] },
+          { chars: '一丨丿丶乀二十', n: 10, sides: 'LR', every: 1.4, spd: [1.05, 1.35] },
+        ] },
+      { name: '合', en: 'Closing', ja: '合', deg: 360,
+        lore: '第三段：兩筆的字，來得更快。正完最後一個，線首尾相接，圈出一張紙。', loreEn: 'The third stretch: two-stroke characters, coming faster. Correct the last one and the line meets itself, enclosing a page.', loreJa: '三段目：二画の字が、より速く来る。最後の一字を正せば、線の端と端がつながり、一枚の紙を囲む。',
+        waves: [
+          { chars: '二十人八入卜', n: 12, sides: 'LR', every: 1.3, spd: [1.1, 1.5] },
+          { chars: '一丨丿丶乀二十人八入卜', n: 14, sides: 'LR', every: 1.05, spd: [1.2, 1.7] },
+        ] },
     ],
   };
+  R.LINE.waves = R.LINE.arcs.reduce((a, x) => a.concat(x.waves), []);   // 一章全部的陣（檢查、規格書的表用）
 
   // ---------- 二維：敵 ----------
   // dim：維數（0 點、1 筆、2 字、3 塗）。hp、spd（格／息）、r、touch（碰到的傷）、dmg（招的傷）、ink（死後掉的墨）
@@ -264,7 +292,18 @@
   R.HYPER = {
     N: 14, wSlice: 1.0, wSpeed: 4.5, ghost: 7,
     float: { wspd: 0.8 }, dot: { wspd: 1.6 },
-    level: { name: '超體', nat: '樣板', en: 'Hypersolid', natEn: 'prototype', twist: '4d', lore: '超正方體的裡面。紅影在 w 小的那邊（按 Y 過去）、藍影在 w 大的那邊（按 U 過去）。', loreEn: 'Inside the tesseract. Red ghosts are toward smaller w (press Y), blue ghosts toward larger w (press U).', waves: [{ float: 4, dots: 3 }, { float: 4, shoot: 2, dots: 4 }, { boss: true }] },
+    // 分三段（v0.10，跟一維的起承合首尾呼應；使用者之後另想四維的方案，這是暫定）：入（在 w 上走熟）、遊（射墨的字散在別的 w）、歸（塗與沿 w 的降維）
+    levels: [
+      { name: '入', nat: '樣板', en: 'Entry', natEn: 'prototype', ja: '入', natJa: '試作', twist: '4d',
+        lore: '超正方體的裡面。紅影在 w 小的那邊（按 Y 過去）、藍影在 w 大的那邊（按 U 過去）：先在 w 上走熟。', loreEn: 'Inside the tesseract. Red ghosts are toward smaller w (press Y), blue ghosts toward larger w (press U): first get used to walking along w.', loreJa: '超立方体の内側。赤い影は w の小さいほう（Y で行く）、青い影は w の大きいほう（U で行く）：まず w の上を歩き慣れる。',
+        waves: [{ float: 3, dots: 3 }, { float: 4, dots: 3 }] },
+      { name: '遊', nat: '樣板', en: 'Roaming', natEn: 'prototype', ja: '遊', natJa: '試作', twist: '4d',
+        lore: '射墨的字散在不同的 w 上：筆打不到影子，看影子寫它的字，字照樣飛得過去。', loreEn: 'Ink-throwers are spread across w. Strokes miss a ghost, but write its character from its shadow and the character still flies to it.', loreJa: '墨を飛ばす字が別々の w に散らばる。画は影に届かないが、影を見て字を書けば、字は飛んでいく。',
+        waves: [{ float: 3, shoot: 2, dots: 3 }, { float: 4, shoot: 2, dots: 4 }] },
+      { name: '歸', nat: '樣板', en: 'Return', natEn: 'prototype', ja: '帰', natJa: '試作', twist: '4d',
+        lore: '塗在這裡：字盾散在不同的 w 上；沿 w 壓過來的降維，躲進金色方盒子。寫完就九九歸一。', loreEn: '塗 is here, its shields spread across w; when the sweep comes along w, hide in the gold box. Finish, and nine nines return to one.', loreJa: '塗はここに：字の盾は別々の w に散る。w に沿って押し寄せる次元下げは、金色の箱に隠れる。書き終えれば九九帰一。',
+        waves: [{ boss: true }] },
+    ],
     boss: { hp: 300, shields: 3, every: 4.4, volley: 3, spawn: 12, spawnN: 1, sweep: 13, sweepSpd: 4, hole: 5, regrow: 14 },
   };
 
@@ -366,6 +405,14 @@
     '眼觀六路': ['六路を見る', '三次元で上下左右前後の六方向を、戦いながらそれぞれ 25 マス歩いた'],
     '耳聽八方': ['八方を聴く', '超立方体の八つの胞をすべて書き終える：第三章を終えた'],
     '心領神會': ['心で会得', '第四章（四次元の試作）を書き終える：見えない次元を、心で推し量った'],
+    '一字不差': ['一字違わず', '第一章の三段（起・承・合）を一画も書き損じずに書き終える'],
+    '表裡如一': ['表裏一体', 'メビウスの帯を同じ向きに二周歩く：表が裏で、元の面に戻ってくる'],
+    '毫髮無傷': ['毛ほどの傷もなく', '第二章以降のどれか一面を、一度も攻撃を受けずに書き終える'],
+    '筆走龍蛇': ['竜蛇の筆', '四秒のうちに三画以上の字を三つ書く（技でも正すのでも）'],
+    '登堂入室': ['堂に升り室に入る', '深造と爐火純青だけで一巻を書き終える（故事・入門を使わない）'],
+    '入木三分': ['入木三分', '通して爐火純青で一巻を書き終える（「堂に升り室に入る」もあわせて得る）'],
+    '周而復始': ['周りて復た始まる', '二巻目を書き終える：九九は一に帰り、また線から'],
+    '臨池學書': ['池に臨んで書を学ぶ', '習字で、字帖のどの字も一度は書く'],
   };
   for (const n in ACH_JA) { const [ja, descJa] = ACH_JA[n]; Object.assign(R.ACH[n], { ja, descJa }); }
   // 字義：音読み・訓読み（音はカタカナ、訓はひらがな、送り仮名は -）と意味。単画の「字」は画の名前。
@@ -439,7 +486,6 @@
     ['けん', '天', '天：いちばん外の胞。塗がここに、四面の字の盾とともに待つ。'],
   ];
   R.SPACE.CELLS.forEach((c, i) => { const [yomi, natJa, loreJa] = CELLS_JA[i]; Object.assign(c, { yomi, natJa, loreJa }); });
-  Object.assign(R.HYPER.level, { ja: '超立体', natJa: '試作', loreJa: '超立方体の内側。赤い影は w の小さいほう（Y で行く）、青い影は w の大きいほう（U で行く）。' });
   const BOONS_JA = {
     '筆力': ['筆力', '十画のダメージ +20%'], '墨池': ['墨池', '墨の上限 +20'], '研墨': ['研墨', '墨の回復が三割速い'],
     '心正': ['心正', '心正しければ筆正し：字が決まる前の間が 0.15 秒長く、字の一画ごとに墨を 1 節約'],
@@ -463,6 +509,8 @@
   for (const ch in R.CHARS) if (!R.CHARS[ch].descEn) throw new Error('英文版缺招的說明：' + ch);
   for (const ch in R.SEQ) if (!/^[HSPDNTGZJW]+$/.test(R.SEQ[ch])) throw new Error('筆順只能用十筆：' + ch);
   for (const v of R.VIEWS) if (!v.en || !v.ja || !v.tipEn || !v.tipJa) throw new Error('視角缺英文或日文：' + v.name);
+  for (const a of R.LINE.arcs) if (!a.en || !a.ja || !a.loreEn || !a.loreJa || !a.waves.length) throw new Error('一維的段缺英文或日文：' + a.name);
+  for (const l of R.HYPER.levels) if (!l.en || !l.ja || !l.natJa || !l.loreEn || !l.loreJa || !l.waves.length) throw new Error('四維的段缺英文或日文：' + l.name);
   if (R.VIEWS[0].yaw || R.VIEWS[0].pitch || R.VIEWS[0].dist !== R.SPACE.camBack || R.VIEWS[0].zoom !== 1) throw new Error('第一個視角要是原本的身後鏡頭');
   const seen = {};
   for (const ch in R.CHARS) {
@@ -476,7 +524,8 @@
   for (const k in R.MERGE) if (!R.FOES[R.MERGE[k]]) throw new Error('合字不存在：' + k);
   for (const t in R.FOES) if (R.FOES[t].dim === 2 && !R.SEQ[t]) throw new Error('錯字要寫得出：' + t);
   for (const c of R.SPACE.chars4 + R.SPACE.chars5) if (!R.SEQ[c]) throw new Error('三維的字要寫得出：' + c);
-  for (const n of R.ACH_ORDER) if (!R.ACH[n]) throw new Error('成就沒有說明：' + n);
+  for (const n of R.ACH_ORDER) if (!R.ACH[n] || !R.ACH[n].en || !R.ACH[n].descEn || !R.ACH[n].ja || !R.ACH[n].descJa) throw new Error('成就沒有說明（三語）：' + n);
+  if (Object.keys(R.ACH).length !== R.ACH_ORDER.length) throw new Error('成就沒排進 R.ACH_ORDER');
   for (const c of R.SPACE.chars4) if (R.SEQ[c].length !== 4) throw new Error('三維的浮字要四筆：' + c);
   for (const c of R.SPACE.chars5) if (R.SEQ[c].length !== 5) throw new Error('三維的射墨字與字盾要五筆：' + c);
 

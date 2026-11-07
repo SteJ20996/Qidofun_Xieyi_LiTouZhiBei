@@ -90,10 +90,10 @@
 
   const SPACE = {
     TESS,
-    def(g) { return hyper(g) ? H.level : S.CELLS[g.space ? g.space.i : (g.run ? g.run.page : 0)] || S.CELLS[0]; },
+    def(g) { const i = g.space ? g.space.i : (g.run ? g.run.page : 0); return hyper(g) ? H.levels[i] || H.levels[0] : S.CELLS[i] || S.CELLS[0]; },   // 四維 v0.10 分三段
     boss(g) { return hyper(g) ? H.boss : S.boss; },
     start(g, i) {
-      const p = g.p, def = hyper(g) ? H.level : S.CELLS[i];
+      const p = g.p, def = hyper(g) ? H.levels[i] || H.levels[0] : S.CELLS[i];
       p.x = X / 2; p.y = Y / 2; p.z = S.startZ; p.w = hyper(g) ? H.N / 2 : 0; p.fx = 1; p.fy = 0;
       g.space = { i, def, wave: -1, introT: 1.6, queue: [], spawnT: 0, orbs: [], sheets: [], bolts: [], fires: [], boltT: 2.2, fireT: 2.4, wind: [0, 0], windT: 0, done: false };
       g.tessM = TESS.orient(Math.min(i, S.CELLS.length - 1));
@@ -178,11 +178,11 @@
         if (sp.spawnT <= 0) { const q = sp.queue.shift(); SPACE.spawn(g, q.kind, { ch: q.kind === 'dot' ? '丶' : SPACE.pickChar(g, q.pool) }); sp.spawnT = q.kind === 'dot' ? 0.35 : S.spawnGap; }
       } else if (sp.wave < def.waves.length - 1) {
         if (g.foes.filter(e => e.live).length <= 2) sp.introT = 1.0;
-      } else if (!sp.done && !g.boss && !g.foes.some(e => e.live)) { sp.done = true; if (hyper(g)) g.dimClear(); else g.cellClear(); return; }
+      } else if (!sp.done && !g.boss && !g.foes.some(e => e.live)) { sp.done = true; if (hyper(g)) g.hyperClear(); else g.cellClear(); return; }
       // 維：這一章寫到哪裡（八個胞；四維樣板只有一關）
       let k = (sp.wave + 0.5) / def.waves.length;
       if (g.boss) { const b = g.boss, B = SPACE.boss(g); k = (def.waves.length - 1 + (B.shields - b.shields.length) / (B.shields + 1) * 0.5 + (1 - b.hp / b.hpMax) * 0.5) / def.waves.length; if (!hyper(g)) k = k * def.waves.length; }
-      p.wei = Math.min(99, Math.max(p.wei, hyper(g) ? Math.min(1, k) * 100 : (sp.i + Math.min(1, k)) / S.CELLS.length * 100));
+      p.wei = Math.min(99, Math.max(p.wei, (sp.i + Math.min(1, k)) / (hyper(g) ? H.levels.length : S.CELLS.length) * 100));
     },
     nextWave(g) {
       const sp = g.space, w = sp.def.waves[++sp.wave], cnt = g.foeMul('count');

@@ -75,6 +75,7 @@
       this.diff = diff || this.diff; store.set(DIFF_KEY, this.diff);
       this.reset(); this.keys.clear();
       this.run = { v: 3, diff: this.diff, loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [], uses: {} };
+      Game.diffFlags(this.run);   // 全程爐火純青、沒用過故事與入門（v0.10）：開局照選的難度定，換難度時只會變假
       this.useGain(0);   // 每個識得的字先給滿次數
       if (this.slot === GOD_SLOT) this.run.god = true;   // 無敵格裡開的新局也是無敵
       this.makePlayer();
@@ -94,7 +95,14 @@
       return true;
     }
     // 舊存檔：v0.1 只有二維 → 二維第一關；v0.2 的二維四頁 → 三關（筆、合 → 正面，字 → 背面，塗 → 莫比烏斯環），三維 → 第一個胞
-    static migrate(s) {
+    // v0.10 以前一局的難度換不了，所以舊存檔照它的難度補上兩個旗子就是實情
+    static migrate(s) { const o = Game.migrateOld(s); return o ? Game.diffFlags(o) : null; }
+    static diffFlags(o) {
+      if (o.hardOnly === undefined) o.hardOnly = o.diff === 'hard';
+      if (o.noEasy === undefined) o.noEasy = o.diff === 'hard' || o.diff === 'normal';
+      return o;
+    }
+    static migrateOld(s) {
       if (!s) return null;
       if (s.v === 3) return s;
       if (s.v === 2) {
@@ -120,13 +128,28 @@
     }
     static hasAch(n) { return !!Game.achs()[n]; }
     // 得一個成就（得過就不再報）
-    award(n) {
-      if (this.god()) return false;   // 無敵格不算成就
+    award(n, any) {
+      if (this.god() && !any) return false;   // 無敵格不算成就（習字不在局裡，any 就不看格子）
       const a = Game.achs(); if (a[n] || !R.ACH[n]) return false;
       a[n] = { t: Date.now(), diff: this.run ? this.run.diff : this.diff }; store.set(ACH_KEY, a);
       this.emit('ach', n);
       return true;
     }
+    // 換難度（v0.10，使用者定：像《墨畫蒼生》一樣可以換，開局與換之前都提醒）：只換數值，從這一刻起照新難度算；
+    // 換成爐火純青以外的，這一卷就不再是「全程爐火純青」；換成故事或入門，也不再是「沒用過故事與入門」——兩個旗子只會由真變假
+    setDiff(k) {
+      if (!this.run || !R.DIFF[k] || k === this.run.diff) return false;
+      this.run.diff = k; this.diff = k; store.set(DIFF_KEY, k);
+      if (k !== 'hard') this.run.hardOnly = false;
+      if (k === 'story' || k === 'easy') this.run.noEasy = false;
+      // 存檔只改這三樣，位置不動（一章寫完等升維時換，續卷照舊從下一章起）
+      const key = Game.runKey(this.slot), sv = store.get(key);
+      if (sv) store.set(key, Object.assign(sv, { diff: k, hardOnly: this.run.hardOnly, noEasy: this.run.noEasy }));
+      this.emit('diff', k);
+      return true;
+    }
+    // 回到主頁、換難度時記下的位置：這一關的開頭（序章從頭）。v0.10 以前三維、四維記成第一個胞，是 v0.3 加胞時留下的漏洞
+    homeSave() { return this.dim === 0 ? { page: 0 } : { reward: false }; }
     saveRun(over) { if (this.run) { this.run.hp = U.r4(this.p.hp); store.set(Game.runKey(this.slot), Object.assign({}, this.run, over || {})); } }
     clearRun() { store.del(Game.runKey(this.slot)); }
     // 最遠：卷 × 100 ＋ 維 × 10 ＋ 關
@@ -178,12 +201,13 @@
       opts = opts || {};
       const d = this.dim;
       this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.bufT = 0; this.queued = null;
-      this.boss = null; this.shift = null; this.slowT = 0;
+      this.boss = null; this.shift = null; this.slowT = 0; this.lvHit = false;
+      if (d === 1 && i === 0) this.run.lineWrong = 0;   // 一字不差：從起那一段算起
       const p = this.p; p.wei = d >= 2 ? p.wei : 0; p.flatT = 0; p.leap = null; p.rush = null; p.dashT = 0; p.trail = null;
       if (d <= 1) p.ink = 0;   // 序章與一維沒有墨：只靠寫對
       this.run.page = i;
       if (d === 0) { PROLOGUE.start(this); this.state = 'play'; this.saveRun({ dim: 0, page: 0 }); }
-      else if (d === 1) { LINE.start(this, opts); this.state = 'play'; this.saveRun({ dim: 1, page: 0 }); }
+      else if (d === 1) { LINE.start(this, opts); this.state = 'play'; this.saveRun({ dim: 1, page: i }); }
       else if (d === 2) this.startPage(i);
       else { p.ink = p.inkMax; SPACE.start(this, i); this.state = 'play'; this.saveRun({ dim: d, page: i, reward: false }); }
     }
@@ -193,6 +217,7 @@
       const p = this.p;
       p.wei = 100; p.hp = Math.min(p.hpMax, p.hp + P.ascendHeal);
       this.award(['由點及線', '由線及面', '由面及體', '耳聽八方', '心領神會'][this.dim]);
+      if (this.dim === 1 && !this.run.lineWrong) this.award('一字不差');   // 三段一筆也沒錯（教程裡的不算）
       this.recordBest();
       if (this.dim >= 4) { this.win(); return; }
       this.state = 'ascend';
@@ -208,9 +233,10 @@
       this.emit('shift', this.shift);
       return true;
     }
-    // 章裡換關的轉場：flip（力透紙背，翻到紙背）、mobius（紙條扭成環）、tess（看出正方體是超正方體的一個胞）、cell（換一個胞）
+    // 章裡換關的轉場：flip（力透紙背，翻到紙背）、mobius（紙條扭成環）、tess（看出正方體是超正方體的一個胞）、cell（換一個胞）、
+    // arc（一維換一段：線停在 120°、240°，v0.10）、seg（四維換一段，v0.10）
     levelShift(kind, page) {
-      const T = { flip: 3.2, mobius: 5.8, tess: 4.6, cell: 2.2 }[kind] || 2;   // mobius：紙背拉長、扭成環、降到環面（v0.8.4、v0.8.5）
+      const T = { flip: 3.2, mobius: 5.8, tess: 4.6, cell: 2.2, arc: 1.8, seg: 2.0 }[kind] || 2;   // mobius：紙背拉長、扭成環、降到環面（v0.8.4、v0.8.5）
       this.state = 'shift'; this.shift = { kind, from: this.dim, to: this.dim, page, t: 0, T };
       this.keys.clear();
       if (kind === 'flip') this.award('力透紙背');
@@ -223,9 +249,35 @@
       if (sh.kind === 'dim') this.enterDim(sh.to, { tutorial: sh.to === 1 && !Game.tutorialDone() });   // 寫完序章進一維：還沒學過就教
       else { this.enterLevel(sh.page); this.emit('level', { dim: this.dim, page: sh.page }); }
     }
+    // 一維：一段寫完（v0.10 分三段：起、承、合，各 120°）。最後一段寫完就是這一章寫完
+    arcClear() {
+      if (this.state !== 'play') return;
+      const i = this.run.page, last = i >= R.LINE.arcs.length - 1;
+      if (last) { this.dimClear(); return; }
+      const p = this.p; p.hp = Math.min(p.hpMax, p.hp + P.clearHeal * (this.D().heal || 1));
+      p.wei = Math.max(p.wei, (i + 1) / R.LINE.arcs.length * 100);
+      this.recordBest(); SFX.clear();
+      this.saveRun({ dim: 1, page: i + 1 });
+      this.levelShift('arc', i + 1);
+    }
+    // 四維：一段寫完（v0.10 分三段：入、遊、歸）。最後一段是塗，寫完就是卷終
+    hyperClear() {
+      if (this.state !== 'play') return;
+      this.unhurt();
+      const i = this.run.page, last = i >= R.HYPER.levels.length - 1;
+      if (last) { this.dimClear(); return; }
+      const p = this.p, hk = this.D().heal || 1;
+      p.hp = Math.min(p.hpMax, p.hp + P.clearHeal * hk);
+      if (i + 1 === R.HYPER.levels.length - 1) p.hp = Math.min(p.hpMax, p.hp + P.bossHeal * hk);   // 見塗之前多回一些
+      p.wei = Math.max(p.wei, (i + 1) / R.HYPER.levels.length * 100);
+      this.recordBest(); SFX.clear();
+      this.saveRun({ dim: 4, page: i + 1, reward: false });
+      this.levelShift('seg', i + 1);
+    }
     // 三維：一個胞寫完
     cellClear() {
       if (this.state !== 'play') return;
+      this.unhurt();
       const i = this.run.page, last = i >= R.SPACE.CELLS.length - 1;
       if (last) { this.dimClear(); return; }
       const p = this.p, hk = this.D().heal || 1;
@@ -241,7 +293,7 @@
     startPage(i) {
       this.run.page = i;
       this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.buf = []; this.bufT = 0; this.boss = null;
-      this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 1.6;
+      this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 1.6; this.lvHit = false;
       const p = this.p; p.x = this.mob ? R.MOBIUS.L / 2 : R.W / 2; p.y = R.H / 2; p.ink = p.inkMax;   // 環上從紙條正中起：接縫在環的正後方，進環時看不到它被剪開（v0.9.2）
       this.state = 'play'; this.saveRun({ dim: 2, page: i, reward: false });
       this.emit('page', this.pageInfo());
@@ -281,8 +333,11 @@
       if (pg.boss) k = (this.run.page + (this.boss ? 1 - this.boss.hp / this.boss.hpMax : this.wave >= 0 ? 1 : 0)) / n;
       this.p.wei = Math.min(99, Math.max(this.p.wei, k * 100));
     }
+    // 毫髮無傷：第二章起，一關從頭到尾沒挨一下（關寫完的那一刻看）
+    unhurt() { if (this.dim >= 2 && !this.lvHit) this.award('毫髮無傷'); }
     pageClear() {
       if (this.state !== 'play') return;
+      this.unhurt();
       const p = this.p, last = this.run.page === R.PAGES.length - 1;
       if (last) { this.dimClear(); return; }
       const hk = this.D().heal || 1;
@@ -331,6 +386,12 @@
     }
     win() {
       this.state = 'win';
+      // 全程爐火純青寫完一卷，得「入木三分」，也就得「登堂入室」（包含關係，使用者定）；從四維樣板鈕、網址跳關開的局不算全程
+      if (!this.run.skip) {
+        if (this.run.hardOnly && this.run.diff === 'hard') this.award('入木三分');
+        if (this.run.noEasy && (this.run.diff === 'hard' || this.run.diff === 'normal')) this.award('登堂入室');
+      }
+      if (this.run.loop >= 1) this.award('周而復始');   // 第二卷寫完
       if (!this.god()) { const b = Game.best(); b.wins = (b.wins || 0) + 1; store.set(BEST_KEY, b); }
       store.set(Game.runKey(this.slot), Object.assign({}, this.run, { dim: 1, page: 0, loop: this.run.loop + 1, reward: false, hp: this.p.hpMax }));   // 讀檔就是下一卷（不再寫序章）
       this.emit('win', this.summary());
@@ -490,8 +551,15 @@
         this.killFoe(e);
       }
       SFX.zheng();
+      this.quick(e.t);
       this.emit('zheng', e.t);
       this.emit('toast', { s: '正字 · ' + e.t, k: 'gold' });
+    }
+    // 筆走龍蛇：R.ACH_FAST.t 息內寫成 R.ACH_FAST.n 個 min 筆以上的字（成招、正字都算；一維的字都在兩筆以內）
+    quick(ch) {
+      const F = R.ACH_FAST, seq = R.SEQ[ch]; if (!seq || seq.length < F.min) return;
+      const q = this.quickT = (this.quickT || []).filter(t => this.t - t <= F.t); q.push(this.t);
+      if (q.length >= F.n) this.award('筆走龍蛇');
     }
 
     // ---------- 成字（二維的招） ----------
@@ -510,6 +578,7 @@
       this.blooms.push({ ch, x: p.x, y: p.y, t: 0, life: 0.9 });
       FX[c.fx].call(this, c, ch);
       SFX.cast(seq.length);
+      this.quick(ch);
       this.emit('cast', ch);
       return true;
     }
@@ -569,6 +638,7 @@
     invuln() { const p = this.p; return p.iframe > 0 || p.noT > 0 || !!p.leap || !!p.rush || !!(this.tutor && this.tutor.safe); }
     hurt(dmg, src) {
       const p = this.p; if (this.state !== 'play' || this.dim === 0 || this.invuln()) return false;
+      this.lvHit = true;   // 毫髮無傷：這一關挨過了
       if (this.god()) {   // 無敵格：挨打的樣子照舊（閃紅、晃、被壓扁），命、玉、墨都不扣
         p.hurtT = 0.25; this.shake = Math.max(this.shake, 0.18); SFX.hurt();
         if (src === 'sweep') { p.flatT = 0.6; this.emit('toast', { s: '被壓成一張紙', k: 'red' }); }
@@ -624,7 +694,11 @@
       this.slowT = Math.max(0, this.slowT - dt);
       const fdt = dt * (this.slowT > 0 ? this.slowK : 1);
       for (const e of this.foes.slice()) if (e.live) FOES.update(this, e, fdt, dt);
-      if (this.mob) this.wrapAll();
+      if (this.mob) {
+        this.wrapAll();
+        // 表裡如一：人走在展開的紙條上，x 不設限，離起點（L/2）走滿兩圈就回到原來那一面
+        if (!this.lvMob && Math.abs(this.p.x - R.MOBIUS.L / 2) >= 2 * R.MOBIUS.L) { this.lvMob = true; this.award('表裡如一'); }
+      }
       FOES.separate(this);
       this.mergeTick -= dt; if (this.mergeTick <= 0) { this.mergeTick = 0.4; FOES.checkMerges(this); }
       this.updateHazards(fdt);

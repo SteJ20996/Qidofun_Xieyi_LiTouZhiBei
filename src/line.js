@@ -1,5 +1,6 @@
 // line.js —— 一維：世界只有一條線。敵從左右兩頭沿線而來，誰也越不過誰；人面向哪一邊，就只寫得到那一邊最前面的那一個。
 // 寫法：照那個字的筆順一筆一筆寫（只開 1–5），寫完那個字就飛過去把它「正」了；寫錯一筆就從頭寫，面前的敵還往前一衝。
+// v0.10 分三段（R.LINE.arcs：起、承、合，各 120°）：一段寫完，線捲到那個角度、轉場、存檔，下一段接著捲。
 (function () {
   'use strict';
   const U = window.U, R = window.R;
@@ -8,8 +9,8 @@
   const LINE = {
     start(g, opts) {
       const p = g.p; p.x = R.W / 2; p.y = C.y; p.z = 0; p.fx = 1; p.fy = 0;
-      const waves = C.waves.map(w => LINE.build(g, w));
-      g.line = { face: 1, wave: -1, waves, queue: [], spawnT: 0, introT: 1.6, total: waves.reduce((s, w) => s + w.length, 0), killed: 0, stall: 0, queued: null, target: null, k: 0 };
+      const arc = U.clamp(g.run.page | 0, 0, C.arcs.length - 1), waves = C.arcs[arc].waves.map(w => LINE.build(g, w));
+      g.line = { arc, face: 1, wave: -1, waves, queue: [], spawnT: 0, introT: 1.6, total: waves.reduce((s, w) => s + w.length, 0), killed: 0, stall: 0, queued: null, target: null, k: 0 };
       if (opts && opts.tutorial && window.TUTOR) TUTOR.start(g);
       g.emit('page', LINE.info(g));
     },
@@ -19,7 +20,9 @@
       for (let i = 0; i < n; i++) out.push({ ch: w.chars[Math.floor(Math.random() * w.chars.length)], side: w.sides === 'R' ? 1 : (Math.random() < 0.5 ? -1 : 1), spd: U.rand(w.spd[0], w.spd[1]) * k, every: w.every / Math.sqrt(k) });
       return out;
     },
-    info(g) { const L = g.line; return { loop: g.run.loop, dim: 1, page: 0, name: R.DIMS[1].place, lore: R.DIMS[1].lore, waves: C.waves.length, wave: Math.max(0, L.wave) }; },
+    info(g) { const L = g.line, A = C.arcs[L.arc]; return { loop: g.run.loop, dim: 1, page: L.arc, name: A.name, lore: A.lore, waves: L.waves.length, wave: Math.max(0, L.wave) }; },
+    // 線捲了幾成（0 到 1，一整圈）：前幾段已經捲好的，加上這一段正了幾成
+    curl(g) { const L = g.line; if (!L) return 0; return U.clamp((L.arc + (L.done ? 1 : L.killed / Math.max(1, L.total))) / C.arcs.length, 0, 1); },
 
     spawnOne(g, ch, side, o) {
       o = o || {};
@@ -85,8 +88,8 @@
         }
       } else if (L.wave < L.waves.length - 1) {
         if (g.foes.length <= 2) L.introT = 1.0;   // 剩兩個就準備下一陣
-      } else if (!g.foes.length && !L.done) { L.done = true; p.wei = 100; g.dimClear(); return; }
-      p.wei = Math.min(99, (L.killed / L.total) * 100);
+      } else if (!g.foes.length && !L.done) { L.done = true; g.arcClear(); return; }   // 這一段寫完：轉到下一段，三段都寫完就升維
+      p.wei = Math.min(99, LINE.curl(g) * 100);
     },
     nextWave(g) {
       const L = g.line;
@@ -119,6 +122,7 @@
         const lim = p.x + Math.sign(t.x - p.x) * C.stop;
         t.x = Math.sign(t.x - p.x) < 0 ? Math.min(t.x + C.surge, lim) : Math.max(t.x - C.surge, lim);
         g.emit('toast', { s: '錯筆：「' + t.t + '」是 ' + R.seqNames(t.seq) + '（' + R.seqKeys(t.seq) + '）', k: 'red' });
+        if (!g.tutor) g.run.lineWrong = (g.run.lineWrong || 0) + 1;   // 一字不差：教程裡寫錯的不算
         g.emit('wrong', t.t); g.emit('buf');
         SFX.fizzle();
       }
