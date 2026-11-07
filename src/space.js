@@ -12,6 +12,8 @@
   const dist4 = (g, e) => Math.hypot(e.x - g.p.x, e.y - g.p.y, e.z - g.p.z, dw(g, e));
   const INK = '28,26,23', FOE = '52,24,20', RED = '180,57,42', GOLD = '196,150,52', WATER = '74,111,143';
   const pick = (s) => s[Math.floor(Math.random() * s.length)];
+  const NEAR = 0.6, VIEW_KEYS = ['yaw', 'pitch', 'dist', 'zoom', 'follow', 'ahead', 'followZ', 'cz'];   // 鏡頭前這麼近的不畫；視角慢慢換的那幾個數
+  const tracePoly = (ctx, q) => { ctx.beginPath(); for (let i = 0; i < q.length; i++) i ? ctx.lineTo(q[i][0], q[i][1]) : ctx.moveTo(q[i][0], q[i][1]); ctx.closePath(); };
 
   // ---------- 超正方體（正八胞體） ----------
   // 十六個頂點 (±1, ±1, ±1, ±1)、三十二條稜、八個胞（某一軸固定為 ±1 的那八個頂點）。
@@ -407,56 +409,97 @@
     },
 
     // ---------- 畫 ----------
-    // back：鏡頭在人後面多遠（升維時從很遠推近，像推軌變焦，紙面大小不變、深度慢慢出來）
+    // 視角（R.VIEWS，v0.9.4 使用者要的）：身後（原本的）、高處、斜側。這一幀的鏡頭往選定的視角慢慢過去（約半秒，換視角、轉場結束都不會跳）。
+    // back 給了（升維時從很遠推近，像推軌變焦，紙面大小不變、深度慢慢出來）就是身後、離人 back 格
+    view(r, g, back) {
+      const V = R.VIEWS, now = performance.now() / 1000;
+      if (back) { r.vcam = Object.assign({}, V[0], { dist: back, t: now }); return r.vcam; }
+      const want = V[g.view] || V[0];
+      if (!r.vcam) r.vcam = Object.assign({}, want, { t: now });
+      const k = r.still ? 1 : 1 - Math.exp(-U.clamp(now - r.vcam.t, 0, 0.1) * 7);
+      for (const key of VIEW_KEYS) r.vcam[key] += (want[key] - r.vcam[key]) * k;
+      r.vcam.t = now;
+      return r.vcam;
+    },
+    // 鏡頭：望著注視點 L，從 L 往後退 dist 格；yaw 繞 y 轉、pitch 往下看。身後（yaw = pitch = 0）就是 v0.9.3 的鏡頭，一個數都沒變。
+    // proj → [螢幕 x, 螢幕 y, 一格幾 px, 深度]；seg／poly／rect／ring 先把鏡頭前 NEAR 以內的部分裁掉（斜著看時正方體有一部分在鏡頭後面）
     camera(r, g, back) {
-      const p = g.p, T = r.T;
-      back = back || S.camBack;
-      const cam = { x: U.lerp(X / 2, p.x, 0.55), y: U.lerp(Y / 2, p.y, 0.55), z: (p.z || 0) - back }, f = T * back;
+      const p = g.p, T = r.T, v = SPACE.view(r, g, back);
+      const L = [U.lerp(X / 2, p.x, v.follow), U.lerp(Y / 2, p.y, v.follow), U.lerp(v.cz, (p.z || 0) + v.ahead, v.followZ)];
+      const cyw = Math.cos(v.yaw), syw = Math.sin(v.yaw), cp = Math.cos(v.pitch), spt = Math.sin(v.pitch);
+      const F = [syw * cp, spt, cyw * cp], Rt = [cyw, 0, -syw], D = [-syw * spt, cp, -cyw * spt];   // 前、螢幕右、螢幕下（y 往下）
+      const C = [L[0] - F[0] * v.dist, L[1] - F[1] * v.dist, L[2] - F[2] * v.dist], f = T * v.zoom * v.dist;
       const cx = r.sx(R.W / 2), cy = r.sy(R.H / 2);
-      cam.proj = (x, y, z) => { const d = z - cam.z; if (d < 0.25) return null; const k = f / d; return [cx + (x - cam.x) * k, cy + (y - cam.y) * k, k, d]; };
+      const cam = { x: C[0], y: C[1], z: C[2], tilt: Math.abs(v.yaw) > 1e-3 || Math.abs(v.pitch) > 1e-3 };
+      const dep = cam.dep = (x, y, z) => (x - C[0]) * F[0] + (y - C[1]) * F[1] + (z - C[2]) * F[2];
+      cam.proj = (x, y, z) => { const dx = x - C[0], dy = y - C[1], dz = z - C[2], d = dx * F[0] + dy * F[1] + dz * F[2]; if (d < 0.25) return null; const k = f / d; return [cx + (dx * Rt[0] + dz * Rt[2]) * k, cy + (dx * D[0] + dy * D[1] + dz * D[2]) * k, k, d]; };
+      const cut = (a, b, da, db) => { const t = (NEAR - da) / (db - da); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+      cam.seg = (a, b) => {
+        const da = dep(a[0], a[1], a[2]), db = dep(b[0], b[1], b[2]); if (da < NEAR && db < NEAR) return null;
+        if (da < NEAR) a = cut(a, b, da, db); else if (db < NEAR) b = cut(b, a, db, da);
+        return [cam.proj(a[0], a[1], a[2]), cam.proj(b[0], b[1], b[2])];
+      };
+      cam.poly = (pts) => {   // 一塊平面（頂點照順序）：只留鏡頭前的部分
+        const out = [];
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length], da = dep(a[0], a[1], a[2]), db = dep(b[0], b[1], b[2]);
+          if (da >= NEAR) out.push(a);
+          if ((da >= NEAR) !== (db >= NEAR)) out.push(cut(a, b, da, db));
+        }
+        return out.length >= 3 ? out.map(q => cam.proj(q[0], q[1], q[2])) : null;
+      };
+      cam.rect = (z, x0, y0, x1, y1) => cam.poly([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]);   // 深度 z 上的長方形
+      cam.floor = (x0, z0, x1, z1) => cam.poly([[x0, Y, z0], [x1, Y, z0], [x1, Y, z1], [x0, Y, z1]]);       // 地上（y = Y）的長方形
+      cam.ring = (x, y, z, rad, flat) => {   // 一個圓：flat 平躺在高度 y 上（影子），不然立在深度 z 上（雷）
+        const pts = [];
+        for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, c = Math.cos(a) * rad, s = Math.sin(a) * rad; pts.push(flat ? [x + c, y, z + s] : [x + c, y + s, z]); }
+        return cam.poly(pts);
+      };
       return cam;
     },
     draw(r, g, opt) {
       const ctx = r.ctx, p = g.p, cam = SPACE.camera(r, g, opt && opt.back), P = cam.proj, sp = g.space || { orbs: [], sheets: [], bolts: [], fires: [], wind: [0, 0], def: SPACE.def(g) }, def = sp.def;
       const fogD = def.fog || 0, now = performance.now() / 1000;
       const fog = (z) => U.clamp(1 - (z - p.z) / (fogD || Z * 1.2), fogD ? 0.03 : 0.12, 1);
-      const line = (a, b, col, w) => { if (!a || !b) return; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
-      const quad = (z, x0, y0, x1, y1) => { const a = P(x0, y0, z), c = P(x1, y1, z); return a && c ? [a, c] : null; };
+      const line = (s, col, w) => { if (!s) return; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(s[0][0], s[0][1]); ctx.lineTo(s[1][0], s[1][1]); ctx.stroke(); };
+      const shape = (q) => tracePoly(ctx, q);
       if (fogD) { ctx.fillStyle = 'rgba(' + WATER + ',0.07)'; ctx.fillRect(0, 0, r.w, r.h); }
       // 一疊紙：每 3.5 格深一張，越遠越淡；你這一張有米字格
-      const zNear = Math.max(0, cam.z + 0.6);
+      const zNear = Math.max(0, cam.z + 0.6);   // 身後：鏡頭前 NEAR 那一層（斜著看時不用它，改用 seg／poly 裁）
       for (let z = Z; z >= 0; z -= 3.5) {
-        if (z < zNear || Math.abs(z - p.z) < 0.5) continue;
-        const q = quad(z, 0, 0, X, Y); if (!q) continue;
+        if (Math.abs(z - p.z) < 0.5) continue;
+        const q = cam.rect(z, 0, 0, X, Y); if (!q) continue;
         const al = 0.22 * fog(z) * (z < p.z ? 0.5 : 1);
-        ctx.strokeStyle = 'rgba(' + RED + ',' + al + ')'; ctx.lineWidth = 1; ctx.strokeRect(q[0][0], q[0][1], q[1][0] - q[0][0], q[1][1] - q[0][1]);
+        ctx.strokeStyle = 'rgba(' + RED + ',' + al + ')'; ctx.lineWidth = 1; shape(q); ctx.stroke();
       }
       // 正方體的稜：遠的那一面實線，四條通往深處的稜。四維時稜的顏色跟著你的 w 變（w 小偏紅、w 大偏藍），走 w 時看得出來
       const EDGE = hyper(g) ? SPACE.wTint(p.w / H.N) : RED;
-      { const q = quad(Z, 0, 0, X, Y); if (q) { ctx.strokeStyle = 'rgba(' + EDGE + ',' + 0.5 * fog(Z) + ')'; ctx.lineWidth = 1.5; ctx.strokeRect(q[0][0], q[0][1], q[1][0] - q[0][0], q[1][1] - q[0][1]); } }
-      for (const [x, y] of [[0, 0], [X, 0], [X, Y], [0, Y]]) line(P(x, y, zNear), P(x, y, Z), 'rgba(' + EDGE + ',0.45)', 1.4);
-      for (let x = 0; x <= X; x += 2) line(P(x, Y, zNear), P(x, Y, Z), 'rgba(' + INK + ',0.08)', 1);
-      for (let z = Math.ceil(zNear / 2) * 2; z <= Z; z += 2) line(P(0, Y, z), P(X, Y, z), 'rgba(' + INK + ',' + 0.1 * fog(z) + ')', 1);
-      // 火：燒起來的那一段深度
+      { const q = cam.rect(Z, 0, 0, X, Y); if (q) { ctx.strokeStyle = 'rgba(' + EDGE + ',' + 0.5 * fog(Z) + ')'; ctx.lineWidth = 1.5; shape(q); ctx.stroke(); } }
+      for (const [x, y] of [[0, 0], [X, 0], [X, Y], [0, Y]]) line(cam.seg([x, y, 0], [x, y, Z]), 'rgba(' + EDGE + ',0.45)', 1.4);
+      for (let x = 0; x <= X; x += 2) line(cam.seg([x, Y, 0], [x, Y, Z]), 'rgba(' + INK + ',0.08)', 1);
+      for (let z = 0; z <= Z; z += 2) line(cam.seg([0, Y, z], [X, Y, z]), 'rgba(' + INK + ',' + 0.1 * fog(z) + ')', 1);
+      // 火：燒起來的那一段深度（斜著看時另畫地上那一條與四條稜，看得出它在哪一段深度）
       for (const f of sp.fires) {
-        const q0 = quad(Math.max(f.z0, zNear), 0, 0, X, Y), q1 = quad(f.z1, 0, 0, X, Y); if (!q0 || !q1) continue;
+        const q0 = cam.rect(cam.tilt ? f.z0 : Math.max(f.z0, zNear), 0, 0, X, Y), q1 = cam.rect(f.z1, 0, 0, X, Y); if (!q1 || (!q0 && !cam.tilt)) continue;
         const warn = f.warn > 0, al = warn ? 0.18 + 0.12 * Math.sin(now * 14) : 0.22;
-        ctx.fillStyle = 'rgba(217,89,60,' + al * 0.5 + ')'; ctx.fillRect(q1[0][0], q1[0][1], q1[1][0] - q1[0][0], q1[1][1] - q1[0][1]);
+        ctx.fillStyle = 'rgba(217,89,60,' + al * 0.5 + ')'; shape(q1); ctx.fill();
+        if (cam.tilt) { const fl = cam.floor(0, f.z0, X, f.z1); if (fl) { ctx.fillStyle = 'rgba(217,89,60,' + al + ')'; shape(fl); ctx.fill(); } }
         ctx.strokeStyle = 'rgba(' + RED + ',' + (warn ? 0.6 : 0.85) + ')'; ctx.lineWidth = warn ? 1.5 : 2.5; if (warn) ctx.setLineDash([8, 6]);
-        ctx.strokeRect(q0[0][0], q0[0][1], q0[1][0] - q0[0][0], q0[1][1] - q0[0][1]); ctx.strokeRect(q1[0][0], q1[0][1], q1[1][0] - q1[0][0], q1[1][1] - q1[0][1]); ctx.setLineDash([]);
+        if (q0) { shape(q0); ctx.stroke(); } shape(q1); ctx.stroke();
+        if (cam.tilt) for (const [x, y] of [[0, 0], [X, 0], [X, Y], [0, Y]]) { const s = cam.seg([x, y, f.z0], [x, y, f.z1]); if (s) { ctx.beginPath(); ctx.moveTo(s[0][0], s[0][1]); ctx.lineTo(s[1][0], s[1][1]); ctx.stroke(); } }
+        ctx.setLineDash([]);
         if (!warn) for (let i = 0; i < 5; i++) { const zz = U.lerp(f.z0, f.z1, (i + 0.5) / 5), q = P(1 + ((i * 3.7 + now) % (X - 2)), Y - 0.6, zz); if (q) r.glyph(ctx, '火', q[0], q[1] - Math.abs(Math.sin(now * 6 + i)) * 4, 0.8 * q[2], 'rgba(' + RED + ',0.7)'); }
       }
       // 你這一張紙
       {
-        const z = p.z, q = quad(z, 0, 0, X, Y);
+        const z = p.z, q = cam.rect(z, 0, 0, X, Y);
         if (q) {
-          const [a, c] = q;
-          ctx.fillStyle = 'rgba(255,250,238,0.38)'; ctx.fillRect(a[0], a[1], c[0] - a[0], c[1] - a[1]);
+          ctx.fillStyle = 'rgba(255,250,238,0.38)'; shape(q); ctx.fill();
           ctx.strokeStyle = 'rgba(' + RED + ',0.07)'; ctx.lineWidth = 1; ctx.beginPath();
-          for (let i = 2; i < X; i += 2) { const u = P(i, 0, z), v = P(i, Y, z); ctx.moveTo(u[0], u[1]); ctx.lineTo(v[0], v[1]); }
-          for (let j = 2; j < Y; j += 2) { const u = P(0, j, z), v = P(X, j, z); ctx.moveTo(u[0], u[1]); ctx.lineTo(v[0], v[1]); }
+          for (let i = 2; i < X; i += 2) { const s = cam.seg([i, 0, z], [i, Y, z]); if (s) { ctx.moveTo(s[0][0], s[0][1]); ctx.lineTo(s[1][0], s[1][1]); } }
+          for (let j = 2; j < Y; j += 2) { const s = cam.seg([0, j, z], [X, j, z]); if (s) { ctx.moveTo(s[0][0], s[0][1]); ctx.lineTo(s[1][0], s[1][1]); } }
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(' + RED + ',0.6)'; ctx.lineWidth = 2; ctx.strokeRect(a[0], a[1], c[0] - a[0], c[1] - a[1]);
+          ctx.strokeStyle = 'rgba(' + RED + ',0.6)'; ctx.lineWidth = 2; shape(q); ctx.stroke();
         }
       }
       if (opt && opt.empty) { SPACE.drawPlayer(r, g, cam); return; }
@@ -464,23 +507,30 @@
       for (const w of def.walls || []) SPACE.drawWall(r, w, cam, fog);
       // 降維的紙：洞是金的（四維的降維另畫：一個金色的方盒子）
       for (const s of sp.sheets) if (s.axis === 'w') SPACE.drawWSweep(r, g, s, cam); else SPACE.drawSheet(r, s, cam, fog);
-      // 由遠而近畫：敵、飛墨、人、筆
-      const items = [];
-      for (const e of g.foes) if (e.live) items.push({ z: e.z, f: () => SPACE.drawFoe(r, g, e, cam, fog) });
-      for (const o of sp.orbs) items.push({ z: o.z, f: () => { const q = P(o.x, o.y, o.z); if (!q) return; const ow = hyper(g) ? (o.w || 0) - p.w : 0; if (Math.abs(ow) > H.wSlice) { ctx.fillStyle = 'rgba(' + (ow < 0 ? RED : WATER) + ',' + Math.max(0.08, 0.4 - Math.abs(ow) * 0.05) + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(2, o.r * q[2]), 0, 7); ctx.fill(); return; } ctx.fillStyle = 'rgba(' + FOE + ',0.85)'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(2, o.r * q[2]), 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(' + RED + ',0.35)'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(3, o.r * q[2] * 1.5), 0, 7); ctx.fill(); } });
-      items.push({ z: p.z + 0.01, f: () => SPACE.drawPlayer(r, g, cam) });
-      for (const m of g.marks) if (m.z !== undefined) items.push({ z: m.z - 0.02, f: () => SPACE.drawMark(r, m, cam) });
-      for (const fl of g.flies) if (fl.d3) items.push({ z: U.lerp(fl.az, fl.bz, Math.min(1, fl.t / fl.T)), f: () => { const k = Math.min(1, fl.t / fl.T), q = P(U.lerp(fl.ax, fl.bx, k), U.lerp(fl.ay, fl.by, k), U.lerp(fl.az, fl.bz, k)); if (q) r.glyph(ctx, fl.ch, q[0], q[1], 1.3 * q[2], 'rgba(' + INK + ',0.9)'); } });
-      for (const x of g.parts) if (x.z !== undefined) items.push({ z: x.z, f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = 1 - x.t / x.life; if (x.k === 'stroke') { ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(x.rot * x.t * 6); r.strokeAt(ctx, x.code, 0, 0, 0.8 * q[2] * k, 0.2 * q[2], FOE, 0.7 * k, 0); ctx.restore(); } else { ctx.fillStyle = 'rgba(' + INK + ',' + 0.7 * k + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(1, x.s * q[2] * k), 0, 7); ctx.fill(); } } });
-      for (const x of g.texts) if (x.z !== undefined) items.push({ z: x.z, f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = x.t / x.life; r.glyph(ctx, EN.word(x.s), q[0], q[1] - k * 0.8 * q[2], 0.55 * q[2], 'rgba(' + (x.k === 'gold' ? GOLD : x.k === 'red' ? RED : INK) + ',' + (1 - k) + ')'); } });
+      // 由遠而近畫：敵、飛墨、人、筆（照離鏡頭多深排；身後看就是照 z 排）
+      const items = [], D = cam.dep;
+      for (const e of g.foes) if (e.live) items.push({ z: D(e.x, e.y, e.z), f: () => SPACE.drawFoe(r, g, e, cam, fog) });
+      for (const o of sp.orbs) items.push({ z: D(o.x, o.y, o.z), f: () => { const q = P(o.x, o.y, o.z); if (!q) return; const ow = hyper(g) ? (o.w || 0) - p.w : 0; if (Math.abs(ow) > H.wSlice) { ctx.fillStyle = 'rgba(' + (ow < 0 ? RED : WATER) + ',' + Math.max(0.08, 0.4 - Math.abs(ow) * 0.05) + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(2, o.r * q[2]), 0, 7); ctx.fill(); return; } ctx.fillStyle = 'rgba(' + FOE + ',0.85)'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(2, o.r * q[2]), 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(' + RED + ',0.35)'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(3, o.r * q[2] * 1.5), 0, 7); ctx.fill(); } });
+      items.push({ z: D(p.x, p.y, p.z) + 0.01, f: () => SPACE.drawPlayer(r, g, cam) });
+      for (const m of g.marks) if (m.z !== undefined) items.push({ z: D(p.x, p.y, m.z) - 0.02, f: () => SPACE.drawMark(r, m, cam) });
+      for (const fl of g.flies) if (fl.d3) { const k = Math.min(1, fl.t / fl.T); items.push({ z: D(U.lerp(fl.ax, fl.bx, k), U.lerp(fl.ay, fl.by, k), U.lerp(fl.az, fl.bz, k)), f: () => { const k = Math.min(1, fl.t / fl.T), q = P(U.lerp(fl.ax, fl.bx, k), U.lerp(fl.ay, fl.by, k), U.lerp(fl.az, fl.bz, k)); if (q) r.glyph(ctx, fl.ch, q[0], q[1], 1.3 * q[2], 'rgba(' + INK + ',0.9)'); } }); }
+      for (const x of g.parts) if (x.z !== undefined) items.push({ z: D(x.x, x.y, x.z), f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = 1 - x.t / x.life; if (x.k === 'stroke') { ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(x.rot * x.t * 6); r.strokeAt(ctx, x.code, 0, 0, 0.8 * q[2] * k, 0.2 * q[2], FOE, 0.7 * k, 0); ctx.restore(); } else { ctx.fillStyle = 'rgba(' + INK + ',' + 0.7 * k + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(1, x.s * q[2] * k), 0, 7); ctx.fill(); } } });
+      for (const x of g.texts) if (x.z !== undefined) items.push({ z: D(x.x, x.y, x.z), f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = x.t / x.life; r.glyph(ctx, EN.word(x.s), q[0], q[1] - k * 0.8 * q[2], 0.55 * q[2], 'rgba(' + (x.k === 'gold' ? GOLD : x.k === 'red' ? RED : INK) + ',' + (1 - k) + ')'); } });
       items.sort((a, b) => b.z - a.z);
       for (const it of items) it.f();
       // 雷：紅圈圈住的那一柱，落下時一道直貫前後的墨
+      // 斜著看時圈是立在那一層的圓（投影成橢圓），另在地上畫一條紅帶：看得出那一柱的左右在哪
       for (const b of sp.bolts) {
-        const a = P(b.x, b.y, Math.max(p.z, zNear)), c = P(b.x, b.y, Z); if (!a || !c) continue;
+        const zA = cam.tilt ? p.z : Math.max(p.z, zNear), s = cam.seg([b.x, b.y, zA], [b.x, b.y, Z]); if (!s) continue;
+        const [a, c] = s;
         if (b.warn > 0) {
           ctx.strokeStyle = 'rgba(' + RED + ',' + (0.5 + 0.3 * Math.sin(now * 16)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
-          ctx.beginPath(); ctx.arc(a[0], a[1], b.r * a[2], 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(c[0], c[1], b.r * c[2], 0, 7); ctx.stroke(); ctx.setLineDash([]);
+          if (cam.tilt) {
+            const fl = cam.floor(b.x - b.r, zA, b.x + b.r, Z); if (fl) { ctx.fillStyle = 'rgba(' + RED + ',0.12)'; shape(fl); ctx.fill(); }
+            for (const q of [cam.ring(b.x, b.y, zA, b.r), cam.ring(b.x, b.y, Z, b.r)]) if (q) { shape(q); ctx.stroke(); }
+            ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
+          } else { ctx.beginPath(); ctx.arc(a[0], a[1], b.r * a[2], 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(c[0], c[1], b.r * c[2], 0, 7); ctx.stroke(); }
+          ctx.setLineDash([]);
         } else { const k = 1 - b.t / 0.35; ctx.strokeStyle = 'rgba(' + FOE + ',' + 0.8 * k + ')'; ctx.lineWidth = Math.max(3, b.r * a[2] * 0.8); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); }
       }
       // 風：幾道斜斜的細線
@@ -499,8 +549,8 @@
     slab(r, cam, ch, x, y, z, size, rgb, al, thick, mirror) {
       const ctx = r.ctx, P = cam.proj, f = P(x, y, z); if (!f) return null;
       const b = P(x, y, z + (thick || 0.35));
-      const sh = P(x, Y, z);
-      if (sh) { ctx.fillStyle = 'rgba(' + INK + ',' + 0.12 * al + ')'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], size * 0.45 * sh[2], size * 0.1 * sh[2], 0, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(' + INK + ',' + 0.12 * al + ')'; ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f[0], f[1] + size * 0.45 * f[2]); ctx.lineTo(sh[0], sh[1]); ctx.stroke(); ctx.setLineDash([]); }
+      const sh = P(x, Y, z), ring = cam.tilt && cam.ring(x, Y, z, size * 0.45, true);   // 斜著看：影子是地上的一個圓
+      if (sh) { ctx.fillStyle = 'rgba(' + INK + ',' + (ring ? 0.2 : 0.12) * al + ')'; if (ring) tracePoly(ctx, ring); else { ctx.beginPath(); ctx.ellipse(sh[0], sh[1], size * 0.45 * sh[2], size * 0.1 * sh[2], 0, 0, 7); } ctx.fill(); ctx.strokeStyle = 'rgba(' + INK + ',' + 0.12 * al + ')'; ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f[0], f[1] + size * 0.45 * f[2]); ctx.lineTo(sh[0], sh[1]); ctx.stroke(); ctx.setLineDash([]); }
       const gl = (X0, Y0, s, col) => (mirror ? r.glyphM(ctx, ch, X0, Y0, s, col, -1, 1) : r.glyph(ctx, ch, X0, Y0, s, col));
       if (b) for (let i = 3; i >= 1; i--) { const k = i / 3, X0 = U.lerp(f[0], b[0], k), Y0 = U.lerp(f[1], b[1], k), s = U.lerp(f[2], b[2], k); gl(X0, Y0, size * s, 'rgba(' + rgb + ',' + 0.22 * al + ')'); }
       gl(f[0], f[1], size * f[2], 'rgba(' + rgb + ',' + al + ')');
@@ -543,21 +593,23 @@
     drawWSweep(r, g, s, cam) {
       const ctx = r.ctx, P = cam.proj, p = g.p, d = Math.abs(s.w - p.w), k = U.clamp(1 - d / 7, 0, 1), now = performance.now() / 1000;
       if (s.passed) return;
-      const A = P(0, 0, Math.max(p.z, cam.z + 0.8)), B = P(X, Y, Math.max(p.z, cam.z + 0.8));
-      if (A && B) { ctx.fillStyle = 'rgba(' + FOE + ',' + (s.warn > 0 ? 0.05 + 0.04 * Math.sin(now * 12) : 0.06 + 0.22 * k) + ')'; ctx.fillRect(A[0], A[1], B[0] - A[0], B[1] - A[1]); }
+      const A = cam.rect(cam.tilt ? p.z : Math.max(p.z, cam.z + 0.8), 0, 0, X, Y);
+      if (A) { ctx.fillStyle = 'rgba(' + FOE + ',' + (s.warn > 0 ? 0.05 + 0.04 * Math.sin(now * 12) : 0.06 + 0.22 * k) + ')'; tracePoly(ctx, A); ctx.fill(); }
       const [x0, y0, x1, y1] = s.hole, c = [];
-      for (const z of [s.z0, s.z1]) for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) c.push(P(x, y, z));
+      for (const z of [s.z0, s.z1]) for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) c.push([x, y, z]);
       ctx.strokeStyle = 'rgba(' + GOLD + ',' + (0.6 + 0.4 * k) + ')'; ctx.lineWidth = 2 + 2 * k; if (s.warn > 0) ctx.setLineDash([8, 6]);
       ctx.beginPath();
-      for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) if (c[a] && c[b]) { ctx.moveTo(c[a][0], c[a][1]); ctx.lineTo(c[b][0], c[b][1]); }
+      for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) { const e = cam.seg(c[a], c[b]); if (e) { ctx.moveTo(e[0][0], e[0][1]); ctx.lineTo(e[1][0], e[1][1]); } }
       ctx.stroke(); ctx.setLineDash([]);
-      if (c[0]) r.glyph(ctx, EN.tr('w 降維 · 差 ', 'w sweep · Δ ', 'w 次元下げ · 差 ') + d.toFixed(1), c[0][0] + 40, c[0][1] - 12, 13, 'rgba(' + RED + ',0.9)');
+      const c0 = cam.dep(x0, y0, s.z0) >= NEAR && P(x0, y0, s.z0);
+      if (c0) r.glyph(ctx, EN.tr('w 降維 · 差 ', 'w sweep · Δ ', 'w 次元下げ · 差 ') + d.toFixed(1), c0[0] + 40, c0[1] - 12, 13, 'rgba(' + RED + ',0.9)');
     },
     drawPlayer(r, g, cam) {
       const p = g.p, al = p.iframe > 0 && p.dashT <= 0 ? 0.55 : 1, col = p.hurtT > 0 ? RED : INK;
       const f = SPACE.slab(r, cam, '人', p.x, p.y, p.z, 1.3, col, al, 0.3, SPACE.mirrored(g));
       if (f) {
-        r.ctx.fillStyle = 'rgba(' + RED + ',0.85)'; r.ctx.beginPath(); r.ctx.arc(f[0] + p.fx * 0.62 * f[2], f[1] + p.fy * 0.62 * f[2], Math.max(2.5, 0.08 * f[2]), 0, 7); r.ctx.fill();
+        const q = cam.proj(p.x + p.fx * 0.62, p.y + p.fy * 0.62, p.z) || f;   // 朝向的紅點（身後看跟以前一樣是 f 加 0.62 格）
+        r.ctx.fillStyle = 'rgba(' + RED + ',0.85)'; r.ctx.beginPath(); r.ctx.arc(q[0], q[1], Math.max(2.5, 0.08 * f[2]), 0, 7); r.ctx.fill();
         if (p.noT > 0) { r.ctx.strokeStyle = 'rgba(' + INK + ',0.6)'; r.ctx.lineWidth = 3; r.ctx.beginPath(); r.ctx.arc(f[0], f[1], 0.95 * f[2], 0, 7); r.ctx.stroke(); }
       }
     },
@@ -566,29 +618,28 @@
       if (m.pts) { const q = m.pts.map(([x, y]) => P(x, y, m.z)); if (q.some(v => !v)) return; r.brushPoly(ctx, m.code, q.map(v => [v[0], v[1]]), R.STROKE_W * q[0][2], prog, INK, fade, m.seed); }
       else { const q = P(m.x, m.y, m.z); if (q) r.dotBrush(ctx, q[0], q[1], m.fx, m.fy, m.r * q[2] * 0.8, INK, fade); }
     },
+    // 一張帶洞的紙（牆、降維）：外框與洞都照鏡頭投影成四邊形，鏡頭後面的部分裁掉；回傳 [外框, 洞]
     holed(r, z, hole, cam, fill, edge) {
-      const ctx = r.ctx, P = cam.proj, [x0, y0, x1, y1] = hole;
-      const A = P(0, 0, z), B = P(X, Y, z), H0 = P(x0, y0, z), H1 = P(x1, y1, z);
-      if (!A || !B || !H0 || !H1) return null;
-      ctx.fillStyle = fill; ctx.beginPath(); ctx.rect(A[0], A[1], B[0] - A[0], B[1] - A[1]); ctx.rect(H1[0], H0[1], H0[0] - H1[0], H1[1] - H0[1]); ctx.fill('evenodd');
-      ctx.strokeStyle = edge; ctx.lineWidth = 3; ctx.strokeRect(H0[0], H0[1], H1[0] - H0[0], H1[1] - H0[1]);
-      return [A, B, H0, H1];
+      const ctx = r.ctx, [x0, y0, x1, y1] = hole, A = cam.rect(z, 0, 0, X, Y), Hh = cam.rect(z, x0, y0, x1, y1);
+      if (!A || !Hh) return null;
+      ctx.fillStyle = fill; tracePoly(ctx, A); for (let i = Hh.length - 1; i >= 0; i--) i === Hh.length - 1 ? ctx.moveTo(Hh[i][0], Hh[i][1]) : ctx.lineTo(Hh[i][0], Hh[i][1]); ctx.closePath(); ctx.fill('evenodd');
+      ctx.strokeStyle = edge; ctx.lineWidth = 3; tracePoly(ctx, Hh); ctx.stroke();
+      return [A, Hh];
     },
     drawWall(r, w, cam, fog) {
-      if (w.z < cam.z + 0.6) return;
       const q = SPACE.holed(r, w.z, w.hole, cam, 'rgba(96,88,72,' + 0.32 * fog(w.z) + ')', 'rgba(' + GOLD + ',0.8)');
-      if (q) { r.ctx.strokeStyle = 'rgba(' + INK + ',0.45)'; r.ctx.lineWidth = 1.5; r.ctx.strokeRect(q[0][0], q[0][1], q[1][0] - q[0][0], q[1][1] - q[0][1]); }
+      if (q) { r.ctx.strokeStyle = 'rgba(' + INK + ',0.45)'; r.ctx.lineWidth = 1.5; tracePoly(r.ctx, q[0]); r.ctx.stroke(); }
     },
     drawSheet(r, s, cam, fog) {
-      const ctx = r.ctx, P = cam.proj, z = s.z, now = performance.now() / 1000;
+      const ctx = r.ctx, z = s.z, now = performance.now() / 1000;
       if (s.warn > 0) {
-        const A = P(0, 0, z), B = P(X, Y, z), H0 = P(s.hole[0], s.hole[1], z), H1 = P(s.hole[2], s.hole[3], z); if (!A || !B || !H0 || !H1) return;
-        ctx.strokeStyle = 'rgba(' + RED + ',' + (0.4 + 0.3 * Math.sin(now * 14)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([10, 6]); ctx.strokeRect(A[0], A[1], B[0] - A[0], B[1] - A[1]); ctx.setLineDash([]);
-        ctx.strokeStyle = 'rgba(' + GOLD + ',0.95)'; ctx.lineWidth = 3; ctx.strokeRect(H0[0], H0[1], H1[0] - H0[0], H1[1] - H0[1]);
+        const A = cam.rect(z, 0, 0, X, Y), Hh = cam.rect(z, s.hole[0], s.hole[1], s.hole[2], s.hole[3]); if (!A || !Hh) return;
+        ctx.strokeStyle = 'rgba(' + RED + ',' + (0.4 + 0.3 * Math.sin(now * 14)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([10, 6]); tracePoly(ctx, A); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(' + GOLD + ',0.95)'; ctx.lineWidth = 3; tracePoly(ctx, Hh); ctx.stroke();
         return;
       }
       const q = SPACE.holed(r, z, s.hole, cam, 'rgba(' + FOE + ',' + 0.5 * fog(z) + ')', 'rgba(' + GOLD + ',0.95)');
-      if (q) { ctx.fillStyle = 'rgba(' + GOLD + ',0.12)'; ctx.fillRect(q[2][0], q[2][1], q[3][0] - q[2][0], q[3][1] - q[2][1]); }
+      if (q) { ctx.fillStyle = 'rgba(' + GOLD + ',0.12)'; tracePoly(ctx, q[1]); ctx.fill(); }
     },
     // 右下角：俯視圖（橫是寬，直是深；紅帶是你這張紙）＋ 超正方體（你在哪個胞）
     // w 尺：直的一條，上是 w 大、下是 w 小；紅帶是你（筆打得到的那一段 w），點是敵，金線是正壓過來的降維

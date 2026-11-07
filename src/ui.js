@@ -606,18 +606,32 @@
     if (EN.ja) { $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>Enter</kbd> 次へ · <kbd>H</kbd> 遊び方 · <kbd>Esc</kbd> 一時停止'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> 向きと移動 · <kbd>1</kbd>–<kbd>5</kbd> 書く · <kbd>K</kbd> かわす · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 遊び方'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>J</kbd>＋方向 前の五画 · <kbd>K</kbd> かわす · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 遊び方'
-      : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>スペース</kbd> 前へ · <kbd>B</kbd> 後ろへ · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>K</kbd> かわす · <kbd>Tab</kbd> 字帖'
-      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>スペース</kbd>／<kbd>B</kbd> 前後 · <kbd>Y</kbd>／<kbd>U</kbd> w 小／大 · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>K</kbd> かわす'; return; }
+      : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>スペース</kbd> 前へ · <kbd>B</kbd> 後ろへ · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>K</kbd> かわす · <kbd>V</kbd> 視点 · <kbd>Tab</kbd> 字帖'
+      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>スペース</kbd>／<kbd>B</kbd> 前後 · <kbd>Y</kbd>／<kbd>U</kbd> w 小／大 · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>K</kbd> かわす · <kbd>V</kbd> 視点'; return; }
     if (EN.on) { $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> write · <kbd>Enter</kbd> next · <kbd>H</kbd> help · <kbd>Esc</kbd> pause'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> turn and walk · <kbd>1</kbd>–<kbd>5</kbd> write · <kbd>K</kbd> dash · <kbd>Tab</kbd> copybook · <kbd>H</kbd> help'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>J</kbd>+direction first five strokes · <kbd>K</kbd> dash · <kbd>Tab</kbd> copybook · <kbd>H</kbd> help'
-      : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> up/down/left/right · <kbd>Space</kbd> forward · <kbd>B</kbd> back · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>K</kbd> dash · <kbd>Tab</kbd> copybook'
-      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> up/down/left/right · <kbd>Space</kbd>/<kbd>B</kbd> forward/back · <kbd>Y</kbd>/<kbd>U</kbd> smaller/larger w · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>K</kbd> dash'; return; }
+      : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> up/down/left/right · <kbd>Space</kbd> forward · <kbd>B</kbd> back · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>K</kbd> dash · <kbd>V</kbd> view · <kbd>Tab</kbd> copybook'
+      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> up/down/left/right · <kbd>Space</kbd>/<kbd>B</kbd> forward/back · <kbd>Y</kbd>/<kbd>U</kbd> smaller/larger w · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>K</kbd> dash · <kbd>V</kbd> view'; return; }
     $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>Enter</kbd> 繼續 · <kbd>H</kbd> 筆陣圖 · <kbd>Esc</kbd> 暫停'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> 轉向與走 · <kbd>1</kbd>–<kbd>5</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>J</kbd>＋方向 前五筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
-        : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>空白</kbd> 向前 · <kbd>B</kbd> 後退 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖'
-        : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>空白</kbd>／<kbd>B</kbd> 前後 · <kbd>Y</kbd>／<kbd>U</kbd> w 小／大 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃';
+        : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>空白</kbd> 向前 · <kbd>B</kbd> 後退 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>V</kbd> 視角 · <kbd>Tab</kbd> 字帖'
+        : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>空白</kbd>／<kbd>B</kbd> 前後 · <kbd>Y</kbd>／<kbd>U</kbd> w 小／大 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>V</kbd> 視角';
+  }
+
+  // ---------- 視角（三維、四維；v0.9.4） ----------
+  // 身後 → 高處 → 斜側 → 身後；鏡頭約半秒轉過去（space.js 的 view()）。換了記在 xieyi.zhan.view
+  const viewName = (v) => T(v.name, v.en, v.ja);
+  function cycleView() {
+    const v = game.setView(game.view + 1);
+    toast(T('視角：' + v.name + ' · ' + v.tip, 'View: ' + v.en + ' · ' + v.tipEn, '視点：' + v.ja + ' · ' + v.tipJa), 'dim');
+    syncViewBtn();
+  }
+  function syncViewBtn() {
+    const b = $('btn-view'), on = game.dim >= 3 && !!game.p && game.state !== 'start';
+    if (b.classList.contains('hidden') === on) b.classList.toggle('hidden', !on);
+    if (on) setT(b, T('視角 · ', 'View · ', '視点 · ') + viewName(R.VIEWS[game.view] || R.VIEWS[0]));
   }
 
   // ---------- HUD（每幀；只改有變的） ----------
@@ -660,6 +674,7 @@
     if (game.tutor && window.innerWidth >= 1100) { const ct = Math.round(render.sy(R.LINE.y) + 1.1 * render.T) + 'px'; if ($('coach').style.top !== ct) $('coach').style.top = ct; }
     const gb = $('gapbar'); if (gb) setP(gb, game.dim <= 1 ? 0 : game.bufT / (P.gap + 0.15 * game.boon('心正')));
     syncStrokebar();
+    syncViewBtn();
     renderCopybook();
     renderBrush();
   }
@@ -695,6 +710,7 @@
     if (c === 'KeyH') { if (ui.panel === 'help') closePanel(); else { renderHelp(); openPanel('help'); } return; }
     if (c === 'Tab') { if (ui.panel === 'book') closePanel(); else { renderBook(); openPanel('book'); } return; }
     if (c === 'KeyN') { toast(SFX.toggle() ? T('靜音', 'Muted', '消音') : T('有聲', 'Sound on', '音あり'), 'dim'); return; }
+    if (c === 'KeyV') { if (!ui.panel && game.dim >= 3 && game.p) cycleView(); return; }   // 暫停時也能換，停下來繞著看
     if (ui.panel || ui.pauseOpen) return;
     if (e.repeat && NO_REPEAT.test(c)) return;   // 按住不放不連寫：一筆一按
     game.keyDown(c);
@@ -733,6 +749,7 @@
   $('dimcard-go').addEventListener('click', closePanel);
   $('btn-book').addEventListener('click', () => { renderBook(); openPanel('book'); });
   $('btn-pause').addEventListener('click', () => setPause(true));
+  $('btn-view').addEventListener('click', (e) => { cycleView(); e.currentTarget.blur(); });   // blur：免得之後按空白鍵（向前）又按到這顆鈕
   $('pause-resume').addEventListener('click', () => setPause(false));
   $('pause-help').addEventListener('click', () => { renderHelp(); openPanel('help'); });
   $('pause-home').addEventListener('click', goHome);

@@ -52,7 +52,7 @@
   <div id="strokebar" aria-label="十種筆畫：鍵盤 1 到 0"></div>
   <div id="topright">
     <div id="status"></div>
-    <div class="hudbtns"><button id="btn-book" title="字帖（Tab）" data-en-title="Copybook (Tab)" data-ja-title="字帖（Tab）" data-en="Copybook" data-ja="字帖">字帖</button><button id="btn-pause" title="暫停（Esc）" data-en-title="Pause (Esc)" data-ja-title="一時停止（Esc）" data-en="Pause" data-ja="一時停止">暫停</button></div>
+    <div class="hudbtns"><button id="btn-view" class="hidden" title="換視角：身後、高處、斜側（V）" data-en-title="Change the view: behind, above, side (V)" data-ja-title="視点を変える：背後・俯瞰・斜め（V）">視角</button><button id="btn-book" title="字帖（Tab）" data-en-title="Copybook (Tab)" data-ja-title="字帖（Tab）" data-en="Copybook" data-ja="字帖">字帖</button><button id="btn-pause" title="暫停（Esc）" data-en-title="Pause (Esc)" data-ja-title="一時停止（Esc）" data-en="Pause" data-ja="一時停止">暫停</button></div>
   </div>
   <div id="bossbar" class="hidden"><b>塗</b><div class="track"><div class="fill" id="boss-fill"></div></div></div>
   <div id="toasts"></div>
@@ -151,14 +151,14 @@
       </div>
       <div>
         <h3>第三章 · 三維 · 體</h3>
-        <p>紙立了起來，你走進一個正方體。方向鍵（WASD）照舊<b>上下左右</b>，<kbd>空白</kbd>向前、<kbd>B</kbd>後退。筆只打<b>你這一張紙</b>（前後一格）上的敵：紅圈圈著的就是。寫出遠處敵身上的字，字會飛過去正了它。</p>
+        <p>紙立了起來，你走進一個正方體。方向鍵（WASD）照舊<b>上下左右</b>，<kbd>空白</kbd>向前、<kbd>B</kbd>後退；<kbd>V</kbd> 換視角（身後、高處、斜側，右上的「視角」鈕也行）。筆只打<b>你這一張紙</b>（前後一格）上的敵：紅圈圈著的就是。寫出遠處敵身上的字，字會飛過去正了它。</p>
         <p>正方體寫完，才看出它是超正方體（正八胞體）的一個胞。八個胞照先天八卦取名，各有變化：坤（地）、震（雷）、坎（水）、艮（山）、巽（風）、離（火）、兌（澤，鏡像）、乾（天，塗在這裡）。</p>
         <h3>第四章 · 四維 · 超體（樣板）</h3>
         <p>八個胞合起來，你走進超正方體的裡面。多了一個方向 w：<kbd>Y</kbd> 往 w 小、<kbd>U</kbd> 往 w 大，<kbd>空白</kbd>／<kbd>B</kbd> 照舊是前後。別的 w 上的敵只剩影子（偏紅在 w 小、偏藍在 w 大），筆打不到，但寫它的字照樣飛得過去。沿 w 壓過來的降維，躲進金色方盒子。</p>
         <h3>墨者鍪甲也</h3>
         <p>二維起有墨：挨的傷六成由墨扛，成字也耗墨。打散的敵會掉墨滴。</p>
         <h3>其他按鍵</h3>
-        <p><kbd>K</kbd>／<kbd>Shift</kbd> 閃（途中不受傷）· <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖 · <kbd>Esc</kbd>／<kbd>P</kbd> 暫停 · <kbd>N</kbd> 靜音</p>
+        <p><kbd>K</kbd>／<kbd>Shift</kbd> 閃（途中不受傷）· <kbd>V</kbd> 換視角（三維起）· <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖 · <kbd>Esc</kbd>／<kbd>P</kbd> 暫停 · <kbd>N</kbd> 靜音</p>
       </div>
     </div>
         </div>
@@ -184,14 +184,14 @@
       </div>
       <div>
         <h3>Chapter 3 · 3D · The Solid</h3>
-        <p>The page folds into a cube with you inside. WASD/arrows move up, down, left and right; <kbd>Space</kbd> forward, <kbd>B</kbd> back. Strokes only hit enemies on <b>your own sheet</b> (circled in red). Write a distant enemy's character and it flies over to correct it.</p>
+        <p>The page folds into a cube with you inside. WASD/arrows move up, down, left and right; <kbd>Space</kbd> forward, <kbd>B</kbd> back; <kbd>V</kbd> changes the view (behind, above, side; or the View button at top right). Strokes only hit enemies on <b>your own sheet</b> (circled in red). Write a distant enemy's character and it flies over to correct it.</p>
         <p>The cube turns out to be one cell of a tesseract. Its eight cells are named after the eight trigrams: Kūn 坤 (earth), Zhèn 震 (thunder), Kǎn 坎 (water), Gèn 艮 (mountain), Xùn 巽 (wind), Lí 離 (fire), Duì 兌 (lake, mirrored) and Qián 乾 (heaven, where 塗 waits).</p>
         <h3>Chapter 4 · 4D · The Hypersolid (prototype)</h3>
         <p>The eight cells close into a tesseract and you step inside. There is one more direction, w: <kbd>Y</kbd> toward smaller w, <kbd>U</kbd> toward larger w; <kbd>Space</kbd>/<kbd>B</kbd> still move forward and back. Enemies on other w are ghosts (red below you, blue above): strokes miss them, but writing their character still reaches. When a sweep comes along w, hide in the gold box.</p>
         <h3>Ink is armor</h3>
         <p>From chapter 2 you carry ink: it takes 60% of the damage you receive, and spells cost ink. Broken enemies drop ink. Each spell character also has ten uses; when they run out it cannot be written for a while: uses come back over time (slower on harder difficulties) and with each kill. The small number on the copybook row is what is left.</p>
         <h3>Other keys</h3>
-        <p><kbd>K</kbd>/<kbd>Shift</kbd> dash (untouchable while dashing) · <kbd>Tab</kbd> copybook · <kbd>H</kbd> this page · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>N</kbd> mute</p>
+        <p><kbd>K</kbd>/<kbd>Shift</kbd> dash (untouchable while dashing) · <kbd>V</kbd> change view (3D and 4D) · <kbd>Tab</kbd> copybook · <kbd>H</kbd> this page · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>N</kbd> mute</p>
       </div>
     </div>
     </div>
@@ -217,14 +217,14 @@
       </div>
       <div>
         <h3>第三章 · 三次元 · 立体</h3>
-        <p>紙が立ち上がり、立方体の中へ入る。WASD／矢印はこれまでどおり<b>上下左右</b>、<kbd>スペース</kbd>で前へ、<kbd>B</kbd>で後ろへ。画は<b>自分のいる紙</b>（前後一マス）の上の敵だけを打つ：赤い輪で囲まれたのがそれ。遠くの敵の字を書けば、字が飛んでいって正す。</p>
+        <p>紙が立ち上がり、立方体の中へ入る。WASD／矢印はこれまでどおり<b>上下左右</b>、<kbd>スペース</kbd>で前へ、<kbd>B</kbd>で後ろへ。<kbd>V</kbd> で視点を変える（背後・俯瞰・斜め。右上の「視点」ボタンでも）。画は<b>自分のいる紙</b>（前後一マス）の上の敵だけを打つ：赤い輪で囲まれたのがそれ。遠くの敵の字を書けば、字が飛んでいって正す。</p>
         <p>立方体は超立方体（正八胞体）の一つの胞だった。八つの胞は先天八卦の名をもち、それぞれに仕掛けがある：坤（地）、震（雷）、坎（水）、艮（山）、巽（風）、離（火）、兌（沢、鏡）、乾（天、塗がいる）。</p>
         <h3>第四章 · 四次元 · 超立体（試作）</h3>
         <p>八つの胞が閉じ、超立方体の内側へ入る。方向がもう一つ増える w：<kbd>Y</kbd> で w の小さいほうへ、<kbd>U</kbd> で大きいほうへ。<kbd>スペース</kbd>／<kbd>B</kbd> は前後のまま。別の w の敵は影だけ（赤は w の小さいほう、青は大きいほう）：画は届かないが、字を書けば飛んでいく。w に沿って迫る次元下げは、金色の箱に入ってやり過ごす。</p>
         <h3>墨は鎧</h3>
         <p>第二章から墨を持つ：受けるダメージの六割を墨が引き受け、技にも墨を使う。倒した敵は墨の滴を落とす。</p>
         <h3>そのほかのキー</h3>
-        <p><kbd>K</kbd>／<kbd>Shift</kbd> かわす（最中は無敵）· <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> この画面 · <kbd>Esc</kbd>／<kbd>P</kbd> 一時停止 · <kbd>N</kbd> 消音</p>
+        <p><kbd>K</kbd>／<kbd>Shift</kbd> かわす（最中は無敵）· <kbd>V</kbd> 視点（三次元から）· <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> この画面 · <kbd>Esc</kbd>／<kbd>P</kbd> 一時停止 · <kbd>N</kbd> 消音</p>
       </div>
     </div>
     </div>

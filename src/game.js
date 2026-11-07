@@ -7,6 +7,7 @@
   // 存檔四格（v0.6）：第一格沿用 xieyi.zhan.run（舊存檔不動），第二到四格是 xieyi.zhan.run2／3／4；選到哪一格記在 xieyi.zhan.slot。
   // 第四格是「無敵」格：裡面的局不扣血（給使用者自己試玩用），不算成就、不記最遠。
   const SLOT_KEY = 'xieyi.zhan.slot', SLOTS = 4, GOD_SLOT = 4;
+  const VIEW_KEY = 'xieyi.zhan.view';   // 三維、四維的視角（R.VIEWS 第幾個；v0.9.4）
   const store = {
     get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 私密視窗存不了也照玩 */ } },
@@ -39,6 +40,7 @@
       this.keys = new Set();
       this.diff = store.get(DIFF_KEY) || 'normal';
       this.slot = U.clamp(parseInt(store.get(SLOT_KEY), 10) || 1, 1, SLOTS);
+      this.view = U.clamp(parseInt(store.get(VIEW_KEY), 10) || 0, 0, R.VIEWS.length - 1);
       this.listeners = {};
       this.reset();
     }
@@ -47,6 +49,8 @@
     static get GOD_SLOT() { return GOD_SLOT; }
     static runKey(slot) { return slot > 1 ? RUN_KEY + slot : RUN_KEY; }
     setSlot(n) { this.slot = U.clamp(n | 0, 1, SLOTS); store.set(SLOT_KEY, this.slot); }
+    // 視角：身後、高處、斜側（只是鏡頭，不動規則）；換了記下來，下次開也是這個
+    setView(i) { this.view = ((i % R.VIEWS.length) + R.VIEWS.length) % R.VIEWS.length; store.set(VIEW_KEY, this.view); return R.VIEWS[this.view]; }
     // 無敵格的底：第一章起、深造難度、不扣血。格子空了（打輸、清掉、沒玩過）就補一個，隨時有得玩
     static godRun(diff) { return { v: 3, diff: diff || 'normal', loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [], god: true }; }
     static ensureGodSlot(diff) { const k = Game.runKey(GOD_SLOT); if (!store.get(k)) store.set(k, Game.godRun(diff)); }

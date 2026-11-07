@@ -557,9 +557,58 @@ await page.keyboard.press('Digit1');
 await page.waitForTimeout(150);
 await shot('12-space');
 
+// 視角（v0.9.4）：身後就是原本的鏡頭；V／右上的鈕依序換到高處、斜側；換了記下來；每種視角、每種東西都畫得出來
+merge(await page.evaluate(() => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const g = ZHAN.game, r = ZHAN.render, R = ZHAN.R, S = R.SPACE, p = g.p, U = window.U;
+  const cam = SPACE.camera(r, g), cx = U.lerp(S.X / 2, p.x, 0.55), cy = U.lerp(S.Y / 2, p.y, 0.55), cz = p.z - S.camBack, f = r.T * S.camBack;
+  const old = (x, y, z) => { const k = f / (z - cz); return [r.sx(R.W / 2) + (x - cx) * k, r.sy(R.H / 2) + (y - cy) * k]; };
+  const pts = [[0, 0, 14], [14, 14, 14], [3, 11, p.z + 2], [p.x, p.y, p.z]], diff = Math.max(...pts.map(q => { const a = cam.proj(...q), b = old(...q); return Math.hypot(a[0] - b[0], a[1] - b[1]); }));
+  ok('view 身後 is the old camera, to the pixel', g.view === 0 && !cam.tilt && diff < 1e-6, diff);
+  ok('the view button shows in 三維 and names the view', !document.getElementById('btn-view').classList.contains('hidden') && /視角 · 身後/.test(document.getElementById('btn-view').textContent));
+  return c;
+}));
+await page.keyboard.press('KeyV');
+await page.waitForTimeout(900);
+merge(await page.evaluate(() => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const g = ZHAN.game, r = ZHAN.render, R = ZHAN.R, V = R.VIEWS[1];
+  ok('V: 高處, saved as xieyi.zhan.view, said in a toast, on the button', g.view === 1 && localStorage.getItem('xieyi.zhan.view') === '1' && [...document.querySelectorAll('#toasts .toast')].some(t => /視角：高處/.test(t.textContent)) && /高處/.test(document.getElementById('btn-view').textContent));
+  ok('the camera swings over in about half a second', Math.abs(r.vcam.pitch - V.pitch) < 0.01 && Math.abs(r.vcam.dist - V.dist) < 0.05, [r.vcam.pitch, r.vcam.dist]);
+  return c;
+}));
+await page.click('#btn-view');
+await page.waitForTimeout(900);
+merge(await page.evaluate(() => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const g = ZHAN.game, r = ZHAN.render, R = ZHAN.R, S = R.SPACE, sp = g.space, p = g.p;
+  ok('the button: 斜側', g.view === 2 && /斜側/.test(document.getElementById('btn-view').textContent) && Math.abs(r.vcam.yaw - R.VIEWS[2].yaw) < 0.01);
+  // 每種視角、每一關的東西（牆、降維、雷、火、飛墨）都畫得出來，你與最深處都在畫面裡
+  const keep = { orbs: sp.orbs, sheets: sp.sheets, bolts: sp.bolts, fires: sp.fires, def: sp.def }, errs = [], inView = [];
+  sp.def = S.CELLS[3];   // 山：兩道牆
+  sp.sheets = [{ z: p.z + 4, speed: 0, hole: [2, 2, 6, 6], warn: 1, dmg: 0 }, { z: p.z + 6, speed: 0, hole: [5, 5, 9, 9], warn: 0, dmg: 0 }];
+  sp.bolts = [{ x: 4, y: 4, r: 1.5, warn: 0.5, t: 0 }, { x: 9, y: 9, r: 1.5, warn: 0, t: 0.1 }];
+  sp.fires = [{ z0: p.z - 1, z1: p.z + 2, warn: 0.5, t: 0, tick: 0 }, { z0: 9, z1: 12, warn: 0, t: 0, tick: 0 }];
+  sp.orbs = [{ x: p.x, y: p.y, z: p.z + 3, vx: 0, vy: 0, vz: 0, r: 0.35, dmg: 0, life: 9 }];
+  for (let v = 0; v < R.VIEWS.length; v++) for (const [px, py, pz] of [[7, 7, 1.5], [1, 1, 0], [13, 13, 12], [13, 1, 6]]) {
+    g.view = v; r.vcam = null; Object.assign(p, { x: px, y: py, z: pz });
+    try { SPACE.draw(r, g); } catch (e) { errs.push(v + ':' + e.message); }
+    const cam = SPACE.camera(r, g), me = cam.proj(px, py, pz), far = cam.proj(7, 7, 14), x0 = r.sx(0), x1 = r.sx(R.W), y0 = r.sy(0) - r.T, y1 = r.sy(R.H) + r.T;
+    if (!me || me[0] < x0 || me[0] > x1 || me[1] < y0 || me[1] > y1 || !far || far[0] < x0 || far[0] > x1 || far[1] < y0 || far[1] > y1) inView.push([v, px, py, pz]);
+  }
+  Object.assign(sp, keep); g.setView(0); r.vcam = null; Object.assign(p, { x: 7, y: 7, z: 3 });
+  ok('every view draws walls, sweeps, thunder, fire and ink without an error', errs.length === 0, errs);
+  ok('in every view you and the far wall stay on the page, wherever you stand', inView.length === 0, inView);
+  return c;
+}));
+await page.keyboard.press('KeyV'); await page.keyboard.press('KeyV'); await page.keyboard.press('KeyV');
+ok('V three times comes back round to 身後', await page.evaluate(() => ZHAN.game.view === 0 && localStorage.getItem('xieyi.zhan.view') === '0'));
+
 // ============ I. 二維的關與識字、力透紙背、存讀檔 ============
 await page.goto(base + '?autostart=1&dim=2', { waitUntil: 'load' });
 await page.waitForFunction(() => ZHAN.game.dim === 2 && ZHAN.game.state === 'play', null, { timeout: 5000 });
+await page.keyboard.press('KeyV');
+ok('in 二維 there is no view button and V does nothing', await page.evaluate(() => ZHAN.game.view === 0 && document.getElementById('btn-view').classList.contains('hidden')));
 await page.evaluate(HELPERS);
 await run('pages', async () => {
   const { g, R, ok, sleep } = T;

@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.9.3';
+  R.VERSION = '0.9.4';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -50,7 +50,7 @@
     0: { name: '零維', place: '點', chapter: '序章', chapterEn: 'Prologue', en: '0D · The Point', strokes: 10, lore: '只有一個點。先認得十種筆畫的樣子，再學怎麼照筆順把筆寫成字；最後寫下一個「一」，點就拉成了線。', loreEn: 'Only a point. Learn the ten strokes and their order; write 一 and the point becomes a line.' },
     1: { name: '一維', place: '線', chapter: '第一章', chapterEn: 'Chapter 1', en: '1D · The Line', strokes: 5, lore: '世界只有一條線。敵從左右兩頭來，擋在最前面的那一個，就是你要寫的字。寫著寫著，線會彎起來、首尾相連。', loreEn: 'The world is a single line. Write the character of the enemy in front. As you go, the line curls until its ends meet.' },
     2: { name: '二維', place: '面', chapter: '第二章', chapterEn: 'Chapter 2', en: '2D · The Page', strokes: 10, lore: '圈圍出一張紙：上下左右都能走了，十種筆畫全開。紙有正面、背面，還有只剩一面的莫比烏斯環；紙上慢慢浮出摺痕。', loreEn: 'The closed circle becomes a page: front, back and a Möbius strip. Fold lines slowly appear.' },
-    3: { name: '三維', place: '體', chapter: '第三章', chapterEn: 'Chapter 3', en: '3D · The Solid', strokes: 10, lore: '紙沿著摺痕摺成一個正方體，你在裡面。空白鍵向前，B 後退。它只是超正方體的八個胞之一。', loreEn: 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Space: forward. B: back.' },
+    3: { name: '三維', place: '體', chapter: '第三章', chapterEn: 'Chapter 3', en: '3D · The Solid', strokes: 10, lore: '紙沿著摺痕摺成一個正方體，你在裡面。空白鍵向前，B 後退；V 換視角（身後、高處、斜側）。它只是超正方體的八個胞之一。', loreEn: 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Space: forward. B: back. V: change view (behind, above, side).' },
     4: { name: '四維', place: '超體', chapter: '第四章', chapterEn: 'Chapter 4', en: '4D · The Hypersolid (prototype)', strokes: 10, lore: '八個胞合成超正方體，你走進它的裡面。多了一個方向 w：Y 往 w 小、U 往 w 大，空白與 B 照舊是前後。', loreEn: 'The eight cells close into a tesseract and you step inside. Y and U move along w; Space and B are still forward and back.' },
   };
   // 成就：寫完一章、穿過紙背、三維裡六個方向走得熟就得一個；記在 xieyi.zhan.ach
@@ -268,6 +268,21 @@
     boss: { hp: 300, shields: 3, every: 4.4, volley: 3, spawn: 12, spawnN: 1, sweep: 13, sweepSpd: 4, hole: 5, regrow: 14 },
   };
 
+  // ---------- 視角（三維、四維；v0.9.4，使用者要的：只能從身後看，很多攻擊不好躲） ----------
+  // 鏡頭望著注視點、往後退 dist 格：yaw 往旁邊轉（負的是從右後方看）、pitch 往下看多少（弧度）、zoom 注視點那一層一格是幾倍 T、
+  // follow 注視點在紙面上跟人多緊（0 停在正中、1 就在人身上）、ahead 注視點在人前面幾格、followZ 深度上跟人多緊（不跟時停在 cz）。
+  // 身後就是 v0.9.3 以前的鏡頭，一個數都沒動。V 鍵或右上的「視角」鈕依序換，記在 xieyi.zhan.view。
+  // 取景：人在正方體裡的哪裡，人後一格到最深處的範圍，以紙面半寬、半高為 1：高處最多寬 0.88、高 1.18，斜側寬 0.68、高 1.23
+  // （人走到最邊上時，正方體近處的角伸進上下的介面一點；鏡頭拉遠，透視淡一點，近處才不會撐爆。見 docs/SPEC.md §2.26）
+  R.VIEWS = [
+    { key: 'back', name: '身後', en: 'Behind', ja: '背後', tip: '從身後平看：上下左右最清楚', tipEn: 'From behind, level: up, down, left and right are clearest', tipJa: '背後から水平に：上下左右がいちばん見やすい',
+      yaw: 0, pitch: 0, dist: 8, zoom: 1, follow: 0.55, ahead: 0, followZ: 1, cz: 0 },
+    { key: 'high', name: '高處', en: 'Above', ja: '俯瞰', tip: '從高處往下斜看：前後拉開成上下，飛墨、火、雷離你多遠一眼看得出', tipEn: 'From above: depth opens up into up and down, so you can see how far ink, fire and lightning are', tipJa: '上から斜めに：前後が上下に開き、飛ぶ墨・火・雷との距離がひと目でわかる',
+      yaw: 0, pitch: 0.7, dist: 24, zoom: 0.7, follow: 0.3, ahead: 3, followZ: 0.5, cz: 7.7 },
+    { key: 'side', name: '斜側', en: 'Side', ja: '斜め', tip: '從右後方斜看：前後拉開成左右，看得出誰在你這一張紙上', tipEn: 'From the back right: depth opens up into left and right, so you can see who is on your sheet', tipJa: '右後ろから斜めに：前後が左右に開き、自分の紙の上に誰がいるかわかる',
+      yaw: -0.8, pitch: 0.3, dist: 40, zoom: 0.64, follow: 0.25, ahead: 2.5, followZ: 0.4, cz: 7.7 },
+  ];
+
   R.LOOP = { hp: 0.35, dmg: 0.2, count: 0.25, spd: 0.08 };   // 續卷：每多一卷，敵的命、傷、數目、快各加這麼多
 
   // ---------- 悟 ----------
@@ -333,7 +348,7 @@
     0: ['序章', '零次元 · 点', '点が一つあるだけ。まず十種の画の形を覚え、次に筆順どおりに画を字へ組む。最後に「一」を書くと、点が線に伸びる。'],
     1: ['第一章', '一次元 · 線', '世界は一本の線。敵は左右から来る。いちばん前の敵の字を書く。書いているうちに線は曲がり、端と端がつながる。'],
     2: ['第二章', '二次元 · 面', '輪が紙を囲む：上下左右に動け、十画がすべて開く。紙には表と裏、そして片面しかないメビウスの帯。紙に折り目がにじみ出る。'],
-    3: ['第三章', '三次元 · 立体', '紙が折り目に沿って立方体に折れ、あなたはその中にいる。スペースで前へ、B で後ろへ。この立方体は超立方体の八つの胞の一つにすぎない。'],
+    3: ['第三章', '三次元 · 立体', '紙が折り目に沿って立方体に折れ、あなたはその中にいる。スペースで前へ、B で後ろへ。V で視点を変える（背後・俯瞰・斜め）。この立方体は超立方体の八つの胞の一つにすぎない。'],
     4: ['第四章', '四次元 · 超立体（試作）', '八つの胞が超立方体に閉じ、あなたはその内側へ入る。方向がもう一つ増える w：Y で w の小さいほうへ、U で大きいほうへ。スペースと B は前後のまま。'],
   };
   for (const d in DIMS_JA) { const [chapterJa, ja, loreJa] = DIMS_JA[d]; Object.assign(R.DIMS[d], { chapterJa, ja, loreJa }); }
@@ -441,6 +456,8 @@
   for (const k of R.STROKE_ORDER) if (!R.STROKES[k].ja || !R.STROKES[k].shortJa || !R.STROKES[k].howJa) throw new Error('日文版缺筆畫：' + k);
   for (const ch in R.CHARS) if (!R.CHARS[ch].descEn) throw new Error('英文版缺招的說明：' + ch);
   for (const ch in R.SEQ) if (!/^[HSPDNTGZJW]+$/.test(R.SEQ[ch])) throw new Error('筆順只能用十筆：' + ch);
+  for (const v of R.VIEWS) if (!v.en || !v.ja || !v.tipEn || !v.tipJa) throw new Error('視角缺英文或日文：' + v.name);
+  if (R.VIEWS[0].yaw || R.VIEWS[0].pitch || R.VIEWS[0].dist !== R.SPACE.camBack || R.VIEWS[0].zoom !== 1) throw new Error('第一個視角要是原本的身後鏡頭');
   const seen = {};
   for (const ch in R.CHARS) {
     const s = R.SEQ[ch];
