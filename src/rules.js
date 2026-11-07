@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.10';
+  R.VERSION = '0.10.1';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -63,25 +63,24 @@
     '眼觀六路': { en: 'Eyes on Six Roads', desc: '三維裡上下左右前後六個方向，各在交手時走滿 25 格', descEn: 'In 3D, walk 25 cells in each of the six directions while fighting' },
     '耳聽八方': { en: 'Ears to Eight Quarters', desc: '寫完超正方體的八個胞，寫完第三章', descEn: 'Clear all eight cells of the tesseract: finish chapter 3' },
     '心領神會': { en: 'Grasped by the Mind', desc: '寫完第四章（四維樣板）：看不見的那一維，用心推出來', descEn: 'Finish chapter 4 (the 4D prototype): the direction you cannot see, grasped by the mind' },
-    // v0.10 的八個（使用者要「十幾個就夠」；難度的兩個是使用者定的，全程爐火純青兩個一起得）
+    // v0.10 加的（使用者要「十幾個就夠」；難度的兩個是使用者定的，全程爐火純青兩個一起得）。
+    // 第十五個「筆走龍蛇」（拚手速）v0.10.1 收進 archive/ach-fast/（使用者：先存進庫裡，把兩款遊戲做好做精）
     '一字不差': { en: 'Not a Stroke Astray', desc: '第一章三段（起、承、合）一筆也沒寫錯', descEn: 'Write all three stretches of chapter 1 (Opening, Development, Closing) without a single wrong stroke' },
     '表裡如一': { en: 'One Side Only', desc: '在莫比烏斯環上往同一個方向走滿兩圈：表就是裡，走回原來那一面', descEn: 'Walk the Möbius strip round twice in one direction: front is back, and you come back to the side you started on' },
     '毫髮無傷': { en: 'Not a Hair Harmed', desc: '第二章起，有一關從頭到尾沒挨一下', descEn: 'From chapter 2 on, clear a level without taking a single hit' },
-    '筆走龍蛇': { en: 'Dragons and Snakes', desc: '四息內寫成三個三筆以上的字（成招、正字都算）', descEn: 'Write three characters of three strokes or more within four seconds (casts and corrections both count)' },
     '登堂入室': { en: 'Up the Hall, Into the Room', desc: '只在深造與爐火純青之間換著寫完一卷（沒用過故事、入門）', descEn: 'Finish a scroll using only Advanced and Mastery (never Story or Beginner)' },
     '入木三分': { en: 'Deep into the Wood', desc: '全程爐火純青寫完一卷（一起得「登堂入室」）', descEn: 'Finish a whole scroll on Mastery (earns Up the Hall, Into the Room as well)' },
     '周而復始': { en: 'Round Again', desc: '寫完第二卷：九九歸一，又從線起', descEn: 'Finish a second scroll: the nines return to one, and it starts again from the line' },
     '臨池學書': { en: 'Ink in the Pond', desc: '習字模式裡，字庫的每一個字都寫過一遍', descEn: 'In Practice, write every character in the book at least once' },
   };
-  R.ACH_ORDER = ['由點及線', '由線及面', '一字不差', '力透紙背', '表裡如一', '由面及體', '毫髮無傷', '筆走龍蛇', '眼觀六路', '耳聽八方', '心領神會', '登堂入室', '入木三分', '周而復始', '臨池學書'];
-  R.ACH_FAST = { n: 3, t: 4, min: 3 };   // 筆走龍蛇：t 息內寫成 n 個 min 筆以上的字
+  R.ACH_ORDER = ['由點及線', '由線及面', '一字不差', '力透紙背', '表裡如一', '由面及體', '毫髮無傷', '眼觀六路', '耳聽八方', '心領神會', '登堂入室', '入木三分', '周而復始', '臨池學書'];
   R.ACH_OLD = { '八胞歸一': '耳聽八方' };   // v0.3 的名字
   R.SIX = { each: 25 };   // 眼觀六路：六個方向各走滿幾格（有敵在場時才算）
 
   // ---------- 筆順字典：玩家寫得出的每一個字 ----------
   // 用 g0v zh-stroke-data（依教育部標準字體）逐字核對過；都是繁簡一體、兩岸筆順相同的字。
   R.SEQ = {
-    // 一維：單筆與兩筆（只用前五筆）
+    // 一維：單筆、兩筆，最後一段三筆（只用前五筆）
     '一': 'H', '丨': 'S', '丿': 'P', '丶': 'D', '乀': 'N',
     '二': 'HH', '十': 'HS', '人': 'PN', '八': 'PN', '入': 'PN', '卜': 'SD',
     // 二維：三筆起，十筆全開
@@ -198,8 +197,8 @@
   R.LINE = {
     y: 7, stop: 0.8, gap: 0.95, hit: 6, hitCd: 1.3, speed: 4, stall: 0.45, surge: 0.6, form: 0.5,
     // 分三段（v0.10，使用者要的：每章的關太少；線捲成圈的那個閉環分三段，每段 120°）：起只從右邊來、一筆的字；
-    // 承兩頭來、多了二十；合是兩筆的字快攻，圈裡隱約出現紙面（替二維鋪墊）。每段兩陣，段與段之間線停在那個角度轉場、存一次檔。
-    // v0.9.5 以前一章四陣 44 個字，現在六陣 59 個
+    // 承兩頭來、兩筆的字；合多一筆、三筆的字（使用者：每段不同的字，最後一段多一筆），圈裡隱約出現紙面（替二維鋪墊）。
+    // 每段兩陣，段與段之間線停在那個角度轉場、存一次檔。v0.9.5 以前一章四陣 44 個字，現在六陣 50 個
     arcs: [
       { name: '起', en: 'Opening', ja: '起', deg: 120,
         lore: '線的頭一段：敵只從右邊來，都是一筆的字。照筆順寫，寫完線捲起三分之一。', loreEn: 'The first stretch of the line: enemies come only from the right, each a single stroke. Write them in order; when they are gone, the line curls a third of the way round.', loreJa: '線の最初の一段：敵は右からだけ、どれも一画の字。筆順どおりに書けば、線が三分の一まで巻く。',
@@ -208,16 +207,18 @@
           { chars: '一丨丿丶乀', n: 8, sides: 'R', every: 1.65, spd: [0.95, 1.2] },
         ] },
       { name: '承', en: 'Development', ja: '承', deg: 240,
-        lore: '第二段：敵從兩頭來，多了二、十。左右轉身，別讓背後那一個貼上來。', loreEn: 'The second stretch: enemies come from both ends, now with 二 and 十. Turn left and right, and don’t let the one behind you close in.', loreJa: '二段目：敵は両端から来て、二・十も加わる。左右に向きを変え、背後の敵を寄せつけない。',
+        lore: '第二段：敵從兩頭來，都是兩筆的字（二、十、人、八、入、卜）。左右轉身，別讓背後那一個貼上來。', loreEn: 'The second stretch: enemies come from both ends, every one a two-stroke character (二 十 人 八 入 卜). Turn left and right, and don’t let the one behind you close in.', loreJa: '二段目：敵は両端から来て、どれも二画の字（二・十・人・八・入・卜）。左右に向きを変え、背後の敵を寄せつけない。',
         waves: [
-          { chars: '一丨丿丶乀', n: 9, sides: 'LR', every: 1.5, spd: [1.0, 1.3] },
-          { chars: '一丨丿丶乀二十', n: 10, sides: 'LR', every: 1.4, spd: [1.05, 1.35] },
+          { chars: '二十卜', n: 8, sides: 'LR', every: 1.6, spd: [0.95, 1.25] },
+          { chars: '二十人八入卜', n: 10, sides: 'LR', every: 1.45, spd: [1.0, 1.35] },
         ] },
+      // 合：多一筆，三筆的字（v0.10 使用者：「一維每個階段不同的字，最後一個階段增加一點筆畫多一個的字」）。
+      // 只用 1–5 鍵寫得出的三筆字就這九個，都已核過筆順；大、土、三、上、下、千、川到了第二章是招，先在線上寫過
       { name: '合', en: 'Closing', ja: '合', deg: 360,
-        lore: '第三段：兩筆的字，來得更快。正完最後一個，線首尾相接，圈出一張紙。', loreEn: 'The third stretch: two-stroke characters, coming faster. Correct the last one and the line meets itself, enclosing a page.', loreJa: '三段目：二画の字が、より速く来る。最後の一字を正せば、線の端と端がつながり、一枚の紙を囲む。',
+        lore: '第三段：多一筆，都是三筆的字（大、土、三、下……），其中好幾個到了第二章就是你的招。正完最後一個，線首尾相接，圈出一張紙。', loreEn: 'The third stretch: one stroke more, every one a three-stroke character (大 土 三 下 …); several become your spells in chapter 2. Correct the last one and the line meets itself, enclosing a page.', loreJa: '三段目：一画ふえて、どれも三画の字（大・土・三・下……）。そのいくつかは第二章であなたの技になる。最後の一字を正せば、線の端と端がつながり、一枚の紙を囲む。',
         waves: [
-          { chars: '二十人八入卜', n: 12, sides: 'LR', every: 1.3, spd: [1.1, 1.5] },
-          { chars: '一丨丿丶乀二十人八入卜', n: 14, sides: 'LR', every: 1.05, spd: [1.2, 1.7] },
+          { chars: '三土下大上', n: 8, sides: 'LR', every: 2.2, spd: [0.85, 1.15] },
+          { chars: '干工土大三上下千川', n: 9, sides: 'LR', every: 2.0, spd: [0.9, 1.2] },
         ] },
     ],
   };
@@ -408,7 +409,6 @@
     '一字不差': ['一字違わず', '第一章の三段（起・承・合）を一画も書き損じずに書き終える'],
     '表裡如一': ['表裏一体', 'メビウスの帯を同じ向きに二周歩く：表が裏で、元の面に戻ってくる'],
     '毫髮無傷': ['毛ほどの傷もなく', '第二章以降のどれか一面を、一度も攻撃を受けずに書き終える'],
-    '筆走龍蛇': ['竜蛇の筆', '四秒のうちに三画以上の字を三つ書く（技でも正すのでも）'],
     '登堂入室': ['堂に升り室に入る', '深造と爐火純青だけで一巻を書き終える（故事・入門を使わない）'],
     '入木三分': ['入木三分', '通して爐火純青で一巻を書き終える（「堂に升り室に入る」もあわせて得る）'],
     '周而復始': ['周りて復た始まる', '二巻目を書き終える：九九は一に帰り、また線から'],
@@ -520,7 +520,8 @@
     if (seen[s]) throw new Error('筆順重複：' + ch + ' 與 ' + seen[s]);
     seen[s] = ch;
   }
-  for (const w of R.LINE.waves) for (const c of w.chars) if (!R.SEQ[c] || R.SEQ[c].length > 2 || [...R.SEQ[c]].some(k => R.BASIC.indexOf(k) < 0)) throw new Error('一維只寫前五筆、兩筆以內：' + c);
+  // 一維只寫前五筆；起是一筆、承是兩筆、合是三筆，每段的字不重複（v0.10 使用者定）
+  R.LINE.arcs.forEach((a, i) => { const set = new Set(); for (const w of a.waves) for (const c of w.chars) { set.add(c); if (!R.SEQ[c] || R.SEQ[c].length !== i + 1 || [...R.SEQ[c]].some(k => R.BASIC.indexOf(k) < 0)) throw new Error('一維第' + (i + 1) + '段只寫前五筆、' + (i + 1) + '筆的字：' + c); } a.chars = [...set].join(''); });
   for (const k in R.MERGE) if (!R.FOES[R.MERGE[k]]) throw new Error('合字不存在：' + k);
   for (const t in R.FOES) if (R.FOES[t].dim === 2 && !R.SEQ[t]) throw new Error('錯字要寫得出：' + t);
   for (const c of R.SPACE.chars4 + R.SPACE.chars5) if (!R.SEQ[c]) throw new Error('三維的字要寫得出：' + c);

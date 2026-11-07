@@ -135,19 +135,31 @@
       this.emit('ach', n);
       return true;
     }
-    // 換難度（v0.10，使用者定：像《墨畫蒼生》一樣可以換，開局與換之前都提醒）：只換數值，從這一刻起照新難度算；
-    // 換成爐火純青以外的，這一卷就不再是「全程爐火純青」；換成故事或入門，也不再是「沒用過故事與入門」——兩個旗子只會由真變假
-    setDiff(k) {
-      if (!this.run || !R.DIFF[k] || k === this.run.diff) return false;
-      this.run.diff = k; this.diff = k; store.set(DIFF_KEY, k);
-      if (k !== 'hard') this.run.hardOnly = false;
-      if (k === 'story' || k === 'easy') this.run.noEasy = false;
-      // 存檔只改這三樣，位置不動（一章寫完等升維時換，續卷照舊從下一章起）
-      const key = Game.runKey(this.slot), sv = store.get(key);
-      if (sv) store.set(key, Object.assign(sv, { diff: k, hardOnly: this.run.hardOnly, noEasy: this.run.noEasy }));
+    // 換難度（v0.10，使用者定：像《墨畫蒼生》一樣可以換，開局與換之前都提醒）。v0.10.1 使用者定：不在一關打到一半時生效——
+    //   'next'    這一關照舊打完，下一關開頭才照新難度（記在 run.diffNext，存檔帶著；enterLevel 時套用）
+    //   'restart' 現在換，這一關從頭重打（讀回這一關開頭的存檔：命、墨、字、次數都回到那時）
+    //   'now'     序章（沒有敵）與一章寫完等升維時（下一章還沒開始），直接換
+    // 換成爐火純青以外的，這一卷就不再是「全程爐火純青」；換成故事或入門，也不再是「沒用過故事與入門」——兩個旗子只會由真變假，
+    // 而且是真的換了才掉（排了「下一關起」又取消，旗子不動）
+    setDiff(k, how) {
+      const r = this.run; if (!r || !R.DIFF[k]) return false;
+      if (k === r.diff) { if (!r.diffNext) return false; r.diffNext = null; this.patchSave({ diffNext: null }); this.emit('diff', k); return true; }   // 點回原本的：取消排定的
+      if (how === 'next') { r.diffNext = k; this.patchSave({ diffNext: k }); this.emit('diff', k); return true; }
+      this.applyDiff(k);
+      if (how === 'restart') this.continueRun(this.slot);
       this.emit('diff', k);
       return true;
     }
+    applyDiff(k) {
+      const r = this.run;
+      r.diff = k; r.diffNext = null; this.diff = k; store.set(DIFF_KEY, k);
+      if (k !== 'hard') r.hardOnly = false;
+      if (k === 'story' || k === 'easy') r.noEasy = false;
+      this.patchSave({ diff: k, diffNext: null, hardOnly: r.hardOnly, noEasy: r.noEasy });   // 位置不動：重打就是讀回這一關的開頭
+    }
+    patchSave(o) { const key = Game.runKey(this.slot), sv = store.get(key); if (sv) store.set(key, Object.assign(sv, o)); }
+    // 能不能「直接換」：序章沒有敵；一章寫完等升維時，下一章還沒開始
+    diffNow() { return this.dim === 0 || this.state === 'ascend'; }
     // 回到主頁、換難度時記下的位置：這一關的開頭（序章從頭）。v0.10 以前三維、四維記成第一個胞，是 v0.3 加胞時留下的漏洞
     homeSave() { return this.dim === 0 ? { page: 0 } : { reward: false }; }
     saveRun(over) { if (this.run) { this.run.hp = U.r4(this.p.hp); store.set(Game.runKey(this.slot), Object.assign({}, this.run, over || {})); } }
@@ -202,6 +214,7 @@
       const d = this.dim;
       this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.bufT = 0; this.queued = null;
       this.boss = null; this.shift = null; this.slowT = 0; this.lvHit = false;
+      if (this.run.diffNext) this.applyDiff(this.run.diffNext);   // 排了「下一關起」換難度：這一關開頭套用
       if (d === 1 && i === 0) this.run.lineWrong = 0;   // 一字不差：從起那一段算起
       const p = this.p; p.wei = d >= 2 ? p.wei : 0; p.flatT = 0; p.leap = null; p.rush = null; p.dashT = 0; p.trail = null;
       if (d <= 1) p.ink = 0;   // 序章與一維沒有墨：只靠寫對
@@ -551,15 +564,8 @@
         this.killFoe(e);
       }
       SFX.zheng();
-      this.quick(e.t);
       this.emit('zheng', e.t);
       this.emit('toast', { s: '正字 · ' + e.t, k: 'gold' });
-    }
-    // 筆走龍蛇：R.ACH_FAST.t 息內寫成 R.ACH_FAST.n 個 min 筆以上的字（成招、正字都算；一維的字都在兩筆以內）
-    quick(ch) {
-      const F = R.ACH_FAST, seq = R.SEQ[ch]; if (!seq || seq.length < F.min) return;
-      const q = this.quickT = (this.quickT || []).filter(t => this.t - t <= F.t); q.push(this.t);
-      if (q.length >= F.n) this.award('筆走龍蛇');
     }
 
     // ---------- 成字（二維的招） ----------
@@ -578,7 +584,6 @@
       this.blooms.push({ ch, x: p.x, y: p.y, t: 0, life: 0.9 });
       FX[c.fx].call(this, c, ch);
       SFX.cast(seq.length);
-      this.quick(ch);
       this.emit('cast', ch);
       return true;
     }

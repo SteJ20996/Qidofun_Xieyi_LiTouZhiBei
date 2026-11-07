@@ -113,10 +113,13 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .panel button.ghost:hover { color: var(--paper); background: var(--red); }   /* 原本只換字色、底還是透明：滑過去字就不見了 */
 .diffrow button, .langrow button { font-size: 17px; padding: 5px 16px; min-width: 64px; }
 .diffrow button.on, .langrow button.on { outline: 2px solid var(--red); }
-/* v0.10 換難度：按一下是「再按一次換成…」，會丟掉全程成就時提醒變紅 */
+/* v0.10 換難度：點了別的難度就標起來、下面出兩條路（下一關起換／現在換重打這一關）；排定下一關換的那一顆虛線框；會丟掉全程成就時提醒變紅 */
 .diffrow button.arm { background: var(--red); color: var(--paper); border-color: var(--red); }
+.diffrow button.next { border-style: dashed; border-color: var(--red); }
+.panel .diffpick { margin: -4px 0 6px; gap: 10px; }
+.panel .diffpick button { font-size: 16px; padding: 5px 16px; }
 .diff-hint { margin: 2px 0 6px; color: var(--ink-2); line-height: 1.6; max-width: 46em; }
-.diff-hint.warn { color: var(--red); }
+.diff-hint .lose { color: var(--red); }
 .save-card { display: flex; gap: 12px; align-items: center; padding: 8px 12px; margin: 10px 0; border: 1px solid rgba(28,26,23,.35); background: rgba(255,248,234,.6); max-width: 600px; }
 .save-card .save-no { font: 22px/1 var(--font); color: var(--red-2); }
 .save-card .save-body { font-size: 14px; line-height: 1.6; }

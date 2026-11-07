@@ -75,7 +75,7 @@
     ui.pauseOpen = on && (game.state === 'play' || game.state === 'ascend');
     if (!ui.pauseOpen) { ui.look = false; render.orbit = null; }   // 繼續：繞開的鏡頭轉回選定的視角
     show('lookbar', ui.look); show('pause', ui.pauseOpen && !ui.look); $('pause-look').classList.toggle('hidden', !canOrbit()); syncPause();
-    clearTimeout(ui.diffArmT); ui.diffArm = null; if (ui.pauseOpen) renderPauseDiff();
+    ui.diffPick = null; if (ui.pauseOpen) renderPauseDiff();
   }
   // ---------- 繞著看（v0.9.5，使用者同意的折衷：打仗時 V 換三種視角；要自由看就暫停後繞著看，或打仗時按住拖曳偷看、放開彈回） ----------
   const canOrbit = () => game.dim >= 3 && !!game.p && !!game.space && (game.state === 'play' || game.state === 'ascend');
@@ -149,19 +149,33 @@
       'You can change the difficulty while paused. Finish a scroll using only Advanced and Mastery to earn ' + mid + '; all of it on Mastery earns ' + top + ' too.',
       '難易度は一時停止で変えられる。深造と爐火純青だけで一巻を書き終えると' + mid + '、通して爐火純青なら' + top + 'も。');
   }
-  // 暫停面板：一排四鈕，按兩次才換（三秒半內）；會丟掉「全程」的那一下先說清楚
+  // 暫停面板（v0.10.1 使用者定：不在一關打到一半時換）：一排四鈕，點別的難度出兩條路——「下一關起換」（這一關照舊打完）、
+  // 「現在換，重打這一關」；序章與一章寫完等升維時直接換。點回原本的難度＝取消排定的。會丟掉「全程」的那一下紅字說清楚
+  const dN = (k) => T(R.DIFF[k].name, R.DIFF[k].en, R.DIFF[k].ja);
   function renderPauseDiff() {
-    const r = game.run, box = $('pause-diff'), hint = $('pause-diff-hint'); if (!r) return;
+    const r = game.run, box = $('pause-diff'), hint = $('pause-diff-hint'), pick = $('pause-diff-pick'); if (!r) return;
     box.innerHTML = '<span class="dim">' + T('難度', 'Difficulty', '難易度') + '</span>';
     for (const k of ['story', 'easy', 'normal', 'hard']) {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.pdiff = k;
-      b.className = 'ghost' + (k === r.diff ? ' on' : '') + (ui.diffArm === k ? ' arm' : '');
-      b.textContent = ui.diffArm === k ? T('再按一次換成' + R.DIFF[k].name, 'Again: switch to ' + R.DIFF[k].en, 'もう一度で' + R.DIFF[k].ja + 'に') : diffName(k);
+      b.className = 'ghost' + (k === r.diff ? ' on' : '') + (k === r.diffNext ? ' next' : '') + (ui.diffPick === k ? ' arm' : '');
+      b.textContent = dN(k) + (k === r.diffNext ? T(' · 下一關', ' · next level', ' · 次の面') : '');
       b.toggleAttribute('data-noconv', EN.on);
       b.addEventListener('click', () => pauseDiff(k)); box.appendChild(b);
     }
-    hint.innerHTML = pauseDiffHint(r, ui.diffArm); hint.toggleAttribute('data-noconv', EN.on);
-    hint.classList.toggle('warn', !!(ui.diffArm && lostBy(r, ui.diffArm).length));
+    const k = ui.diffPick;
+    pick.innerHTML = '';
+    if (k) {
+      const add = (id, label, cls, f) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = cls; b.textContent = label; b.toggleAttribute('data-noconv', EN.on); b.addEventListener('click', f); pick.appendChild(b); };
+      if (game.diffNow()) add('pdiff-now', T('換成' + R.DIFF[k].name, 'Switch to ' + R.DIFF[k].en, R.DIFF[k].ja + 'に変える'), '', () => pauseDiffGo(k, 'now'));
+      else {
+        add('pdiff-next', T('下一關起換成' + R.DIFF[k].name, 'Switch to ' + R.DIFF[k].en + ' from the next level', '次の面から' + R.DIFF[k].ja + 'に'), '', () => pauseDiffGo(k, 'next'));
+        add('pdiff-restart', T('現在換，重打這一關', 'Switch now and replay this level', '今すぐ変えて、この面をやり直す'), 'ghost', () => pauseDiffGo(k, 'restart'));
+      }
+      add('pdiff-cancel', T('不換', 'Keep', '変えない'), 'ghost', () => { ui.diffPick = null; renderPauseDiff(); });
+    }
+    pick.classList.toggle('hidden', !k);
+    hint.innerHTML = pauseDiffHint(r, k); hint.toggleAttribute('data-noconv', EN.on);
+    hint.classList.toggle('warn', !!(k && lostBy(r, k).length));   // 紅的只有 .lose 那一句（會丟掉的成就），選項的說明照常
   }
   // 換成 k 會丟掉哪幾個（無敵格、跳關開的局本來就不算）
   function lostBy(r, k) {
@@ -171,28 +185,43 @@
     if (r.noEasy && (k === 'story' || k === 'easy')) out.push('登堂入室');
     return out;
   }
-  function pauseDiffHint(r, arm) {
-    if (arm) {
-      const lost = lostBy(r, arm);
-      if (lost.length) return T('換成' + R.DIFF[arm].name + '，這一卷寫完就不得' + lost.map(achName).join('、') + '了（要' + (lost[0] === '入木三分' ? '全程爐火純青' : '沒用過故事與入門') + '才算）。真要換，再按一次。',
-        'Switch to ' + R.DIFF[arm].en + ' and finishing this scroll will no longer earn ' + lost.map(achName).join(' or ') + ' (' + (lost[0] === '入木三分' ? 'it takes Mastery all the way' : 'it takes never using Story or Beginner') + '). Press again if you mean it.',
-        R.DIFF[arm].ja + 'に変えると、この巻を書き終えても' + lost.map(achName).join('・') + 'はもう得られない（' + (lost[0] === '入木三分' ? '通して爐火純青' : '故事と入門を使わない') + 'ことが条件）。本当に変えるならもう一度。');
-      return T('再按一次就換：從這一刻起照' + R.DIFF[arm].name + '算。', 'Press again to switch: from now on it plays as ' + R.DIFF[arm].en + '.', 'もう一度で変わる：この時点から' + R.DIFF[arm].ja + 'で。');
+  function pauseDiffHint(r, k) {
+    if (k) {
+      const lost = lostBy(r, k), cur = dN(r.diff);
+      const how = game.diffNow() ? T('現在就換成' + R.DIFF[k].name + '。', 'Switches to ' + R.DIFF[k].en + ' right away.', 'すぐに' + R.DIFF[k].ja + 'に変わる。')
+        : T('「下一關起」：這一關照' + cur + '打完，下一關開頭換成' + R.DIFF[k].name + '。「重打這一關」：現在換，這一關從頭打（命、墨、字回到這一關開頭的樣子）。',
+          '“From the next level”: finish this level on ' + cur + '; ' + R.DIFF[k].en + ' starts with the next one. “Replay”: switch now and play this level again from its start (HP, ink and characters as they were then).',
+          '「次の面から」：この面は' + cur + 'のまま、次の面の始めから' + R.DIFF[k].ja + '。「やり直す」：今すぐ変えて、この面を最初から（HP・墨・字はこの面の始めに戻る）。');
+      if (!lost.length) return how;
+      return how + ' <span class="lose">' + T('換了，這一卷寫完就不得' + lost.map(achName).join('、') + '了（要' + (lost[0] === '入木三分' ? '全程爐火純青' : '沒用過故事與入門') + '才算）。',
+        'Once it changes, finishing this scroll no longer earns ' + lost.map(achName).join(' or ') + ' (' + (lost[0] === '入木三分' ? 'it takes Mastery all the way' : 'it takes never using Story or Beginner') + ').',
+        '変えると、この巻を書き終えても' + lost.map(achName).join('・') + 'はもう得られない（' + (lost[0] === '入木三分' ? '通して爐火純青' : '故事と入門を使わない') + 'ことが条件）。') + '</span>';
     }
-    const note = T('換難度只換數值（敵的命與傷、數目、快慢、招字回得多快），按兩次才換，換了立刻算、記進存檔。',
-      'Changing difficulty only changes the numbers (enemy HP and damage, how many, how fast, how quickly characters recharge). Press twice; it takes effect at once and is saved.',
-      '難易度で変わるのは数値だけ（敵の HP と攻撃、数、速さ、技字の回復）。二度押すと変わり、すぐに効いてセーブされる。');
-    if (r.god) return T('無敵格：不算成就。', 'God slot: no achievements.', '無敵の枠：実績はつかない。') + ' ' + note;
-    if (r.skip) return T('這一局是跳關開的，寫完不算全程。', 'This run skipped ahead, so finishing it does not count as the whole scroll.', 'この局は途中から始めたので、通しには数えない。') + ' ' + note;
-    if (r.hardOnly) return T('這一卷到現在都是爐火純青：寫完得' + achName('入木三分') + '與' + achName('登堂入室') + '。', 'This scroll has been on Mastery all the way: finish it for ' + achName('入木三分') + ' and ' + achName('登堂入室') + '.', 'この巻はここまでずっと爐火純青：書き終えれば' + achName('入木三分') + 'と' + achName('登堂入室') + '。') + ' ' + note;
-    if (r.noEasy) return T('這一卷沒用過故事與入門：寫完得' + achName('登堂入室') + '。', 'This scroll has never used Story or Beginner: finish it for ' + achName('登堂入室') + '.', 'この巻は故事も入門も使っていない：書き終えれば' + achName('登堂入室') + '。') + ' ' + note;
-    return note;
+    const note = T('換難度只換數值（敵的命與傷、數目、快慢、招字回得多快），不會在一關打到一半時生效：下一關起換，或重打這一關。',
+      'Difficulty only changes the numbers (enemy HP and damage, how many, how fast, how quickly characters recharge), and never halfway through a level: either from the next level, or by replaying this one.',
+      '難易度で変わるのは数値だけ（敵の HP と攻撃、数、速さ、技字の回復）。面の途中では変わらない：次の面からか、この面をやり直すか。');
+    const pend = r.diffNext ? T('已排定：下一關起換成' + R.DIFF[r.diffNext].name + '（點' + R.DIFF[r.diff].name + '取消）。', 'Scheduled: ' + R.DIFF[r.diffNext].en + ' from the next level (click ' + R.DIFF[r.diff].en + ' to cancel).', '予定：次の面から' + R.DIFF[r.diffNext].ja + '（' + R.DIFF[r.diff].ja + 'を押すと取り消し）。') + ' ' : '';
+    if (r.god) return pend + T('無敵格：不算成就。', 'God slot: no achievements.', '無敵の枠：実績はつかない。') + ' ' + note;
+    if (r.skip) return pend + T('這一局是跳關開的，寫完不算全程。', 'This run skipped ahead, so finishing it does not count as the whole scroll.', 'この局は途中から始めたので、通しには数えない。') + ' ' + note;
+    if (r.hardOnly) return pend + T('這一卷到現在都是爐火純青：寫完得' + achName('入木三分') + '與' + achName('登堂入室') + '。', 'This scroll has been on Mastery all the way: finish it for ' + achName('入木三分') + ' and ' + achName('登堂入室') + '.', 'この巻はここまでずっと爐火純青：書き終えれば' + achName('入木三分') + 'と' + achName('登堂入室') + '。') + ' ' + note;
+    if (r.noEasy) return pend + T('這一卷沒用過故事與入門：寫完得' + achName('登堂入室') + '。', 'This scroll has never used Story or Beginner: finish it for ' + achName('登堂入室') + '.', 'この巻は故事も入門も使っていない：書き終えれば' + achName('登堂入室') + '。') + ' ' + note;
+    return pend + note;
   }
   function pauseDiff(k) {
-    if (!game.run || k === game.run.diff) return;
-    clearTimeout(ui.diffArmT);
-    if (ui.diffArm !== k) { ui.diffArm = k; renderPauseDiff(); ui.diffArmT = setTimeout(() => { ui.diffArm = null; if (ui.pauseOpen) renderPauseDiff(); }, 3500); return; }
-    ui.diffArm = null; game.setDiff(k); ui.statSig = ''; renderPauseDiff();
+    const r = game.run; if (!r) return;
+    if (k === r.diff) { ui.diffPick = null; if (r.diffNext) game.setDiff(k); renderPauseDiff(); return; }   // 點回原本的：取消排定的
+    ui.diffPick = ui.diffPick === k ? null : k; renderPauseDiff();
+  }
+  function pauseDiffGo(k, how) {
+    ui.diffPick = null;
+    if (how === 'restart') {   // 現在換、重打這一關：收起暫停，讀回這一關的開頭
+      setPause(false); closePanel();
+      game.setDiff(k, 'restart');
+      ui.bufSig = ''; ui.lastSig = ''; ui.barSig = ''; ui.statSig = ''; renderBrush(); renderCopybook();
+      toast(T('重打這一關 · ' + R.DIFF[k].name, 'Replaying this level · ' + R.DIFF[k].en, 'この面をやり直す · ' + R.DIFF[k].ja), 'gold');
+      return;
+    }
+    game.setDiff(k, how); ui.statSig = ''; renderPauseDiff();
   }
   function goHome() {
     setPause(false); closePanel();
@@ -679,8 +708,8 @@
     const learned = new Set(game.run ? game.run.learned : R.START_CHARS), xin = game.boon('心正');
     const sec = (title, en, ja) => { const h = document.createElement('h3'); h.innerHTML = EN.on ? '<span data-noconv>' + T(title, en, ja) + '</span>' : title + ' <span class="en small" data-noconv>' + en + '</span>'; box.appendChild(h); const g = document.createElement('div'); g.className = 'bookgrid'; box.appendChild(g); return g; };
     const item = (grid, ch, desc, cls) => { const m = EN.on && EN.meanOf(ch); const d = document.createElement('div'); d.className = 'bk' + (cls ? ' ' + cls : ''); d.innerHTML = '<div class="c">' + ch + '</div><div class="s">' + seqHtml(R.SEQ[ch]) + '</div><div class="d"' + (EN.on ? ' data-noconv' : '') + '>' + (m ? '<b>' + m[0] + '</b>' + (EN.ja ? '／' : ' · ') + m[1] + '<br>' : '') + desc + '</div>'; grid.appendChild(d); };
-    const g1 = sec('一維的字', 'The Line: 1–2 strokes', '線の字（1〜2 画）');
-    for (const ch of ['一', '丨', '丿', '丶', '乀', '二', '十', '人', '八', '入', '卜']) item(g1, ch, seqNamesT(R.SEQ[ch]), '');
+    const g1 = sec('一維的字', 'The Line: 1–3 strokes', '線の字（1〜3 画）');
+    for (const ch of R.LINE.arcs.map(a => a.chars).join('')) item(g1, ch, seqNamesT(R.SEQ[ch]), '');   // 起一筆、承兩筆、合三筆（v0.10）
     const g2 = sec('二維的招', 'The Page: your spells (3+ strokes)', '面の技（3 画以上）');
     const all = Object.keys(R.CHARS).sort((a, b) => (learned.has(b) - learned.has(a)) || R.SEQ[a].length - R.SEQ[b].length);
     for (const ch of all) item(g2, ch, T(R.CHARS[ch].desc, R.CHARS[ch].descEn, R.CHARS[ch].descJa) + (learned.has(ch) ? T('（耗墨 ' + R.cost(R.SEQ[ch], xin) + '）', ' (ink ' + R.cost(R.SEQ[ch], xin) + ')', '（墨 ' + R.cost(R.SEQ[ch], xin) + '）') : T('（未識）', ' (not learned yet)', '（未習得）')), learned.has(ch) ? '' : 'unknown');
@@ -748,13 +777,13 @@
     else if (game.dim >= 3 && game.space) { waves = game.space.def.waves.length; wave = game.space.wave; foes = game.foes.filter(e => e.live && e.kind !== 'shield').length; }
     // 三維：「眼觀六路」的進度——六個方向各走滿幾格（交手時才算）
     const six = game.dim === 3 && game.run.six && !Game.hasAch('眼觀六路') ? game.run.six.filter(v => v >= R.SIX.each).length : -1;
-    const sig = game.run.loop + '|' + game.dim + '|' + game.run.page + '|' + wave + '|' + foes + '|' + game.run.diff + '|' + (game.pro ? game.pro.i : '') + '|' + six + '|' + EN.on;
+    const sig = game.run.loop + '|' + game.dim + '|' + game.run.page + '|' + wave + '|' + foes + '|' + game.run.diff + (game.run.diffNext || '') + '|' + (game.pro ? game.pro.i : '') + '|' + six + '|' + EN.on;
     if (ui.statSig !== sig) {
       ui.statSig = sig;
       const dots = Array.from({ length: waves }, (_, i) => '<i' + (i <= wave ? ' class="on"' : '') + '>●</i>').join('');
       const D = R.DIMS[game.dim], lv = levelName(game.dim, game.run.page), here = T('卷' + cn(game.run.loop + 1) + ' · ' + D.chapter + ' · ' + (lv || D.name + ' · ' + D.place), 'Scroll ' + (game.run.loop + 1) + ' · ' + D.chapterEn + ' · ' + (lv || D.en), '巻' + cn(game.run.loop + 1) + ' · ' + D.chapterJa + ' · ' + (lv || D.ja));
       const nPro = game.pro && game.pro.steps ? game.pro.steps.length : PROLOGUE.STEPS.length;
-      $('status').innerHTML = '<b>' + here + '</b><br>' + (game.dim === 0 ? '<span class="dim">' + (game.pro && game.pro.i < nPro ? T('第 ' + (game.pro.i + 1) + '／' + nPro + ' 步', 'step ' + (game.pro.i + 1) + ' of ' + nPro, '第 ' + (game.pro.i + 1) + '／' + nPro + ' 歩') : T('序章寫完', 'prologue done', '序章を終えた')) + '</span>' : '<span class="waves">' + T('陣 ', 'wave ', '陣 ') + dots + '</span>' + T(' · 敵 ', ' · enemies ', ' · 敵 ') + foes + ' · ' + diffName(game.run.diff) + (six >= 0 ? '<br><span class="dim small" title="' + T('上下左右前後六個方向，各在交手時走滿 ' + R.SIX.each + ' 格', 'Walk ' + R.SIX.each + ' cells in each of the six directions while fighting', '上下左右前後の六方向を、戦いながらそれぞれ ' + R.SIX.each + ' マス歩く') + '">' + T('眼觀六路 ', 'Eyes on Six Roads ', '六路を見る ') + six + '／6</span>' : ''));
+      $('status').innerHTML = '<b>' + here + '</b><br>' + (game.dim === 0 ? '<span class="dim">' + (game.pro && game.pro.i < nPro ? T('第 ' + (game.pro.i + 1) + '／' + nPro + ' 步', 'step ' + (game.pro.i + 1) + ' of ' + nPro, '第 ' + (game.pro.i + 1) + '／' + nPro + ' 歩') : T('序章寫完', 'prologue done', '序章を終えた')) + '</span>' : '<span class="waves">' + T('陣 ', 'wave ', '陣 ') + dots + '</span>' + T(' · 敵 ', ' · enemies ', ' · 敵 ') + foes + ' · ' + diffName(game.run.diff) + (game.run.diffNext ? T('（下一關 ', ' (next: ', '（次の面 ') + diffName(game.run.diffNext) + T('）', ')', '）') : '') + (six >= 0 ? '<br><span class="dim small" title="' + T('上下左右前後六個方向，各在交手時走滿 ' + R.SIX.each + ' 格', 'Walk ' + R.SIX.each + ' cells in each of the six directions while fighting', '上下左右前後の六方向を、戦いながらそれぞれ ' + R.SIX.each + ' マス歩く') + '">' + T('眼觀六路 ', 'Eyes on Six Roads ', '六路を見る ') + six + '／6</span>' : ''));
       $('status').toggleAttribute('data-noconv', EN.on);
     }
     const b = game.boss;
