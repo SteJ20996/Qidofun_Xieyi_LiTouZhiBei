@@ -102,11 +102,13 @@
       d.className = 'slot save-card' + (n === game.slot ? ' on' : '') + (god ? ' god' : '') + (s ? '' : ' empty');
       d.dataset.slot = n;
       if (s) d.title = saveText(s) + (s.god ? T('（不扣血）', ' (no HP loss)', '（HP が減らない）') : '');   // 細節（識字、命、斃敵）放在滑過去的提示裡，格子上只寫到哪裡
-      d.innerHTML = '<div class="save-no">' + (god ? T('無敵', 'God', '無敵') : T(cn(n), String(n), cn(n))) + '</div>' +
-        '<div class="save-body">' + (s ? where(s.loop, s.dim, s.page) + (s.reward ? T('（待識字）', ' (reward)', '（識字待ち）') : '') + ' · ' + diffName(s.diff) : T('空', 'empty', '空き')) + '</div>' +
+      // v0.11.2 照《墨畫蒼生》：起始頁上面那行說明拿掉，怎麼用寫進格子——空格「選這一格，落筆開新卷」，無敵格標它的規矩
+      d.innerHTML = '<div class="save-no">' + (god ? T('無敵', 'God', '無敵') + '<small>' + T('不扣血 · 不算成就', 'no HP lost · no achievements', 'HP 減らず · 実績なし') + '</small>' : T(cn(n), String(n), cn(n))) + '</div>' +
+        '<div class="save-body">' + (s ? where(s.loop, s.dim, s.page) + (s.reward ? T('（待識字）', ' (reward)', '（識字待ち）') : '') + ' · ' + diffName(s.diff) : T('空格', 'Empty', '空き') + '<span class="save-tip">' + T('選這一格，落筆開新卷。', 'Pick it; Begin starts a new scroll here.', '選んで「筆を下ろす」で新しい巻。') + '</span>') + '</div>' +
         (s ? '<div class="slot-btns"><button class="ghost small slot-go">' + T('續', 'Resume', '続き') + '</button><button class="ghost small slot-del">' + T('清', 'Clear', '消す') + '</button></div>' : '');
       box.appendChild(d);
     }
+    box.toggleAttribute('data-noconv', EN.on);   // 外語的格子不給簡體轉換碰
     show('btn-cont', !!Game.savedRun(game.slot));
   }
   function renderStart() {

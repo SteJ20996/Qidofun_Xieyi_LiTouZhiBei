@@ -429,21 +429,67 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; lett
 @media (max-width: 720px) { #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 50px; letter-spacing: .04em; } }
 @media (prefers-reduced-motion: reduce) { #start h1.logo, #start h1.logo > span, #start h1.logo > span::after, #start h1.logo > span::before, #start h1.logo .sweep, #start h1.logo .splat > * { animation: none; } }
 
+/* 起始頁的標題那一塊（v0.11.2 照《墨畫蒼生》，使用者：參考它的主頁樣式）：標題與標誌排成一列、整塊在面板裡置中（左右留白一樣），
+   兩句副題並排一行擺在下面、窄了自己換行；故事、存檔格、按鈕照舊靠左。原本標誌釘在右上角、蓋著標題那幾行的右半邊，
+   故事只能擠在左邊六百點寬裡，720p 要往下捲才看得到落筆 */
+#start .title-head { display: flex; align-items: center; justify-content: center; gap: 6px 26px; }
+#start .title-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+#start .title-text .series { margin: 0; }
+#start .title-subs { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 2.2em; margin: 4px 0 10px; text-align: center; }
+#start .title-subs .sub { margin: 0; }   /* 並排的兩句邊距歸零（標語原本有 −6 的上邊距），照基線對齊 */
+#start .panel.title .lore, html.lang-en #start p.en:not(.entitle) { max-width: none; }
 /* 標誌（v0.8.2）：紙捲成莫比烏斯環，也是一個「力」；v0.8.3 起照力的筆順在畫布上寫出來（src/mark.js），最後「人」落在帶子翹起的地方。
-   寬螢幕放在標題右邊，窄螢幕放在標題上面 */
-#start .panel.title { position: relative; --mark-w: min(32vw, 340px); }
-#start .mark { position: absolute; top: 22px; right: 30px; width: var(--mark-w); aspect-ratio: 760 / 514; pointer-events: none; z-index: 0; }
+   v0.11.2 起照高度定大小（跟標題那一欄差不多高），擺在標題右邊；窄螢幕擺在標題上面 */
+#start .mark { position: relative; flex: none; height: 158px; aspect-ratio: 760 / 514; pointer-events: none; }
 #start .mark > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* 「人」：兩筆寫完才落下（src/mark.js 加 .land）；畫不了動畫時直接站著（.still） */
 #start .mark .ren { transform-origin: 31.6% 67%; opacity: 0; }
 #start .mark .ren.land { animation: mark-ren .34s cubic-bezier(.2, .9, .3, 1.25) both; }
 #start .mark .ren.still { opacity: 1; animation: none; }
-#start .panel.title > :not(.mark) { position: relative; z-index: 1; }
-/* 標題那幾行讓出標誌的位置（英文的副標很長，不讓它鑽到帶子底下） */
-@media (min-width: 721px) { #start .panel.title > .series, #start .panel.title > .entitle, #start .panel.title > .sub { max-width: calc(100% - var(--mark-w) - 16px); } }
 @keyframes mark-ren { 0% { opacity: 0; transform: translateY(-40%) scale(2.2); } 60% { opacity: 1; transform: translateY(2%) scale(.92); } 100% { opacity: 1; transform: none; } }
-@media (max-width: 720px) { #start .mark { position: relative; top: auto; right: auto; width: 64%; margin: -4px auto 6px; } }
+@media (max-width: 720px) {
+  #start .title-head { flex-direction: column; }
+  #start .title-text { align-items: center; }
+  #start .mark { order: -1; height: auto; width: min(64%, 260px); margin: -4px 0 2px; }
+}
 @media (prefers-reduced-motion: reduce) { #start .mark .ren.land { animation: none; opacity: 1; } }
+/* 存檔格（v0.11.2 照《墨畫蒼生》）：四格撐滿一列，滑過去浮起一點；空格寫怎麼用，無敵格寫它的規矩 */
+#start .slots { max-width: none; margin: 10px 0 4px; }
+#start .slot { transition: transform .1s; }
+#start .slot:hover { transform: translateY(-2px); }
+#start .slot .save-tip { display: block; color: var(--dim); }
+#start .slot .save-no small { font: 12px var(--ui); color: var(--dim); margin-left: 6px; }
+#start .diff-hint { max-width: none; }
+@media (prefers-reduced-motion: reduce) { #start .slot:hover { transform: none; } }
+/* 矮螢幕（v0.11.2 照《墨畫蒼生》v0.9.43）：1100 以下稍收（1080p），900 以下收緊（720p、768、800），760 以下收起按鍵一覽（筆陣圖裡有）。
+   只管寬過 720 的；手機照上面窄螢幕那一套。冒煙測試在 1280×720、四格都有存檔、三種文字下量過不用捲 */
+@media (max-height: 1100px) and (min-width: 721px) {
+  #start .panel.title { padding: 22px 32px; }
+  #start .mark { height: 140px; }
+  #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 78px; padding: 8px 0 12px; }
+}
+@media (max-height: 900px) and (min-width: 721px) {
+  #start .panel.title { padding: 14px 28px; }
+  #start .mark { height: 112px; }
+  #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 62px; padding: 4px 0 8px; }
+  #start .series { font-size: 13px; }
+  #start .entitle { font-size: 15px; margin: 0; }
+  #start .title-subs { margin: 2px 0 6px; }
+  #start .title-subs .sub { font-size: 16px; }
+  #start .panel.title .lore, html.lang-en #start p.en:not(.entitle) { font-size: 13.5px; line-height: 1.55; margin: 4px 0 0; }
+  #start .slots { margin: 8px 0 2px; }
+  #start .slot { min-height: 0; padding: 4px 9px; }
+  #start .slot .save-no { font-size: 16px; }
+  #start .slot .save-body { font-size: 12px; line-height: 1.35; }
+  #start .row { margin: 6px 0; }
+  #start .diffrow button { font-size: 15px; padding: 2px 13px; min-width: 56px; }
+  #start .diff-hint { margin: 0; font-size: 12px; line-height: 1.5; }
+  #start .mainrow { margin-top: 8px; }
+  #start .mainrow button { font-size: 18px; padding: 4px 24px; }
+  #start .subrow { margin: 0 0 4px; }
+  #start .langrow { margin: 4px 0 0; }
+}
+@media (max-height: 760px) and (min-width: 721px) { #start .keys { display: none; } }
 
 /* 暫停後看四周（v0.9.5）：面板收起來，底下一條說明與兩顆鈕 */
 #lookbar { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 11; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 16px; background: rgba(255,250,238,.95); border: 2px solid var(--ink); box-shadow: 6px 6px 0 rgba(28,26,23,.12); font-size: 15px; }

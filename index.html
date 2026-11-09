@@ -283,17 +283,25 @@
 
 <div id="start" class="overlay">
   <div class="panel title">
-    <!-- 標誌（v0.8.2，使用者挑的）：一張紙捲成莫比烏斯環，也是一個「力」；v0.8.3 起照力的筆順寫出來（src/mark.js），「人」最後落在帶子翹起的地方 -->
-    <div class="mark" aria-hidden="true"></div>
-    <p class="series" data-en="The &lt;i&gt;Xieyi&lt;/i&gt; series · Part 2" data-ja="「写意」シリーズ · 第二部">「寫意」系列 · 第二部</p>
-    <h1 class="logo"><span>力</span><span>透</span><span>紙</span><span>背</span></h1>
-    <p class="en entitle en-only" data-noconv>Through the Page</p>
-    <p class="sub" data-en="Paper is the battlefield · the brush the soldier · ink the armor" data-ja="紙は陣 · 筆は兵 · 墨は甲">紙為陣 · 筆為兵 · 墨為甲</p>
-    <p class="sub motto" data-en="From point to line · line to plane · plane to solid" data-ja="点から線へ · 線から面へ · 面から立体へ">由點及線 · 由線及面 · 由面及體</p>
+    <!-- v0.11.2 照《墨畫蒼生》的起始頁（使用者：參考它的主頁樣式）：標題與標誌合成一塊、在面板裡置中，兩句副題並排一行擺在下面；
+         故事、存檔格、按鈕照舊靠左。標誌（v0.8.2，使用者挑的）：一張紙捲成莫比烏斯環，也是一個「力」；
+         v0.8.3 起照力的筆順寫出來（src/mark.js），「人」最後落在帶子翹起的地方。窄螢幕標誌在標題上面 -->
+    <div class="title-head">
+      <div class="title-text">
+        <p class="series" data-en="The &lt;i&gt;Xieyi&lt;/i&gt; series · Part 2" data-ja="「写意」シリーズ · 第二部">「寫意」系列 · 第二部</p>
+        <h1 class="logo"><span>力</span><span>透</span><span>紙</span><span>背</span></h1>
+        <p class="en entitle en-only" data-noconv>Through the Page</p>
+      </div>
+      <div class="mark" aria-hidden="true"></div>
+    </div>
+    <div class="title-subs">
+      <p class="sub" data-en="Paper is the battlefield · the brush the soldier · ink the armor" data-ja="紙は陣 · 筆は兵 · 墨は甲">紙為陣 · 筆為兵 · 墨為甲</p>
+      <p class="sub motto" data-en="From point to line · line to plane · plane to solid" data-ja="点から線へ · 線から面へ · 面から立体へ">由點及線 · 由線及面 · 由面及體</p>
+    </div>
     <p class="lore zh-only">字本是平的。塗來了：一團不成字的墨，所過之處，字被抹回散亂的筆畫與墨點。你是紙上剩下的一個「人」。<br>從一個點學會十種筆畫，寫下「一」；線寫到後來首尾相接成圈，圈圍出紙；寫穿紙背、繞過莫比烏斯環，紙摺成正方體；走過超正方體的八個胞，八胞合一，你走進它的裡面。九九歸一。</p>
     <p class="en en-only" data-noconv>You are 人, the character for "person". Write Chinese strokes with keys 1–0: first a point, then a line, a page (front, back, and a Möbius strip), the eight cubic cells of a tesseract, and finally its inside, a fourth direction (a prototype). The prologue teaches every stroke, lighting only the key to press, and can be skipped.</p>
     <p class="lore ja-only" data-noconv>字はもともと平らだった。塗が来た：字にならない墨の塊。通ったあとの字は、ばらばらの画と墨の点に戻される。あなたは紙に残った一つの「人」。<br>一つの点から十種の画を覚え、「一」を書く。線は書くうちに端と端がつながって輪になり、輪が紙を囲む。紙背を書き抜け、メビウスの帯を回り、紙は立方体に折れる。超立方体の八つの胞を歩き、八胞が一つに合わさって、その内側へ。九九帰一。<br><span class="dim small">キー 1–0 が十種の画。筆順は中国語（台湾の教育部標準）のもの。日本と違うのは王・玉・主の三字だけで、序章で説明する。</span></p>
-    <div class="row slotrow"><span class="dim" data-en="Saves" data-ja="セーブ">存檔</span><span class="dim small" data-en="Pick a slot: Begin starts a new scroll in it. Slot four is invincible: no HP lost, no achievements." data-ja="枠を選ぶ：「筆を下ろす」でその枠に新しい巻。四つ目の枠は無敵：HP が減らず、実績もつかない。">點一格選它，「落筆」在那一格開新卷。第四格無敵：不扣血，也不算成就。</span></div>
+    <!-- 存檔四格（v0.11.2 照《墨畫蒼生》：怎麼用寫在格子裡，上面那行說明拿掉） -->
     <div id="slots" class="slots"></div>
     <div class="row diffrow"><span class="dim" data-en="Difficulty" data-ja="難易度">難度</span><button data-diff="story" class="ghost">故事</button><button data-diff="easy" class="ghost">入門</button><button data-diff="normal" class="ghost on">深造</button><button data-diff="hard" class="ghost">爐火純青</button><span id="diff-desc" class="dim small"></span></div>
     <p id="diff-hint" class="small diff-hint"></p>
@@ -311,7 +319,7 @@
       <button id="btn-4d" class="link" title="直接試第四章（四維）的樣板" data-en-title="Try the chapter 4 (4D) prototype" data-ja-title="第四章（四次元）の試作を試す" data-en="4D prototype" data-ja="四次元の試作">四維樣板</button>
     </div>
     <div class="row langrow small" data-noconv><span class="dim" data-en="Language" data-ja="言語">文字</span><button data-lang="hant" class="ghost on">繁體</button><button data-lang="hans" class="ghost">简体</button><button data-enlang="en" class="ghost">English</button><button data-enlang="ja" class="ghost">日本語</button></div>
-    <p class="dim small" data-en="1–0 write the ten strokes · strokes in order make a character · ←→ turn on the Line · WASD move on the Page · Space/B forward and back in 3D · Y/U along w in 4D · H how to play" data-ja="1–0 で十画 · 筆順どおりに字 · ←→ 線で向きを変える · WASD 面で動く · スペース／B 立体で前後 · Y／U 四次元で w · H 遊び方">1–0 寫十種筆畫 · 照筆順成字 · ←→ 一維轉向 · WASD 二維走 · 空白／B 三維前後 · Y／U 四維走 w · H 筆陣圖</p>
+    <p class="dim small keys" data-en="1–0 write the ten strokes · strokes in order make a character · ←→ turn on the Line · WASD move on the Page · Space/B forward and back in 3D · Y/U along w in 4D · H how to play" data-ja="1–0 で十画 · 筆順どおりに字 · ←→ 線で向きを変える · WASD 面で動く · スペース／B 立体で前後 · Y／U 四次元で w · H 遊び方">1–0 寫十種筆畫 · 照筆順成字 · ←→ 一維轉向 · WASD 二維走 · 空白／B 三維前後 · Y／U 四維走 w · H 筆陣圖</p>
   </div>
 </div>
 

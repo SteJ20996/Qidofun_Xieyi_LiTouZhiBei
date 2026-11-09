@@ -1238,7 +1238,7 @@ await page.evaluate(() => MARK.ready);
 ok('mark: drawn on a canvas (760×514) with the 人 on top, right of the title and clear of every header line', await page.evaluate(() => {
   const m = document.querySelector('#start .mark'), cv = m.querySelector('canvas.rib'), ren = m.querySelector('img.ren'), r = m.getBoundingClientRect();
   const hit = (e) => { const q = e.getBoundingClientRect(); return !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom); };
-  return MARK.mounted && m.getAttribute('aria-hidden') === 'true' && !!cv && cv.width === 760 && cv.height === 514 && !!ren && ren.complete && ren.naturalWidth === 760 && [...document.querySelectorAll('#start .panel.title > .series, #start h1.logo, #start .panel.title > .entitle, #start .panel.title > .sub')].every(e => !hit(e)) && r.left > document.querySelector('#start h1.logo').getBoundingClientRect().right;
+  return MARK.mounted && m.getAttribute('aria-hidden') === 'true' && !!cv && cv.width === 760 && cv.height === 514 && !!ren && ren.complete && ren.naturalWidth === 760 && [...document.querySelectorAll('#start .series, #start h1.logo, #start .entitle, #start .title-subs .sub')].every(e => !hit(e)) && r.left > document.querySelector('#start h1.logo').getBoundingClientRect().right;
 }));
 merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
@@ -1264,12 +1264,39 @@ await page.click('[data-lang="hans"]'); await page.waitForTimeout(200);
 ok('logo in 简体: 纸 in the text and in the bleed glyph alike', await page.evaluate(() => document.querySelector('#start h1.logo').textContent === '力透纸背' && [...document.querySelectorAll('#start h1.logo > span')].map(s => s.dataset.g).join('') === '力透纸背'));
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
 
+// 起始頁的版面（v0.11.2 照《墨畫蒼生》）：標題那一塊置中、兩句副題並排一行、存檔格撐滿一列；
+// 1280×720、四格都有存檔（續卷也在）時，三種文字都不用捲，落筆、續卷、那一排小字、文字列都在畫面裡
+await page.evaluate(() => {
+  const god = JSON.parse(localStorage.getItem('xieyi.zhan.run4'));
+  ['xieyi.zhan.run', 'xieyi.zhan.run2', 'xieyi.zhan.run3'].forEach((k) => localStorage.setItem(k, JSON.stringify(Object.assign({}, god, { god: false, dim: 2, page: 1, diff: 'hard' }))));
+  ZHAN.game.setSlot(1); ZHAN.ui.goHome();
+});
+for (const lang of ['en', 'ja', 'hant']) {
+  await page.click(lang === 'hant' ? '[data-lang="hant"]' : '[data-enlang="' + lang + '"]'); await page.waitForTimeout(250);
+  if (lang === 'hant') await shot('28-start-720');
+  ok('start page (' + lang + ', 1280×720, four saves): nothing to scroll; 落筆, 續卷, the links and the language row all on screen', await page.evaluate(() => {
+    const pn = document.querySelector('#start .panel'), inView = (e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
+    return pn.scrollHeight <= pn.clientHeight + 1 && document.querySelectorAll('#slots .slot-btns').length === 4 && ['btn-new', 'btn-cont'].every(id => inView(document.getElementById(id))) && inView(document.querySelector('#start .subrow')) && inView(document.querySelector('#start .langrow'));
+  }), await page.evaluate(() => { const pn = document.querySelector('#start .panel'); return [pn.scrollHeight, pn.clientHeight]; }));
+}
+ok('start page layout: the title block (title + mark) is centred in the panel, the two taglines share one row under it, the four slots fill the row', await page.evaluate(() => {
+  const pn = document.querySelector('#start .panel').getBoundingClientRect(), t = document.querySelector('#start .title-text').getBoundingClientRect(), m = document.querySelector('#start .mark').getBoundingClientRect();
+  const subs = [...document.querySelectorAll('#start .title-subs .sub')].map(e => e.getBoundingClientRect()), slots = [...document.querySelectorAll('#slots .slot')].map(e => e.getBoundingClientRect()), lore = document.querySelector('#start .lore.zh-only').getBoundingClientRect();
+  return Math.abs((t.left - pn.left) - (pn.right - m.right)) < 14 && m.left > t.right && subs.length === 2 && Math.abs(subs[0].top - subs[1].top) < 4 && subs[0].top >= m.bottom - 2 && slots.length === 4 && Math.abs(slots[3].right - lore.right) < 2 && Math.abs(slots[0].left - lore.left) < 2;
+}));
+ok('save slots say how to use them: an empty one says pick it and Begin; the invincible one says no HP lost, no achievements (the line above the slots is gone)', await page.evaluate(() => {
+  localStorage.removeItem('xieyi.zhan.run2'); ZHAN.ui.goHome();
+  const c = document.querySelectorAll('#slots .slot');
+  return /空格/.test(c[1].textContent) && /選這一格，落筆開新卷/.test(c[1].querySelector('.save-tip').textContent) && /不扣血 · 不算成就/.test(c[3].querySelector('.save-no small').textContent) && !document.querySelector('#start .slotrow');
+}));
+await page.evaluate(() => { ['xieyi.zhan.run', 'xieyi.zhan.run3'].forEach((k) => localStorage.removeItem(k)); ZHAN.ui.goHome(); });
+
 // 窄螢幕
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300);
 await shot('22-phone');
 ok('phone width: no horizontal page scroll; the stroke bar fits', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.getElementById('strokebar').getBoundingClientRect().right <= window.innerWidth));
-ok('phone width: the mark sits above the title inside the panel', await page.evaluate(() => { const m = document.querySelector('#start .mark').getBoundingClientRect(), s = document.querySelector('#start .panel.title > .series').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return m.bottom <= s.top + 1 && m.left >= p.left && m.right <= p.right && m.width > 150; }));
+ok('phone width: the mark sits above the title inside the panel', await page.evaluate(() => { const m = document.querySelector('#start .mark').getBoundingClientRect(), s = document.querySelector('#start .series').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return m.bottom <= s.top + 1 && m.left >= p.left && m.right <= p.right && m.width > 150; }));
 ok('phone width: the logo shrinks to fit the start panel', await page.evaluate(() => { const r = document.querySelector('#start h1.logo').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return parseFloat(getComputedStyle(document.querySelector('#start h1.logo')).fontSize) <= 52 && r.right <= p.right; }));
 
 } catch (e) { checks.push('FAIL harness stopped: ' + e.message.split('\n')[0]); }
