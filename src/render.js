@@ -152,8 +152,7 @@
       this.playerDraw(ctx, g, now);
       this.fxDraw(ctx, g);
       ctx.restore();
-      if (g.mob) this.mobiusMini(ctx, g, now);
-      this.netMini(ctx, g);
+      if (!this.bare) { if (g.mob) this.mobiusMini(ctx, g, now); this.netMini(ctx, g); }   // bare：主頁背景的示範局（src/attract.js）不畫角上的小圖
     }
     // 展開圖六格，三關各點亮兩格（v0.10，使用者同意的：關數不加，但看得出這一章走到哪）：正面亮前、右，背面亮後、左，
     // 莫比烏斯環亮頂、底——正是摺正方體前，從紙條尾巴撕下來補到上下的那兩格。一關打到一半亮第一格，打完亮第二格

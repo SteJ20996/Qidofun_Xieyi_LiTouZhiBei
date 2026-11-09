@@ -9,10 +9,12 @@
   // 第四格是「無敵」格：裡面的局不扣血（給使用者自己試玩用），不算成就、不記最遠。
   const SLOT_KEY = 'xieyi.zhan.slot', SLOTS = 4, GOD_SLOT = 4;
   const VIEW_KEY = 'xieyi.zhan.view';   // 三維、四維的視角（R.VIEWS 第幾個；v0.9.4）
+  // v0.11.3：主頁背後的示範局（src/attract.js）在 Game.sandbox() 裡跑——那段時間什麼都不寫（存檔、最遠、成就、難度、視角）、不出聲
+  let quiet = 0;
   const store = {
     get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 私密視窗存不了也照玩 */ } },
-    del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+    set(k, v) { if (quiet) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 私密視窗存不了也照玩 */ } },
+    del(k) { if (quiet) return; try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
   };
 
   // 方向鍵（含 WASD）
@@ -48,6 +50,7 @@
       this.reset();
     }
     // ---------- 存檔格 ----------
+    static sandbox(fn) { quiet++; const m = SFX.muted; SFX.muted = true; try { return fn(); } finally { quiet--; SFX.muted = m; } }
     static get SLOTS() { return SLOTS; }
     static get GOD_SLOT() { return GOD_SLOT; }
     static runKey(slot) { return slot > 1 ? RUN_KEY + slot : RUN_KEY; }

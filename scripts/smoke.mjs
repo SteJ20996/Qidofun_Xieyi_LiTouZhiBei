@@ -102,6 +102,38 @@ await page.click('[data-lang="hant"]');
 await page.waitForTimeout(200);
 ok('language toggle: 力透纸背 ↔ 力透紙背', hansTitle === '力透纸背' && await page.evaluate(() => document.querySelector('#start h1').textContent) === '力透紙背', hansTitle);
 
+// ============ A2. 主頁背景：三格實機示範（v0.11.3） ============
+await page.waitForTimeout(1800);
+await shot('01b-start-attract');
+ok('start page background (v0.11.3): three lanes of the game itself behind the panel — 線 (1D), 面 (2D), 體 (3D) — each its own invincible demo run, the real game still on the start page', await page.evaluate(() => {
+  const cv = document.getElementById('attract'), Ls = ATTRACT.lanes || [];
+  return ATTRACT.on && cv.classList.contains('on') && document.getElementById('start').classList.contains('attract') && Ls.length === 3 && Ls.map(L => L.g.dim).join() === '1,2,3' && new Set(Ls.map(L => L.g)).size === 3 && Ls.every(L => L.g !== ZHAN.game && L.g.run.god && L.g.state === 'play') && ZHAN.game.state === 'start' && cv.getBoundingClientRect().width === innerWidth && getComputedStyle(cv).pointerEvents === 'none';
+}));
+ok('…split into equal thirds by two slanted ink lines that write themselves in; the battles are faint (drawn at a quarter strength), the lines a bit darker', await page.evaluate(() => {
+  const W = innerWidth, d = ATTRACT.div;
+  return Math.abs(d[0] - W / 3) < 1 && Math.abs(d[1] - 2 * W / 3) < 1 && ATTRACT.sl > 0 && ATTRACT.lanes.every(L => L.r.cv.width === L.box.w && L.box.w > W / 3) && ATTRACT.divs.length === 2;
+}));
+{
+  const before = await page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])));
+  await page.waitForTimeout(1500);
+  ok('…it writes nothing (saves, best, achievements, difficulty) and makes no sound; the click goes to the panel, not the canvas', await page.evaluate((before) => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])) === before && SFX.muted === false && ATTRACT.lanes.every(L => L.g.run.time > 0) && document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.panel') !== null, before));
+}
+{ const r = await page.evaluate(() => {
+  const res = [];
+  for (const L of ATTRACT.lanes) L.d.scenes.forEach((s, i) => {
+    ATTRACT.scene(L, i); const g = L.g, n0 = L.strokes;
+    for (let k = 0; k < 240; k++) ATTRACT.step(L, 1 / 30);
+    res.push(g.dim === s.dim && g.run.page === s.page && g.state === 'play' && g.p.hp === g.p.hpMax && L.strokes > n0 ? 1 : [s.dim, s.page, g.dim, g.run.page, g.state, L.strokes - n0].join('/'));
+  });
+  return res.every(r => r === 1) && ATTRACT.errs === 0 ? true : res.filter(r => r !== 1).join(' ') || 'errs ' + ATTRACT.errs;
+}); ok('…every scene of every lane plays without an error and the robot writes in it (the line\'s three stretches; front, back, Möbius; fire, thunder, 4D, 乾 with 塗)', r === true, r); }
+ok('…each lane changes scene on its own clock: a lane that runs out fades and moves on, its neighbouring lines swell and a ripple runs down them', await page.evaluate(() => {
+  const L = ATTRACT.lanes[1], i0 = L.i; L.t = L.len - 0.2; ATTRACT.frame(1 / 30, true);
+  const fading = ATTRACT.fadeOf(L) < 0.3, other = ATTRACT.lanes[0].i;
+  L.t = L.len; ATTRACT.frame(1 / 30, true);
+  return fading && L.i === (i0 + 1) % L.d.scenes.length && ATTRACT.lanes[0].i === other && ATTRACT.divs.every(D => D.pulse > 0.5 && D.wave < 0.2);
+}));
+
 // ============ B. 序章（第一次落筆） ============
 await page.click('#btn-new');
 await page.waitForFunction(() => ZHAN.game.state === 'play' && ZHAN.game.dim === 0, null, { timeout: 5000 });
@@ -111,6 +143,7 @@ await shot('03-prologue');
 merge(await page.evaluate(() => {
   const { g, ok } = T;
   ok('a first game starts in the prologue (零維), panel showing', g.dim === 0 && !!g.pro && !document.getElementById('prologue').classList.contains('hidden'));
+  ok('…and the background demo stops once a game starts', !ATTRACT.on && !document.getElementById('attract').classList.contains('on') && !document.getElementById('start').classList.contains('attract'));
   ok('prologue: all ten keys open (I O P hidden), no bars, nothing can hurt you', [...document.querySelectorAll('#strokebar .sk:not(.x)')].every(b => !b.classList.contains('lock')) && [...document.querySelectorAll('#strokebar .sk.x')].every(b => b.classList.contains('hidden')) && document.getElementById('bars').classList.contains('hidden') && g.hurt(50) === false);
   return T.checks.splice(0);
 }));
@@ -927,6 +960,7 @@ ok('English → 繁體: back to Traditional Chinese', await page.evaluate(() => 
 await page.evaluate(() => { for (const k of ['xieyi.zhan.run', 'xieyi.zhan.run2', 'xieyi.zhan.run3', 'xieyi.zhan.run4', 'xieyi.zhan.slot']) localStorage.removeItem(k); ZHAN.ui.goHome(); });
 await page.waitForTimeout(200);
 await shot('23-slots');
+ok('back on the start page (回主頁), the background demo plays again', await page.evaluate(() => ATTRACT.on && document.getElementById('attract').classList.contains('on')));
 merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const cards = document.querySelectorAll('#slots .slot');
@@ -1295,6 +1329,7 @@ await page.evaluate(() => { ['xieyi.zhan.run', 'xieyi.zhan.run3'].forEach((k) =>
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300);
 await shot('22-phone');
+ok('phone width: no background demo (the panel fills the screen)', await page.evaluate(() => !ATTRACT.on && getComputedStyle(document.getElementById('attract')).display === 'none'));
 ok('phone width: no horizontal page scroll; the stroke bar fits', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.getElementById('strokebar').getBoundingClientRect().right <= window.innerWidth));
 ok('phone width: the mark sits above the title inside the panel', await page.evaluate(() => { const m = document.querySelector('#start .mark').getBoundingClientRect(), s = document.querySelector('#start .series').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return m.bottom <= s.top + 1 && m.left >= p.left && m.right <= p.right && m.width > 150; }));
 ok('phone width: the logo shrinks to fit the start panel', await page.evaluate(() => { const r = document.querySelector('#start h1.logo').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return parseFloat(getComputedStyle(document.querySelector('#start h1.logo')).fontSize) <= 52 && r.right <= p.right; }));

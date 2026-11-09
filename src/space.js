@@ -558,7 +558,7 @@
           ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + wx * 40, y0 + wy * 40); ctx.stroke();
         }
       }
-      SPACE.minimap(r, g);
+      if (!r.bare) SPACE.minimap(r, g);   // 主頁背景的示範局不畫小地圖（v0.11.3）
     },
     // 一個立起來的字：背面幾層深色，正面一層；地上一道影子、一條垂線（看得出它在哪個深度）
     slab(r, cam, ch, x, y, z, size, rgb, al, thick, mirror) {

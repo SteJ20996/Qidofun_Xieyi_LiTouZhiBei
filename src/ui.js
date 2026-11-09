@@ -953,7 +953,13 @@
   let frameErrs = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    try { game.update(dt); render.draw(game); hud(); }
+    try {
+      game.update(dt);
+      // v0.11.3：起始頁露著時，背後換成示範局（src/attract.js）；那時主畫面被蓋住，不畫
+      const demo = ATTRACT.frame(dt, game.state === 'start' && !$('start').classList.contains('hidden'));
+      if (!demo) render.draw(game);
+      hud();
+    }
     catch (e) { if (frameErrs++ < 5) console.error(e); }
     finally { requestAnimationFrame(frame); }
   }
