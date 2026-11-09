@@ -25,19 +25,20 @@ const uses = (ch) => {
   if (R.FOES[ch] && R.FOES[ch].dim === 2) u.push('二維錯字');
   const S = R.SPACE;
   if (S.chars4.includes(ch)) u.push('三維浮字'); if (S.chars5.includes(ch)) u.push('三維射墨・字盾');
+  if (S.chars4x.includes(ch)) u.push('三維浮字（十三筆）'); if (S.chars5x.includes(ch)) u.push('三維射墨・字盾（十三筆）');
   if (PRO.STEPS.some(st => st.ch === ch)) u.push('序章');
   return u.join('、') || '—';
 };
 
 const tables = {
   strokes: table(['鍵', '代號', '名', '英', '長（格）', '傷', '性質', '出處'],
-    R.STROKE_ORDER.map(k => { const s = R.STROKES[k]; return [s.key, k, s.name, s.en, s.dot ? '面前 ' + s.reach + '、半徑 ' + s.r : String(s.len), String(s.dmg), s.trait, s.lore]; })),
+    R.STROKE_ALL.map(k => { const s = R.STROKES[k]; return [s.key, k, s.name, s.en, s.dot ? '面前 ' + s.reach + '、半徑 ' + s.r : String(s.len), String(s.dmg), s.trait, s.lore]; })),
   seq: table(['字', '筆數', '筆順（鍵）', '用在', '英文版：拼音 · 字義', '日文版：読み · 意味'],
     Object.keys(R.SEQ).map(ch => [ch, String(R.SEQ[ch].length), seqCell(R.SEQ[ch]), uses(ch), R.meanText(ch), R.MEAN_JA[ch][0] + ' · ' + R.MEAN_JA[ch][1]])),
   strokes_en: table(['鍵', '名', '英文名（十筆列上）', '拼音', '怎麼寫', '性質', '出處'],
-    R.STROKE_ORDER.map(k => { const s = R.STROKES[k]; return [s.key, s.name, s.en + '（' + s.short + '）', s.pinyin, s.how, s.traitEn, s.loreEn]; })),
+    R.STROKE_ALL.map(k => { const s = R.STROKES[k]; return [s.key, s.name, s.en + '（' + s.short + '）', s.pinyin, s.how, s.traitEn, s.loreEn]; })),
   strokes_ja: table(['鍵', '名', '日文名（十筆列上）', '怎麼寫', '性質', '出處'],
-    R.STROKE_ORDER.map(k => { const s = R.STROKES[k]; return [s.key, s.name, s.ja + '（' + s.shortJa + '）', s.howJa, s.traitJa, s.loreJa]; })),
+    R.STROKE_ALL.map(k => { const s = R.STROKES[k]; return [s.key, s.name, s.ja + '（' + s.shortJa + '）', s.howJa, s.traitJa, s.loreJa]; })),
   try_ja: table(['步', '字', '読み · 意味', '筆順（鍵）', '日本的筆順', '說明（日文）'],
     PRO.STEPS_JA.map((st, i) => [st, i]).filter(([st]) => st.kind === 'try').map(([st, i]) => [String(i + 1), st.ch, R.MEAN_JA[st.ch][0] + ' · ' + R.MEAN_JA[st.ch][1], R.seqKeys(R.SEQ[st.ch]), /日本の筆順と同じ/.test(st.ja) ? '相同' : '**不同**', st.ja])),
   try_en: table(['步', '字', '拼音 · 字義', '筆順（鍵）', '說明（英文）'],

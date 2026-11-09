@@ -194,6 +194,13 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 #strokebar .sk.hit { background: var(--ink); color: var(--paper); }
 #strokebar .sk.hit .k { color: var(--paper); }
 #strokebar .sk.deny { animation: deny .3s; }
+/* v0.11 十三筆：I O P 三鍵跟十筆隔開一點、框帶點朱色 */
+#strokebar .sk.x { border-color: rgba(180,57,42,.6); }
+#strokebar .sk:not(.x) + .sk.x { margin-left: 8px; }
+#strokebar.x13 { gap: 3px; }
+#strokebar.x13 .sk { width: 44px; }   /* 十三鍵：窄一點，1280 寬時不壓到左邊的命墨條、右上的關名 */
+#strokebar.x13 .sk .n { font-size: 11px; }
+@media (max-width: 1359px) and (min-width: 721px) { #strokebar.x13 { top: calc(84px + env(safe-area-inset-top, 0px)); } }   /* 十三鍵在 1360 以下放不進命墨條與關名之間：跟 1100 以下一樣往下挪 */
 @keyframes next-pulse { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes deny { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @media (max-width: 1099px) and (min-width: 721px) { #strokebar { top: calc(84px + env(safe-area-inset-top, 0px)); } }
@@ -339,6 +346,7 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 .diffrow button small { font: 12px var(--ui); opacity: .7; margin-left: 4px; }
 @media (prefers-reduced-motion: reduce) { .pv path.drawn, .pg path.drawn { animation: none; stroke-dashoffset: 0; } .bigdot { animation: none; } #achpop { animation: none; } }
 @media (max-width: 720px) { #strokebar { top: calc(150px + env(safe-area-inset-top, 0px)); gap: 3px; } #strokebar .sk { width: 34px; height: 46px; } #strokebar .sk .n { display: none; } #strokebar .sk .sv { width: 22px; height: 22px; } }
+@media (max-width: 720px) { #strokebar.x13 { gap: 2px; } #strokebar.x13 .sk { width: 28px; } #strokebar.x13 .sk:not(.x) + .sk.x { margin-left: 4px; } }
 
 /* 英文版（v0.5）、日文版（v0.7）：html.lang-en／html.lang-ja；.zh-only／.en-only／.ja-only 只在各自的語言出現 */
 html:not(.lang-en) .en-only { display: none; }

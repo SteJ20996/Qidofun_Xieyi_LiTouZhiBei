@@ -134,6 +134,8 @@
       return s;
     },
     pickChar(g, pool) {   // 同時在場的字不重複，免得一筆同時正兩個
+      // v0.11 十三筆：深造、爐火純青的三維、四維，三成的字換成帶 I O P 筆的字（四筆、五筆各有一池）
+      if (g.extraOn && g.extraOn()) { const x = pool === S.chars4 ? S.chars4x : pool === S.chars5 ? S.chars5x : ''; if (x && Math.random() < R.EXTRA.share) pool = x; }
       const used = new Set(g.foes.filter(f => f.live).map(f => f.t));
       let ch = pick(pool); for (let i = 0; i < 16 && used.has(ch); i++) ch = pick(pool);
       return ch;
@@ -172,7 +174,7 @@
       SPACE.flies(g, dt);
       if (g.state !== 'play') return;
       // 出陣
-      if (sp.introT > 0) { sp.introT -= dt; if (sp.introT <= 0) SPACE.nextWave(g); return; }
+      if (sp.introT > 0) { if (g.tutor) return; sp.introT -= dt; if (sp.introT <= 0) SPACE.nextWave(g); return; }   // 教十三筆的時候這一關還沒開打
       if (sp.queue.length) {
         sp.spawnT -= dt;
         if (sp.spawnT <= 0) { const q = sp.queue.shift(); SPACE.spawn(g, q.kind, { ch: q.kind === 'dot' ? '丶' : SPACE.pickChar(g, q.pool) }); sp.spawnT = q.kind === 'dot' ? 0.35 : S.spawnGap; }

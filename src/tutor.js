@@ -34,13 +34,26 @@
   };
   for (const s of STEPS) { if (!JA[s.id]) throw new Error('日文版教程缺一步：' + s.id); s.ja = JA[s.id]; }
 
+  // v0.11 十三筆：深造、爐火純青第一次進三維（或在三維、四維換到這兩級）時，這一關開打前先教 I O P 三筆，再寫一個用到它的字
+  const X_STEPS = [
+    { id: 'x0', zh: '深造、爐火純青從三維起，鍵盤多三筆：I、O、P。（暫停只剩 Esc。）', en: 'On Advanced and Mastery, from 3D on, three more strokes open: I, O and P. (Pause is now Esc only.)', ja: '上級と達人では、三次元から画が三つ増える：I・O・P。（一時停止は Esc だけになる。）', vis: { extra: true }, wait: 'next' },
+    { id: 'xi', zh: '按 I：豎彎鉤，直下、轉彎、往上一鉤。', en: 'Press I: vertical bend hook. Down, round the corner, flick up.', ja: 'I を押す：縦曲がりはね。下ろして、角を曲げ、上へはねる。', vis: { keys: 'U' }, wait: 'stroke:U' },
+    { id: 'xo', zh: '按 O：撇折，往左下撇、再折往右上。', en: 'Press O: left-falling turn. Fall to the lower left, then turn up to the right.', ja: 'O を押す：左払い折れ。左下へ払い、折り返して右上へ。', vis: { keys: 'X' }, wait: 'stroke:X' },
+    { id: 'xp', zh: '按 P：豎折，直下、在角上一頓、往右。', en: 'Press P: vertical turn. Down, stop at the corner, then right.', ja: 'P を押す：縦折れ。下ろして、角で止め、右へ。', vis: { keys: 'L' }, wait: 'stroke:L' },
+    { id: 'xch', zh: '敵身上會出現用到這三筆的字。前面來了一個「元」：照筆順寫它。', en: 'Enemies will carry characters that need these strokes. 元 (origin) is ahead: write it in order.', ja: 'この三つの画を使う字を持った敵が出てくる。前に「元」が来た：筆順どおりに書く。', vis: { ch: '元' }, wait: 'zheng',
+      setup(g) { const p = g.p; SPACE.spawn(g, 'float', { ch: '元', x: Math.min(R.SPACE.X - 1, p.x + 3.5), y: Math.max(1, p.y - 1.5), z: p.z + 5, w: p.w || 0, form: 0.3 }); } },
+    { id: 'xgo', zh: '其餘照舊。這一關開打。', en: 'Everything else is as before. The level begins.', ja: 'ほかはこれまでどおり。この関が始まる。', vis: { extra: true }, wait: 'next' },
+  ];
+  for (const s of X_STEPS) if (!s.zh || !s.en || !s.ja) throw new Error('十三筆的教程缺三語：' + s.id);
+
   const TUTOR = {
-    STEPS,
+    STEPS, X_STEPS,
     attach(g) {
       g.on('stroke', (c) => TUTOR.event(g, 'stroke', c));
       g.on('zheng', (c) => TUTOR.event(g, 'zheng', c));
     },
     start(g) { const steps = Game.hasAch('由點及線') ? STEPS.filter(s => !s.basics) : STEPS; g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps }; TUTOR.next(g); },
+    startX(g) { g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps: X_STEPS, kind: 'x13' }; TUTOR.next(g); },
     next(g) {
       const T = g.tutor; if (!T) return;
       T.i++; T.count = 0;
@@ -64,7 +77,8 @@
       if ((T.wait === 'zheng' || T.wait === 'zheng2') && !g.foes.length && T.step.setup) T.step.setup(g);
     },
     finish(g) {
-      Game.setTutorialDone();
+      const x13 = g.tutor && g.tutor.kind === 'x13';
+      if (x13) Game.setX13Done(); else Game.setTutorialDone();
       g.tutor = null; g.foes = []; g.buf = [];
       if (g.line) { g.line.introT = 1.2; g.line.k = 0; g.line.target = null; }
       g.emit('tutor', null);

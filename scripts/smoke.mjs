@@ -55,7 +55,7 @@ try {
 // ============ A. 起始頁與規則 ============
 await page.goto(base, { waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 });
-await page.evaluate(() => { localStorage.clear(); });
+await page.evaluate(() => { localStorage.clear(); localStorage.setItem('xieyi.zhan.x13', '1'); });   // v0.11：當成教過十三筆的老手（十三筆的教學另外測）
 await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN, null, { timeout: 15000 });
 await page.waitForTimeout(800);
@@ -111,7 +111,7 @@ await shot('03-prologue');
 merge(await page.evaluate(() => {
   const { g, ok } = T;
   ok('a first game starts in the prologue (零維), panel showing', g.dim === 0 && !!g.pro && !document.getElementById('prologue').classList.contains('hidden'));
-  ok('prologue: all ten keys open, no bars, nothing can hurt you', [...document.querySelectorAll('#strokebar .sk')].every(b => !b.classList.contains('lock')) && document.getElementById('bars').classList.contains('hidden') && g.hurt(50) === false);
+  ok('prologue: all ten keys open (I O P hidden), no bars, nothing can hurt you', [...document.querySelectorAll('#strokebar .sk:not(.x)')].every(b => !b.classList.contains('lock')) && [...document.querySelectorAll('#strokebar .sk.x')].every(b => b.classList.contains('hidden')) && document.getElementById('bars').classList.contains('hidden') && g.hurt(50) === false);
   return T.checks.splice(0);
 }));
 await page.keyboard.press('Enter'); await page.waitForTimeout(250);
@@ -164,7 +164,7 @@ merge(await page.evaluate(() => {
   ok('第一章 starts with the line tutorial', g.dim === 1 && !!g.tutor && !document.getElementById('coach').classList.contains('hidden'));
   ok('after the prologue the tutorial skips the key lessons', g.tutor.steps.every(s => !s.basics) && g.tutor.steps.length < TUTOR.STEPS.length);
   ok('tutorial step 1: 人 is you (Chinese and English)', /人/.test(document.getElementById('coach-zh').textContent) && /is you/.test(document.getElementById('coach-en').textContent));
-  ok('stroke bar: 1–5 open, 6–0 locked in 一維', [...document.querySelectorAll('#strokebar .sk')].map(b => b.classList.contains('lock') ? 0 : 1).join('') === '1111100000');
+  ok('stroke bar: 1–5 open, 6–0 locked in 一維 (I O P hidden)', [...document.querySelectorAll('#strokebar .sk:not(.x)')].map(b => b.classList.contains('lock') ? 0 : 1).join('') === '1111100000' && [...document.querySelectorAll('#strokebar .sk.x')].every(b => b.classList.contains('hidden')));
   ok('ink bar hidden in 一維', document.getElementById('ink-bar').classList.contains('hidden'));
   return T.checks.splice(0);
 }));
@@ -266,7 +266,7 @@ await page.waitForTimeout(300);
 merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   ok('Space ascends: 二維 (正面) with an explanation card (game paused)', ZHAN.game.dim === 2 && ZHAN.game.run.page === 0 && !document.getElementById('dimcard').classList.contains('hidden') && ZHAN.game.paused);
-  ok('二維 opens all ten strokes and the ink bar', [...document.querySelectorAll('#strokebar .sk')].every(b => !b.classList.contains('lock')) && !document.getElementById('ink-bar').classList.contains('hidden'));
+  ok('二維 opens all ten strokes and the ink bar (I O P still hidden)', [...document.querySelectorAll('#strokebar .sk:not(.x)')].every(b => !b.classList.contains('lock')) && [...document.querySelectorAll('#strokebar .sk.x')].every(b => b.classList.contains('hidden')) && !document.getElementById('ink-bar').classList.contains('hidden'));
   ok('the 維 bar starts the new chapter from zero (it used to stick at 99%)', ZHAN.game.p.wei < 5 && !/99/.test(document.getElementById('wei-num').textContent), [ZHAN.game.p.wei, document.getElementById('wei-num').textContent]);
   return c;
 }));
@@ -663,6 +663,90 @@ ok('V three times comes back round to 身後', await page.evaluate(() => ZHAN.ga
   }));
 }
 
+// ============ H3. 十三筆（v0.11：I O P，深造、爐火純青的三維、四維） ============
+await page.evaluate(HELPERS);
+await run('thirteen', async () => {
+  const { g, R, ok, sleep, until, zh, S, toasts, quietSpace } = T;
+  const SS = R.SPACE, inp = window.ZHAN_INPUT;
+  ok('thirteen strokes: keys 1–0 then I O P; 豎彎鉤、撇折、豎折', R.STROKE_ALL.map(k => R.STROKES[k].key).join('') === '1234567890IOP' && R.STROKE_EXTRA.map(k => R.STROKES[k].name).join('') === '豎彎鉤撇折豎折' && inp.strokeFromKey('KeyI') === 'U' && inp.strokeFromKey('KeyO') === 'X' && inp.strokeFromKey('KeyP') === 'L');
+  ok('13 characters need them: four-stroke floaters and five-stroke shots/shields, each stroke used, none in the ten-stroke pools', R.EXTRA_CHARS.length === 13 && [...SS.chars4x].every(c => R.SEQ[c].length === 4) && [...SS.chars5x].every(c => R.SEQ[c].length === 5) && R.STROKE_EXTRA.every(k => R.EXTRA_CHARS.some(c => R.SEQ[c].indexOf(k) >= 0)) && ![...SS.chars4 + SS.chars5 + Object.keys(R.CHARS).join('')].some(c => /[UXL]/.test(R.SEQ[c])));
+  ok('every one of them is the same in Traditional and Simplified', R.EXTRA_CHARS.every(c => window.I18N.toHans(c) === c));
+  const BR = window.BRUSH;
+  ok('the three strokes draw as brush outlines (豎彎鉤 bends round, no NaN)', R.STROKE_EXTRA.every(c => { const sh = BR.shape(c, R.STROKES[c].path.map(([a, b]) => [50 + a * 70, 50 + b * 70]), 9, 1, 3); return sh.polys.length >= 3 && sh.polys.every(P => P.every(q => isFinite(q[0]) && isFinite(q[1]))); }));
+  // 開不開：深造、爐火純青的三維、四維才開
+  const was = g.run.diff;
+  g.run.diff = 'normal'; g.diff = 'normal'; quietSpace(0); g.tutor = null;
+  ok('Advanced, 3D: I O P are open', g.extraOn() && R.STROKE_EXTRA.every(c => g.strokeOpen(c)));
+  g.marks = []; S('U'); ok('…and I writes a 豎彎鉤', g.marks.some(m => m.code === 'U'));
+  await sleep(120);
+  ok('the stroke bar shows I O P after the ten', [...document.querySelectorAll('#strokebar .sk.x')].length === 3 && [...document.querySelectorAll('#strokebar .sk.x')].every(b => !b.classList.contains('hidden')));
+  g.run.diff = 'easy'; g.diff = 'easy'; ZHAN.ui.barSig = '';
+  toasts.length = 0; g.buf = []; g.p.strokeCd = 0; S('U');
+  ok('Beginner, 3D: closed; pressing I only says so', !g.extraOn() && g.buf.length === 0 && toasts.indexOf('這三筆只在深造、爐火純青開') >= 0);
+  await sleep(120);
+  ok('…and the stroke bar hides them', [...document.querySelectorAll('#strokebar .sk.x')].every(b => b.classList.contains('hidden')));
+  g.run.diff = 'hard'; g.diff = 'hard';
+  ok('Mastery, 3D: open', g.extraOn());
+  g.dim = 2; ok('Mastery, 2D: closed', !g.extraOn()); g.dim = 3;
+  // 字池：開了三成換成十三筆的字；沒開一個都不出
+  const share = R.EXTRA.share; R.EXTRA.share = 1;
+  const a = [...Array(20)].map(() => SPACE.pickChar(g, SS.chars4)).join(''), b = [...Array(20)].map(() => SPACE.pickChar(g, SS.chars5)).join('');
+  g.run.diff = 'story'; g.diff = 'story';
+  const c = [...Array(40)].map(() => SPACE.pickChar(g, SS.chars4) + SPACE.pickChar(g, SS.chars5)).join('');
+  R.EXTRA.share = share;
+  ok('pools: on Mastery the 4-/5-stroke pools draw from chars4x/chars5x; on Story never', [...a].every(ch => SS.chars4x.indexOf(ch) >= 0) && [...b].every(ch => SS.chars5x.indexOf(ch) >= 0) && ![...c].some(ch => R.EXTRA_CHARS.indexOf(ch) >= 0));
+  ok('share is three in ten', R.EXTRA.share === 0.3);
+  // 寫一個帶十三筆的字：元＝1 1 3 I
+  g.run.diff = 'normal'; g.diff = 'normal'; quietSpace(0); g.tutor = null;
+  const p = g.p, e = SPACE.spawn(g, 'float', { ch: '元', x: p.x + 1.5, y: p.y, z: p.z + 5, form: 0 });
+  g.buf = []; S('H'); S('H'); S('P'); S('U');
+  await until(() => !e.live, 2000);
+  ok('1 1 3 I → 元: the character flies to the 元 enemy and corrects it', !e.live && zh.indexOf('元') >= 0);
+  const f = SPACE.spawn(g, 'float', { ch: '出', x: p.x + 1.5, y: p.y, z: p.z + 5, form: 0 });
+  g.buf = []; S('S'); S('L'); S('S'); S('L'); S('S');
+  await until(() => !f.live, 2000);
+  ok('2 P 2 P 2 → 出 (Taiwan order: the middle stroke first)', !f.live && zh.indexOf('出') >= 0);
+  quietSpace(0);
+  const q = SPACE.spawn(g, 'float', { ch: '中', x: p.x + 0.4, y: p.y + 1.25, z: p.z, form: 0 }); q.hp = q.hpMax = 1000;
+  S('L'); ok('豎折 hits the enemy along its foot on your sheet', q.hp < 1000);
+  // 教學：沒教過的人第一次在深造進三維，這一關開打前先教
+  localStorage.removeItem('xieyi.zhan.x13');
+  g.dim = 3; g.run.dim = 3; g.enterLevel(0);
+  await sleep(150);
+  ok('first time on Advanced in 3D: the thirteen-stroke lesson starts and holds the level', g.tutor && g.tutor.kind === 'x13' && g.space.introT > 0 && g.space.wave === -1 && !document.getElementById('coach').classList.contains('hidden') && /十三筆/.test(document.getElementById('coach-step').textContent));
+  const intro0 = g.space.introT; await sleep(300);
+  ok('…the waves wait while it teaches', g.space.introT === intro0 && g.space.wave === -1);
+  TUTOR.advance(g); await sleep(50);
+  ok('…then asks for I, and only I is lit', g.tutor.wait === 'stroke:U' && document.querySelector('#strokebar.guide .sk.next') && document.querySelector('#strokebar .sk.next').dataset.code === 'U');
+  g.p.strokeCd = 0; S('U'); await sleep(350); g.p.strokeCd = 0; S('X'); await sleep(350); g.p.strokeCd = 0; S('L'); await sleep(350);
+  ok('…I, O, P, then a 元 to write', g.tutor && g.tutor.wait === 'zheng' && g.foes.some(e => e.t === '元'));
+  await until(() => g.foes.some(e => e.t === '元' && e.spawnT <= 0), 2000);
+  g.buf = []; for (const k of 'HHPU') { g.p.strokeCd = 0; S(k); }
+  await until(() => g.tutor && g.tutor.wait === 'next', 3000);
+  TUTOR.advance(g); await sleep(80);
+  ok('lesson done: remembered in xieyi.zhan.x13, coach hidden, the level begins', !g.tutor && localStorage.getItem('xieyi.zhan.x13') === '1' && document.getElementById('coach').classList.contains('hidden'));
+  await until(() => g.space.wave >= 0, 3000);
+  ok('…and the first wave comes', g.space.wave >= 0);
+  g.enterLevel(1); await sleep(50);
+  ok('…and it is not taught again', !g.tutor);
+  localStorage.removeItem('xieyi.zhan.x13'); g.run.diff = 'easy'; g.diff = 'easy'; g.enterLevel(0); await sleep(50);
+  ok('Beginner never gets the lesson', !g.tutor);
+  localStorage.setItem('xieyi.zhan.x13', '1');
+  g.run.diff = was; g.diff = was; quietSpace(0);
+  return T.checks.splice(0);
+});
+// P 不再暫停（給了豎折）；Esc 照舊
+await page.evaluate(() => { const g = ZHAN.game; g.run.diff = 'normal'; g.diff = 'normal'; T.quietSpace(0); g.tutor = null; g.buf = []; g.marks = []; });
+await page.keyboard.press('KeyP'); await page.waitForTimeout(150);
+ok('P no longer pauses: in 3D on Advanced it writes 豎折', await page.evaluate(() => !ZHAN.game.paused && document.getElementById('pause').classList.contains('hidden') && ZHAN.game.marks.some(m => m.code === 'L')));
+await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+ok('…Esc still pauses', await page.evaluate(() => ZHAN.game.paused));
+await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+ok('the copybook lists the thirteen-stroke characters once taught', await page.evaluate(() => { ZHAN.ui.renderBook(); const book = document.getElementById('book-list').textContent; return /十三筆/.test(book) && [...ZHAN.R.EXTRA_CHARS].every(c => book.indexOf(c) >= 0); }));
+await page.keyboard.press('KeyH'); await page.waitForTimeout(200);
+ok('筆陣圖 shows thirteen strokes', await page.evaluate(() => { const n = document.querySelectorAll('#help .help-strokes')[0].querySelectorAll('.st').length; ZHAN.ui.closePanel(); return n === 13; }));
+await shot('13b-thirteen');
+
 // ============ I. 二維的關與識字、力透紙背、存讀檔 ============
 await page.goto(base + '?autostart=1&dim=2', { waitUntil: 'load' });
 await page.waitForFunction(() => ZHAN.game.dim === 2 && ZHAN.game.state === 'play', null, { timeout: 5000 });
@@ -695,12 +779,12 @@ await page.waitForTimeout(1800);
 await shot('16-back');
 await page.keyboard.press('Tab');
 await page.waitForTimeout(150);
-ok('Tab opens 字帖 in three sections (line / page / solid)', await page.evaluate(() => !document.getElementById('book').classList.contains('hidden') && document.querySelectorAll('#book-list h3').length === 3 && document.querySelectorAll('#book-list .bk').length > 40));
+ok('Tab opens 字帖 in three sections (line / page / solid; a fourth for the thirteen strokes once taught)', await page.evaluate(() => !document.getElementById('book').classList.contains('hidden') && document.querySelectorAll('#book-list h3').length === (localStorage.getItem('xieyi.zhan.x13') ? 4 : 3) && document.querySelectorAll('#book-list .bk').length > 40));
 await shot('17-book');
 await page.keyboard.press('Escape');
 await page.keyboard.press('KeyH');
 await page.waitForTimeout(150);
-ok('H opens 筆陣圖 with the ten strokes and the chapters', await page.evaluate(() => !document.getElementById('help').classList.contains('hidden') && document.querySelectorAll('#help .zh-only .help-strokes .st').length === 10 && /莫比烏斯環/.test(document.getElementById('help').textContent) && /八卦/.test(document.getElementById('help').textContent)));
+ok('H opens 筆陣圖 with the ten strokes and the chapters', await page.evaluate(() => !document.getElementById('help').classList.contains('hidden') && document.querySelectorAll('#help .zh-only .help-strokes .st').length === (localStorage.getItem('xieyi.zhan.x13') ? 13 : 10) && /莫比烏斯環/.test(document.getElementById('help').textContent) && /八卦/.test(document.getElementById('help').textContent)));
 await shot('18-help');
 await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
@@ -801,8 +885,8 @@ merge(await page.evaluate(() => {
   ok('English start page: buttons, difficulty and achievements in English', document.getElementById('btn-new').textContent === 'Begin' && /Beginner/.test(document.querySelector('[data-diff="easy"]').textContent) && /Story/.test(document.querySelector('[data-diff="story"]').textContent) && /Mastery/.test(document.querySelector('[data-diff="hard"]').textContent) && /Eyes on Six Roads/.test(document.getElementById('achrow').textContent) && !/[落筆序章]/.test(document.getElementById('btn-new').textContent + document.getElementById('btn-pro').textContent));
   ok('every character has a pinyin and an English meaning; every spell an English description', Object.keys(R.SEQ).every(ch => R.MEAN[ch] && R.MEAN[ch][0] && R.MEAN[ch][1]) && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descEn));
   ok('every stroke has an English short name, pinyin, how-to and trait', R.STROKE_ORDER.every(k => { const s = R.STROKES[k]; return s.short && s.pinyin && s.how && s.traitEn && s.loreEn; }));
-  ok('the stroke bar shows English names', [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ORDER.map(k => R.STROKES[k].short).join(','));
-  const toasts = ['不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
+  ok('the stroke bar shows English names (all thirteen; I O P show only when open)', [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ALL.map(k => R.STROKES[k].short).join(','));
+  const toasts = ['這三筆只在深造、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
   const bad = toasts.filter(t => EN.msg(t) === t);
   ok('every in-game message has an English version', bad.length === 0, bad);
   ok('floating words are English (正 → fixed, 墨 +5 → ink +5)', EN.word('正') === 'fixed' && EN.word('墨 +5') === 'ink +5' && EN.word('過') === 'safe');
@@ -810,7 +894,7 @@ merge(await page.evaluate(() => {
 }));
 await page.click('#btn-help');
 await page.waitForTimeout(200);
-ok('English help: the English page shows (and sits above the start page), with ten English strokes', await page.evaluate(() => getComputedStyle(document.querySelector('#help .en-only')).display !== 'none' && getComputedStyle(document.querySelector('#help .zh-only')).display === 'none' && document.querySelectorAll('#help .en-only .help-strokes .st').length === 10 && /horizontal turn/.test(document.getElementById('help').textContent) && document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.overlay').id === 'help'));
+ok('English help: the English page shows (and sits above the start page), with ten English strokes', await page.evaluate(() => getComputedStyle(document.querySelector('#help .en-only')).display !== 'none' && getComputedStyle(document.querySelector('#help .zh-only')).display === 'none' && document.querySelectorAll('#help .en-only .help-strokes .st').length === (localStorage.getItem('xieyi.zhan.x13') ? 13 : 10) && /horizontal turn/.test(document.getElementById('help').textContent) && document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.overlay').id === 'help'));
 await page.keyboard.press('Escape');
 await page.click('#btn-pro');
 await page.waitForTimeout(400);
@@ -921,9 +1005,9 @@ merge(await page.evaluate(() => {
   ok('日文 start page: buttons, difficulty names, lore in Japanese (no English button text left)', document.getElementById('btn-new').textContent === '筆を下ろす' && /物語/.test(document.querySelector('[data-diff="story"]').textContent) && /入門/.test(document.querySelector('[data-diff="easy"]').textContent) && /上級/.test(document.querySelector('[data-diff="normal"]').textContent) && /達人/.test(document.querySelector('[data-diff="hard"]').textContent) && getComputedStyle(document.querySelector('#start .lore.ja-only')).display !== 'none' && getComputedStyle(document.querySelector('#start p.en:not(.entitle)')).display === 'none' && /王・玉・主/.test(document.querySelector('#start .lore.ja-only').textContent) && !/Begin|Prologue/.test(document.getElementById('btn-new').textContent + document.getElementById('btn-pro').textContent));
   ok('every data-en element also carries data-ja; every data-en-title a data-ja-title', [...document.querySelectorAll('[data-en]')].every(e => e.hasAttribute('data-ja')) && [...document.querySelectorAll('[data-en-title]')].every(e => e.hasAttribute('data-ja-title')));
   ok('every writable character has a Japanese reading and meaning; every spell a Japanese description', Object.keys(R.SEQ).every(ch => R.MEAN_JA[ch] && R.MEAN_JA[ch][0] && R.MEAN_JA[ch][1]) && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descJa) && EN.meanOf('大')[1] === R.MEAN_JA['大'][1]);
-  ok('every stroke has a Japanese name, short name, how-to, trait and lore; the stroke bar shows them', R.STROKE_ORDER.every(k => { const s = R.STROKES[k]; return s.ja && s.shortJa && s.howJa && s.traitJa && s.loreJa; }) && [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ORDER.map(k => R.STROKES[k].shortJa).join(','));
+  ok('every stroke has a Japanese name, short name, how-to, trait and lore; the stroke bar shows them', R.STROKE_ALL.every(k => { const s = R.STROKES[k]; return s.ja && s.shortJa && s.howJa && s.traitJa && s.loreJa; }) && [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ALL.map(k => R.STROKES[k].shortJa).join(','));
   ok('chapters, pages, cells, boons, achievements and difficulties all carry Japanese', Object.values(R.DIMS).every(d => d.chapterJa && d.ja && d.loreJa) && R.PAGES.every(p => p.ja && p.loreJa) && R.SPACE.CELLS.every(c => c.yomi && c.natJa && c.loreJa) && Object.values(R.BOONS).every(b => b.ja && b.descJa) && R.ACH_ORDER.every(a => R.ACH[a].ja && R.ACH[a].descJa) && Object.values(R.DIFF).every(d => d.ja && d.descJa));
-  const toasts = ['不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
+  const toasts = ['這三筆只在深造、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
   const bad = toasts.filter(t => { const m = EN.msg(t); return m === t || /[A-Za-z]{4,}/.test(m.replace(/w/g, '')); });
   ok('every in-game message has a Japanese version (not the English fallback)', bad.length === 0, bad);
   ok('floating words are Japanese (正 → 正, 斷 → 断, 過 → 通, 墨 +5 stays)', EN.word('正') === '正' && EN.word('斷') === '断' && EN.word('過') === '通' && EN.word('墨 +5') === '墨 +5' && EN.word('倍') === '倍');
@@ -932,7 +1016,7 @@ merge(await page.evaluate(() => {
 }));
 await page.click('#btn-help');
 await page.waitForTimeout(200);
-ok('日文 help: the Japanese page shows with ten Japanese strokes and the 王玉主 note; English and Chinese pages hidden', await page.evaluate(() => getComputedStyle(document.querySelector('#help .ja-only')).display !== 'none' && getComputedStyle(document.querySelector('#help .en-only')).display === 'none' && getComputedStyle(document.querySelector('#help .zh-only')).display === 'none' && document.querySelectorAll('#help .ja-only .help-strokes .st').length === 10 && /横折れはね/.test(document.getElementById('help').textContent) && /王・玉・主/.test(document.querySelector('#help .ja-only').textContent)));
+ok('日文 help: the Japanese page shows with ten Japanese strokes and the 王玉主 note; English and Chinese pages hidden', await page.evaluate(() => getComputedStyle(document.querySelector('#help .ja-only')).display !== 'none' && getComputedStyle(document.querySelector('#help .en-only')).display === 'none' && getComputedStyle(document.querySelector('#help .zh-only')).display === 'none' && document.querySelectorAll('#help .ja-only .help-strokes .st').length === (localStorage.getItem('xieyi.zhan.x13') ? 13 : 10) && /横折れはね/.test(document.getElementById('help').textContent) && /王・玉・主/.test(document.querySelector('#help .ja-only').textContent)));
 await page.keyboard.press('Escape');
 await page.click('#btn-pro');
 await page.waitForTimeout(400);
@@ -960,7 +1044,7 @@ await page.keyboard.press('Enter');
 await page.waitForTimeout(600);
 await page.keyboard.press('Tab');
 await page.waitForTimeout(200);
-ok('日文 字帖: readings and meanings in Japanese, three sections', await page.evaluate(() => !document.getElementById('book').classList.contains('hidden') && document.querySelectorAll('#book-list h3').length === 3 && /コウ・くち/.test(document.getElementById('book-list').textContent) && /王・玉・主/.test(document.getElementById('book').textContent)));
+ok('日文 字帖: readings and meanings in Japanese, three sections (four once the thirteen strokes are taught)', await page.evaluate(() => !document.getElementById('book').classList.contains('hidden') && document.querySelectorAll('#book-list h3').length === (localStorage.getItem('xieyi.zhan.x13') ? 4 : 3) && /コウ・くち/.test(document.getElementById('book-list').textContent) && /王・玉・主/.test(document.getElementById('book').textContent)));
 await page.keyboard.press('Escape');
 await page.evaluate(() => { ZHAN.ui.setPause(true); });
 await page.waitForTimeout(100);
@@ -988,14 +1072,18 @@ merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const R = ZHAN.R;
   const bad = R.WRITABLE.filter(ch => !PROLOGUE.GLYPHS[ch] || PROLOGUE.GLYPHS[ch].map(s => s[0]).join('') !== R.SEQ[ch] || !PROLOGUE.GLYPHS[ch].every(s => s.length >= 3 && s.slice(1).every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)));
-  ok('every writable character (89) has a grid glyph whose strokes match its stroke order and stay inside the grid', R.WRITABLE.length === 89 && bad.length === 0, bad);
-  ok('practice list: the 89 characters in seven stroke-count groups, each character once', PRACTICE.ORDER.length === 89 && new Set(PRACTICE.ORDER).size === 89 && PRACTICE.groups().map(g => g.n).join('') === '1234567' && PRACTICE.groups().every(g => g.chars.every(ch => R.SEQ[ch].length === g.n)));
+  ok('every writable character (89 + 13 for the thirteen strokes) has a grid glyph whose strokes match its stroke order and stay inside the grid', R.WRITABLE10.length === 89 && R.WRITABLE.length === 102 && bad.length === 0, bad);
+  const G = PRACTICE.groups();
+  ok('practice list: the 89 characters in seven stroke-count groups, then the thirteen-stroke group once taught', PRACTICE.ORDER.length === 89 && new Set(PRACTICE.ORDER).size === 89 && G.map(g => g.n).join(',') === '1,2,3,4,5,6,7,13' && G.slice(0, 7).every(g => g.chars.every(ch => R.SEQ[ch].length === g.n)) && G[7].x && G[7].chars.join('') === R.EXTRA_CHARS.join(''));
+  localStorage.removeItem('xieyi.zhan.x13');
+  ok('…before the thirteen strokes are taught, practice lists only the 89 and will not open their characters', PRACTICE.groups().length === 7 && (PRACTICE.pick('元'), (PRACTICE.view() || {}).ch !== '元'));
+  localStorage.setItem('xieyi.zhan.x13', '1');
   return c;
 }));
 const runBefore = await page.evaluate(() => localStorage.getItem('xieyi.zhan.run'));
 await page.click('#btn-practice'); await page.waitForTimeout(300);
 await shot('25-practice');
-ok('習字 opens from the start page and sits above it: 89 character buttons, 一 selected, nothing written, no run started', await page.evaluate(() => ZHAN.game.state === 'start' && !document.getElementById('practice').classList.contains('hidden') && document.querySelectorAll('#prac-list .pch').length === 89 && document.querySelector('#prac-list .pch.on').dataset.ch === '一' && document.querySelectorAll('#prac-vis .pg path.next').length === 1 && document.querySelectorAll('#prac-vis .pg path.done').length === 0 && document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.overlay').id === 'practice' && /0／89/.test(document.getElementById('prac-count').textContent)));
+ok('習字 opens from the start page and sits above it: 89 + 13 character buttons, 一 selected, nothing written, no run started', await page.evaluate(() => ZHAN.game.state === 'start' && !document.getElementById('practice').classList.contains('hidden') && document.querySelectorAll('#prac-list .pch').length === 102 && document.querySelector('#prac-list .pch.on').dataset.ch === '一' && document.querySelectorAll('#prac-vis .pg path.next').length === 1 && document.querySelectorAll('#prac-vis .pg path.done').length === 0 && document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.overlay').id === 'practice' && /0／89/.test(document.getElementById('prac-count').textContent)));
 await page.click('#prac-list .pch[data-ch="永"]'); await page.waitForTimeout(100);
 await page.keyboard.press('Digit3'); await page.waitForTimeout(100);
 ok('a wrong key on 永 stays at stroke 1, says which key is lit, and only key 4 is lit', await page.evaluate(() => { const v = PRACTICE.view(); return v.ch === '永' && v.k === 0 && v.wrong === 'P' && document.getElementById('prac-hint').classList.contains('wrong') && /按亮著的 4/.test(document.getElementById('prac-hint').textContent) && document.querySelectorAll('#prac-keys .pk.next').length === 1 && document.querySelector('#prac-keys .pk.next').dataset.code === 'D' && document.querySelectorAll('#prac-vis .pg path.done').length === 0; }));

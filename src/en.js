@@ -23,6 +23,7 @@
   const MSG = {
     en: [
       [/^一維只有五筆：(.+)要升維後才開$/, (m) => 'The Line has only five strokes: ' + strokeEn(m[1]) + ' opens after you ascend'],
+      [/^這三筆只在深造、爐火純青開$/, () => 'These three strokes (I O P) open only on Advanced and Mastery'],
       [/^不成字$/, () => 'Not a character'],
       [/^正字 · (.+)$/, (m) => 'Corrected · ' + chEn(m[1])],
       [/^墨不足，「(.+)」寫不成$/, (m) => 'Not enough ink for ' + chEn(m[1])],
@@ -47,6 +48,7 @@
     ],
     ja: [
       [/^一維只有五筆：(.+)要升維後才開$/, (m) => '線には五画しかない：' + strokeEn(m[1]) + 'は次元を上げてから'],
+      [/^這三筆只在深造、爐火純青開$/, () => 'この三つの画（I O P）は上級と達人だけ'],
       [/^不成字$/, () => '字になりません'],
       [/^正字 · (.+)$/, (m) => '正字 · ' + chEn(m[1])],
       [/^墨不足，「(.+)」寫不成$/, (m) => '墨が足りない：「' + m[1] + '」は書けません'],

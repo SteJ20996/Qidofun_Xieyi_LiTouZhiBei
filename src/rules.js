@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.10.3';
+  R.VERSION = '0.11';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -23,6 +23,10 @@
     Z: { key: '8', name: '橫折', en: 'horizontal turn', path: [[-0.45, -0.4], [0.42, -0.4], [0.42, 0.45]], len: 3.0, dmg: 15, lore: '屈折者殺戮也（王羲之）', trait: '折：傷一倍半' },
     J: { key: '9', name: '橫折鉤', en: 'turn and hook', path: [[-0.45, -0.4], [0.42, -0.4], [0.42, 0.4], [0.22, 0.27]], len: 3.0, dmg: 13, pull: 1, lore: '如勁弩筋節（筆陣圖）', trait: '折而鉤：重，又拉近' },
     W: { key: '0', name: '橫撇', en: 'horizontal then falling', path: [[-0.45, -0.4], [0.38, -0.4], [-0.38, 0.45]], len: 3.0, dmg: 11, push: 1.2, lore: '掠（永字八法）', trait: '掠：掃開' },
+    // v0.11 十三筆（使用者要的：I O P 多三筆，只在深造、爐火純青的三維、四維開）。字照「繁簡一體優先」挑，見規格書 §2.28
+    U: { key: 'I', name: '豎彎鉤', en: 'vertical bend hook', extra: true, path: [[-0.4, -0.5], [-0.4, 0.34], [0.44, 0.34], [0.46, 0.08]], len: 3.0, dmg: 12, pull: 1, slow: 1, lore: '如百鈞弩發（筆陣圖「乙」）', trait: '兜：拉近，又纏它一息' },
+    X: { key: 'O', name: '撇折', en: 'left-falling turn', extra: true, path: [[0.12, -0.5], [-0.34, 0.3], [0.46, 0.06]], len: 3.0, dmg: 13, big: 1.3, stun: 0.3, lore: '無往不收（米芾）', trait: '折返：打成字的敵傷多三成，中者愣一下' },
+    L: { key: 'P', name: '豎折', en: 'vertical turn', extra: true, path: [[-0.4, -0.48], [-0.4, 0.42], [0.46, 0.42]], len: 3.0, dmg: 15, push: 1, lore: '無垂不縮（米芾）', trait: '折：傷一倍半，推開一格' },
   };
   // 英文版（v0.5）：十筆列上的短名、拼音、怎麼寫、性質與出處
   const STROKE_EN = {
@@ -36,12 +40,19 @@
     Z: ['turn', 'héng zhé', 'Across, pause at the corner, then straight down.', 'Turn: 1.5× damage', '"A bend and a turn are a kill" (Wang Xizhi)'],
     J: ['t-hook', 'héng zhé gōu', 'Across, down, then hook to the left.', 'Turn and hook: heavy, and pulls the enemy in', '"Like the sinews and joints of a strong crossbow" (Bizhen Tu)'],
     W: ['h-fall', 'héng piě', 'A short horizontal, then sweep down to the left.', 'Sweep: pushes enemies aside', '"The sweep" (掠) of the Eight Principles of 永'],
+    U: ['bend-hk', 'shù wān gōu', 'Straight down, round the corner to the right, then flick up.', 'Scoop: pulls the enemy in and entangles it for 1 s', '"Like a crossbow of a hundred jun let loose" (Bizhen Tu, on 乙)'],
+    X: ['L-turn', 'piě zhé', 'Fall down to the left, then turn and rise to the right.', 'Double back: 30% more damage to character enemies; stuns briefly', '"Nothing goes out without coming back" (Mi Fu)'],
+    L: ['v-turn', 'shù zhé', 'Straight down, stop at the corner, then across to the right.', 'Turn: 1.5× damage, and pushes back one cell', '"Nothing hangs down without drawing back" (Mi Fu)'],
   };
   for (const k in STROKE_EN) { const [short, pinyin, how, traitEn, loreEn] = STROKE_EN[k]; Object.assign(R.STROKES[k], { short, pinyin, how, traitEn, loreEn }); }
   // 每一筆的大方向（頭到尾）：二維的散筆沿這條軸衝
   for (const k in R.STROKES) { const p = R.STROKES[k].path; if (p) { const dx = p[p.length - 1][0] - p[0][0], dy = p[p.length - 1][1] - p[0][1], l = Math.hypot(dx, dy); R.STROKES[k].u = [dx / l, dy / l]; } }
   R.STROKE_ORDER = ['H', 'S', 'P', 'D', 'N', 'T', 'G', 'Z', 'J', 'W'];   // 鍵 1–0（前四個照手機筆畫輸入法：1 橫 2 豎 3 撇 4 點）
   R.BASIC = ['H', 'S', 'P', 'D', 'N'];                                     // 一維只開這五筆
+  // v0.11 十三筆：I 豎彎鉤、O 撇折、P 豎折。只在深造、爐火純青的三維、四維開；敵身上帶這三筆的字占三成（share）
+  R.STROKE_EXTRA = ['U', 'X', 'L'];
+  R.STROKE_ALL = R.STROKE_ORDER.concat(R.STROKE_EXTRA);
+  R.EXTRA = { diffs: ['normal', 'hard'], dim: 3, share: 0.3 };
   R.STROKE_W = 0.8;   // 筆的粗細（判定用的寬）
 
   // ---------- 五章：零維（序章）、一維、二維、三維、四維（樣板） ----------
@@ -95,6 +106,10 @@
     '力': 'JP', '又': 'WN', '井': 'HHPS', '片': 'PSHZ', '友': 'HPWN', '分': 'PNJP', '父': 'PDPN', '正': 'HSHSH', '史': 'SZHPN',
     '立': 'DHDPH', '冬': 'PWNDD', '末': 'HHSPN', '生': 'PHHSH', '同': 'SJHSZH', '名': 'PWDSZH', '合': 'PNHSZH', '竹': 'PHSPHG', '交': 'DHPDPN',
     '冰': 'DTGWPN', '羽': 'JDTJDT', '村': 'HSPDHGD', '辛': 'DHDPHHS', '坐': 'PDPDHSH', '赤': 'HSHPGPD', '血': 'PSZSSH', '丁': 'HG',
+    // v0.11 十三筆的字（U 豎彎鉤、X 撇折、L 豎折）：只在深造、爐火純青的三維、四維出現。台灣 g0v、大陸 hanzi-writer、日本 KanjiVG 逐筆核過；
+    // 「出」兩岸筆順不同（台灣、日本先寫中豎），照「繁簡一體優先」收、照台灣筆順（規格書 §2.28）
+    '毛': 'PHHU', '元': 'HHPU', '尤': 'HPUD', '巴': 'ZSHU', '公': 'PNXD', '允': 'XDPU', '幻': 'XXDJ',
+    '兄': 'SZHPU', '他': 'PSJSU', '去': 'HSHXD', '幼': 'XXDJP', '世': 'HSSHL', '出': 'SLSLS',
   };
   R.seq = (ch) => R.SEQ[ch] || '';
   // 英文版（v0.5）：每個字的拼音與字義（只給看：寫的字、筆順都不變）。單筆的「字」是筆畫本身的名字。
@@ -115,6 +130,10 @@
     '立': ['lì', 'stand'], '冬': ['dōng', 'winter'], '末': ['mò', 'tip, end'], '生': ['shēng', 'life; be born'], '同': ['tóng', 'same, together'], '名': ['míng', 'name'],
     '合': ['hé', 'combine, join'], '竹': ['zhú', 'bamboo'], '交': ['jiāo', 'cross; hand over'], '冰': ['bīng', 'ice'], '羽': ['yǔ', 'feather'], '村': ['cūn', 'village'],
     '辛': ['xīn', 'bitter; toil'], '坐': ['zuò', 'sit'], '赤': ['chì', 'red; bare'], '血': ['xuè', 'blood'], '丁': ['dīng', 'a nail; a grown man'],
+    // v0.11 十三筆的字
+    '毛': ['máo', 'hair, fur'], '元': ['yuán', 'origin; first'], '尤': ['yóu', 'especially; outstanding'], '巴': ['bā', 'cling to; long for'],
+    '公': ['gōng', 'public; fair'], '允': ['yǔn', 'permit, consent'], '幻': ['huàn', 'illusion'], '兄': ['xiōng', 'elder brother'],
+    '他': ['tā', 'he; other'], '去': ['qù', 'go away, leave'], '幼': ['yòu', 'young'], '世': ['shì', 'world; generation'], '出': ['chū', 'go out'],
     // 只給看的字：塗、序章的「九九歸」與例字
     '塗': ['tú', 'smear, scrawl'], '九': ['jiǔ', 'nine'], '歸': ['guī', 'return'], '林': ['lín', 'woods'], '地': ['dì', 'ground'], '是': ['shì', 'is'],
   };
@@ -268,6 +287,7 @@
     X: 14, Y: 14, Z: 14, camBack: 8, speed: 5, depthSpeed: 5, slice: 1.0, startZ: 1.5,
     dashSpd: 17, matchRange: 30,
     chars4: '中月水手方尺木火王天文不牛太斤五六井片友分父', chars5: '永可用古石打本平玉主半左正史立冬末生',   // v0.9 各加七個新字
+    chars4x: '毛元尤巴公允幻', chars5x: '兄他去幼世出',   // v0.11 十三筆的字：深造、爐火純青的三維、四維，三成的敵帶這些字（R.EXTRA.share）
     float: { hp: 30, spd: 1.1, side: 1.0, r: 0.55, touch: 6, touchCd: 1.6 },
     shoot: { hp: 40, spd: 1.2, r: 0.6, every: 3.4, orb: 7, dmg: 10 },
     dot: { hp: 14, spd: 2.0, r: 0.3, touch: 4, touchCd: 1.5 },
@@ -390,6 +410,9 @@
     Z: ['横折れ', '折れ', '横に引き、角で止めて、縦に下ろす。', '折れ：1.5 倍', '「屈折は殺戮なり」（王羲之）'],
     J: ['横折れはね', '折はね', '横に引き、下ろして、左上へはねる。', '折れて鉤：重く、しかも引き寄せる', '「勁弩の筋節のごとし」（筆陣図）'],
     W: ['横払い', '横払', '短い横から、左下へ払う。', '掠める：敵を払いのける', '永字八法の「掠」'],
+    U: ['縦曲がりはね', '曲はね', 'まっすぐ下ろし、角を丸く右へ曲げ、最後に上へはねる。', 'すくう：敵を引き寄せ、一秒絡める', '「百鈞の弩の発するがごとし」（筆陣図「乙」）'],
+    X: ['左払い折れ', '払折', '左下へ払い、折り返して右上へ上げる。', '折り返し：字の敵に三割増し。当てた敵は一瞬ひるむ', '「往くとして収めざるなし」（米芾）'],
+    L: ['縦折れ', '縦折', 'まっすぐ下ろし、角で止めて、右へ引く。', '折れ：1.5 倍、一マス押し返す', '「垂るるとして縮めざるなし」（米芾）'],
   };
   for (const k in STROKE_JA) { const [ja, shortJa, howJa, traitJa, loreJa] = STROKE_JA[k]; Object.assign(R.STROKES[k], { ja, shortJa, howJa, traitJa, loreJa }); }
   const DIMS_JA = {
@@ -436,6 +459,10 @@
     '末': ['マツ・すえ', '末・先端'], '生': ['セイ・い-きる', '生きる・生まれる'], '同': ['ドウ・おな-じ', '同じ'], '名': ['メイ・な', '名前'], '合': ['ゴウ・あ-う', '合う・合わせる'],
     '竹': ['チク・たけ', '竹'], '交': ['コウ・まじ-わる', '交わる・交える'], '冰': ['ヒョウ・こおり', '氷（「冰」は中国語の字形）'], '羽': ['ウ・はね', '羽'], '村': ['ソン・むら', '村'],
     '辛': ['シン・から-い', '辛い・つらい'], '坐': ['ザ・すわ-る', '座る（「坐」はもとの字）'], '赤': ['セキ・あか', '赤'], '血': ['ケツ・ち', '血'], '丁': ['テイ・チョウ', '釘・成人の男子'],
+    // v0.11 十三筆の字
+    '毛': ['モウ・け', '毛'], '元': ['ゲン・ガン・もと', '元・はじめ'], '尤': ['ユウ・もっと-も', 'とりわけ・すぐれる'], '巴': ['ハ・ともえ', 'しがみつく・待ち望む'],
+    '公': ['コウ・おおやけ', 'おおやけ・公平'], '允': ['イン', '許す・まこと'], '幻': ['ゲン・まぼろし', '幻'], '兄': ['ケイ・キョウ・あに', '兄'],
+    '他': ['タ・ほか', 'ほか・彼'], '去': ['キョ・コ・さ-る', '去る'], '幼': ['ヨウ・おさな-い', '幼い'], '世': ['セイ・セ・よ', '世・世代'], '出': ['シュツ・で-る', '出る・出す'],
     '塗': ['ト・ぬ-る', '塗る・なすりつける'], '九': ['キュウ・ここの', '九つ'], '歸': ['キ・かえ-る', '帰る（帰の旧字）'], '林': ['リン・はやし', '林'], '地': ['チ', '地面'], '是': ['ゼ', 'これ・正しい'],
   };
   const CHAR_JA = {
@@ -507,9 +534,11 @@
   for (const ch in R.SEQ) if (!R.MEAN[ch]) throw new Error('英文版缺字義：' + ch);
   for (const ch in R.SEQ) if (!R.MEAN_JA[ch]) throw new Error('日文版缺字義：' + ch);
   for (const ch in R.CHARS) if (!R.CHARS[ch].descJa) throw new Error('日文版缺招的說明：' + ch);
-  for (const k of R.STROKE_ORDER) if (!R.STROKES[k].ja || !R.STROKES[k].shortJa || !R.STROKES[k].howJa) throw new Error('日文版缺筆畫：' + k);
+  for (const k of R.STROKE_ALL) if (!R.STROKES[k].ja || !R.STROKES[k].shortJa || !R.STROKES[k].howJa || !R.STROKES[k].traitJa || !R.STROKES[k].loreJa) throw new Error('日文版缺筆畫：' + k);
+  for (const k of R.STROKE_ALL) if (!R.STROKES[k].short || !R.STROKES[k].pinyin || !R.STROKES[k].how || !R.STROKES[k].traitEn || !R.STROKES[k].loreEn) throw new Error('英文版缺筆畫：' + k);
+  if (R.STROKE_ALL.map(k => R.STROKES[k].key).join('') !== '1234567890IOP' || R.STROKE_EXTRA.some(k => !R.STROKES[k].extra)) throw new Error('十三筆的鍵：1–0 與 I O P');
   for (const ch in R.CHARS) if (!R.CHARS[ch].descEn) throw new Error('英文版缺招的說明：' + ch);
-  for (const ch in R.SEQ) if (!/^[HSPDNTGZJW]+$/.test(R.SEQ[ch])) throw new Error('筆順只能用十筆：' + ch);
+  for (const ch in R.SEQ) if (!/^[HSPDNTGZJWUXL]+$/.test(R.SEQ[ch])) throw new Error('筆順只能用十三筆：' + ch);
   for (const v of R.VIEWS) if (!v.en || !v.ja || !v.tipEn || !v.tipJa) throw new Error('視角缺英文或日文：' + v.name);
   for (const a of R.LINE.arcs) if (!a.en || !a.ja || !a.loreEn || !a.loreJa || !a.waves.length) throw new Error('一維的段缺英文或日文：' + a.name);
   for (const l of R.HYPER.levels) if (!l.en || !l.ja || !l.natJa || !l.loreEn || !l.loreJa || !l.waves.length) throw new Error('四維的段缺英文或日文：' + l.name);
@@ -529,13 +558,21 @@
   for (const c of R.SPACE.chars4 + R.SPACE.chars5) if (!R.SEQ[c]) throw new Error('三維的字要寫得出：' + c);
   for (const n of R.ACH_ORDER) if (!R.ACH[n] || !R.ACH[n].en || !R.ACH[n].descEn || !R.ACH[n].ja || !R.ACH[n].descJa) throw new Error('成就沒有說明（三語）：' + n);
   if (Object.keys(R.ACH).length !== R.ACH_ORDER.length) throw new Error('成就沒排進 R.ACH_ORDER');
-  for (const c of R.SPACE.chars4) if (R.SEQ[c].length !== 4) throw new Error('三維的浮字要四筆：' + c);
-  for (const c of R.SPACE.chars5) if (R.SEQ[c].length !== 5) throw new Error('三維的射墨字與字盾要五筆：' + c);
+  for (const c of R.SPACE.chars4 + R.SPACE.chars4x) if (!R.SEQ[c] || R.SEQ[c].length !== 4) throw new Error('三維的浮字要四筆：' + c);
+  for (const c of R.SPACE.chars5 + R.SPACE.chars5x) if (!R.SEQ[c] || R.SEQ[c].length !== 5) throw new Error('三維的射墨字與字盾要五筆：' + c);
+  // 十三筆：帶 I O P 筆的字只放進 chars4x／chars5x（深造、爐火純青的三維、四維才出），別處一個都不能用
+  const usesX = (c) => [...R.SEQ[c]].some(k => R.STROKE_EXTRA.indexOf(k) >= 0);
+  R.EXTRA_CHARS = Object.keys(R.SEQ).filter(usesX);
+  if (R.EXTRA_CHARS.join('') !== R.SPACE.chars4x + R.SPACE.chars5x || [...R.SPACE.chars4x + R.SPACE.chars5x].some(c => !usesX(c))) throw new Error('十三筆的字要剛好是 chars4x＋chars5x');
+  for (const c of R.SPACE.chars4 + R.SPACE.chars5 + Object.keys(R.CHARS).join('')) if (usesX(c)) throw new Error('十筆的字池不能有十三筆的字：' + c);
+  for (const k of R.STROKE_EXTRA) if (!R.EXTRA_CHARS.some(c => R.SEQ[c].indexOf(k) >= 0)) throw new Error('十三筆的每一筆都要有字用到：' + k);
+  { const x = {}; for (const c of R.EXTRA_CHARS) { if (x[R.SEQ[c]]) throw new Error('十三筆的字筆順重複：' + c + ' 與 ' + x[R.SEQ[c]]); x[R.SEQ[c]] = c; } }
 
   R.seqNames = (seq) => seq.split('').map(c => R.STROKES[c].name).join('、');
   R.seqKeys = (seq) => seq.split('').map(c => R.STROKES[c].key).join(' ');
   R.cost = (seq, xin) => seq.length * Math.max(1, R.P.inkPerStroke - (xin || 0));
-  // 玩家寫得出、拿來禦敵的所有字（測試檢查繁簡一體用）
+  // 玩家寫得出、拿來禦敵的所有字（測試檢查繁簡一體用）；十筆寫得出的字（習字的八十九字）另外是 R.WRITABLE10
   R.WRITABLE = Object.keys(R.SEQ);
+  R.WRITABLE10 = R.WRITABLE.filter(c => !usesX(c));
   (typeof window !== 'undefined' ? window : globalThis).R = R;
 })();

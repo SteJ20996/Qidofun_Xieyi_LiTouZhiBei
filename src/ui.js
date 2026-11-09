@@ -248,9 +248,9 @@
   // ---------- 十筆列 ----------
   function buildStrokebar() {
     const box = $('strokebar'); if (box.children.length) return;
-    for (const code of R.STROKE_ORDER) {
+    for (const code of R.STROKE_ALL) {   // v0.11：後面三鍵 I O P 只在十三筆開的時候顯示（syncStrokebar）
       const s = R.STROKES[code], b = document.createElement('button');
-      b.className = 'sk'; b.dataset.code = code; b.type = 'button';
+      b.className = 'sk' + (s.extra ? ' x hidden' : ''); b.dataset.code = code; b.type = 'button';
       b.innerHTML = '<span class="k">' + s.key + '</span>' + strokeSvg(code) + '<span class="n"></span>';
       b.addEventListener('click', (ev) => { ev.preventDefault(); SFX.init(); game.stroke(code); b.blur(); });
       box.appendChild(b);
@@ -269,12 +269,16 @@
     if (game.tutor && game.tutor.wait && game.tutor.wait.indexOf('stroke:') === 0) next = game.tutor.wait.slice(7);
     else if (game.dim === 0 && game.pro && PROLOGUE.step(game) && !game.pro.ok) { const st = PROLOGUE.step(game); next = st.wait === 'key' ? st.code : st.wait === 'write' ? R.SEQ[st.ch][game.pro.k] : null; }
     else if (game.dim === 1 && game.line && game.line.target) next = game.line.target.seq[game.line.k] || null;
+    else if (game.tutor && game.tutor.wait === 'zheng' && game.dim >= 3 && game.tutor.step.vis && game.tutor.step.vis.ch) next = R.SEQ[game.tutor.step.vis.ch][game.buf.length] || null;   // 十三筆的教學：寫「元」也只亮下一鍵
     const guide = !!next && game.state === 'play' && (game.dim === 0 || !!game.tutor);
-    const sig = game.dim + '|' + next + '|' + game.state + '|' + guide + '|' + (game.pro ? game.pro.i + '.' + game.pro.k : '');
+    const xon = game.extraOn();
+    const sig = game.dim + '|' + next + '|' + game.state + '|' + guide + '|' + (game.pro ? game.pro.i + '.' + game.pro.k : '') + '|' + xon;
     if (sig === ui.barSig) return; ui.barSig = sig;
     $('strokebar').classList.toggle('guide', guide);
+    $('strokebar').classList.toggle('x13', xon);
     for (const b of $('strokebar').children) {
       const c = b.dataset.code;
+      if (R.STROKES[c].extra) b.classList.toggle('hidden', !xon);
       b.classList.toggle('lock', !game.strokeOpen(c));
       b.classList.toggle('next', c === next);
       const s = R.STROKES[c];
@@ -345,6 +349,8 @@
     const tx = sh.kind === 'dim' ? [T('升維 · ', 'Ascend · ', '次元を上げる · ') + dimName(sh.to), T(R.DIMS[sh.to].lore, R.DIMS[sh.to].loreEn, R.DIMS[sh.to].loreJa)] : [st[e] + (sh.kind === 'cell' || sh.kind === 'tess' ? ' · ' + levelName(3, sh.page) : sh.kind === 'arc' ? ' · ' + levelName(1, sh.page) : sh.kind === 'seg' ? ' · ' + levelName(4, sh.page) : ''), st[e + 1]];
     showBanner(tx[0], tx[1], Math.max(2400, sh.T * 1000), false);
   });
+  game.on('page', () => renderKeys(game.dim));   // 換難度（下一關起）在關頭套用：十三筆開不開跟著變
+  game.on('diff', () => { renderKeys(game.dim); ui.barSig = ''; });
   game.on('dim', (d) => {
     show('ascend', false); ui.barSig = ''; ui.lastSig = ''; ui.statSig = '';
     renderKeys(d);
@@ -379,11 +385,12 @@
     if (!v) { show('coach', false); ui.barSig = ''; return; }
     show('coach', true);
     const st = v.step, vis = st.vis || {};
-    $('coach-step').textContent = T('教程 ', 'Tutorial ', 'チュートリアル ') + (v.i + 1) + '／' + v.n;
+    $('coach-step').textContent = (game.tutor && game.tutor.kind === 'x13' ? T('十三筆 ', 'Thirteen strokes ', '十三画 ') : T('教程 ', 'Tutorial ', 'チュートリアル ')) + (v.i + 1) + '／' + v.n;
     $('coach-zh').textContent = st.zh; $('coach-en').textContent = EN.ja ? st.ja : st.en;
     let h = '';
     if (vis.glyph) h = '<span class="bigch">' + vis.glyph + '</span>';
     if (vis.bar) h = R.STROKE_ORDER.map((c, i) => '<span class="kc' + (i >= 5 ? ' lock' : '') + '"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>').join('');
+    if (vis.extra) h = R.STROKE_EXTRA.map(c => '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span><span class="nm">' + sName(c) + '</span>').join('<span class="op">　</span>');
     if (vis.keys) { const c = vis.keys; h = '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span><span class="nm">' + sName(c) + '<small data-noconv>' + T('', R.STROKES[c].name + ' · ' + R.STROKES[c].pinyin, '') + '</small></span>'; }
     if (vis.ch) h = (vis.turn ? '<span class="kc big"><b>←</b></span><span class="op">→</span>' : '') + R.SEQ[vis.ch].split('').map(c => '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>').join('<span class="op">＋</span>') + '<span class="op">＝</span><span class="bigch">' + vis.ch + '</span>' + meanHtml(vis.ch) + (vis.wrong ? '<span class="dim small">' + T('（1 1 才是「二」；1 2 寫錯了）', '(1 1 makes 二; 1 2 is wrong)', '（1 1 が「二」。1 2 は間違い）') + '</span>' : '');
     if (vis.both) h = '<span class="bigch sm">二</span>' + seqHtml(R.SEQ['二']) + '<span class="op">　</span><span class="bigch sm">卜</span>' + seqHtml(R.SEQ['卜']);
@@ -619,10 +626,11 @@
   function renderPractice() {
     const v = PRACTICE.view(); if (!v) return;
     const list = $('prac-list');
-    if (list.dataset.lang !== EN.lang || !list.children.length) {
-      list.dataset.lang = EN.lang; list.innerHTML = '';
+    const lsig = EN.lang + (PRACTICE.extraOpen() ? '+x' : '');
+    if (list.dataset.lang !== lsig || !list.children.length) {
+      list.dataset.lang = lsig; list.innerHTML = '';
       for (const grp of PRACTICE.groups()) {
-        const h = document.createElement('h3'); h.textContent = T(cn(grp.n) + '筆', grp.n + (grp.n > 1 ? ' strokes' : ' stroke'), grp.n + ' 画'); list.appendChild(h);
+        const h = document.createElement('h3'); h.textContent = grp.x ? T('十三筆（I O P）', 'Thirteen strokes (I O P)', '十三画（I O P）') : T(cn(grp.n) + '筆', grp.n + (grp.n > 1 ? ' strokes' : ' stroke'), grp.n + ' 画'); list.appendChild(h);
         const box = document.createElement('div'); box.className = 'pchars';
         for (const ch of grp.chars) { const b = document.createElement('button'); b.className = 'pch ghost'; b.dataset.ch = ch; b.innerHTML = '<span class="c">' + ch + '</span><span class="n"></span>'; box.appendChild(b); }
         list.appendChild(box);
@@ -638,7 +646,7 @@
     h += v.ok ? '<div class="pcol nextk"><span class="dim small">' + T('共' + cn(seq.length) + '筆', seq.length + ' strokes', '全 ' + seq.length + ' 画') + '</span><span class="okmark">' + T('正', '正', '正') + '</span><span class="dim small">' + T('第 ' + v.count + ' 次', 'time ' + v.count, v.count + ' 回目') + '</span></div>' : nextKey({ ch: v.ch }, v);
     $('prac-vis').innerHTML = h;
     $('prac-keys').className = 'pkeys' + (v.ok ? ' ok' : '');
-    $('prac-keys').innerHTML = R.STROKE_ORDER.map(c => { const s = R.STROKES[c]; return '<button class="pk' + (!v.ok && seq[v.k] === c ? ' next' : '') + '" data-code="' + c + '" title="' + s.key + '：' + sName(c) + '"><b>' + s.key + '</b>' + strokeSvg(c) + '<span' + (EN.on ? ' data-noconv' : '') + '>' + T(s.name, s.short, s.shortJa) + '</span></button>'; }).join('');
+    $('prac-keys').innerHTML = (PRACTICE.extraOpen() ? R.STROKE_ALL : R.STROKE_ORDER).map(c => { const s = R.STROKES[c]; return '<button class="pk' + (!v.ok && seq[v.k] === c ? ' next' : '') + '" data-code="' + c + '" title="' + s.key + '：' + sName(c) + '"><b>' + s.key + '</b>' + strokeSvg(c) + '<span' + (EN.on ? ' data-noconv' : '') + '>' + T(s.name, s.short, s.shortJa) + '</span></button>'; }).join('');
     const hint = $('prac-hint');
     hint.className = v.ok ? 'ok' : v.wrong ? 'wrong' : '';
     hint.textContent = v.ok
@@ -646,7 +654,7 @@
       : v.wrong
       ? T('這是' + R.STROKES[v.wrong].name + '（' + R.STROKES[v.wrong].key + '）；「' + v.ch + '」的第' + cn(v.k + 1) + '筆是' + R.STROKES[seq[v.k]].name + '，按亮著的 ' + R.STROKES[seq[v.k]].key, 'That was ' + R.STROKES[v.wrong].en + ' (key ' + R.STROKES[v.wrong].key + '); stroke ' + (v.k + 1) + ' of ' + v.ch + ' is ' + R.STROKES[seq[v.k]].en + ': press the lit key ' + R.STROKES[seq[v.k]].key, 'それは' + R.STROKES[v.wrong].ja + '（' + R.STROKES[v.wrong].key + '）。「' + v.ch + '」の' + (v.k + 1) + '画目は' + R.STROKES[seq[v.k]].ja + '：光っている ' + R.STROKES[seq[v.k]].key + ' を押す')
       : T('照筆順按鍵，寫到第' + cn(v.k + 1) + '筆。', 'Press the keys in stroke order; stroke ' + (v.k + 1) + ' next.', '筆順どおりにキーを押す。次は ' + (v.k + 1) + ' 画目。');
-    $('prac-count').textContent = T('寫過 ' + PRACTICE.total() + '／' + R.WRITABLE.length + ' 個字', PRACTICE.total() + ' of ' + R.WRITABLE.length + ' characters written', '書いた字 ' + PRACTICE.total() + '／' + R.WRITABLE.length);
+    $('prac-count').textContent = T('寫過 ' + PRACTICE.total() + '／' + PRACTICE.ORDER.length + ' 個字', PRACTICE.total() + ' of ' + PRACTICE.ORDER.length + ' characters written', '書いた字 ' + PRACTICE.total() + '／' + PRACTICE.ORDER.length);   // 十筆的八十九字（臨池學書照它）
   }
   function openPractice(ch) { PRACTICE.open(ch); renderPractice(); openPanel('practice'); }
 
@@ -715,15 +723,26 @@
     for (const ch of all) item(g2, ch, T(R.CHARS[ch].desc, R.CHARS[ch].descEn, R.CHARS[ch].descJa) + (learned.has(ch) ? T('（耗墨 ' + R.cost(R.SEQ[ch], xin) + '）', ' (ink ' + R.cost(R.SEQ[ch], xin) + ')', '（墨 ' + R.cost(R.SEQ[ch], xin) + '）') : T('（未識）', ' (not learned yet)', '（未習得）')), learned.has(ch) ? '' : 'unknown');
     const g3 = sec('三維的字', 'The Solid: enemy characters (4–5 strokes)', '立体の字（敵の字、4〜5 画）');
     for (const ch of R.SPACE.chars4 + R.SPACE.chars5) item(g3, ch, seqNamesT(R.SEQ[ch]), '');
+    if (game.extraOn() || Game.x13Done()) {   // v0.11 十三筆：教過以後才列（深造、爐火純青的三維、四維出這些字）
+      const g4 = sec('三維的字 · 十三筆（I O P）', 'The Solid on Advanced and Mastery: with keys I O P', '立体の字 · 十三画（I O P、上級・達人）');
+      for (const ch of R.SPACE.chars4x + R.SPACE.chars5x) item(g4, ch, seqNamesT(R.SEQ[ch]) + (ch === '出' ? T('（照台灣筆順：先寫中豎）', ' (Taiwan order: middle stroke first)', '（台湾の筆順：中の縦から）') : ''), '');
+    }
   }
   // 筆陣圖的十筆：中文、英文、日文那三份各畫一次（.zh-only／.en-only／.ja-only 由 CSS 切換）
   function renderHelp() {
-    const [zh, en, jp] = document.querySelectorAll('#help .help-strokes'); if (zh.children.length) return;
-    jp.innerHTML = '<div class="strokegrid">' + R.STROKE_ORDER.map(c => { const s = R.STROKES[c]; return '<div class="st"><span class="kc big"><b>' + s.key + '</b>' + strokeSvg(c) + '</span><div><b>' + s.ja + '</b> <small class="dim">' + s.name + ' · ' + s.en + '</small><br><span class="small">' + s.howJa + '</span><br><span class="small">' + s.traitJa + '</span><br><span class="dim small">' + s.loreJa + '</span></div></div>'; }).join('') + '</div>';
-    zh.innerHTML = '<div class="strokegrid">' + R.STROKE_ORDER.map(c => { const s = R.STROKES[c]; return '<div class="st"><span class="kc big"><b>' + s.key + '</b>' + strokeSvg(c) + '</span><div><b>' + s.name + '</b> <small class="en" data-noconv>' + s.en + '</small><br><span class="small">' + s.trait + '</span><br><span class="dim small">' + s.lore + '</span></div></div>'; }).join('') + '</div>';
-    en.innerHTML = '<div class="strokegrid">' + R.STROKE_ORDER.map(c => { const s = R.STROKES[c]; return '<div class="st"><span class="kc big"><b>' + s.key + '</b>' + strokeSvg(c) + '</span><div><b>' + s.en + '</b> <small class="dim">' + s.name + ' · ' + s.pinyin + '</small><br><span class="small">' + s.how + '</span><br><span class="small">' + s.traitEn + '</span><br><span class="dim small">' + s.loreEn + '</span></div></div>'; }).join('') + '</div>';
+    const [zh, en, jp] = document.querySelectorAll('#help .help-strokes'), xs = Game.x13Done() ? '1' : '';
+    if (zh.children.length && zh.dataset.x13 === xs) return;
+    zh.dataset.x13 = xs;
+    const ALL = xs ? R.STROKE_ALL : R.STROKE_ORDER;   // v0.11：教過十三筆以後，筆陣圖也列 I O P 三筆
+    jp.innerHTML = '<div class="strokegrid">' + ALL.map(c => { const s = R.STROKES[c]; return '<div class="st"><span class="kc big"><b>' + s.key + '</b>' + strokeSvg(c) + '</span><div><b>' + s.ja + '</b> <small class="dim">' + s.name + ' · ' + s.en + '</small><br><span class="small">' + s.howJa + '</span><br><span class="small">' + s.traitJa + '</span><br><span class="dim small">' + s.loreJa + '</span></div></div>'; }).join('') + '</div>';
+    zh.innerHTML = '<div class="strokegrid">' + ALL.map(c => { const s = R.STROKES[c]; return '<div class="st"><span class="kc big"><b>' + s.key + '</b>' + strokeSvg(c) + '</span><div><b>' + s.name + '</b> <small class="en" data-noconv>' + s.en + '</small><br><span class="small">' + s.trait + '</span><br><span class="dim small">' + s.lore + '</span></div></div>'; }).join('') + '</div>';
+    en.innerHTML = '<div class="strokegrid">' + ALL.map(c => { const s = R.STROKES[c]; return '<div class="st"><span class="kc big"><b>' + s.key + '</b>' + strokeSvg(c) + '</span><div><b>' + s.en + '</b> <small class="dim">' + s.name + ' · ' + s.pinyin + '</small><br><span class="small">' + s.how + '</span><br><span class="small">' + s.traitEn + '</span><br><span class="dim small">' + s.loreEn + '</span></div></div>'; }).join('') + '</div>';
   }
   function renderKeys(d) {
+    renderKeys0(d);
+    if (d >= 3 && game.extraOn()) $('keys').innerHTML = $('keys').innerHTML.replace('<kbd>0</kbd>', '<kbd>0</kbd> <kbd>I</kbd><kbd>O</kbd><kbd>P</kbd>');   // v0.11 十三筆
+  }
+  function renderKeys0(d) {
     if (EN.ja) { $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>Enter</kbd> 次へ · <kbd>H</kbd> 遊び方 · <kbd>Esc</kbd> 一時停止'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> 向きと移動 · <kbd>1</kbd>–<kbd>5</kbd> 書く · <kbd>K</kbd> かわす · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 遊び方'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>J</kbd>＋方向 前の五画 · <kbd>K</kbd> かわす · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 遊び方'
@@ -802,7 +821,7 @@
   }
 
   // ---------- 按鍵 ----------
-  const NO_REPEAT = /^(KeyJ|Digit[0-9]|Numpad[0-9]|KeyK|ShiftLeft|ShiftRight)$/;
+  const NO_REPEAT = /^(KeyJ|Digit[0-9]|Numpad[0-9]|KeyI|KeyO|KeyP|KeyK|ShiftLeft|ShiftRight)$/;
   window.addEventListener('keydown', (e) => {
     const c = e.code;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].indexOf(c) >= 0) e.preventDefault();
@@ -812,6 +831,7 @@
     if (ui.panel === 'practice') {   // 習字：數字鍵寫筆、← → 換字、Enter 再寫、Esc 回去
       if (c === 'Escape') { closePanel(); return; }
       const code = ZHAN_INPUT.strokeFromKey(c);
+      if (code && R.STROKES[code].extra && !PRACTICE.extraOpen()) return;   // 十三筆還沒教過：I O P 在習字裡不算
       if (code) { if (!e.repeat) pracStroke(code); return; }
       if (c === 'ArrowLeft' || c === 'ArrowUp') { PRACTICE.step(-1); renderPractice(); return; }
       if (c === 'ArrowRight' || c === 'ArrowDown') { PRACTICE.step(1); renderPractice(); return; }
@@ -829,7 +849,6 @@
     if (game.state === 'dead') { if (c === 'Enter' && !$('dead').classList.contains('hidden')) begin(false, { prologue: false, tutorial: false }); return; }
     if (game.state === 'win') { if (c === 'Enter' && !$('win').classList.contains('hidden')) { show('win', false); game.nextLoop(); } return; }
     if (c === 'Escape') { if (ui.panel) closePanel(); else setPause(!ui.pauseOpen); return; }
-    if (c === 'KeyP') { if (!ui.panel) setPause(!ui.pauseOpen); return; }
     if (c === 'KeyH') { if (ui.panel === 'help') closePanel(); else { renderHelp(); openPanel('help'); } return; }
     if (c === 'Tab') { if (ui.panel === 'book') closePanel(); else { renderBook(); openPanel('book'); } return; }
     if (c === 'KeyN') { toast(SFX.toggle() ? T('靜音', 'Muted', '消音') : T('有聲', 'Sound on', '音あり'), 'dim'); return; }

@@ -6,7 +6,10 @@
   'use strict';
   const U = window.U;
   // 每一種筆由哪幾段組成：h 橫、v 豎、p 撇、n 捺、t 提、k 鉤；只有一段的筆（H S P N T）點多於兩個時走平滑曲線
-  const PARTS = { H: ['h'], S: ['v'], P: ['p'], D: ['d'], N: ['n'], T: ['t'], G: ['v', 'k'], Z: ['h', 'v'], J: ['h', 'v', 'k'], W: ['h', 'p'] };
+  const PARTS = { H: ['h'], S: ['v'], P: ['p'], D: ['d'], N: ['n'], T: ['t'], G: ['v', 'k'], Z: ['h', 'v'], J: ['h', 'v', 'k'], W: ['h', 'p'],
+    U: ['u', 'k'], X: ['p', 't'], L: ['v', 'h'] };   // v0.11 十三筆：豎彎鉤（彎過去再鉤）、撇折、豎折
+  // 一段不只兩點的筆：豎彎鉤的「彎」是一段（上、角、右三點連成一條弧），鉤另一段；照點的序號切
+  const SPLIT = { U: [[0, 2], [2, 3]] };
   // 每一段的寬（最粗處的幾成，t 是這一段走到幾成）、彎（弦長的幾成，正是前進方向的左手邊）、尾巴有沒有飛白
   const SEG = {
     h: { wt: (t) => 0.74 - 0.08 * Math.sin(Math.PI * t), bow: -0.03 },
@@ -17,6 +20,7 @@
     t: { wt: (t) => 0.98 * Math.pow(1 - t, 0.9) + 0.035, bow: 0.02, dry: true },
     k: { wt: (t) => 0.9 * Math.pow(1 - t, 1.05) + 0.03, bow: 0, dry: true },
     d: { wt: (t) => 0.28 + 0.9 * Math.pow(t, 0.9), bow: 0.08 },   // 點（米字格裡有方向的那種）：尖入、越按越重、圓收
+    u: { wt: (t) => 0.78 - 0.14 * Math.sin(Math.PI * t), bow: 0 },   // 豎彎：下來、轉彎處略細、往右平送
   };
   const ROT = Math.PI / 4;   // 筆鋒斜落的角度（螢幕上左上到右下）
 
@@ -58,6 +62,16 @@
     }
     return out;
   }
+  // 豎彎的中線：直下、在角上圓圓地轉（二次曲線，控制點就是角）、再往右平送；不穿過角，免得 Catmull-Rom 在角下垂一塊
+  function elbow([a, c, b]) {
+    const l1 = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6, l2 = Math.hypot(b[0] - c[0], b[1] - c[1]) || 1e-6, r = 0.38 * Math.min(l1, l2);
+    const A = [c[0] - (c[0] - a[0]) / l1 * r, c[1] - (c[1] - a[1]) / l1 * r], B = [c[0] + (b[0] - c[0]) / l2 * r, c[1] + (b[1] - c[1]) / l2 * r];
+    const out = [];
+    for (let i = 0; i < 10; i++) out.push([U.lerp(a[0], A[0], i / 10), U.lerp(a[1], A[1], i / 10)]);
+    for (let i = 0; i < 12; i++) { const t = i / 12, u = 1 - t; out.push([u * u * A[0] + 2 * u * t * c[0] + t * t * B[0], u * u * A[1] + 2 * u * t * c[1] + t * t * B[1]]); }
+    for (let i = 0; i <= 10; i++) out.push([U.lerp(B[0], b[0], i / 10), U.lerp(B[1], b[1], i / 10)]);
+    return out;
+  }
   const cum = (C) => { const L = [0]; for (let i = 1; i < C.length; i++) L.push(L[i - 1] + Math.hypot(C[i][0] - C[i - 1][0], C[i][1] - C[i - 1][1])); return L; };
 
   const BRUSH = {
@@ -69,9 +83,11 @@
       let parts = PARTS[code] || ['h'];
       // 一段的筆（H S P N T）不管有幾個點都是一段；折的筆點數要對得上段數，對不上就退成一段
       let segs;
-      if (parts.length === 1 || pts.length !== parts.length + 1) { segs = [pts]; parts = [parts[0]]; }
+      const sp = SPLIT[code];
+      if (sp && pts.length === sp[sp.length - 1][1] + 1) segs = sp.map(([a, b]) => pts.slice(a, b + 1));
+      else if (parts.length === 1 || pts.length !== parts.length + 1) { segs = [pts]; parts = [parts[0]]; }
       else segs = parts.map((_, i) => [pts[i], pts[i + 1]]);
-      const lines = segs.map((s, i) => centerline(s, SEG[parts[i]].bow, s.length > 2 ? 30 : 22, SEG[parts[i]].foot));
+      const lines = segs.map((s, i) => (parts[i] === 'u' && s.length === 3 ? elbow(s) : centerline(s, SEG[parts[i]].bow, s.length > 2 ? 30 : 22, SEG[parts[i]].foot)));
       const lens = lines.map(c => cum(c)), segLen = lens.map(L => L[L.length - 1] || 1e-6), total = segLen.reduce((a, b) => a + b, 0);
       const drawTo = prog * total, jl = noise(seed, 6), jr = noise(seed + 17, 6);
       const polys = [], dry = [], center = [];

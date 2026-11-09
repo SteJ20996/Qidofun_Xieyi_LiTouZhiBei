@@ -4,6 +4,7 @@
   'use strict';
   const U = window.U, R = window.R, P = R.P;
   const RUN_KEY = 'xieyi.zhan.run', BEST_KEY = 'xieyi.zhan.best', DIFF_KEY = 'xieyi.zhan.diff', TUT_KEY = 'xieyi.zhan.tut', ACH_KEY = 'xieyi.zhan.ach';
+  const X13_KEY = 'xieyi.zhan.x13';   // v0.11：教過十三筆（深造、爐火純青第一次進三維）；教過以後筆陣圖、字帖、習字才列出那三筆與它們的字
   // 存檔四格（v0.6）：第一格沿用 xieyi.zhan.run（舊存檔不動），第二到四格是 xieyi.zhan.run2／3／4；選到哪一格記在 xieyi.zhan.slot。
   // 第四格是「無敵」格：裡面的局不扣血（給使用者自己試玩用），不算成就、不記最遠。
   const SLOT_KEY = 'xieyi.zhan.slot', SLOTS = 4, GOD_SLOT = 4;
@@ -24,8 +25,10 @@
     return ix * iy < 0 ? 'P' : 'N';
   }
   // v0.7.1 拿掉了滑鼠拖筆（使用者：從點拖出去就寫得出筆，「只能打數字按鍵」）；筆只從數字鍵、十筆列、J＋方向來
-  // 數字鍵 → 筆：1–9 是前九筆，0 是第十筆
+  // 數字鍵 → 筆：1–9 是前九筆，0 是第十筆；I O P 是十三筆多的三筆（v0.11，開不開由 strokeOpen 管）
+  const EXTRA_KEYS = { KeyI: 0, KeyO: 1, KeyP: 2 };
   function strokeFromKey(code) {
+    if (EXTRA_KEYS[code] !== undefined) return R.STROKE_EXTRA[EXTRA_KEYS[code]];
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(code); if (!m) return null;
     const n = +m[1]; return R.STROKE_ORDER[n === 0 ? 9 : n - 1];
   }
@@ -121,6 +124,8 @@
     static best() { return store.get(BEST_KEY) || { reach: 0, wins: 0, loop: 0 }; }
     static tutorialDone() { return !!store.get(TUT_KEY); }
     static setTutorialDone() { store.set(TUT_KEY, 1); }
+    static x13Done() { return !!store.get(X13_KEY); }
+    static setX13Done() { store.set(X13_KEY, 1); }
     static achs() {   // v0.3 的「八胞歸一」改叫「耳聽八方」
       const a = store.get(ACH_KEY) || {};
       for (const o in R.ACH_OLD) if (a[o] && !a[R.ACH_OLD[o]]) a[R.ACH_OLD[o]] = a[o];
@@ -222,7 +227,10 @@
       if (d === 0) { PROLOGUE.start(this); this.state = 'play'; this.saveRun({ dim: 0, page: 0 }); }
       else if (d === 1) { LINE.start(this, opts); this.state = 'play'; this.saveRun({ dim: 1, page: i }); }
       else if (d === 2) this.startPage(i);
-      else { p.ink = p.inkMax; SPACE.start(this, i); this.state = 'play'; this.saveRun({ dim: d, page: i, reward: false }); }
+      else {
+        p.ink = p.inkMax; SPACE.start(this, i); this.state = 'play'; this.saveRun({ dim: d, page: i, reward: false });
+        if (this.extraOn() && !Game.x13Done() && !this.tutor) TUTOR.startX(this);   // 十三筆：第一次在深造、爐火純青進三維（或換到這兩級），先教那三筆
+      }
     }
     // 這一章寫完了：得成就、維滿，等你按空白鍵升維（三維寫完就是卷終）
     dimClear() {
@@ -449,14 +457,19 @@
       else if (code === 'KeyK' || code === 'ShiftLeft' || code === 'ShiftRight') this.dash();
     }
     keyUp(code) { this.keys.delete(code); }
-    strokeOpen(code) { return this.dim !== 1 || R.BASIC.indexOf(code) >= 0; }
+    // v0.11 十三筆：I O P 三筆只在深造、爐火純青的三維、四維開（使用者要的）
+    extraOn() { return this.dim >= R.EXTRA.dim && R.EXTRA.diffs.indexOf(this.run ? this.run.diff : this.diff) >= 0; }
+    strokeOpen(code) { if (R.STROKES[code].extra) return this.extraOn(); return this.dim !== 1 || R.BASIC.indexOf(code) >= 0; }
 
     // ---------- 十筆 ----------
     strokeLen(code) { return (R.STROKES[code].len || 0) * (1 + 0.2 * this.boon('長鋒')); }
     strokeDmg(code) { let d = R.STROKES[code].dmg * (1 + 0.2 * this.boon('筆力')); if (code === 'D') d *= 1 + 0.5 * this.boon('藏鋒'); return d; }
     stroke(code) {
       const p = this.p; if (!p || this.state !== 'play' || this.paused || p.flatT > 0) return;
-      if (!this.strokeOpen(code)) { this.emit('toast', { s: '一維只有五筆：' + R.STROKES[code].name + '要升維後才開', k: 'dim' }); this.emit('locked', code); return; }
+      if (!this.strokeOpen(code)) {
+        if (R.STROKES[code].extra) { if (this.dim >= R.EXTRA.dim) this.emit('toast', { s: '這三筆只在深造、爐火純青開', k: 'dim' }); return; }   // 三維以前按 I O P 什麼都不做
+        this.emit('toast', { s: '一維只有五筆：' + R.STROKES[code].name + '要升維後才開', k: 'dim' }); this.emit('locked', code); return;
+      }
       if (p.strokeCd > 0) { this.queued = code; return; }
       const s = R.STROKES[code];
       p.strokeCd = P.strokeCd * (s.quick || 1);
