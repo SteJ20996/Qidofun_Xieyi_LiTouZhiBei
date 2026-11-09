@@ -1,9 +1,12 @@
-// attract.js —— 主頁背景：三格實機示範（v0.11.3）
-// 使用者：「主頁的背景可以增加一個循環的實機動畫，要淡一點」，接著「畫面切成三等份，切割線做得生動一些，三個畫面分別演示不同維度的戰鬥場景」。
-// 不是錄影，是遊戲自己在跑：三局 Game、三個 Renderer（各畫在自己那張看不見的畫布上），機器人照筆順對打（打法同 scripts/autoplay.mjs），
-// 再淡淡地貼進 #attract 的三格。三格照標語「由點及線 · 由線及面 · 由面及體」排：左「線」（一維三段輪著）、中「面」（正面、紙背、莫比烏斯環）、
-// 右「體」（三維的胞與四維輪著）；每格各自換幕、錯開時間，換幕時淡出淡入。
-// 切割線是兩道手寫的墨線：起始頁一露出來就從上往下寫出來，之後緩緩蜿蜒、粗細起伏、帶飛白與墨暈；旁邊那格換幕時墨一脹、一道波沿線傳下去、濺幾點墨，偶爾有墨順著往下流。
+// attract.js —— 主頁背景：三份實機示範（v0.11.3；v0.11.4 改成由中心切三個 120° 的扇形、慢慢順時鐘轉）
+// 使用者：「主頁的背景可以增加一個循環的實機動畫，要淡一點」，接著「畫面切成三等份，切割線做得生動一些，三個畫面分別演示不同維度的戰鬥場景」，
+// 再補一句：「三等份是由中心點向外切成三個區域，每邊 120 度，這個切割還隨著時間慢慢順時鐘方向轉動，每個份裡面內容不變」。
+// 不是錄影，是遊戲自己在跑：三局 Game、三個 Renderer（各畫在自己那張看不見、跟畫面一樣大的畫布上），機器人照筆順對打（打法同 scripts/autoplay.mjs），
+// 再淡淡地貼進 #attract 的三份。三份是「線」（一維三段輪著）、「面」（正面、紙背、莫比烏斯環）、「體」（三維的胞與四維輪著）；
+// 照逆時鐘排、整個順時鐘轉，所以畫面上同一處先後經過的是線、面、體——由線及面、由面及體。每份各自換幕、錯開時間，換幕時淡出淡入。
+// 字永遠正著：轉的是切割，不是畫面；每份的紙心跟著扇形露在面板外的那一塊（的重心）慢慢挪。
+// 切割線是三道從中心往外的手寫墨線：起始頁一露出來就由中心往外寫出來，之後緩緩蜿蜒、粗細起伏、帶飛白與墨暈；旁邊那份換幕時墨一脹、一道波沿線往外傳、
+// 濺幾點墨，偶爾有墨順著往下流（濺在紙上的墨留在原地，線轉走了它還在、慢慢淡掉）。
 // 全在 Game.sandbox() 裡跑：不寫存檔、最遠、成就、難度、視角，不出聲；無敵、入門難度（不碰十三筆的教學）、沒有教程。
 // 只在起始頁露著時跑（開局、回到遊戲就停）；窄螢幕（手機上面板蓋滿畫面）與「少動」不跑。
 (function () {
@@ -14,65 +17,136 @@
     { start: 6, ph: 2, scenes: [{ dim: 2, page: 0, t: 18 }, { dim: 2, page: 1, t: 18 }, { dim: 2, page: 2, t: 20 }] },
     { start: 12, ph: 4, scenes: [{ dim: 3, page: 5, t: 18 }, { dim: 3, page: 1, t: 18 }, { dim: 4, page: 1, t: 18 }, { dim: 3, page: 7, t: 20 }] },
   ];
-  const ALPHA = 0.26;   // 戰鬥畫面多淡
-  const LINE_A = 0.5;   // 切割線多濃（比畫面濃一點，看得出是三格）
+  // 戰鬥畫面多淡在 style.css（#attract.on 的 opacity，0.26）
+  const LINE_A = 0.5;   // 切割線多濃（畫在另一張畫布 #attract-ink 上，比畫面濃一點，看得出是三份）
   const FADE = 0.8;     // 換幕時淡出淡入各幾息
   const GAP = 0.32;     // 機器人每筆隔幾息（像人寫的速度）
+  const SPIN = 120;     // 轉一圈幾息（順時鐘；一息三度）
+  const ROT0 = Math.PI; // 一開始「線」那一份朝左，「面」在右下、「體」在右上
+  const PIX = 2.4e6;    // 一張畫布最多幾個像素（4K 螢幕降解析度畫，免得四張畫布吃太多記憶體）
+  const STEP = 1 / 40;  // 戰鬥畫面多久換一張（60 Hz 的螢幕上是每兩幀一張；墨線照樣每幀畫）
+  const TAU = Math.PI * 2, SIXTH = TAU / 6, THIRD = TAU / 3;
   const INK = '28,26,23', CINNABAR = '180,57,42', PAPER = '239,229,207';
 
-  // 一格的 Renderer：一倍解析度，畫在自己那張畫布上；紙照高度縮放，紙的中心對準這一格的焦點（box.cx）
+  // 一份的 Renderer：畫在自己那張看不見、跟畫面一樣大的畫布上（太大就降解析度）；紙照高度縮放，紙心對準這一份的焦點。
+  // 只畫這一份的外接長方形、扣掉面板那一塊（幾個長方形的裁切最省；扇形的斜邊留到貼上 #attract 時才裁）
   class Back extends window.Renderer {
-    constructor(lane) { Back.next = lane; super(document.createElement('canvas')); this.lane = lane; }
+    constructor(lane) { super(document.createElement('canvas')); this.lane = lane; }
     get bare() { return true; }   // 不畫角上的小地圖、展開圖、環
     resize() {
-      const b = (this.lane || Back.next).box || { w: 300, h: 300, cx: 150 };
-      this.dpr = 1; this.w = b.w; this.h = b.h; this.cv.width = b.w; this.cv.height = b.h;
+      const k = A.k || 1;
+      this.dpr = k; this.w = A.W || 300; this.h = A.H || 300; this.cv.width = Math.max(1, Math.round(this.w * k)); this.cv.height = Math.max(1, Math.round(this.h * k));
       this.pattern = null; this.layout();
     }
-    layout() {
-      const b = (this.lane || Back.next).box || { w: 300, h: 300, cx: 150 };
-      this.T = Math.max(14, this.h / R.H * 0.78); this.ox = b.cx - R.W / 2 * this.T; this.oy = (this.h - R.H * this.T) / 2;
+    layout() { this.T = Math.max(14, this.h / R.H * 0.78); this.focus(this.fx === undefined ? this.w / 2 : this.fx, this.fy === undefined ? this.h / 2 : this.fy); }
+    focus(x, y) { this.fx = x; this.fy = y; this.ox = x - R.W / 2 * this.T; this.oy = y - R.H / 2 * this.T; }
+    draw(g) {
+      const c = this.ctx, L = this.lane;
+      c.save(); c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      if (L && L.rects) { c.beginPath(); for (const q of L.rects) c.rect(q[0], q[1], q[2] - q[0], q[3] - q[1]); c.clip(); }
+      super.draw(g);
+      c.restore();
     }
   }
 
-  const A = { lanes: null, cv: null, ctx: null, box: null, on: false, errs: 0, T: 0, n: 0, W: 0, H: 0, sl: 0, div: [], divs: [], pl: 0, pr: 0 };
+  const A = { lanes: null, cv: null, ctx: null, ink: null, ictx: null, box: null, on: false, errs: 0, T: 0, acc: 0, n: 0, W: 0, H: 0, cx: 0, cy: 0, k: 1, rot: ROT0, pn: null, divs: [] };
   const still = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   A.allowed = () => A.errs < 3 && window.innerWidth > 720 && !still();
-  A.LANES = LANES; A.FADE = FADE;
+  A.LANES = LANES; A.FADE = FADE; A.SPIN = SPIN;
 
   function setup() {
-    A.cv = document.getElementById('attract'); A.box = document.getElementById('start');
-    if (!A.cv || !window.Game) return false;
-    A.ctx = A.cv.getContext('2d');
+    A.cv = document.getElementById('attract'); A.ink = document.getElementById('attract-ink'); A.box = document.getElementById('start');
+    if (!A.cv || !A.ink || !window.Game) return false;
+    A.ctx = A.cv.getContext('2d'); A.ictx = A.ink.getContext('2d');
     A.lanes = LANES.map((d, k) => {
-      const L = { k, d, i: -1, t: 0, len: 1, ph: d.ph, strokes: 0, B: { plan: [], wait: 0 }, box: null };
+      const L = { k, d, i: -1, t: 0, len: 1, ph: d.ph, strokes: 0, B: { plan: [], wait: 0 }, a: 0 };
       L.g = new Game(); L.g.on('stroke', () => { L.strokes++; });
       return L;
     });
-    A.divs = [0, 1].map(k => ({ k, seed: 41 + k * 17, pulse: 0, drops: [], dropT: 1 + k }));
+    A.divs = [0, 1, 2].map(k => ({ k, seed: 41 + k * 17, pulse: 0, drops: [], dropT: 1 + k * 0.8 }));
     layout();
     A.lanes.forEach(L => { L.r = new Back(L); });
+    geom(0);
     return true;
   }
-  // 量版面：三等份、兩道切割線（上端往右、下端往左斜一點）；左右兩格的焦點對準面板外露出來的那一段
+  // 量版面：畫面中心、面板佔的那一塊、畫布大小
   function layout() {
     const W = window.innerWidth, H = window.innerHeight, pn = document.querySelector('#start .panel');
-    const pr = pn ? pn.getBoundingClientRect() : { left: W / 2, right: W / 2 };
-    A.W = W; A.H = H; A.sl = Math.round(W * 0.025); A.div = [W / 3, 2 * W / 3]; A.pl = pr.left; A.pr = pr.right;
-    A.cv.width = W; A.cv.height = H; A.cv.style.width = W + 'px'; A.cv.style.height = H + 'px';
-    A.lanes.forEach((L, i) => {
-      const a = i === 0 ? 0 : A.div[i - 1] - A.sl - 4, b = i === 2 ? W : A.div[i] + A.sl + 4, x = Math.floor(a), w = Math.ceil(b - a);
-      let cx = (a + b) / 2;
-      if (i === 0 && pr.left > 140) cx = Math.min(cx, pr.left / 2);
-      if (i === 2 && W - pr.right > 140) cx = Math.max(cx, (pr.right + W) / 2);
-      L.box = { x, w, h: H, cx: cx - x };
-      if (L.r) L.r.resize();
-    });
+    const b = pn ? pn.getBoundingClientRect() : { left: W / 2, right: W / 2, top: H / 2, bottom: H / 2 };
+    A.W = W; A.H = H; A.cx = W / 2; A.cy = H / 2; A.k = Math.min(1, Math.sqrt(PIX / (W * H)));
+    A.pn = { l: b.left, t: b.top, r: b.right, b: b.bottom };
+    for (const cv of [A.cv, A.ink]) { cv.width = Math.round(W * A.k); cv.height = Math.round(H * A.k); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+    A.lanes.forEach(L => { L.fx = undefined; if (L.r) L.r.resize(); });
   }
-  // 第 k 道切割線在高度 y 的 x
-  const divX = (k, y) => A.div[k] + A.sl * (0.5 - y / A.H);
+  // 第 k 份的中線朝哪（照逆時鐘排：線、面、體），第 k 道切割線朝哪（夾在第 k 份與第 k + 1 份之間）
+  const laneAngle = (k) => A.rot - k * THIRD;
+  const divAngle = (k) => A.rot - SIXTH - k * THIRD;
+  A.laneAngle = laneAngle; A.divAngle = divAngle;
+  // 從中心沿 (ux, uy) 走多遠出這個長方形
+  function exitT(ux, uy, x0, y0, x1, y1) {
+    let t = 1e9;
+    if (ux > 1e-6) t = Math.min(t, (x1 - A.cx) / ux); else if (ux < -1e-6) t = Math.min(t, (x0 - A.cx) / ux);
+    if (uy > 1e-6) t = Math.min(t, (y1 - A.cy) / uy); else if (uy < -1e-6) t = Math.min(t, (y0 - A.cy) / uy);
+    return Math.max(0, t);
+  }
+  const edgeT = (ux, uy) => exitT(ux, uy, 0, 0, A.W, A.H);
+  const panelT = (ux, uy) => { const P = A.pn; return P && A.cx > P.l && A.cx < P.r && A.cy > P.t && A.cy < P.b ? exitT(ux, uy, P.l, P.t, P.r, P.b) : 0; };
+  const inPanel = (x, y) => { const P = A.pn; return P && x > P.l && x < P.r && y > P.t && y < P.b; };
+  const wrapA = (d) => { d %= TAU; if (d > Math.PI) d -= TAU; if (d <= -Math.PI) d += TAU; return d; };
+  A.inLane = (k, x, y) => Math.abs(wrapA(Math.atan2(y - A.cy, x - A.cx) - laneAngle(k))) <= SIXTH + 1e-6;
+  // 一份在畫面裡的那一塊（凸多邊形）：中心、一邊的線碰到畫面邊的點、夾在中間的畫面角、另一邊的點
+  function lanePoly(a) {
+    const a0 = a - SIXTH, a1 = a + SIXTH, pts = [[A.cx, A.cy]];
+    const at = (t) => { const ux = Math.cos(t), uy = Math.sin(t), e = edgeT(ux, uy); return [A.cx + ux * e, A.cy + uy * e]; };
+    pts.push(at(a0));
+    const cs = [[0, 0], [A.W, 0], [A.W, A.H], [0, A.H]].map(q => [q, wrapA(Math.atan2(q[1] - A.cy, q[0] - A.cx) - a0)]).map(([q, d]) => [q, d < 0 ? d + TAU : d]).filter(([, d]) => d > 0 && d < THIRD).sort((x, y) => x[1] - y[1]);
+    for (const [q] of cs) pts.push(q);
+    pts.push(at(a1));
+    return pts;
+  }
+  // 一個長方形扣掉面板（面板是不透明的紙，底下不必畫）：剩上、下、左、右至多四塊
+  function cutPanel(b) {
+    const P = A.pn, [x0, y0, x1, y1] = b; if (!P) return [b];
+    const px0 = Math.ceil(P.l) + 3, py0 = Math.ceil(P.t) + 3, px1 = Math.floor(P.r) - 3, py1 = Math.floor(P.b) - 3;
+    if (px1 - px0 < 8 || py1 - py0 < 8 || px0 >= x1 || px1 <= x0 || py0 >= y1 || py1 <= y0) return [b];
+    const ya = Math.max(y0, py0), yb = Math.min(y1, py1), out = [];
+    if (py0 > y0) out.push([x0, y0, x1, py0]);
+    if (py1 < y1) out.push([x0, py1, x1, y1]);
+    if (px0 > x0) out.push([x0, ya, px0, yb]);
+    if (px1 < x1) out.push([px1, ya, x1, yb]);
+    return out.filter(q => q[2] > q[0] && q[3] > q[1]);
+  }
+  A.cutPanel = cutPanel;
+  // 裁成第 L 份
+  function clipLane(c, L) { const P = L.poly; c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) c.lineTo(P[i][0], P[i][1]); c.closePath(); c.clip(); }
+  // 這一份露在面板外的那一塊的重心（扇形與畫面都是凸的，重心一定在扇形裡）；整份都被面板蓋住就取中線碰到畫面邊的地方
+  function focusOf(L) {
+    const NX = 32, NY = 18; let sx = 0, sy = 0, n = 0;
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const x = (i + 0.5) / NX * A.W, y = (j + 0.5) / NY * A.H;
+      if (inPanel(x, y) || !A.inLane(L.k, x, y)) continue;
+      sx += x; sy += y; n++;
+    }
+    if (n) return [sx / n, sy / n];
+    const ux = Math.cos(L.a), uy = Math.sin(L.a), t = edgeT(ux, uy) * 0.85;
+    return [A.cx + ux * t, A.cy + uy * t];
+  }
+  // 每一幀：轉多少、每份朝哪、紙心挪到哪（挪得慢一點，免得重心一跳一跳）
+  function geom(dt) {
+    A.rot = ROT0 + A.T / SPIN * TAU;
+    for (const L of A.lanes) {
+      L.a = laneAngle(L.k); L.poly = lanePoly(L.a);
+      const xs = L.poly.map(q => q[0]), ys = L.poly.map(q => q[1]);
+      L.bb = [Math.max(0, Math.floor(Math.min(...xs)) - 2), Math.max(0, Math.floor(Math.min(...ys)) - 2), Math.min(A.W, Math.ceil(Math.max(...xs)) + 2), Math.min(A.H, Math.ceil(Math.max(...ys)) + 2)];
+      L.rects = cutPanel(L.bb);
+      const [tx, ty] = focusOf(L);
+      if (L.fx === undefined || !(dt > 0)) { L.fx = tx; L.fy = ty; }
+      else { const q = Math.min(1, dt * 2.5); L.fx += (tx - L.fx) * q; L.fy += (ty - L.fy) * q; }
+      if (L.r) L.r.focus(L.fx, L.fy);
+    }
+  }
 
-  // 一格換到第 i 幕：開一局新的，跳到那一章那一關
+  // 一份換到第 i 幕：開一局新的，跳到那一章那一關
   A.scene = function (L, i, first) {
     const g = L.g, s = L.d.scenes[i];
     L.i = i; L.t = 0; L.len = s.t + (first ? L.d.start : 0); L.B = { plan: [], wait: 0 }; L.r.orbit = null; L.r.vcam = null;
@@ -84,9 +158,9 @@
   };
   function next(L) {
     A.scene(L, (L.i + 1) % L.d.scenes.length);
-    for (const D of A.divs) if (D.k === L.k || D.k === L.k - 1) { D.pulse = 1; D.wave = -0.1; for (let n = 0; n < 3; n++) drop(D, true); }   // 旁邊那格換幕：墨一脹、一道波沿線傳下去、濺幾點
+    for (const D of A.divs) if (D.k === L.k || D.k === (L.k + 2) % 3) { D.pulse = 1; D.wave = -0.1; for (let n = 0; n < 3; n++) drop(D, true); }   // 夾著這一份的兩道線：墨一脹、一道波沿線往外傳、濺幾點
   }
-  // 一格往前走 dt 息（在 sandbox 裡），再畫到它自己的畫布上
+  // 一份往前走 dt 息（在 sandbox 裡），再畫到它自己的畫布上
   A.step = function (L, dt) {
     const g = L.g;
     L.t += dt;
@@ -106,57 +180,61 @@
   const fadeOf = (L) => U.clamp(L.t / FADE, 0, 1) * U.clamp((L.len - L.t) / FADE, 0, 1);
   A.fadeOf = fadeOf;
 
-  // ---------- 畫：三格、兩道切割線、濺墨、每格上頭一行字 ----------
+  // ---------- 畫 ----------
+  // 三份的戰鬥畫面貼進 #attract：各裁成自己的扇形，換幕時跟著淡（整張的濃淡在 style.css）
+  function compose() {
+    const c = A.ctx;
+    c.setTransform(A.k, 0, 0, A.k, 0, 0); c.clearRect(0, 0, A.W, A.H);
+    for (const L of A.lanes) {
+      const f = fadeOf(L); if (f <= 0.002) continue;
+      c.save(); clipLane(c, L); c.globalAlpha = f; c.drawImage(L.r.cv, 0, 0, A.W, A.H); c.restore();
+    }
+  }
+  // #attract-ink：三道切割線、濺墨、每份一行字
   function paint(dt) {
-    const c = A.ctx, W = A.W, H = A.H;
-    c.clearRect(0, 0, W, H);
-    A.lanes.forEach((L, i) => {
-      const xl = (y) => (i === 0 ? 0 : divX(i - 1, y)), xr = (y) => (i === 2 ? W : divX(i, y));
-      c.save(); c.beginPath(); c.moveTo(xl(0), 0); c.lineTo(xr(0), 0); c.lineTo(xr(H), H); c.lineTo(xl(H), H); c.closePath(); c.clip();
-      c.globalAlpha = ALPHA * fadeOf(L); c.drawImage(L.r.cv, L.box.x, 0);
-      c.restore();
-      label(c, L);
-    });
+    const c = A.ictx;
+    c.setTransform(A.k, 0, 0, A.k, 0, 0); c.clearRect(0, 0, A.W, A.H);
+    for (const L of A.lanes) label(c, L);
     for (const D of A.divs) divider(c, D, dt);
   }
-  // 每格上頭寫它是哪一維（面板上面露出來的那一條），換幕時跟著淡
+  // 每份寫它是哪一維：寫在這一份的中線上、靠畫面邊的地方，跟著轉；字是正的，換幕時跟著淡
   function label(c, L) {
     const g = L.g; if (!g.run) return;
+    const ux = Math.cos(L.a), uy = Math.sin(L.a), t = exitT(ux, uy, 70, 30, A.W - 70, A.H - 30), x = A.cx + ux * t, y = A.cy + uy * t, a = 0.42 * fadeOf(L);
+    if (a <= 0.01 || inPanel(x, y)) return;
     const d = R.DIMS[g.dim], s = EN.tr(d.name + ' · ' + d.place, d.en.replace(/ \(prototype\)/, ''), d.ja.replace(/（試作）/, ''));
-    const x = L.box.x + L.box.cx, y = Math.max(26, Math.min(44, A.H * 0.05)), a = 0.42 * fadeOf(L);
-    if (a <= 0.01) return;
     c.save(); c.font = '18px "LXGW WenKai TC", "Noto Serif TC", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = 'rgba(' + INK + ',' + a + ')'; c.fillText(window.I18N ? I18N.t(s) : s, x, y);
     c.restore();
   }
-  // 切割線：一道手寫的墨線。從上往下寫出來；中線緩緩蜿蜒（兩道慢慢挪動的波），粗細有提按（起筆頓、中段起伏、收筆收細），
-  // 後半段帶飛白，外面一圈淡淡的墨暈；旁邊那格換幕時墨一脹，並有一道波從上往下沿線傳過去
+  // 切割線：從中心往外的一道手寫墨線。由中心往外寫出來；中線緩緩蜿蜒（兩道慢慢挪動的波，靠中心收攏，三道線交在一點），粗細有提按，
+  // 收筆收細、後半段帶飛白，外面一圈淡淡的墨暈；旁邊那份換幕時墨一脹，並有一道波從中心沿線往外傳
   function divider(c, D, dt) {
-    const H = A.H, k = D.k, T = A.T;
+    const k = D.k, T = A.T, H = A.H, a = divAngle(k), ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
     const wr = U.clamp((T - 0.3 - k * 0.35) / 1.1, 0, 1), prog = 1 - Math.pow(1 - wr, 3);
     if (prog <= 0) return;
-    D.wave = D.wave === undefined ? 9 : D.wave + dt / 0.9;   // 換幕的那道波走到哪（0 上、1 下）
-    const y0 = -H * 0.02, y1 = H * 1.02, N = 72, w0 = Math.max(9, A.W * 0.0085) * (1 + 0.3 * D.pulse * D.pulse);
+    D.wave = D.wave === undefined ? 9 : D.wave + dt / 0.9;   // 換幕的那道波走到哪（0 中心、1 畫面邊）
+    const s1 = edgeT(ux, uy) + 24, N = 90, w0 = Math.max(9, A.W * 0.0085) * (1 + 0.3 * D.pulse * D.pulse);
     const cen = [], wid = [];
     for (let n = 0; n <= N; n++) {
       const u = n / N; if (u > prog) break;
-      const y = y0 + (y1 - y0) * u;
-      const bump = Math.exp(-Math.pow(u - D.wave, 2) / 0.004) * 14 * (k ? -1 : 1);
-      const x = divX(k, y) + 6 * Math.sin(u * 7.8 + T * 0.55 + k * 2.3) + 2.6 * Math.sin(u * 19 - T * 0.9 + k) + bump;
-      const press = 1 + 0.16 * Math.sin(u * 23 + D.seed) + 0.1 * Math.sin(u * 61 + D.seed * 2) + 0.08 * Math.sin(T * 0.8 + u * 9);
+      const s = s1 * u, v = s / H, ramp = U.clamp(s / 120, 0, 1);
+      const bump = Math.exp(-Math.pow(u - D.wave, 2) / 0.004) * 14 * (k === 1 ? -1 : 1);
+      const off = ramp * (6 * Math.sin(v * 7.8 + T * 0.55 + k * 2.3) + 2.6 * Math.sin(v * 19 - T * 0.9 + k)) + bump;
+      const press = 1 + 0.16 * Math.sin(v * 23 + D.seed) + 0.1 * Math.sin(v * 61 + D.seed * 2) + 0.08 * Math.sin(T * 0.8 + v * 9);
       const head = u < 0.05 ? 1 + 0.5 * (1 - u / 0.05) : 1, tail = u > 0.8 ? 1 - 0.4 * (u - 0.8) / 0.2 : 1;
-      cen.push([x, y]); wid.push(w0 * press * head * tail);
+      cen.push([A.cx + ux * s + nx * off, A.cy + uy * s + ny * off]); wid.push(w0 * press * head * tail);
     }
     if (cen.length < 2) return;
     const ribbon = (scale) => {
       const Lp = [], Rp = [];
       for (let n = 0; n < cen.length; n++) {
-        const a = cen[Math.max(0, n - 1)], b = cen[Math.min(cen.length - 1, n + 1)], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1, nx = -ty / l, ny = tx / l, h = wid[n] * scale / 2;
-        Lp.push([cen[n][0] + nx * h, cen[n][1] + ny * h]); Rp.push([cen[n][0] - nx * h, cen[n][1] - ny * h]);
+        const p = cen[Math.max(0, n - 1)], q = cen[Math.min(cen.length - 1, n + 1)], tx = q[0] - p[0], ty = q[1] - p[1], l = Math.hypot(tx, ty) || 1, mx = -ty / l, my = tx / l, h = wid[n] * scale / 2;
+        Lp.push([cen[n][0] + mx * h, cen[n][1] + my * h]); Rp.push([cen[n][0] - mx * h, cen[n][1] - my * h]);
       }
       c.beginPath(); c.moveTo(Lp[0][0], Lp[0][1]);
       for (const q of Lp) c.lineTo(q[0], q[1]);
-      const e = cen[cen.length - 1]; c.quadraticCurveTo(e[0] + (e[0] - cen[cen.length - 2][0]) * 2, e[1] + 4, Rp[Rp.length - 1][0], Rp[Rp.length - 1][1]);   // 筆尖圓收
+      const e = cen[cen.length - 1], f = cen[cen.length - 2]; c.quadraticCurveTo(e[0] + (e[0] - f[0]) * 2, e[1] + (e[1] - f[1]) * 2, Rp[Rp.length - 1][0], Rp[Rp.length - 1][1]);   // 筆尖圓收
       for (let n = Rp.length - 1; n >= 0; n--) c.lineTo(Rp[n][0], Rp[n][1]);
       c.closePath();
     };
@@ -168,59 +246,70 @@
       c.lineWidth = Math.max(0.8, w0 * 0.07); c.beginPath(); let pen = false;
       for (let n = Math.floor(cen.length * 0.5); n < cen.length; n++) {
         const u = n / N, on = Math.sin(u * 90 + off * 40 + D.seed) > -0.2 && u > 0.55;
-        const a = cen[Math.max(0, n - 1)], b = cen[Math.min(cen.length - 1, n + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        const x = cen[n][0] - (b[1] - a[1]) / l * wid[n] * off, y = cen[n][1] + (b[0] - a[0]) / l * wid[n] * off;
+        const p = cen[Math.max(0, n - 1)], q = cen[Math.min(cen.length - 1, n + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        const x = cen[n][0] - (q[1] - p[1]) / l * wid[n] * off, y = cen[n][1] + (q[0] - p[0]) / l * wid[n] * off;
         if (on) { if (pen) c.lineTo(x, y); else { c.moveTo(x, y); pen = true; } } else pen = false;
       }
       c.stroke();
     }
     D.pulse = Math.max(0, D.pulse - dt * 1.2);
-    if (prog >= 1) { D.dropT -= dt; if (D.dropT <= 0) { drop(D, false); D.dropT = U.rand(1.4, 3.2); } }
-    // 濺墨與流下來的墨
+    if (prog >= 1) { D.dropT -= dt; if (D.dropT <= 0) { drop(D, false); D.dropT = U.rand(1.6, 3.6); } }
+    // 濺墨與流下來的墨：濺在紙上就留在原地，線轉走了它還在、慢慢淡掉
     D.drops = D.drops.filter(p => (p.t += dt) < p.life);
     for (const p of D.drops) {
-      const a = p.a * U.clamp((p.life - p.t) / 1.2, 0, 1), y = p.y, x = divX(k, y) + p.dx;
+      const al = p.a * U.clamp((p.life - p.t) / 1.2, 0, 1), x = p.x, y = p.y;
       if (p.drip) {   // 順著往下流：一道越拉越長的墨，底下一顆墨珠
         const len = p.len * (1 - Math.pow(1 - U.clamp(p.t / 2.2, 0, 1), 2));
-        c.strokeStyle = 'rgba(' + INK + ',' + a + ')'; c.lineCap = 'round'; c.lineWidth = p.r;
+        c.strokeStyle = 'rgba(' + INK + ',' + al + ')'; c.lineCap = 'round'; c.lineWidth = p.r;
         c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 1.5, y + len * 0.5, x + 0.8, y + len); c.stroke();
-        c.fillStyle = 'rgba(' + INK + ',' + a + ')'; c.beginPath(); c.arc(x + 0.8, y + len, p.r * 1.1, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(' + INK + ',' + al + ')'; c.beginPath(); c.arc(x + 0.8, y + len, p.r * 1.1, 0, Math.PI * 2); c.fill();
       } else {   // 一點墨：先彈開、再定住，旁邊幾顆小的
         const s = Math.min(1, p.t / 0.18), r = p.r * (s < 1 ? 0.3 + 0.9 * s : 1);
-        c.fillStyle = 'rgba(' + (p.red ? CINNABAR : INK) + ',' + a + ')'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(' + (p.red ? CINNABAR : INK) + ',' + al + ')'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
         for (const q of p.sat) { c.beginPath(); c.arc(x + q[0] * s, y + q[1] * s, q[2], 0, Math.PI * 2); c.fill(); }
       }
     }
   }
-  // 濺一點墨（burst：換幕時濺在面板上下露出來的那一段）；三成是順著往下流的墨
+  // 濺一點墨：落在這道線露在面板外的那一段旁邊（整段都被面板蓋住就不濺）；平常三成五是順著往下流的墨
   function drop(D, burst) {
-    const H = A.H, top = Math.max(40, Math.min(120, H * 0.16));
-    const y = burst || Math.random() < 0.7 ? (Math.random() < 0.5 ? U.rand(10, top) : U.rand(H - top, H - 10)) : U.rand(10, H - 10);
-    if (!burst && Math.random() < 0.35) { D.drops.push({ drip: true, y, dx: U.rand(-2, 2), r: U.rand(2.2, 3.4), len: U.rand(30, 90), a: 0.5, t: 0, life: U.rand(4.5, 6.5) }); return; }
-    const side = Math.random() < 0.5 ? -1 : 1, r = U.rand(2, burst ? 6.5 : 5);
-    const sat = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => [side * U.rand(4, 16), U.rand(-10, 10), U.rand(0.8, 1.8)]);
-    D.drops.push({ y, dx: side * U.rand(12, 40), r, sat, a: U.rand(0.38, 0.6), red: Math.random() < 0.14, t: 0, life: U.rand(3.5, 6) });
+    const a = divAngle(D.k), ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+    const s0 = panelT(ux, uy) + 14, s1 = edgeT(ux, uy) - 10;
+    if (s1 - s0 < 12) return;
+    const s = U.rand(s0, s1), bx = A.cx + ux * s, by = A.cy + uy * s;
+    if (!burst && Math.random() < 0.35) { const j = U.rand(-2, 2); D.drops.push({ drip: true, x: bx + nx * j, y: by + ny * j, r: U.rand(2.2, 3.4), len: U.rand(30, 90), a: 0.5, t: 0, life: U.rand(4.5, 6.5) }); return; }
+    const side = Math.random() < 0.5 ? -1 : 1, d = side * U.rand(12, 40), r = U.rand(2, burst ? 6.5 : 5);
+    const sat = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => { const o = side * U.rand(4, 16), l = U.rand(-10, 10); return [nx * o + ux * l, ny * o + uy * l, U.rand(0.8, 1.8)]; });
+    D.drops.push({ x: bx + nx * d, y: by + ny * d, r, sat, a: U.rand(0.38, 0.6), red: Math.random() < 0.14, t: 0, life: U.rand(3.5, 6) });
   }
 
   // 主迴圈每一幀叫它（ui.js 的 frame）：show＝起始頁露著
   A.frame = function (dt, show) {
     const want = show && A.allowed();
-    if (!want) { if (A.on) { A.on = false; A.cv.classList.remove('on'); A.box.classList.remove('attract'); } return false; }
+    if (!want) { if (A.on) { A.on = false; A.cv.classList.remove('on'); A.ink.classList.remove('on'); A.box.classList.remove('attract'); } return false; }
     if (!A.lanes && !setup()) return false;
     if (!A.on) {
-      A.on = true; A.box.classList.add('attract'); A.cv.classList.add('on'); A.T = 0; layout();
+      A.on = true; A.box.classList.add('attract'); A.cv.classList.add('on'); A.ink.classList.add('on'); A.T = 0; A.acc = STEP; layout(); geom(0);
       A.lanes.forEach(L => A.scene(L, (L.i + 1) % L.d.scenes.length, L.i < 0));
       A.divs.forEach(D => { D.drops = []; D.pulse = 0; });
     }
     try {
-      A.T += dt;
-      if (A.W !== window.innerWidth || A.H !== window.innerHeight || (++A.n % 30 === 0 && panelMoved())) layout();
-      for (const L of A.lanes) A.step(L, dt);
+      A.T += dt; A.acc += dt;
+      if (A.W !== window.innerWidth || A.H !== window.innerHeight || (++A.n % 30 === 0 && panelMoved())) { layout(); A.acc = Math.max(A.acc, STEP); }
+      if (A.acc >= STEP) {   // 戰鬥畫面：攢夠一格時間才走一步、畫一張（墨線照樣每幀畫）
+        const d = Math.min(A.acc, 0.1); A.acc = 0;
+        geom(d);
+        for (const L of A.lanes) A.step(L, d);
+        compose();
+      }
       paint(dt);
     } catch (e) { if (A.errs++ < 3) console.error(e); }
     return A.on;
   };
-  function panelMoved() { const pn = document.querySelector('#start .panel'); if (!pn) return false; const r = pn.getBoundingClientRect(); return Math.abs(r.left - A.pl) > 2 || Math.abs(r.right - A.pr) > 2; }
+  function panelMoved() {
+    const pn = document.querySelector('#start .panel'), P = A.pn; if (!pn || !P) return false;
+    const r = pn.getBoundingClientRect();
+    return Math.abs(r.left - P.l) > 2 || Math.abs(r.right - P.r) > 2 || Math.abs(r.top - P.t) > 2 || Math.abs(r.bottom - P.b) > 2;
+  }
 
   // ---------- 機器人（scripts/autoplay.mjs 的打法，不寫錯） ----------
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

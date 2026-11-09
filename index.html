@@ -282,8 +282,9 @@
 </div>
 
 <div id="start" class="overlay">
-  <!-- v0.11.3 主頁背景：遊戲自己在面板後面淡淡地跑（src/attract.js） -->
+  <!-- v0.11.3 主頁背景：遊戲自己在面板後面淡淡地跑（src/attract.js）；v0.11.4 由中心切三個 120° 的扇形慢慢轉，墨線另畫一張 -->
   <canvas id="attract" aria-hidden="true"></canvas>
+  <canvas id="attract-ink" aria-hidden="true"></canvas>
   <div class="panel title">
     <!-- v0.11.2 照《墨畫蒼生》的起始頁（使用者：參考它的主頁樣式）：標題與標誌合成一塊、在面板裡置中，兩句副題並排一行擺在下面；
          故事、存檔格、按鈕照舊靠左。標誌（v0.8.2，使用者挑的）：一張紙捲成莫比烏斯環，也是一個「力」；
