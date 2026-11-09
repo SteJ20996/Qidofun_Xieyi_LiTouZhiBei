@@ -497,7 +497,7 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; lett
 #lookbar button.ghost { background: transparent; color: var(--ink); }
 #lookbar button:hover { background: var(--red); border-color: var(--red); color: var(--paper); }
 /* 主頁背景（v0.11.3，使用者：「主頁的背景可以增加一個循環的實機動畫，要淡一點」「畫面切成三等份，切割線做得生動一些，三個畫面分別演示不同維度的戰鬥場景」；
-   v0.11.4：「三等份是由中心點向外切成三個區域，每邊 120 度，這個切割還隨著時間慢慢順時鐘方向轉動」）：
+   v0.11.4：「三等份是由中心點向外切成三個區域，每邊 120 度，這個切割還隨著時間慢慢順時鐘方向轉動」；v0.11.5：照使用者的草圖彎成漩渦、六十息一圈）：
    遊戲自己在面板後面跑三份（src/attract.js）。#attract 是三份的戰鬥畫面，整張只留 0.26 的濃淡（要調多淡就調這裡）；#attract-ink 是切割線、濺墨與每份的字，照它自己的濃淡畫。
    示範局在跑的時候，起始頁的底改成實的紙色（不再透出底下的主畫面）；出現、收起時整張淡入淡出 */
 #attract, #attract-ink { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .9s ease; filter: saturate(.6); }

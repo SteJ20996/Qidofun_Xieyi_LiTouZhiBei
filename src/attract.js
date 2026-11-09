@@ -1,11 +1,12 @@
-// attract.js —— 主頁背景：三份實機示範（v0.11.3；v0.11.4 改成由中心切三個 120° 的扇形、慢慢順時鐘轉）
+// attract.js —— 主頁背景：三份實機示範（v0.11.3；v0.11.4 改成由中心切三個 120° 的扇形、慢慢順時鐘轉；v0.11.5 切割線照草圖彎成漩渦、六十息一圈）
 // 使用者：「主頁的背景可以增加一個循環的實機動畫，要淡一點」，接著「畫面切成三等份，切割線做得生動一些，三個畫面分別演示不同維度的戰鬥場景」，
-// 再補一句：「三等份是由中心點向外切成三個區域，每邊 120 度，這個切割還隨著時間慢慢順時鐘方向轉動，每個份裡面內容不變」。
+// 再補一句：「三等份是由中心點向外切成三個區域，每邊 120 度，這個切割還隨著時間慢慢順時鐘方向轉動，每個份裡面內容不變」；
+// v0.11.5 使用者手畫一張草圖（三道線從中心出去、各自往順時鐘方向彎到畫面邊，像風車）：「我想改成這樣的」「而且正好 60 秒轉一圈」。
 // 不是錄影，是遊戲自己在跑：三局 Game、三個 Renderer（各畫在自己那張看不見、跟畫面一樣大的畫布上），機器人照筆順對打（打法同 scripts/autoplay.mjs），
 // 再淡淡地貼進 #attract 的三份。三份是「線」（一維三段輪著）、「面」（正面、紙背、莫比烏斯環）、「體」（三維的胞與四維輪著）；
 // 照逆時鐘排、整個順時鐘轉，所以畫面上同一處先後經過的是線、面、體——由線及面、由面及體。每份各自換幕、錯開時間，換幕時淡出淡入。
 // 字永遠正著：轉的是切割，不是畫面；每份的紙心跟著扇形露在面板外的那一塊（的重心）慢慢挪。
-// 切割線是三道從中心往外的手寫墨線：起始頁一露出來就由中心往外寫出來，之後緩緩蜿蜒、粗細起伏、帶飛白與墨暈；旁邊那份換幕時墨一脹、一道波沿線往外傳、
+// 切割線是三道從中心往外、照漩渦（阿基米德螺線）順時鐘彎出去的手寫墨線：起始頁一露出來就由中心往外寫出來，之後緩緩蜿蜒、粗細起伏、帶飛白與墨暈；旁邊那份換幕時墨一脹、一道波沿線往外傳、
 // 濺幾點墨，偶爾有墨順著往下流（濺在紙上的墨留在原地，線轉走了它還在、慢慢淡掉）。
 // 全在 Game.sandbox() 裡跑：不寫存檔、最遠、成就、難度、視角，不出聲；無敵、入門難度（不碰十三筆的教學）、沒有教程。
 // 只在起始頁露著時跑（開局、回到遊戲就停）；窄螢幕（手機上面板蓋滿畫面）與「少動」不跑。
@@ -21,7 +22,8 @@
   const LINE_A = 0.5;   // 切割線多濃（畫在另一張畫布 #attract-ink 上，比畫面濃一點，看得出是三份）
   const FADE = 0.8;     // 換幕時淡出淡入各幾息
   const GAP = 0.32;     // 機器人每筆隔幾息（像人寫的速度）
-  const SPIN = 120;     // 轉一圈幾息（順時鐘；一息三度）
+  const SPIN = 60;      // 轉一圈幾息（順時鐘；v0.11.5 使用者定：正好六十息一圈，一息六度）
+  const TWIST = 0.6;    // 切割線往外走時順時鐘彎多少：離中心每一個畫面高，角度多偏 0.6 弧度（約 34°）——照使用者手畫的草圖（v0.11.5）
   const ROT0 = Math.PI; // 一開始「線」那一份朝左，「面」在右下、「體」在右上
   const PIX = 2.4e6;    // 一張畫布最多幾個像素（4K 螢幕降解析度畫，免得四張畫布吃太多記憶體）
   const STEP = 1 / 40;  // 戰鬥畫面多久換一張（60 Hz 的螢幕上是每兩幀一張；墨線照樣每幀畫）
@@ -82,26 +84,31 @@
   const laneAngle = (k) => A.rot - k * THIRD;
   const divAngle = (k) => A.rot - SIXTH - k * THIRD;
   A.laneAngle = laneAngle; A.divAngle = divAngle;
-  // 從中心沿 (ux, uy) 走多遠出這個長方形
-  function exitT(ux, uy, x0, y0, x1, y1) {
-    let t = 1e9;
-    if (ux > 1e-6) t = Math.min(t, (x1 - A.cx) / ux); else if (ux < -1e-6) t = Math.min(t, (x0 - A.cx) / ux);
-    if (uy > 1e-6) t = Math.min(t, (y1 - A.cy) / uy); else if (uy < -1e-6) t = Math.min(t, (y0 - A.cy) / uy);
-    return Math.max(0, t);
+  // 漩渦：從中心朝 a 出發的線，離中心 r 時角度多偏 twistAt(r)（順時鐘，阿基米德螺線）。三道線與三份的中線都照同一個偏法，
+  // 所以每一圈半徑上三份仍各佔 120°，三份一樣大
+  const twistAt = (r) => TWIST * r / (A.H || 1);
+  const armPt = (a, r) => { const t = a + twistAt(r); return [A.cx + Math.cos(t) * r, A.cy + Math.sin(t) * r]; };
+  // 線上離中心 r 那一點的走向（單位向量）與法向
+  const armDir = (a, r) => { const p = armPt(a, Math.max(0, r - 1)), q = armPt(a, r + 1), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
+  // 沿著漩渦線往外走，走多遠就出了 inside 圈的範圍（每次六點，再對半找兩回）
+  function armTo(a, inside) {
+    const max = Math.hypot(A.W, A.H); let r = 0;
+    while (r < max) { const q = armPt(a, r + 6); if (!inside(q[0], q[1])) break; r += 6; }
+    let lo = r, hi = r + 6;
+    for (let i = 0; i < 3; i++) { const m = (lo + hi) / 2, q = armPt(a, m); if (inside(q[0], q[1])) lo = m; else hi = m; }
+    return lo;
   }
-  const edgeT = (ux, uy) => exitT(ux, uy, 0, 0, A.W, A.H);
-  const panelT = (ux, uy) => { const P = A.pn; return P && A.cx > P.l && A.cx < P.r && A.cy > P.t && A.cy < P.b ? exitT(ux, uy, P.l, P.t, P.r, P.b) : 0; };
+  const onScreen = (m) => (x, y) => x >= -m && x <= A.W + m && y >= -m && y <= A.H + m;
   const inPanel = (x, y) => { const P = A.pn; return P && x > P.l && x < P.r && y > P.t && y < P.b; };
   const wrapA = (d) => { d %= TAU; if (d > Math.PI) d -= TAU; if (d <= -Math.PI) d += TAU; return d; };
-  A.inLane = (k, x, y) => Math.abs(wrapA(Math.atan2(y - A.cy, x - A.cx) - laneAngle(k))) <= SIXTH + 1e-6;
-  // 一份在畫面裡的那一塊（凸多邊形）：中心、一邊的線碰到畫面邊的點、夾在中間的畫面角、另一邊的點
+  A.inLane = (k, x, y) => Math.abs(wrapA(Math.atan2(y - A.cy, x - A.cx) - twistAt(Math.hypot(x - A.cx, y - A.cy)) - laneAngle(k))) <= SIXTH + 1e-6;
+  A.armPt = armPt; A.TWIST = TWIST;
+  // 一份的範圍：沿一邊的漩渦線走出去、在畫面外繞一段弧、再沿另一邊的線走回中心（畫面外的部分畫布自己會切掉）
   function lanePoly(a) {
-    const a0 = a - SIXTH, a1 = a + SIXTH, pts = [[A.cx, A.cy]];
-    const at = (t) => { const ux = Math.cos(t), uy = Math.sin(t), e = edgeT(ux, uy); return [A.cx + ux * e, A.cy + uy * e]; };
-    pts.push(at(a0));
-    const cs = [[0, 0], [A.W, 0], [A.W, A.H], [0, A.H]].map(q => [q, wrapA(Math.atan2(q[1] - A.cy, q[0] - A.cx) - a0)]).map(([q, d]) => [q, d < 0 ? d + TAU : d]).filter(([, d]) => d > 0 && d < THIRD).sort((x, y) => x[1] - y[1]);
-    for (const [q] of cs) pts.push(q);
-    pts.push(at(a1));
+    const R = Math.hypot(A.W, A.H) / 2 + 40, N = 40, M = 16, pts = [];
+    for (let i = 0; i <= N; i++) pts.push(armPt(a - SIXTH, R * i / N));
+    for (let i = 1; i < M; i++) { const t = a - SIXTH + THIRD * i / M + twistAt(R); pts.push([A.cx + Math.cos(t) * R, A.cy + Math.sin(t) * R]); }
+    for (let i = N; i >= 0; i--) pts.push(armPt(a + SIXTH, R * i / N));
     return pts;
   }
   // 一個長方形扣掉面板（面板是不透明的紙，底下不必畫）：剩上、下、左、右至多四塊
@@ -119,17 +126,23 @@
   A.cutPanel = cutPanel;
   // 裁成第 L 份
   function clipLane(c, L) { const P = L.poly; c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) c.lineTo(P[i][0], P[i][1]); c.closePath(); c.clip(); }
-  // 這一份露在面板外的那一塊的重心（扇形與畫面都是凸的，重心一定在扇形裡）；整份都被面板蓋住就取中線碰到畫面邊的地方
+  // 這一份露在面板外的那一塊的重心；漩渦形的一份不一定是凸的，重心落到別份去時，改取這一份裡離重心最近的點；
+  // 整份都被面板蓋住就取中線出畫面前一點
   function focusOf(L) {
-    const NX = 32, NY = 18; let sx = 0, sy = 0, n = 0;
+    const NX = 32, NY = 18, pts = []; let sx = 0, sy = 0;
     for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
       const x = (i + 0.5) / NX * A.W, y = (j + 0.5) / NY * A.H;
       if (inPanel(x, y) || !A.inLane(L.k, x, y)) continue;
-      sx += x; sy += y; n++;
+      sx += x; sy += y; pts.push([x, y]);
     }
-    if (n) return [sx / n, sy / n];
-    const ux = Math.cos(L.a), uy = Math.sin(L.a), t = edgeT(ux, uy) * 0.85;
-    return [A.cx + ux * t, A.cy + uy * t];
+    if (pts.length) {
+      const c = [sx / pts.length, sy / pts.length];
+      if (A.inLane(L.k, c[0], c[1])) return c;
+      let best = pts[0], bd = 1e18;
+      for (const q of pts) { const d = (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2; if (d < bd) { bd = d; best = q; } }
+      return best;
+    }
+    return armPt(L.a, armTo(L.a, onScreen(0)) * 0.85);
   }
   // 每一幀：轉多少、每份朝哪、紙心挪到哪（挪得慢一點，免得重心一跳一跳）
   function geom(dt) {
@@ -197,24 +210,24 @@
     for (const L of A.lanes) label(c, L);
     for (const D of A.divs) divider(c, D, dt);
   }
-  // 每份寫它是哪一維：寫在這一份的中線上、靠畫面邊的地方，跟著轉；字是正的，換幕時跟著淡
+  // 每份寫它是哪一維：寫在這一份的中線（也照漩渦彎）上、靠畫面邊的地方，跟著轉；字是正的，換幕時跟著淡
   function label(c, L) {
     const g = L.g; if (!g.run) return;
-    const ux = Math.cos(L.a), uy = Math.sin(L.a), t = exitT(ux, uy, 70, 30, A.W - 70, A.H - 30), x = A.cx + ux * t, y = A.cy + uy * t, a = 0.42 * fadeOf(L);
+    const [x, y] = armPt(L.a, armTo(L.a, (px, py) => px >= 70 && px <= A.W - 70 && py >= 30 && py <= A.H - 30)), a = 0.42 * fadeOf(L);
     if (a <= 0.01 || inPanel(x, y)) return;
     const d = R.DIMS[g.dim], s = EN.tr(d.name + ' · ' + d.place, d.en.replace(/ \(prototype\)/, ''), d.ja.replace(/（試作）/, ''));
     c.save(); c.font = '18px "LXGW WenKai TC", "Noto Serif TC", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = 'rgba(' + INK + ',' + a + ')'; c.fillText(window.I18N ? I18N.t(s) : s, x, y);
     c.restore();
   }
-  // 切割線：從中心往外的一道手寫墨線。由中心往外寫出來；中線緩緩蜿蜒（兩道慢慢挪動的波，靠中心收攏，三道線交在一點），粗細有提按，
+  // 切割線：從中心往外、照漩渦順時鐘彎出去的一道手寫墨線。由中心往外寫出來；中線緩緩蜿蜒（兩道慢慢挪動的波，靠中心收攏，三道線交在一點），粗細有提按，
   // 收筆收細、後半段帶飛白，外面一圈淡淡的墨暈；旁邊那份換幕時墨一脹，並有一道波從中心沿線往外傳
   function divider(c, D, dt) {
-    const k = D.k, T = A.T, H = A.H, a = divAngle(k), ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+    const k = D.k, T = A.T, H = A.H, a = divAngle(k);
     const wr = U.clamp((T - 0.3 - k * 0.35) / 1.1, 0, 1), prog = 1 - Math.pow(1 - wr, 3);
     if (prog <= 0) return;
     D.wave = D.wave === undefined ? 9 : D.wave + dt / 0.9;   // 換幕的那道波走到哪（0 中心、1 畫面邊）
-    const s1 = edgeT(ux, uy) + 24, N = 90, w0 = Math.max(9, A.W * 0.0085) * (1 + 0.3 * D.pulse * D.pulse);
+    const s1 = armTo(a, onScreen(24)) + 6, N = 90, w0 = Math.max(9, A.W * 0.0085) * (1 + 0.3 * D.pulse * D.pulse);
     const cen = [], wid = [];
     for (let n = 0; n <= N; n++) {
       const u = n / N; if (u > prog) break;
@@ -223,7 +236,8 @@
       const off = ramp * (6 * Math.sin(v * 7.8 + T * 0.55 + k * 2.3) + 2.6 * Math.sin(v * 19 - T * 0.9 + k)) + bump;
       const press = 1 + 0.16 * Math.sin(v * 23 + D.seed) + 0.1 * Math.sin(v * 61 + D.seed * 2) + 0.08 * Math.sin(T * 0.8 + v * 9);
       const head = u < 0.05 ? 1 + 0.5 * (1 - u / 0.05) : 1, tail = u > 0.8 ? 1 - 0.4 * (u - 0.8) / 0.2 : 1;
-      cen.push([A.cx + ux * s + nx * off, A.cy + uy * s + ny * off]); wid.push(w0 * press * head * tail);
+      const p = armPt(a, s), dir = armDir(a, s);
+      cen.push([p[0] - dir[1] * off, p[1] + dir[0] * off]); wid.push(w0 * press * head * tail);
     }
     if (cen.length < 2) return;
     const ribbon = (scale) => {
@@ -270,12 +284,13 @@
       }
     }
   }
-  // 濺一點墨：落在這道線露在面板外的那一段旁邊（整段都被面板蓋住就不濺）；平常三成五是順著往下流的墨
+  // 濺一點墨：落在這道線露在面板外的那一段旁邊（找幾回都在面板底下就不濺）；平常三成五是順著往下流的墨
   function drop(D, burst) {
-    const a = divAngle(D.k), ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
-    const s0 = panelT(ux, uy) + 14, s1 = edgeT(ux, uy) - 10;
-    if (s1 - s0 < 12) return;
-    const s = U.rand(s0, s1), bx = A.cx + ux * s, by = A.cy + uy * s;
+    const a = divAngle(D.k), s1 = armTo(a, onScreen(-10));
+    let s = -1;
+    for (let i = 0; i < 8 && s < 0; i++) { const t = U.rand(0, s1), q = armPt(a, t); if (!inPanel(q[0], q[1]) && !inPanel(q[0] + 14, q[1]) && !inPanel(q[0] - 14, q[1])) s = t; }
+    if (s < 0) return;
+    const [bx, by] = armPt(a, s), [ux, uy] = armDir(a, s), nx = -uy, ny = ux;
     if (!burst && Math.random() < 0.35) { const j = U.rand(-2, 2); D.drops.push({ drip: true, x: bx + nx * j, y: by + ny * j, r: U.rand(2.2, 3.4), len: U.rand(30, 90), a: 0.5, t: 0, life: U.rand(4.5, 6.5) }); return; }
     const side = Math.random() < 0.5 ? -1 : 1, d = side * U.rand(12, 40), r = U.rand(2, burst ? 6.5 : 5);
     const sat = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => { const o = side * U.rand(4, 16), l = U.rand(-10, 10); return [nx * o + ux * l, ny * o + uy * l, U.rand(0.8, 1.8)]; });

@@ -102,7 +102,7 @@ await page.click('[data-lang="hant"]');
 await page.waitForTimeout(200);
 ok('language toggle: 力透纸背 ↔ 力透紙背', hansTitle === '力透纸背' && await page.evaluate(() => document.querySelector('#start h1').textContent) === '力透紙背', hansTitle);
 
-// ============ A2. 主頁背景：三份實機示範（v0.11.3；v0.11.4 由中心切三個 120° 的扇形、慢慢順時鐘轉） ============
+// ============ A2. 主頁背景：三份實機示範（v0.11.3；v0.11.4 由中心切三個 120° 的扇形、慢慢順時鐘轉；v0.11.5 切割線照草圖彎成漩渦、六十息一圈） ============
 await page.waitForTimeout(1800);
 await shot('01b-start-attract');
 ok('start page background (v0.11.3): three parts of the game itself behind the panel — 線 (1D), 面 (2D), 體 (3D) — each its own invincible demo run, the real game still on the start page', await page.evaluate(() => {
@@ -113,6 +113,7 @@ ok('start page background (v0.11.3): three parts of the game itself behind the p
   const A = ATTRACT, TAU = Math.PI * 2, wrap = (d) => ((d % TAU) + TAU) % TAU, near = (a, b) => Math.abs(a - b) < 1e-6;
   const third = [0, 1, 2].every(k => near(wrap(A.lanes[k].a - A.lanes[(k + 1) % 3].a), TAU / 3));   // 線、面、體照逆時鐘排，各 120°
   const lines = A.divs.length === 3 && [0, 1, 2].every(k => near(wrap(A.laneAngle(k) - A.divAngle(k)), TAU / 6));   // 第 k 道線夾在第 k、k + 1 份之間
+  const swirl = A.TWIST > 0.3 && [0, 1, 2].every(k => { const q = A.armPt(A.divAngle(k), innerHeight); return near(wrap(Math.atan2(q[1] - A.cy, q[0] - A.cx) - A.divAngle(k)), A.TWIST); }) && A.SPIN === 60;   // 線往外順時鐘彎（離中心一個畫面高偏 TWIST），六十息一圈
   let cover = true; for (let i = 0; i < 60; i++) { const x = Math.random() * innerWidth, y = Math.random() * innerHeight; if ([0, 1, 2].filter(k => A.inLane(k, x, y)).length !== 1) cover = false; }
   const focus = A.lanes.every(L => A.inLane(L.k, L.fx, L.fy));   // 每份的紙心在自己那一份裡（露在面板外那一塊的重心）
   const cut = A.cutPanel([0, 0, innerWidth, innerHeight]).every(q => q[2] <= A.pn.l + 4 || q[0] >= A.pn.r - 4 || q[3] <= A.pn.t + 4 || q[1] >= A.pn.b - 4);   // 面板底下不畫
@@ -120,9 +121,9 @@ ok('start page background (v0.11.3): three parts of the game itself behind the p
   const turned = Math.abs(wrap(A.rot - r0) - (10 + 1 / 30) / A.SPIN * TAU) < 1e-3 && A.lanes.every(L => near(wrap(L.a - A.laneAngle(L.k)), 0));   // 角度變大＝畫面上順時鐘
   A.T = T0 + 1 / 30;
   const sizes = A.lanes.every(L => L.r.cv.width === Math.round(innerWidth * A.k)) && A.cv.width === Math.round(innerWidth * A.k);
-  const res = { third, lines, cover, focus, cut, turned, sizes };
+  const res = { third, lines, swirl, cover, focus, cut, turned, sizes };
   return Object.values(res).every(Boolean) ? true : JSON.stringify(res);
-}); ok('…split from the centre into three 120° parts by three ink lines that write themselves outward; the split turns slowly clockwise (the pictures stay upright, each part\'s paper follows it); nothing is drawn under the panel', r === true, r); }
+}); ok('…split from the centre into three 120° parts by three ink lines that write themselves outward and swirl clockwise like the user\'s sketch; the split turns clockwise once a minute (the pictures stay upright, each part\'s paper follows it); nothing is drawn under the panel', r === true, r); }
 {
   const before = await page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])));
   await page.waitForTimeout(1500);
