@@ -474,6 +474,35 @@ html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal { bottom: 4px; 
 #start .slot .save-tip { display: block; color: var(--dim); }
 #start .slot .save-no small { font: 12px var(--ui); color: var(--dim); margin-left: 6px; }
 #start .diff-hint { max-width: none; }
+/* 難度頁籤（v0.11.10，照《墨畫蒼生》v0.9.65 的難度頁籤；使用者：學習墨畫蒼生的難度選擇 UI）：左邊「難度」，右邊一排頁籤，
+   名字旁的墨點是多難（故事空心一圈、入門一點、深造兩點、爐火純青三點）；選著的那一頁跟底下的說明框連成一塊。
+   說明框先寫難度名（朱色）再寫說明，開局的提醒（會得哪個成就、暫停時可以換）接在下面——《墨畫蒼生》把暗示擠在頁籤右邊，
+   這裡的提醒長（英文更長），擠不下，放進框裡 */
+#start .diffbox { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; margin: 10px 0 2px; }
+#start .diffbox .lab { padding-top: 9px; font-size: 15px; }
+#start .row.difftabrow { margin: 0; gap: 4px; align-items: flex-end; flex-wrap: nowrap; }   /* .row.：壓過矮螢幕那段 #start .row 的上下邊距，頁籤才貼得上說明框 */
+#start .panel .difftabrow button.tab { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 5px 16px 6px; font: 19px var(--font); background: transparent; color: var(--ink-2); border: 2px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; outline: 0; min-width: 0; box-shadow: none; transform: none; cursor: pointer; }
+#start .panel .difftabrow button.tab:hover { background: rgba(255, 248, 234, .55); color: var(--red-2); transform: none; }
+#start .panel .difftabrow button.tab.on { background: #fbf4e3; color: var(--ink); border-color: var(--ink); margin-bottom: -2px; padding-bottom: 8px; z-index: 1; }
+#start .panel .difftabrow button.tab.on b { color: var(--red-2); }
+#start .panel .difftabrow button.tab b { font-weight: normal; }
+#start .drops { display: inline-block; height: 8px; color: rgba(28, 26, 23, .55); }
+#start .tab.on .drops { color: var(--red); }
+#start .drops[data-n="0"] { width: 8px; background: radial-gradient(circle, transparent 2.1px, currentColor 2.5px 3.3px, transparent 3.7px) 0 0 / 8px 8px; }
+#start .drops[data-n="1"] { width: 8px; background: radial-gradient(circle, currentColor 3.1px, transparent 3.6px) 0 0 / 8px 8px repeat-x; }
+#start .drops[data-n="2"] { width: 17px; background: radial-gradient(circle, currentColor 3.1px, transparent 3.6px) 0 0 / 9px 8px repeat-x; }
+#start .drops[data-n="3"] { width: 26px; background: radial-gradient(circle, currentColor 3.1px, transparent 3.6px) 0 0 / 9px 8px repeat-x; }
+#start .diffpane { position: relative; border: 2px solid var(--ink); background: #fbf4e3; padding: 7px 14px 6px; border-radius: 0 7px 7px 7px; }
+#start #diff-desc { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--ink); }
+#start #diff-desc .dname { font: 18px var(--font); color: var(--red-2); margin-right: 10px; }
+#start .diffpane .diff-hint { margin: 2px 0 0; font-size: 13px; line-height: 1.55; color: var(--dim); transition: color .2s; }
+#start .diffpane .diff-hint.hard { color: #8a6a1f; }   /* 選爐火純青時提醒亮一點（照《墨畫蒼生》） */
+@media (max-width: 720px) {
+  #start .diffbox { grid-template-columns: minmax(0, 1fr); }
+  #start .diffbox .lab { padding-top: 0; }
+  #start .row.difftabrow { flex-wrap: wrap; }
+  #start .panel .difftabrow button.tab { font-size: 16px; padding: 4px 10px 5px; gap: 6px; }
+}
 @media (prefers-reduced-motion: reduce) { #start .slot:hover { transform: none; } }
 /* 矮螢幕（v0.11.2 照《墨畫蒼生》v0.9.43）：1100 以下稍收（1080p），900 以下收緊（720p、768、800），760 以下收起按鍵一覽（筆陣圖裡有）。
    只管寬過 720 的；手機照上面窄螢幕那一套。冒煙測試在 1280×720、四格都有存檔、三種文字下量過不用捲 */
@@ -500,8 +529,14 @@ html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal { bottom: 4px; 
   #start .slot .save-no { font-size: 16px; }
   #start .slot .save-body { font-size: 12px; line-height: 1.35; }
   #start .row { margin: 6px 0; }
-  #start .diffrow button { font-size: 15px; padding: 2px 13px; min-width: 56px; }
-  #start .diff-hint { margin: 0; font-size: 12px; line-height: 1.5; }
+  #start .diffbox { margin: 4px 0 0; }
+  #start .diffbox .lab { padding-top: 5px; font-size: 13px; }
+  #start .panel .difftabrow button.tab { font-size: 15.5px; padding: 2px 12px 3px; }
+  #start .panel .difftabrow button.tab.on { padding-bottom: 5px; }
+  #start .diffpane { padding: 3px 12px 3px; }
+  #start #diff-desc { font-size: 13px; line-height: 1.45; }
+  #start #diff-desc .dname { font-size: 16px; }
+  #start .diffpane .diff-hint { margin: 0; font-size: 12px; line-height: 1.45; }
   #start .mainrow { margin-top: 8px; }
   #start .mainrow button { font-size: 18px; padding: 4px 24px; }
   #start .subrow { margin: 0 0 4px; }

@@ -88,6 +88,7 @@
     return T('最遠：', 'Best: ', '最遠：') + where(loop, dim, page) + (b.wins ? T(' · 卷終 ' + b.wins + ' 次', ' · finished ' + b.wins + '×', ' · 巻終 ' + b.wins + ' 回') : '');
   }
   const diffName = (k) => T(R.DIFF[k].name, R.DIFF[k].en, R.DIFF[k].ja);
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // 一格存檔的一句話
   function saveText(s) {
     return where(s.loop, s.dim, s.page) + (s.reward ? T('（待識字）', ' (choosing a reward)', '（識字待ち）') : '') + ' · ' + diffName(s.diff) + T(' · 識字 ' + s.learned.length + ' · 命 ' + Math.round(s.hp) + ' · 斃敵 ' + s.kills, ' · ' + s.learned.length + ' characters · HP ' + Math.round(s.hp) + ' · ' + s.kills + ' defeated', ' · 識字 ' + s.learned.length + ' · HP ' + Math.round(s.hp) + ' · 撃破 ' + s.kills);
@@ -114,9 +115,11 @@
   function renderStart() {
     renderSlots();
     $('best').textContent = bestText(Game.best());
-    document.querySelectorAll('[data-diff]').forEach(x => { x.classList.toggle('on', x.dataset.diff === game.diff); x.innerHTML = diffName(x.dataset.diff); });   // 指數不給玩家看（使用者定）
-    $('diff-desc').textContent = T(R.DIFF[game.diff].desc, R.DIFF[game.diff].descEn, R.DIFF[game.diff].descJa);
-    const dh = $('diff-hint'); dh.innerHTML = startDiffHint(game.diff); dh.toggleAttribute('data-noconv', EN.on);
+    // 難度頁籤（v0.11.10 照《墨畫蒼生》）：名字＋墨點（幾點＝多難）；說明框先寫難度名再寫說明，開局的提醒接在下面。指數不給玩家看（使用者定）
+    const DROPS = { story: 0, easy: 1, normal: 2, hard: 3 };
+    document.querySelectorAll('#start [data-diff]').forEach(x => { const on = x.dataset.diff === game.diff; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); x.innerHTML = '<b>' + diffName(x.dataset.diff) + '</b><i class="drops" data-n="' + DROPS[x.dataset.diff] + '"></i>'; x.toggleAttribute('data-noconv', EN.on); });
+    const dd = $('diff-desc'), d = R.DIFF[game.diff]; dd.innerHTML = '<b class="dname">' + esc(diffName(game.diff)) + '</b>' + esc(T(d.desc, d.descEn, d.descJa)); dd.toggleAttribute('data-noconv', EN.on);
+    const dh = $('diff-hint'); dh.innerHTML = startDiffHint(game.diff); dh.toggleAttribute('data-noconv', EN.on); dh.classList.toggle('hard', game.diff === 'hard');
     renderAchRow();
   }
   // 成就（v0.10 使用者：收成一顆鈕，點開才是清單）：起始頁只有「成就 n／15」，清單在 #achpanel。
@@ -143,13 +146,13 @@
     const top = achName('入木三分'), mid = achName('登堂入室');
     if (k === 'hard') return T('全程爐火純青寫完一卷，得' + top + '，也得' + mid + '。難度在暫停時可以換，換了就不算全程。',
       'Finish a whole scroll on Mastery and you earn ' + top + ', and ' + mid + ' with it. You can change the difficulty while paused, but then it is no longer the whole scroll.',
-      '巻を通して爐火純青で書き終えると' + top + '、あわせて' + mid + '。難易度は一時停止で変えられるが、変えると「通して」ではなくなる。');
+      '巻を通して達人で書き終えると' + top + '、あわせて' + mid + '。難易度は一時停止で変えられるが、変えると「通して」ではなくなる。');
     if (k === 'normal') return T('只在深造與爐火純青之間換著寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。難度在暫停時可以換。',
       'Finish a scroll switching only between Advanced and Mastery and you earn ' + mid + '; all of it on Mastery earns ' + top + ' too. You can change the difficulty while paused.',
-      '深造と爐火純青だけで一巻を書き終えると' + mid + '。通して爐火純青なら' + top + 'も。難易度は一時停止で変えられる。');
+      '上級と達人だけで一巻を書き終えると' + mid + '。通して達人なら' + top + 'も。難易度は一時停止で変えられる。');
     return T('難度在暫停時可以換。只用深造、爐火純青寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。',
       'You can change the difficulty while paused. Finish a scroll using only Advanced and Mastery to earn ' + mid + '; all of it on Mastery earns ' + top + ' too.',
-      '難易度は一時停止で変えられる。深造と爐火純青だけで一巻を書き終えると' + mid + '、通して爐火純青なら' + top + 'も。');
+      '難易度は一時停止で変えられる。上級と達人だけで一巻を書き終えると' + mid + '、通して達人なら' + top + 'も。');
   }
   // 暫停面板（v0.10.1 使用者定：不在一關打到一半時換）：一排四鈕，點別的難度出兩條路——「下一關起換」（這一關照舊打完）、
   // 「現在換，重打這一關」；序章與一章寫完等升維時直接換。點回原本的難度＝取消排定的。會丟掉「全程」的那一下紅字說清楚
@@ -197,7 +200,7 @@
       if (!lost.length) return how;
       return how + ' <span class="lose">' + T('換了，這一卷寫完就不得' + lost.map(achName).join('、') + '了（要' + (lost[0] === '入木三分' ? '全程爐火純青' : '沒用過故事與入門') + '才算）。',
         'Once it changes, finishing this scroll no longer earns ' + lost.map(achName).join(' or ') + ' (' + (lost[0] === '入木三分' ? 'it takes Mastery all the way' : 'it takes never using Story or Beginner') + ').',
-        '変えると、この巻を書き終えても' + lost.map(achName).join('・') + 'はもう得られない（' + (lost[0] === '入木三分' ? '通して爐火純青' : '故事と入門を使わない') + 'ことが条件）。') + '</span>';
+        '変えると、この巻を書き終えても' + lost.map(achName).join('・') + 'はもう得られない（' + (lost[0] === '入木三分' ? '通して達人' : '物語と入門を使わない') + 'ことが条件）。') + '</span>';
     }
     const note = T('換難度只換數值（敵的命與傷、數目、快慢、招字回得多快），不會在一關打到一半時生效：下一關起換，或重打這一關。',
       'Difficulty only changes the numbers (enemy HP and damage, how many, how fast, how quickly characters recharge), and never halfway through a level: either from the next level, or by replaying this one.',
@@ -205,7 +208,7 @@
     const pend = r.diffNext ? T('已排定：下一關起換成' + R.DIFF[r.diffNext].name + '（點' + R.DIFF[r.diff].name + '取消）。', 'Scheduled: ' + R.DIFF[r.diffNext].en + ' from the next level (click ' + R.DIFF[r.diff].en + ' to cancel).', '予定：次の面から' + R.DIFF[r.diffNext].ja + '（' + R.DIFF[r.diff].ja + 'を押すと取り消し）。') + ' ' : '';
     if (r.god) return pend + T('無敵格：不算成就。', 'God slot: no achievements.', '無敵の枠：実績はつかない。') + ' ' + note;
     if (r.skip) return pend + T('這一局是跳關開的，寫完不算全程。', 'This run skipped ahead, so finishing it does not count as the whole scroll.', 'この局は途中から始めたので、通しには数えない。') + ' ' + note;
-    if (r.hardOnly) return pend + T('這一卷到現在都是爐火純青：寫完得' + achName('入木三分') + '與' + achName('登堂入室') + '。', 'This scroll has been on Mastery all the way: finish it for ' + achName('入木三分') + ' and ' + achName('登堂入室') + '.', 'この巻はここまでずっと爐火純青：書き終えれば' + achName('入木三分') + 'と' + achName('登堂入室') + '。') + ' ' + note;
+    if (r.hardOnly) return pend + T('這一卷到現在都是爐火純青：寫完得' + achName('入木三分') + '與' + achName('登堂入室') + '。', 'This scroll has been on Mastery all the way: finish it for ' + achName('入木三分') + ' and ' + achName('登堂入室') + '.', 'この巻はここまでずっと達人：書き終えれば' + achName('入木三分') + 'と' + achName('登堂入室') + '。') + ' ' + note;
     if (r.noEasy) return pend + T('這一卷沒用過故事與入門：寫完得' + achName('登堂入室') + '。', 'This scroll has never used Story or Beginner: finish it for ' + achName('登堂入室') + '.', 'この巻は故事も入門も使っていない：書き終えれば' + achName('登堂入室') + '。') + ' ' + note;
     return pend + note;
   }
@@ -933,7 +936,7 @@
   $('coach-next').addEventListener('click', () => TUTOR.advance(game));
   $('coach-skip').addEventListener('click', () => TUTOR.skip(game));
   $('ascend-go').addEventListener('click', () => game.ascendGo());
-  document.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { game.diff = b.dataset.diff; renderStart(); }));
+  document.querySelectorAll('#start [data-diff]').forEach(b => b.addEventListener('click', () => { game.diff = b.dataset.diff; renderStart(); }));
 
   // 換語言（英文 ↔ 中文）：動態畫的東西都重畫一次
   EN.onChange(() => {

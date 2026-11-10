@@ -1167,6 +1167,14 @@ await page.evaluate(HELPERS);
 merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const R = ZHAN.R;
+  {   // v0.11.10 難度照《墨畫蒼生》的頁籤：墨點是多難、選著的那一頁跟說明框連成一塊、說明框先寫難度名
+    const tabs = [...document.querySelectorAll('#start .difftabrow button.tab')], drops = tabs.map(b => b.querySelector('.drops').dataset.n).join();
+    document.querySelector('#start [data-diff="normal"]').click();
+    const on = tabs.filter(b => b.classList.contains('on')), pane = document.querySelector('#start .diffpane'), name = document.querySelector('#diff-desc .dname');
+    const tr = on[0].getBoundingClientRect(), pr = pane.getBoundingClientRect();
+    const r = { four: tabs.length === 4, drops: drops === '0,1,2,3', one: on.length === 1 && on[0].dataset.diff === 'normal' && on[0].getAttribute('aria-selected') === 'true', joined: Math.abs(tr.bottom - pr.top) < 4, name: !!name && name.textContent === '深造', hintIn: pane.contains(document.getElementById('diff-hint')) };
+    ok('difficulty (v0.11.10, like 墨畫蒼生): four tabs with ink drops for how hard (hollow, one, two, three), the picked tab joins the pane, which names it first and holds the start-of-scroll hint', Object.values(r).every(Boolean), r);
+  }
   document.querySelector('[data-diff="hard"]').click();
   ok('start page, 爐火純青 picked: the hint says a whole scroll on it earns 入木三分 and 登堂入室, and that difficulty can change while paused', /全程爐火純青/.test(document.getElementById('diff-hint').textContent) && /入木三分/.test(document.getElementById('diff-hint').textContent) && /登堂入室/.test(document.getElementById('diff-hint').textContent) && /暫停/.test(document.getElementById('diff-hint').textContent));
   document.querySelector('[data-diff="easy"]').click();
