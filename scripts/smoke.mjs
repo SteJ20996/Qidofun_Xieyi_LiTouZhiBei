@@ -1287,6 +1287,11 @@ ok('mark: drawn on a canvas (760×514) with the 人 on top, right of the title a
   const hit = (e) => { const q = e.getBoundingClientRect(); return !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom); };
   return MARK.mounted && m.getAttribute('aria-hidden') === 'true' && !!cv && cv.width === 760 && cv.height === 514 && !!ren && ren.complete && ren.naturalWidth === 760 && [...document.querySelectorAll('#start .series, #start h1.logo, #start .entitle, #start .title-subs .sub')].every(e => !hit(e)) && r.left > document.querySelector('#start h1.logo').getBoundingClientRect().right;
 }));
+ok('寫意 seal (v0.11.6, like 墨畫蒼生): the same seal as in 墨畫蒼生\'s wordmark (red ground, 寫意 in the bold face), stamped at the lower right of the title, left of the mark', await page.evaluate(() => {
+  const s = document.querySelector('#start .xieyi-seal'), r = s.getBoundingClientRect(), h = document.querySelector('#start h1.logo').getBoundingClientRect(), m = document.querySelector('#start .mark').getBoundingClientRect();
+  const chars = [...s.querySelectorAll('[data-char]')].map(e => e.dataset.char).join('');
+  return chars === '寫意' && s.querySelector('g').getAttribute('fill') === '#b4392a' && s.getAttribute('aria-hidden') === 'true' && r.left >= h.right - 2 && r.right <= m.left && r.bottom <= h.bottom + 2 && r.top >= h.top + h.height * 0.3 && r.height > 20 && getComputedStyle(s).opacity === '1';
+}));
 merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const T = MARK.T; MARK.stop();

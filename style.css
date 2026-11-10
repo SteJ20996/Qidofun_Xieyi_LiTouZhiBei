@@ -453,6 +453,14 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; lett
   #start .mark { order: -1; height: auto; width: min(64%, 260px); margin: -4px 0 2px; }
 }
 @media (prefers-reduced-motion: reduce) { #start .mark .ren.land { animation: none; opacity: 1; } }
+/* 「寫意」朱印（v0.11.6，使用者：要像《墨畫蒼生》一樣標上寫意）：跟《墨畫蒼生》字標裡的印同一份，大小照標題字高的一半上下（墨畫蒼生是 0.45）；
+   蓋在標題右下、標誌左邊，英文、日文版挨著 Through the Page。標題落定、濺完墨之後才蓋下去 */
+#start .title-text { position: relative; margin-right: calc(var(--seal-h, 40px) * .68 + 10px); }
+#start .xieyi-seal { --seal-h: 40px; position: absolute; z-index: 1; left: calc(100% + 10px); bottom: 16px; height: var(--seal-h); width: auto; aspect-ratio: 38 / 56; overflow: visible; animation: seal-stamp .24s 1.05s cubic-bezier(.2, .9, .3, 1.25) both; }
+html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal { bottom: 4px; }
+@keyframes seal-stamp { from { opacity: 0; transform: scale(1.6) rotate(-8deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+@media (max-width: 720px) { #start .title-text { margin-right: 0; } #start .xieyi-seal { --seal-h: 26px; left: calc(100% + 6px); bottom: 10px; } }
+@media (prefers-reduced-motion: reduce) { #start .xieyi-seal { animation: none; } }
 /* 存檔格（v0.11.2 照《墨畫蒼生》）：四格撐滿一列，滑過去浮起一點；空格寫怎麼用，無敵格寫它的規矩 */
 #start .slots { max-width: none; margin: 10px 0 4px; }
 #start .slot { transition: transform .1s; }
@@ -467,11 +475,15 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; lett
   #start .panel.title { padding: 22px 32px; }
   #start .mark { height: 140px; }
   #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 78px; padding: 8px 0 12px; }
+  #start .title-text, #start .xieyi-seal { --seal-h: 37px; }
+  #start .xieyi-seal { bottom: 13px; }
 }
 @media (max-height: 900px) and (min-width: 721px) {
   #start .panel.title { padding: 14px 28px; }
   #start .mark { height: 112px; }
   #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 62px; padding: 4px 0 8px; }
+  #start .title-text, #start .xieyi-seal { --seal-h: 30px; }
+  #start .xieyi-seal { bottom: 9px; }
   #start .series { font-size: 13px; }
   #start .entitle { font-size: 15px; margin: 0; }
   #start .title-subs { margin: 2px 0 6px; }
