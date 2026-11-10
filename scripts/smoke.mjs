@@ -1121,6 +1121,9 @@ merge(await page.evaluate(() => {
   const R = ZHAN.R;
   const bad = R.WRITABLE.filter(ch => !PROLOGUE.GLYPHS[ch] || PROLOGUE.GLYPHS[ch].map(s => s[0]).join('') !== R.SEQ[ch] || !PROLOGUE.GLYPHS[ch].every(s => s.length >= 3 && s.slice(1).every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)));
   ok('every writable character (89 + 13 for the thirteen strokes) has a grid glyph whose strokes match its stroke order and stay inside the grid', R.WRITABLE10.length === 89 && R.WRITABLE.length === 102 && bad.length === 0, bad);
+  // v0.12.1 米字格字形照教育部標準字體重量（使用者：「盡量使用規範字形」）：「五」的豎從上橫往左下斜、一直到底橫；橫折的橫從豎的左邊起、折下來往內收
+  const W5 = PROLOGUE.GLYPHS['五'], S5 = W5[1], Z5 = W5[2], H5 = W5[3];
+  ok('v0.12.1 standard glyph forms: 五\'s vertical slants down-left to the bottom stroke, and its turn starts left of the vertical and comes back in', S5[0] === 'S' && S5[2][0] < S5[1][0] - 0.08 && S5[2][1] > H5[1][1] - 0.08 && Z5[0] === 'Z' && Z5[1][0] < S5[1][0] - 0.1 && Z5[3][0] < Z5[2][0], W5);
   const G = PRACTICE.groups();
   ok('practice list: the 89 characters in seven stroke-count groups, then the thirteen-stroke group once taught', PRACTICE.ORDER.length === 89 && new Set(PRACTICE.ORDER).size === 89 && G.map(g => g.n).join(',') === '1,2,3,4,5,6,7,13' && G.slice(0, 7).every(g => g.chars.every(ch => R.SEQ[ch].length === g.n)) && G[7].x && G[7].chars.join('') === R.EXTRA_CHARS.join(''));
   localStorage.removeItem('xieyi.zhan.x13');
