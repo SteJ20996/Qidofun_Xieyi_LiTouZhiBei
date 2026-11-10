@@ -147,10 +147,10 @@
     if (k === 'hard') return T('全程爐火純青寫完一卷，得' + top + '，也得' + mid + '。難度在暫停時可以換，換了就不算全程。',
       'Finish a whole scroll on Mastery and you earn ' + top + ', and ' + mid + ' with it. You can change the difficulty while paused, but then it is no longer the whole scroll.',
       '巻を通して達人で書き終えると' + top + '、あわせて' + mid + '。難易度は一時停止で変えられるが、変えると「通して」ではなくなる。');
-    if (k === 'normal') return T('只在深造與爐火純青之間換著寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。難度在暫停時可以換。',
+    if (k === 'normal') return T('只在通透與爐火純青之間換著寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。難度在暫停時可以換。',
       'Finish a scroll switching only between Advanced and Mastery and you earn ' + mid + '; all of it on Mastery earns ' + top + ' too. You can change the difficulty while paused.',
       '上級と達人だけで一巻を書き終えると' + mid + '。通して達人なら' + top + 'も。難易度は一時停止で変えられる。');
-    return T('難度在暫停時可以換。只用深造、爐火純青寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。',
+    return T('難度在暫停時可以換。只用通透、爐火純青寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。',
       'You can change the difficulty while paused. Finish a scroll using only Advanced and Mastery to earn ' + mid + '; all of it on Mastery earns ' + top + ' too.',
       '難易度は一時停止で変えられる。上級と達人だけで一巻を書き終えると' + mid + '、通して達人なら' + top + 'も。');
   }
@@ -376,7 +376,7 @@
     setTimeout(() => { if (game.state === 'win') show('win', true); }, 1200);
   });
 
-  // summary 的難度是中文名（故事／入門／深造／爐火純青）：英文版換回英文
+  // summary 的難度是中文名（故事／入門／通透／爐火純青）：英文版換回英文
   const diffEn = (name) => { for (const k in R.DIFF) if (R.DIFF[k].name === name) return EN.ja ? R.DIFF[k].ja : R.DIFF[k].en; return name; };
   function toast(s, k) {
     const box = $('toasts'), d = document.createElement('div');
@@ -728,7 +728,7 @@
     for (const ch of all) item(g2, ch, T(R.CHARS[ch].desc, R.CHARS[ch].descEn, R.CHARS[ch].descJa) + (learned.has(ch) ? T('（耗墨 ' + R.cost(R.SEQ[ch], xin) + '）', ' (ink ' + R.cost(R.SEQ[ch], xin) + ')', '（墨 ' + R.cost(R.SEQ[ch], xin) + '）') : T('（未識）', ' (not learned yet)', '（未習得）')), learned.has(ch) ? '' : 'unknown');
     const g3 = sec('三維的字', 'The Solid: enemy characters (4–5 strokes)', '立体の字（敵の字、4〜5 画）');
     for (const ch of R.SPACE.chars4 + R.SPACE.chars5) item(g3, ch, seqNamesT(R.SEQ[ch]), '');
-    if (game.extraOn() || Game.x13Done()) {   // v0.11 十三筆：教過以後才列（深造、爐火純青的三維、四維出這些字）
+    if (game.extraOn() || Game.x13Done()) {   // v0.11 十三筆：教過以後才列（通透、爐火純青的三維、四維出這些字）
       const g4 = sec('三維的字 · 十三筆（I O P）', 'The Solid on Advanced and Mastery: with keys I O P', '立体の字 · 十三画（I O P、上級・達人）');
       for (const ch of R.SPACE.chars4x + R.SPACE.chars5x) item(g4, ch, seqNamesT(R.SEQ[ch]) + (ch === '出' ? T('（照台灣筆順：先寫中豎）', ' (Taiwan order: middle stroke first)', '（台湾の筆順：中の縦から）') : ''), '');
     }

@@ -6,7 +6,7 @@
   function load() { if (S.count) return S.count; try { S.count = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S.count = {}; } return S.count; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S.count)); } catch (e) { /* 存不了就算了 */ } }
   // 字表：照筆數分組（一筆到七筆，十筆寫得出的八十九字），同筆數照字典的順序；← → 換字照這個順序走。
-  // v0.11：教過十三筆（深造、爐火純青第一次進三維）以後，最後多一組「十三筆」（R.EXTRA_CHARS）；臨池學書照舊只看那八十九字
+  // v0.11：教過十三筆（通透、爐火純青第一次進三維）以後，最後多一組「十三筆」（R.EXTRA_CHARS）；臨池學書照舊只看那八十九字
   const extraOpen = () => { try { return !!JSON.parse(localStorage.getItem('xieyi.zhan.x13') || 'null'); } catch (e) { return false; } };
   function base() {
     const g = {};

@@ -34,9 +34,9 @@
   };
   for (const s of STEPS) { if (!JA[s.id]) throw new Error('日文版教程缺一步：' + s.id); s.ja = JA[s.id]; }
 
-  // v0.11 十三筆：深造、爐火純青第一次進三維（或在三維、四維換到這兩級）時，這一關開打前先教 I O P 三筆，再寫一個用到它的字
+  // v0.11 十三筆：通透、爐火純青第一次進三維（或在三維、四維換到這兩級）時，這一關開打前先教 I O P 三筆，再寫一個用到它的字
   const X_STEPS = [
-    { id: 'x0', zh: '深造、爐火純青從三維起，鍵盤多三筆：I、O、P。（暫停只剩 Esc。）', en: 'On Advanced and Mastery, from 3D on, three more strokes open: I, O and P. (Pause is now Esc only.)', ja: '上級と達人では、三次元から画が三つ増える：I・O・P。（一時停止は Esc だけになる。）', vis: { extra: true }, wait: 'next' },
+    { id: 'x0', zh: '通透、爐火純青從三維起，鍵盤多三筆：I、O、P。（暫停只剩 Esc。）', en: 'On Advanced and Mastery, from 3D on, three more strokes open: I, O and P. (Pause is now Esc only.)', ja: '上級と達人では、三次元から画が三つ増える：I・O・P。（一時停止は Esc だけになる。）', vis: { extra: true }, wait: 'next' },
     { id: 'xi', zh: '按 I：豎彎鉤，直下、轉彎、往上一鉤。', en: 'Press I: vertical bend hook. Down, round the corner, flick up.', ja: 'I を押す：縦曲がりはね。下ろして、角を曲げ、上へはねる。', vis: { keys: 'U' }, wait: 'stroke:U' },
     { id: 'xo', zh: '按 O：撇折，往左下撇、再折往右上。', en: 'Press O: left-falling turn. Fall to the lower left, then turn up to the right.', ja: 'O を押す：左払い折れ。左下へ払い、折り返して右上へ。', vis: { keys: 'X' }, wait: 'stroke:X' },
     { id: 'xp', zh: '按 P：豎折，直下、在角上一頓、往右。', en: 'Press P: vertical turn. Down, stop at the corner, then right.', ja: 'P を押す：縦折れ。下ろして、角で止め、右へ。', vis: { keys: 'L' }, wait: 'stroke:L' },

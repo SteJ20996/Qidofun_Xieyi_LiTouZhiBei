@@ -71,8 +71,8 @@ merge(await page.evaluate(() => {
   ok('brush: every stroke is a calligraphic outline (head, body, turns, tail; no NaN)', R.STROKE_ORDER.filter(c => !R.STROKES[c].dot).every(c => { const sh = BRUSH.shape(c, R.STROKES[c].path.map(([a, b]) => [a * 100, b * 100]), 20, 1, 3); return sh.polys.length >= (BRUSH.PARTS[c].length > 1 ? 4 : 1) && sh.polys.every(P => P.length > 3 && P.every(q => isFinite(q[0]) && isFinite(q[1]))); }) && BRUSH.shape('H', [[0, 0], [100, 0]], 20).polys.length === 3);
   ok('brush: stroke icons are filled brush shapes, not polylines', ['H', 'Z', 'J', 'N'].every(c => { const h = ZHAN.ui.strokeSvg(c); return /fill="currentColor"/.test(h) && !/polyline/.test(h); }));
   ok('the cube net (one row of four, one above and below) fits on the page', (() => { const N = ZHAN.render.NET(); return N.x0 >= 0 && N.x0 + 4 * N.s <= R.W + 1e-9 && 3 * N.s <= R.H + 1e-9; })());
-  ok('difficulty index: 爐火純青 100, 深造 60–70, 入門 35–40, 故事 about 4 (3–5; v0.11.1 enemy speed ×0.45)', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') >= 35 && R.diffIndex('easy') <= 40 && R.diffIndex('story') >= 3 && R.diffIndex('story') <= 5 && R.DIFF.story.spd === 0.45, [R.diffIndex('story'), R.diffIndex('easy'), R.diffIndex('normal')]);
-  ok('the four difficulty buttons show the names, and no index number anywhere a player looks', ['story', 'easy', 'normal', 'hard'].every(k => { const b = document.querySelector('[data-diff="' + k + '"]'); return b.textContent.trim() === R.DIFF[k].name && !/\d/.test(R.DIFF[k].desc) && !/Index/.test(R.DIFF[k].descEn); }) && R.DIFF.story.name === '故事' && R.DIFF.easy.name === '入門' && R.DIFF.normal.name === '深造' && R.DIFF.hard.name === '爐火純青');
+  ok('difficulty index: 爐火純青 100, 通透 60–70, 入門 35–40, 故事 about 4 (3–5; v0.11.1 enemy speed ×0.45)', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') >= 35 && R.diffIndex('easy') <= 40 && R.diffIndex('story') >= 3 && R.diffIndex('story') <= 5 && R.DIFF.story.spd === 0.45, [R.diffIndex('story'), R.diffIndex('easy'), R.diffIndex('normal')]);
+  ok('the four difficulty buttons show the names, and no index number anywhere a player looks', ['story', 'easy', 'normal', 'hard'].every(k => { const b = document.querySelector('[data-diff="' + k + '"]'); return b.textContent.trim() === R.DIFF[k].name && !/\d/.test(R.DIFF[k].desc) && !/Index/.test(R.DIFF[k].descEn); }) && R.DIFF.story.name === '故事' && R.DIFF.easy.name === '入門' && R.DIFF.normal.name === '通透' && R.DIFF.hard.name === '爐火純青');
   ok('chapters: prologue + 1D one level + 2D three (front, back, Möbius) + 3D eight cells', R.DIMS[0].chapter === '序章' && R.PAGES.length === 3 && R.PAGES[1].mirror && R.PAGES[2].mobius && R.SPACE.CELLS.length === 8);
   const C = R.SPACE.CELLS, key = (c) => c.cell[0] + c.cell[1];
   ok('the eight cells are the eight cells of a tesseract (±x ±y ±z ±w, each once)', new Set(C.map(key)).size === 8);
@@ -605,7 +605,7 @@ await run('hyper', async () => {
   g.hitFoe(B, 1e7, {});
   await until(() => g.state === 'win', 4000);
   ok('塗 falls in the hypersolid: 卷終, achievement 心領神會', g.state === 'win' && !!Game.achs()['心領神會']);
-  ok('卷終 on 深造 all the way (never 故事 or 入門): 登堂入室, but not 入木三分 and not yet 周而復始', g.run.diff === 'normal' && g.run.noEasy && !g.run.hardOnly && !!Game.achs()['登堂入室'] && !Game.achs()['入木三分'] && !Game.achs()['周而復始']);
+  ok('卷終 on 通透 all the way (never 故事 or 入門): 登堂入室, but not 入木三分 and not yet 周而復始', g.run.diff === 'normal' && g.run.noEasy && !g.run.hardOnly && !!Game.achs()['登堂入室'] && !Game.achs()['入木三分'] && !Game.achs()['周而復始']);
   ok('九九歸一: the save points at the next 卷, back on the line', (() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); return s.loop === 1 && s.dim === 1; })() && /九九歸一/.test(document.getElementById('win-text').textContent));
   return T.checks.splice(0);
 });
@@ -709,7 +709,7 @@ ok('V three times comes back round to 身後', await page.evaluate(() => ZHAN.ga
   }));
 }
 
-// ============ H3. 十三筆（v0.11：I O P，深造、爐火純青的三維、四維） ============
+// ============ H3. 十三筆（v0.11：I O P，通透、爐火純青的三維、四維） ============
 await page.evaluate(HELPERS);
 await run('thirteen', async () => {
   const { g, R, ok, sleep, until, zh, S, toasts, quietSpace } = T;
@@ -719,7 +719,7 @@ await run('thirteen', async () => {
   ok('every one of them is the same in Traditional and Simplified', R.EXTRA_CHARS.every(c => window.I18N.toHans(c) === c));
   const BR = window.BRUSH;
   ok('the three strokes draw as brush outlines (豎彎鉤 bends round, no NaN)', R.STROKE_EXTRA.every(c => { const sh = BR.shape(c, R.STROKES[c].path.map(([a, b]) => [50 + a * 70, 50 + b * 70]), 9, 1, 3); return sh.polys.length >= 3 && sh.polys.every(P => P.every(q => isFinite(q[0]) && isFinite(q[1]))); }));
-  // 開不開：深造、爐火純青的三維、四維才開
+  // 開不開：通透、爐火純青的三維、四維才開
   const was = g.run.diff;
   g.run.diff = 'normal'; g.diff = 'normal'; quietSpace(0); g.tutor = null;
   ok('Advanced, 3D: I O P are open', g.extraOn() && R.STROKE_EXTRA.every(c => g.strokeOpen(c)));
@@ -728,7 +728,7 @@ await run('thirteen', async () => {
   ok('the stroke bar shows I O P after the ten', [...document.querySelectorAll('#strokebar .sk.x')].length === 3 && [...document.querySelectorAll('#strokebar .sk.x')].every(b => !b.classList.contains('hidden')));
   g.run.diff = 'easy'; g.diff = 'easy'; ZHAN.ui.barSig = '';
   toasts.length = 0; g.buf = []; g.p.strokeCd = 0; S('U');
-  ok('Beginner, 3D: closed; pressing I only says so', !g.extraOn() && g.buf.length === 0 && toasts.indexOf('這三筆只在深造、爐火純青開') >= 0);
+  ok('Beginner, 3D: closed; pressing I only says so', !g.extraOn() && g.buf.length === 0 && toasts.indexOf('這三筆只在通透、爐火純青開') >= 0);
   await sleep(120);
   ok('…and the stroke bar hides them', [...document.querySelectorAll('#strokebar .sk.x')].every(b => b.classList.contains('hidden')));
   g.run.diff = 'hard'; g.diff = 'hard';
@@ -755,7 +755,7 @@ await run('thirteen', async () => {
   quietSpace(0);
   const q = SPACE.spawn(g, 'float', { ch: '中', x: p.x + 0.4, y: p.y + 1.25, z: p.z, form: 0 }); q.hp = q.hpMax = 1000;
   S('L'); ok('豎折 hits the enemy along its foot on your sheet', q.hp < 1000);
-  // 教學：沒教過的人第一次在深造進三維，這一關開打前先教
+  // 教學：沒教過的人第一次在通透進三維，這一關開打前先教
   localStorage.removeItem('xieyi.zhan.x13');
   g.dim = 3; g.run.dim = 3; g.enterLevel(0);
   await sleep(150);
@@ -932,7 +932,7 @@ merge(await page.evaluate(() => {
   ok('every character has a pinyin and an English meaning; every spell an English description', Object.keys(R.SEQ).every(ch => R.MEAN[ch] && R.MEAN[ch][0] && R.MEAN[ch][1]) && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descEn));
   ok('every stroke has an English short name, pinyin, how-to and trait', R.STROKE_ORDER.every(k => { const s = R.STROKES[k]; return s.short && s.pinyin && s.how && s.traitEn && s.loreEn; }));
   ok('the stroke bar shows English names (all thirteen; I O P show only when open)', [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ALL.map(k => R.STROKES[k].short).join(','));
-  const toasts = ['這三筆只在深造、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
+  const toasts = ['這三筆只在通透、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
   const bad = toasts.filter(t => EN.msg(t) === t);
   ok('every in-game message has an English version', bad.length === 0, bad);
   ok('floating words are English (正 → fixed, 墨 +5 → ink +5)', EN.word('正') === 'fixed' && EN.word('墨 +5') === 'ink +5' && EN.word('過') === 'safe');
@@ -1054,7 +1054,7 @@ merge(await page.evaluate(() => {
   ok('every writable character has a Japanese reading and meaning; every spell a Japanese description', Object.keys(R.SEQ).every(ch => R.MEAN_JA[ch] && R.MEAN_JA[ch][0] && R.MEAN_JA[ch][1]) && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descJa) && EN.meanOf('大')[1] === R.MEAN_JA['大'][1]);
   ok('every stroke has a Japanese name, short name, how-to, trait and lore; the stroke bar shows them', R.STROKE_ALL.every(k => { const s = R.STROKES[k]; return s.ja && s.shortJa && s.howJa && s.traitJa && s.loreJa; }) && [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ALL.map(k => R.STROKES[k].shortJa).join(','));
   ok('chapters, pages, cells, boons, achievements and difficulties all carry Japanese', Object.values(R.DIMS).every(d => d.chapterJa && d.ja && d.loreJa) && R.PAGES.every(p => p.ja && p.loreJa) && R.SPACE.CELLS.every(c => c.yomi && c.natJa && c.loreJa) && Object.values(R.BOONS).every(b => b.ja && b.descJa) && R.ACH_ORDER.every(a => R.ACH[a].ja && R.ACH[a].descJa) && Object.values(R.DIFF).every(d => d.ja && d.descJa));
-  const toasts = ['這三筆只在深造、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
+  const toasts = ['這三筆只在通透、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
   const bad = toasts.filter(t => { const m = EN.msg(t); return m === t || /[A-Za-z]{4,}/.test(m.replace(/w/g, '')); });
   ok('every in-game message has a Japanese version (not the English fallback)', bad.length === 0, bad);
   ok('floating words are Japanese (正 → 正, 斷 → 断, 過 → 通, 墨 +5 stays)', EN.word('正') === '正' && EN.word('斷') === '断' && EN.word('過') === '通' && EN.word('墨 +5') === '墨 +5' && EN.word('倍') === '倍');
@@ -1172,7 +1172,7 @@ merge(await page.evaluate(() => {
     document.querySelector('#start [data-diff="normal"]').click();
     const on = tabs.filter(b => b.classList.contains('on')), pane = document.querySelector('#start .diffpane'), name = document.querySelector('#diff-desc .dname');
     const tr = on[0].getBoundingClientRect(), pr = pane.getBoundingClientRect();
-    const r = { four: tabs.length === 4, drops: drops === '0,1,2,3', one: on.length === 1 && on[0].dataset.diff === 'normal' && on[0].getAttribute('aria-selected') === 'true', joined: Math.abs(tr.bottom - pr.top) < 4, name: !!name && name.textContent === '深造', hintIn: pane.contains(document.getElementById('diff-hint')) };
+    const r = { four: tabs.length === 4, drops: drops === '0,1,2,3', one: on.length === 1 && on[0].dataset.diff === 'normal' && on[0].getAttribute('aria-selected') === 'true', joined: Math.abs(tr.bottom - pr.top) < 4, name: !!name && name.textContent === '通透', hintIn: pane.contains(document.getElementById('diff-hint')) };
     ok('difficulty (v0.11.10, like 墨畫蒼生): four tabs with ink drops for how hard (hollow, one, two, three), the picked tab joins the pane, which names it first and holds the start-of-scroll hint', Object.values(r).every(Boolean), r);
   }
   document.querySelector('[data-diff="hard"]').click();
@@ -1191,9 +1191,9 @@ await page.click('#btn-pause'); await page.waitForTimeout(150);
 ok('pause panel: a row of four difficulty buttons, 爐火純青 marked, a hint that this scroll is still all 爐火純青 and that difficulty never changes halfway through a level', await page.evaluate(() => { const b = [...document.querySelectorAll('#pause-diff button')], h = document.getElementById('pause-diff-hint').textContent; return b.length === 4 && b.filter(x => x.classList.contains('on')).map(x => x.dataset.pdiff).join() === 'hard' && /入木三分/.test(h) && /不會在一關打到一半時生效/.test(h) && document.getElementById('pause-diff-pick').classList.contains('hidden'); }));
 await page.click('#pause-diff button[data-pdiff="normal"]'); await page.waitForTimeout(80);
 await shot('26-pause-diff');
-ok('clicking 深造 offers two ways (from the next level / switch now and replay this level) and a red warning that 入木三分 is lost; nothing changed yet', await page.evaluate(() => { const b = document.querySelector('#pause-diff button[data-pdiff="normal"]'), h = document.getElementById('pause-diff-hint'); return b.classList.contains('arm') && !document.getElementById('pause-diff-pick').classList.contains('hidden') && /下一關起換成深造/.test(document.getElementById('pdiff-next').textContent) && /重打這一關/.test(document.getElementById('pdiff-restart').textContent) && !!document.getElementById('pdiff-cancel') && h.classList.contains('warn') && /入木三分/.test(h.querySelector('.lose').textContent) && getComputedStyle(h).color !== getComputedStyle(h.querySelector('.lose')).color && !/登堂入室了/.test(h.textContent) && ZHAN.game.run.diff === 'hard'; }));
+ok('clicking 通透 offers two ways (from the next level / switch now and replay this level) and a red warning that 入木三分 is lost; nothing changed yet', await page.evaluate(() => { const b = document.querySelector('#pause-diff button[data-pdiff="normal"]'), h = document.getElementById('pause-diff-hint'); return b.classList.contains('arm') && !document.getElementById('pause-diff-pick').classList.contains('hidden') && /下一關起換成通透/.test(document.getElementById('pdiff-next').textContent) && /重打這一關/.test(document.getElementById('pdiff-restart').textContent) && !!document.getElementById('pdiff-cancel') && h.classList.contains('warn') && /入木三分/.test(h.querySelector('.lose').textContent) && getComputedStyle(h).color !== getComputedStyle(h.querySelector('.lose')).color && !/登堂入室了/.test(h.textContent) && ZHAN.game.run.diff === 'hard'; }));
 await page.click('#pdiff-next'); await page.waitForTimeout(80);
-ok('"from the next level": this level stays 爐火純青 (flags untouched), 深造 is scheduled — in the save too, dashed on its button, named in the status line', await page.evaluate(() => { const g = ZHAN.game, r = g.run, s = JSON.parse(localStorage.getItem('xieyi.zhan.run2')); return r.diff === 'hard' && r.diffNext === 'normal' && r.hardOnly && g.D() === ZHAN.R.DIFF.hard && s.diffNext === 'normal' && s.diff === 'hard' && document.querySelector('#pause-diff button[data-pdiff="normal"]').classList.contains('next') && /已排定/.test(document.getElementById('pause-diff-hint').textContent); }));
+ok('"from the next level": this level stays 爐火純青 (flags untouched), 通透 is scheduled — in the save too, dashed on its button, named in the status line', await page.evaluate(() => { const g = ZHAN.game, r = g.run, s = JSON.parse(localStorage.getItem('xieyi.zhan.run2')); return r.diff === 'hard' && r.diffNext === 'normal' && r.hardOnly && g.D() === ZHAN.R.DIFF.hard && s.diffNext === 'normal' && s.diff === 'hard' && document.querySelector('#pause-diff button[data-pdiff="normal"]').classList.contains('next') && /已排定/.test(document.getElementById('pause-diff-hint').textContent); }));
 await page.click('#pause-diff button[data-pdiff="hard"]'); await page.waitForTimeout(80);
 ok('clicking the current difficulty cancels what was scheduled; nothing lost', await page.evaluate(() => { const r = ZHAN.game.run, s = JSON.parse(localStorage.getItem('xieyi.zhan.run2')); return !r.diffNext && !s.diffNext && r.diff === 'hard' && r.hardOnly && r.noEasy; }));
 await page.click('#pause-diff button[data-pdiff="normal"]'); await page.click('#pdiff-next'); await page.waitForTimeout(80);
@@ -1203,7 +1203,7 @@ await run('diff-next', async () => {
   ok('…the status line names the scheduled difficulty', /下一關/.test(document.getElementById('status').textContent));
   g.line.wave = g.line.waves.length - 1; g.line.queue = []; g.line.introT = 0; g.line.done = false; g.foes = [];
   await until(() => g.state === 'play' && g.line && g.line.arc === 1, 6000);
-  ok('…the next level (承) starts on 深造: applied at its start, so 爐火純青 "all the way" is gone (still never 故事/入門)', g.line.arc === 1 && g.run.diff === 'normal' && !g.run.diffNext && !g.run.hardOnly && g.run.noEasy && g.D() === ZHAN.R.DIFF.normal && JSON.parse(localStorage.getItem('xieyi.zhan.run2')).diff === 'normal');
+  ok('…the next level (承) starts on 通透: applied at its start, so 爐火純青 "all the way" is gone (still never 故事/入門)', g.line.arc === 1 && g.run.diff === 'normal' && !g.run.diffNext && !g.run.hardOnly && g.run.noEasy && g.D() === ZHAN.R.DIFF.normal && JSON.parse(localStorage.getItem('xieyi.zhan.run2')).diff === 'normal');
   return T.checks.splice(0);
 });
 await page.evaluate(() => { const g = ZHAN.game; g.p.hp = 40; g.run.kills += 5; });

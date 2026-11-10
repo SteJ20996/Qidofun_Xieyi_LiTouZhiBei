@@ -134,7 +134,7 @@
       return s;
     },
     pickChar(g, pool) {   // 同時在場的字不重複，免得一筆同時正兩個
-      // v0.11 十三筆：深造、爐火純青的三維、四維，三成的字換成帶 I O P 筆的字（四筆、五筆各有一池）
+      // v0.11 十三筆：通透、爐火純青的三維、四維，三成的字換成帶 I O P 筆的字（四筆、五筆各有一池）
       if (g.extraOn && g.extraOn()) { const x = pool === S.chars4 ? S.chars4x : pool === S.chars5 ? S.chars5x : ''; if (x && Math.random() < R.EXTRA.share) pool = x; }
       const used = new Set(g.foes.filter(f => f.live).map(f => f.t));
       let ch = pick(pool); for (let i = 0; i < 16 && used.has(ch); i++) ch = pick(pool);

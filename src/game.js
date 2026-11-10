@@ -4,7 +4,7 @@
   'use strict';
   const U = window.U, R = window.R, P = R.P;
   const RUN_KEY = 'xieyi.zhan.run', BEST_KEY = 'xieyi.zhan.best', DIFF_KEY = 'xieyi.zhan.diff', TUT_KEY = 'xieyi.zhan.tut', ACH_KEY = 'xieyi.zhan.ach';
-  const X13_KEY = 'xieyi.zhan.x13';   // v0.11：教過十三筆（深造、爐火純青第一次進三維）；教過以後筆陣圖、字帖、習字才列出那三筆與它們的字
+  const X13_KEY = 'xieyi.zhan.x13';   // v0.11：教過十三筆（通透、爐火純青第一次進三維）；教過以後筆陣圖、字帖、習字才列出那三筆與它們的字
   // 存檔四格（v0.6）：第一格沿用 xieyi.zhan.run（舊存檔不動），第二到四格是 xieyi.zhan.run2／3／4；選到哪一格記在 xieyi.zhan.slot。
   // 第四格是「無敵」格：裡面的局不扣血（給使用者自己試玩用），不算成就、不記最遠。
   const SLOT_KEY = 'xieyi.zhan.slot', SLOTS = 4, GOD_SLOT = 4;
@@ -57,7 +57,7 @@
     setSlot(n) { this.slot = U.clamp(n | 0, 1, SLOTS); store.set(SLOT_KEY, this.slot); }
     // 視角：身後、高處、斜側（只是鏡頭，不動規則）；換了記下來，下次開也是這個
     setView(i) { this.view = ((i % R.VIEWS.length) + R.VIEWS.length) % R.VIEWS.length; store.set(VIEW_KEY, this.view); return R.VIEWS[this.view]; }
-    // 無敵格的底：第一章起、深造難度、不扣血。格子空了（打輸、清掉、沒玩過）就補一個，隨時有得玩
+    // 無敵格的底：第一章起、通透難度、不扣血。格子空了（打輸、清掉、沒玩過）就補一個，隨時有得玩
     static godRun(diff) { return { v: 3, diff: diff || 'normal', loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [], god: true }; }
     static ensureGodSlot(diff) { const k = Game.runKey(GOD_SLOT); if (!store.get(k)) store.set(k, Game.godRun(diff)); }
     god() { return !!(this.run && this.run.god); }
@@ -232,7 +232,7 @@
       else if (d === 2) this.startPage(i);
       else {
         p.ink = p.inkMax; SPACE.start(this, i); this.state = 'play'; this.saveRun({ dim: d, page: i, reward: false });
-        if (this.extraOn() && !Game.x13Done() && !this.tutor) TUTOR.startX(this);   // 十三筆：第一次在深造、爐火純青進三維（或換到這兩級），先教那三筆
+        if (this.extraOn() && !Game.x13Done() && !this.tutor) TUTOR.startX(this);   // 十三筆：第一次在通透、爐火純青進三維（或換到這兩級），先教那三筆
       }
     }
     // 這一章寫完了：得成就、維滿，等你按空白鍵升維（三維寫完就是卷終）
@@ -460,7 +460,7 @@
       else if (code === 'KeyK' || code === 'ShiftLeft' || code === 'ShiftRight') this.dash();
     }
     keyUp(code) { this.keys.delete(code); }
-    // v0.11 十三筆：I O P 三筆只在深造、爐火純青的三維、四維開（使用者要的）
+    // v0.11 十三筆：I O P 三筆只在通透、爐火純青的三維、四維開（使用者要的）
     extraOn() { return this.dim >= R.EXTRA.dim && R.EXTRA.diffs.indexOf(this.run ? this.run.diff : this.diff) >= 0; }
     strokeOpen(code) { if (R.STROKES[code].extra) return this.extraOn(); return this.dim !== 1 || R.BASIC.indexOf(code) >= 0; }
 
@@ -470,7 +470,7 @@
     stroke(code) {
       const p = this.p; if (!p || this.state !== 'play' || this.paused || p.flatT > 0) return;
       if (!this.strokeOpen(code)) {
-        if (R.STROKES[code].extra) { if (this.dim >= R.EXTRA.dim) this.emit('toast', { s: '這三筆只在深造、爐火純青開', k: 'dim' }); return; }   // 三維以前按 I O P 什麼都不做
+        if (R.STROKES[code].extra) { if (this.dim >= R.EXTRA.dim) this.emit('toast', { s: '這三筆只在通透、爐火純青開', k: 'dim' }); return; }   // 三維以前按 I O P 什麼都不做
         this.emit('toast', { s: '一維只有五筆：' + R.STROKES[code].name + '要升維後才開', k: 'dim' }); this.emit('locked', code); return;
       }
       if (p.strokeCd > 0) { this.queued = code; return; }

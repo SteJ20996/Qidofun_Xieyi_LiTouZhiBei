@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.11.10';
+  R.VERSION = '0.11.11';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -23,7 +23,7 @@
     Z: { key: '8', name: '橫折', en: 'horizontal turn', path: [[-0.45, -0.4], [0.42, -0.4], [0.42, 0.45]], len: 3.0, dmg: 15, lore: '屈折者殺戮也（王羲之）', trait: '折：傷一倍半' },
     J: { key: '9', name: '橫折鉤', en: 'turn and hook', path: [[-0.45, -0.4], [0.42, -0.4], [0.42, 0.4], [0.22, 0.27]], len: 3.0, dmg: 13, pull: 1, lore: '如勁弩筋節（筆陣圖）', trait: '折而鉤：重，又拉近' },
     W: { key: '0', name: '橫撇', en: 'horizontal then falling', path: [[-0.45, -0.4], [0.38, -0.4], [-0.38, 0.45]], len: 3.0, dmg: 11, push: 1.2, lore: '掠（永字八法）', trait: '掠：掃開' },
-    // v0.11 十三筆（使用者要的：I O P 多三筆，只在深造、爐火純青的三維、四維開）。字照「繁簡一體優先」挑，見規格書 §2.28
+    // v0.11 十三筆（使用者要的：I O P 多三筆，只在通透、爐火純青的三維、四維開）。字照「繁簡一體優先」挑，見規格書 §2.28
     U: { key: 'I', name: '豎彎鉤', en: 'vertical bend hook', extra: true, path: [[-0.4, -0.5], [-0.4, 0.34], [0.44, 0.34], [0.46, 0.08]], len: 3.0, dmg: 12, pull: 1, slow: 1, lore: '如百鈞弩發（筆陣圖「乙」）', trait: '兜：拉近，又纏它一息' },
     X: { key: 'O', name: '撇折', en: 'left-falling turn', extra: true, path: [[0.12, -0.5], [-0.34, 0.3], [0.46, 0.06]], len: 3.0, dmg: 13, big: 1.3, stun: 0.3, lore: '無往不收（米芾）', trait: '折返：打成字的敵傷多三成，中者愣一下' },
     L: { key: 'P', name: '豎折', en: 'vertical turn', extra: true, path: [[-0.4, -0.48], [-0.4, 0.42], [0.46, 0.42]], len: 3.0, dmg: 15, push: 1, lore: '無垂不縮（米芾）', trait: '折：傷一倍半，推開一格' },
@@ -49,7 +49,7 @@
   for (const k in R.STROKES) { const p = R.STROKES[k].path; if (p) { const dx = p[p.length - 1][0] - p[0][0], dy = p[p.length - 1][1] - p[0][1], l = Math.hypot(dx, dy); R.STROKES[k].u = [dx / l, dy / l]; } }
   R.STROKE_ORDER = ['H', 'S', 'P', 'D', 'N', 'T', 'G', 'Z', 'J', 'W'];   // 鍵 1–0（前四個照手機筆畫輸入法：1 橫 2 豎 3 撇 4 點）
   R.BASIC = ['H', 'S', 'P', 'D', 'N'];                                     // 一維只開這五筆
-  // v0.11 十三筆：I 豎彎鉤、O 撇折、P 豎折。只在深造、爐火純青的三維、四維開；敵身上帶這三筆的字占三成（share）
+  // v0.11 十三筆：I 豎彎鉤、O 撇折、P 豎折。只在通透、爐火純青的三維、四維開；敵身上帶這三筆的字占三成（share）
   R.STROKE_EXTRA = ['U', 'X', 'L'];
   R.STROKE_ALL = R.STROKE_ORDER.concat(R.STROKE_EXTRA);
   R.EXTRA = { diffs: ['normal', 'hard'], dim: 3, share: 0.3 };
@@ -79,7 +79,7 @@
     '一字不差': { en: 'Not a Stroke Astray', desc: '第一章三段（起、承、合）一筆也沒寫錯', descEn: 'Write all three stretches of chapter 1 (Opening, Development, Closing) without a single wrong stroke' },
     '表裡如一': { en: 'One Side Only', desc: '在莫比烏斯環上往同一個方向走滿兩圈：表就是裡，走回原來那一面', descEn: 'Walk the Möbius strip round twice in one direction: front is back, and you come back to the side you started on' },
     '毫髮無傷': { en: 'Not a Hair Harmed', desc: '第二章起，有一關從頭到尾沒挨一下', descEn: 'From chapter 2 on, clear a level without taking a single hit' },
-    '登堂入室': { en: 'Up the Hall, Into the Room', desc: '只在深造與爐火純青之間換著寫完一卷（沒用過故事、入門）', descEn: 'Finish a scroll using only Advanced and Mastery (never Story or Beginner)' },
+    '登堂入室': { en: 'Up the Hall, Into the Room', desc: '只在通透與爐火純青之間換著寫完一卷（沒用過故事、入門）', descEn: 'Finish a scroll using only Advanced and Mastery (never Story or Beginner)' },
     '入木三分': { en: 'Deep into the Wood', desc: '全程爐火純青寫完一卷（一起得「登堂入室」）', descEn: 'Finish a whole scroll on Mastery (earns Up the Hall, Into the Room as well)' },
     '周而復始': { en: 'Round Again', desc: '寫完第二卷：九九歸一，又從線起', descEn: 'Finish a second scroll: the nines return to one, and it starts again from the line' },
     '臨池學書': { en: 'Ink in the Pond', desc: '習字模式裡，字庫的每一個字都寫過一遍', descEn: 'In Practice, write every character in the book at least once' },
@@ -106,7 +106,7 @@
     '力': 'JP', '又': 'WN', '井': 'HHPS', '片': 'PSHZ', '友': 'HPWN', '分': 'PNJP', '父': 'PDPN', '正': 'HSHSH', '史': 'SZHPN',
     '立': 'DHDPH', '冬': 'PWNDD', '末': 'HHSPN', '生': 'PHHSH', '同': 'SJHSZH', '名': 'PWDSZH', '合': 'PNHSZH', '竹': 'PHSPHG', '交': 'DHPDPN',
     '冰': 'DTGWPN', '羽': 'JDTJDT', '村': 'HSPDHGD', '辛': 'DHDPHHS', '坐': 'PDPDHSH', '赤': 'HSHPGPD', '血': 'PSZSSH', '丁': 'HG',
-    // v0.11 十三筆的字（U 豎彎鉤、X 撇折、L 豎折）：只在深造、爐火純青的三維、四維出現。台灣 g0v、大陸 hanzi-writer、日本 KanjiVG 逐筆核過；
+    // v0.11 十三筆的字（U 豎彎鉤、X 撇折、L 豎折）：只在通透、爐火純青的三維、四維出現。台灣 g0v、大陸 hanzi-writer、日本 KanjiVG 逐筆核過；
     // 「出」兩岸筆順不同（台灣、日本先寫中豎），照「繁簡一體優先」收、照台灣筆順（規格書 §2.28）
     '毛': 'PHHU', '元': 'HHPU', '尤': 'HPUD', '巴': 'ZSHU', '公': 'PNXD', '允': 'XDPU', '幻': 'XXDJ',
     '兄': 'SZHPU', '他': 'PSJSU', '去': 'HSHXD', '幼': 'XXDJP', '世': 'HSSHL', '出': 'SLSLS',
@@ -287,7 +287,7 @@
     X: 14, Y: 14, Z: 14, camBack: 8, speed: 5, depthSpeed: 5, slice: 1.0, startZ: 1.5,
     dashSpd: 17, matchRange: 30,
     chars4: '中月水手方尺木火王天文不牛太斤五六井片友分父', chars5: '永可用古石打本平玉主半左正史立冬末生',   // v0.9 各加七個新字
-    chars4x: '毛元尤巴公允幻', chars5x: '兄他去幼世出',   // v0.11 十三筆的字：深造、爐火純青的三維、四維，三成的敵帶這些字（R.EXTRA.share）
+    chars4x: '毛元尤巴公允幻', chars5x: '兄他去幼世出',   // v0.11 十三筆的字：通透、爐火純青的三維、四維，三成的敵帶這些字（R.EXTRA.share）
     float: { hp: 30, spd: 1.1, side: 1.0, r: 0.55, touch: 6, touchCd: 1.6 },
     shoot: { hp: 40, spd: 1.2, r: 0.6, every: 3.4, orb: 7, dmg: 10 },
     dot: { hp: 14, spd: 2.0, r: 0.3, touch: 4, touchCd: 1.5 },
@@ -375,15 +375,15 @@
 
   // 難度：敵的命、傷、數目、快，與人的墨回、回命。
   // 難度指數＝「傷害壓力」：同一雙手，要打的總量 × 挨打的頻率 ÷ 自己回得多快 —— 命 × 傷 × 數目 × 快 ÷（墨回 × 回命），以困難為 100。
-  // 深造 68、入門 38，約是每筆 0.18、0.28、0.5 息三種手速的倒數比（5.6 : 3.6 : 2）：三種人在各自的難度下吃的苦頭差不多（docs/SPEC.md §2.13、§10）。
-  // v0.6 改名（使用者定）：簡單 → 入門、一般 → 深造、困難 → 爐火純青，另加「故事」（約爐火純青的 18%，只為看完一卷）。鍵名不動，舊存檔讀得到。
+  // 通透 68、入門 38，約是每筆 0.18、0.28、0.5 息三種手速的倒數比（5.6 : 3.6 : 2）：三種人在各自的難度下吃的苦頭差不多（docs/SPEC.md §2.13、§10）。
+  // v0.6 改名（使用者定）：簡單 → 入門、一般 → 深造（v0.11.11 使用者改成「通透」，呼應「力透紙背」的透）、困難 → 爐火純青，另加「故事」（約爐火純青的 18%，只為看完一卷）。鍵名不動，舊存檔讀得到。
   // 指數（R.diffIndex）只給開發與測試看，使用者要玩家看不到：按鈕、說明、狀態列都不寫。useRegen：招字的次數幾息回一次（§2.21）。
   R.DIFF = {
     // 故事：v0.6 是 18，v0.10.2 使用者要「再降一些，大概是 8/100」——命 0.7→0.5、傷 0.55→0.4、數 0.9→0.85、快 0.88→0.85，指數 8；
     // v0.10.3 使用者定「敵人速度 x0.6」：快 0.85→0.6（走得慢，出招與一維出陣的間隔也跟著拉長），壓力 0.102，指數 6
     story: { name: '故事', foeHp: 0.5, foeDmg: 0.4, count: 0.85, spd: 0.45, inkRegen: 1, heal: 1, useRegen: 5, desc: '只為把一卷看完。敵的命五成、傷四成、數目八成五、快慢四成五。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 50% HP, deal 40% damage, come 15% less often and move at 45% speed.' },
     easy: { name: '入門', foeHp: 0.85, foeDmg: 0.82, count: 0.97, spd: 0.95, inkRegen: 1, heal: 1, useRegen: 7, desc: '給一筆要想半秒的人。敵的命八成五、傷八成二、快九成五。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 85% HP, deal 82% damage and move at 95% speed.' },
-    normal: { name: '深造', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, useRegen: 9, desc: '照筆陣圖寫。', en: 'Advanced', descEn: 'For a steady hand.' },
+    normal: { name: '通透', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, useRegen: 9, desc: '照筆陣圖寫。', en: 'Advanced', descEn: 'For a steady hand.' },
     hard: { name: '爐火純青', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, useRegen: 12, desc: '敵的命多一成五、傷多兩成五、數目多一成、快近一成。', en: 'Mastery', descEn: 'Enemies have 15% more HP, deal 25% more damage, come 10% more often and move almost 10% faster.' },
   };
   // 招字的次數（v0.6，使用者定）：每個識得的字一開局 max 次，成字用掉一次；隨時間回（每 useRegen 息一次，難度越高越慢）、
@@ -560,7 +560,7 @@
   if (Object.keys(R.ACH).length !== R.ACH_ORDER.length) throw new Error('成就沒排進 R.ACH_ORDER');
   for (const c of R.SPACE.chars4 + R.SPACE.chars4x) if (!R.SEQ[c] || R.SEQ[c].length !== 4) throw new Error('三維的浮字要四筆：' + c);
   for (const c of R.SPACE.chars5 + R.SPACE.chars5x) if (!R.SEQ[c] || R.SEQ[c].length !== 5) throw new Error('三維的射墨字與字盾要五筆：' + c);
-  // 十三筆：帶 I O P 筆的字只放進 chars4x／chars5x（深造、爐火純青的三維、四維才出），別處一個都不能用
+  // 十三筆：帶 I O P 筆的字只放進 chars4x／chars5x（通透、爐火純青的三維、四維才出），別處一個都不能用
   const usesX = (c) => [...R.SEQ[c]].some(k => R.STROKE_EXTRA.indexOf(k) >= 0);
   R.EXTRA_CHARS = Object.keys(R.SEQ).filter(usesX);
   if (R.EXTRA_CHARS.join('') !== R.SPACE.chars4x + R.SPACE.chars5x || [...R.SPACE.chars4x + R.SPACE.chars5x].some(c => !usesX(c))) throw new Error('十三筆的字要剛好是 chars4x＋chars5x');
