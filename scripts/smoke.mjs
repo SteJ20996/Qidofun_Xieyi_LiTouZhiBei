@@ -1276,17 +1276,12 @@ merge(await page.evaluate(() => {
   const h1 = document.querySelector('#start h1.logo'), spans = [...h1.querySelectorAll(':scope > span')];
   const sweep = h1.querySelector('svg.sweep'), splat = spans[0].querySelector('svg.splat');
   ok('logo: four characters, still read as 力透紙背; each carries its own glyph for the bleed and the see-through ghost', spans.length === 4 && spans.map(s => s.firstChild.nodeValue).join('') === '力透紙背' && spans.map(s => s.dataset.g).join('') === '力透紙背');
-  ok('logo: 力 is cinnabar and larger, the title is bold, every character is inked through #f-ink', getComputedStyle(spans[0].querySelector('svg.ti text')).fill === 'rgb(180, 57, 42)' && getComputedStyle(spans[1].querySelector('svg.ti text')).fill === 'rgb(28, 26, 23)' && parseFloat(getComputedStyle(spans[0]).fontSize) > parseFloat(getComputedStyle(spans[1]).fontSize) && getComputedStyle(h1).fontWeight === '700' && spans.every(s => /f-ink/.test(getComputedStyle(s).filter)));
-  {   // v0.11.7 照筆順寫：每個字一張 SVG，遮罩沿中線一筆一筆描；一個字一拍、四拍，橫掃那一筆最後
-    const svgs = spans.map(s => s.querySelector('svg.ti')), sec = (v) => parseFloat(v) || 0;
-    const strokes = svgs.map(v => [...v.querySelectorAll('.ti-s')].map(p => sec(p.style.animationDelay)));
-    const starts = strokes.map(d => d[0]), ends = svgs.map(v => sec(v.querySelector('.ti-fill').style.animationDelay));
-    const order = strokes.every(d => d.every((t, i) => i === 0 || t > d[i - 1]));   // 一個字裡一筆接一筆
-    const beats = starts.every((t, i) => i === 0 || Math.abs(t - starts[i - 1] - 0.56) < 0.01) && ends.every((e, i) => e > starts[i] && (i === 3 || e < starts[i + 1]));   // 一拍一個字、寫完才下一個
-    const counts = svgs.map(v => v.querySelectorAll('.ti-s').length).join() === [...'力透紙背'].map(c => TITLEINK.DATA[c].length).join();
-    const swDelay = sec(getComputedStyle(sweep).animationDelay), fin = Math.max(...ends);
-    const r = { counts, order, beats, aria: svgs.every(v => v.getAttribute('aria-hidden') === 'true'), text: svgs.map(v => v.querySelector('text').textContent).join('') === '力透紙背', sweepLast: swDelay > fin, splat: sec(getComputedStyle(splat.firstChild).animationDelay) >= ends[0] - 0.05 };
-    ok('logo (v0.11.7): written stroke by stroke like the mark — one beat per character (力, 透, 紙, 背), each character\'s strokes in order, then the horizontal sweep last', Object.values(r).every(Boolean), r);
+  ok('logo: 力 is cinnabar and larger, the title is bold, every character is inked through #f-ink', getComputedStyle(spans[0]).color === 'rgb(180, 57, 42)' && parseFloat(getComputedStyle(spans[0]).fontSize) > parseFloat(getComputedStyle(spans[1]).fontSize) && getComputedStyle(h1).fontWeight === '700' && spans.every(s => /f-ink/.test(getComputedStyle(s).filter)));
+  {   // v0.11.8 四個字整字砸下來，照標誌的四個時刻著地：上面那一小段、右邊大弧連底下一鉤、撇各自寫完，「人」著地；橫掃那一筆最後
+    const sec = (v) => parseFloat(v) || 0, hits = MARK.hits(), land = spans.map(s => sec(getComputedStyle(s).animationDelay) + 0.34 * 0.55);
+    const synced = land.every((t, i) => Math.abs(t - hits[i]) < 0.01), even = Math.max(...[1, 2, 3].map(i => hits[i] - hits[i - 1])) - Math.min(...[1, 2, 3].map(i => hits[i] - hits[i - 1])) < 0.1;
+    const r = { synced, order: hits.every((t, i) => i === 0 || t > hits[i - 1]), even, slam: spans.every(s => getComputedStyle(s).animationName === 'logo-slam'), sweepLast: sec(getComputedStyle(sweep).animationDelay) > hits[3], seal: sec(getComputedStyle(document.querySelector('#start .xieyi-seal')).animationDelay) > hits[3], noWriter: !document.querySelector('#start h1.logo svg.ti') };
+    ok('logo (v0.11.8): each character slams down whole, landing on the mark\'s beats — its three strokes (the top piece, the arc and hook, the 撇) and the 人 — then the horizontal sweep last', Object.values(r).every(Boolean), Object.assign(r, { hits: hits.map(t => +t.toFixed(2)) }));
   }
   ok('logo: the sweep is the game\'s own brush (no NaN) with dry-brush streaks, and 力 has its splatter', !!sweep && /^M[\d.\- LMZ]+$/.test(sweep.querySelector('path').getAttribute('d')) && sweep.querySelectorAll('path').length === 3 && !!splat && splat.querySelectorAll('g').length >= 8);
   ok('logo and seal filters exist; the seal (v0.10 recut): only its red ground goes through #f-stamp, the bold characters through #f-carve, nothing punched through the whole face', ['f-ink', 'f-bleed', 'f-dry', 'f-stamp', 'f-carve'].every(id => document.getElementById(id) && document.getElementById(id).tagName === 'filter') && /f-stamp/.test(getComputedStyle(document.getElementById('seal'), '::before').filter) && getComputedStyle(document.getElementById('seal')).filter === 'none' && [...document.querySelectorAll('#seal span')].every(s => /f-carve/.test(getComputedStyle(s).filter)) && getComputedStyle(document.getElementById('seal')).fontWeight === '700');
@@ -1298,7 +1293,7 @@ ok('mark: drawn on a canvas (760×514) with the 人 on top, right of the title a
   const hit = (e) => { const q = e.getBoundingClientRect(); return !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom); };
   return MARK.mounted && m.getAttribute('aria-hidden') === 'true' && !!cv && cv.width === 760 && cv.height === 514 && !!ren && ren.complete && ren.naturalWidth === 760 && [...document.querySelectorAll('#start .series, #start h1.logo, #start .entitle, #start .title-subs .sub')].every(e => !hit(e)) && r.left > document.querySelector('#start h1.logo').getBoundingClientRect().right;
 }));
-await page.waitForFunction(() => getComputedStyle(document.querySelector('#start .xieyi-seal')).opacity === '1' && !document.querySelector('#start .xieyi-seal').getAnimations().some(x => x.playState === 'running'), null, { timeout: 8000 }).catch(() => {});   // v0.11.7 起印在標題寫完、掃完才蓋（約 2.8 息）
+await page.waitForFunction(() => getComputedStyle(document.querySelector('#start .xieyi-seal')).opacity === '1' && !document.querySelector('#start .xieyi-seal').getAnimations().some(x => x.playState === 'running'), null, { timeout: 8000 }).catch(() => {});   // v0.11.7 起印在標題落定、掃完才蓋（v0.11.8 約 3.6 息）
 ok('寫意 seal (v0.11.6, like 墨畫蒼生): the same seal as in 墨畫蒼生\'s wordmark (red ground, 寫意 in the bold face), stamped at the lower right of the title, left of the mark', await page.evaluate(() => {
   const s = document.querySelector('#start .xieyi-seal'), r = s.getBoundingClientRect(), h = document.querySelector('#start h1.logo').getBoundingClientRect(), m = document.querySelector('#start .mark').getBoundingClientRect();
   const chars = [...s.querySelectorAll('[data-char]')].map(e => e.dataset.char).join('');
@@ -1325,7 +1320,7 @@ merge(await page.evaluate(() => {
   return c;
 }));
 await page.click('[data-lang="hans"]'); await page.waitForTimeout(200);
-ok('logo in 简体: 纸 in the text, the bleed glyph and the written glyph alike, and it is written with 纸\'s own seven strokes', await page.evaluate(() => [...document.querySelectorAll('#start h1.logo > span')].map(s => s.firstChild.nodeValue + s.dataset.g + s.querySelector('svg.ti').getAttribute('data-ch') + s.querySelector('svg.ti text').textContent).join('') === '力力力力透透透透纸纸纸纸背背背背' && document.querySelectorAll('#start h1.logo > span:nth-of-type(3) svg.ti .ti-s').length === TITLEINK.DATA['纸'].length));
+ok('logo in 简体: 纸 in the text and in the bleed glyph alike', await page.evaluate(() => document.querySelector('#start h1.logo').textContent === '力透纸背' && [...document.querySelectorAll('#start h1.logo > span')].map(s => s.dataset.g).join('') === '力透纸背'));
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
 
 // 起始頁的版面（v0.11.2 照《墨畫蒼生》）：標題那一塊置中、兩句副題並排一行、存檔格撐滿一列；
