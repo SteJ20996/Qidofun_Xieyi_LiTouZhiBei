@@ -422,7 +422,10 @@ html.lang-en .hbar b { font: 11px var(--ui); width: 2.6em; }
 #start h1.logo .sweep { position: absolute; left: -7%; width: 116%; top: 30%; height: 66%; z-index: -3; pointer-events: none; overflow: visible; animation: logo-sweep .32s var(--fin, 3.1s) cubic-bezier(.3, .7, .2, 1) both; }
 #start h1.logo .splat { position: absolute; left: -38%; top: -38%; width: 176%; height: 176%; z-index: -1; pointer-events: none; overflow: visible; rotate: 4deg; }
 #start h1.logo .splat > * { transform-box: fill-box; transform-origin: center; animation: logo-splat .2s calc(var(--d) + .19s + var(--i, 0) * .02s) cubic-bezier(.2, .8, .3, 1.3) both; }
-@keyframes logo-slam { 0% { opacity: 0; transform: translateY(-22%) scale(1.9); } 55% { opacity: 1; transform: translateY(3%) scale(.92); } 100% { opacity: 1; transform: none; } }
+/* v0.11.9 砸得再重一點（使用者：砸的力量再大一點點）：從更高、更大的地方加速落下（原本是減速落下），著地壓扁得更多、彈一下；
+   著地仍在第 55%（ui.js 的 SLAM_HIT）。每個字著地，整塊標題跟著震一小下（logo-jolt，--h1…--h4） */
+@keyframes logo-slam { 0% { opacity: 0; transform: translateY(-34%) scale(2.4); animation-timing-function: cubic-bezier(.55, 0, .9, .45); } 55% { opacity: 1; transform: translateY(6%) scale(.84); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 76% { transform: translateY(-1.5%) scale(1.05); } 100% { opacity: 1; transform: none; } }
+@keyframes logo-jolt { 0%, 100% { transform: none; } 22% { transform: translate(0, 5px); } 50% { transform: translate(-2px, -1px); } 75% { transform: translate(1px, 1px); } }
 @keyframes logo-soak { from { opacity: 0; transform: scale(.88); } to { opacity: .2; transform: none; } }
 @keyframes logo-soak-b { from { opacity: 0; } to { opacity: .09; } }
 @keyframes logo-sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-20% -2% -20% 0); } }
@@ -458,12 +461,12 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; lett
 @media (prefers-reduced-motion: reduce) { #start .mark .ren.land { animation: none; opacity: 1; } }
 /* 「寫意」朱印（v0.11.6，使用者：要像《墨畫蒼生》一樣標上寫意）：跟《墨畫蒼生》字標裡的印同一份，大小照標題字高的一半上下（墨畫蒼生是 0.45）；
    蓋在標題右下、標誌左邊，英文、日文版挨著 Through the Page。標題落定、濺完墨之後才蓋下去 */
-#start .title-text { position: relative; margin-right: calc(var(--seal-h, 40px) * .68 + 10px); }
+#start .title-text { position: relative; margin-right: calc(var(--seal-h, 40px) * .68 + 10px); animation: logo-jolt .2s var(--h1, .75s) ease-out, logo-jolt .2s var(--h2, 1.45s) ease-out, logo-jolt .2s var(--h3, 2.23s) ease-out, logo-jolt .24s var(--h4, 2.97s) ease-out; }
 #start .xieyi-seal { --seal-h: 40px; position: absolute; z-index: 1; left: calc(100% + 10px); bottom: 16px; height: var(--seal-h); width: auto; aspect-ratio: 38 / 56; overflow: visible; animation: seal-stamp .24s calc(var(--fin, 3.1s) + .5s) cubic-bezier(.2, .9, .3, 1.25) both; }
 html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal { bottom: 4px; }
 @keyframes seal-stamp { from { opacity: 0; transform: scale(1.6) rotate(-8deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
 @media (max-width: 720px) { #start .title-text { margin-right: 0; } #start .xieyi-seal { --seal-h: 26px; left: calc(100% + 6px); bottom: 10px; } }
-@media (prefers-reduced-motion: reduce) { #start .xieyi-seal { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #start .xieyi-seal, #start .title-text { animation: none; } }
 /* 存檔格（v0.11.2 照《墨畫蒼生》）：四格撐滿一列，滑過去浮起一點；空格寫怎麼用，無敵格寫它的規矩 */
 #start .slots { max-width: none; margin: 10px 0 4px; }
 #start .slot { transition: transform .1s; }

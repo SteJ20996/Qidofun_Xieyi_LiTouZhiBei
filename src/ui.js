@@ -982,6 +982,7 @@
     const hits = logoBeat();
     spans.forEach((s, i) => s.style.setProperty('--d', (hits[Math.min(i, 3)] - SLAM_HIT).toFixed(3) + 's'));
     h1.parentElement.style.setProperty('--fin', (hits[3] + 0.12).toFixed(3) + 's');   // 四個字都落定：橫掃、一震、蓋印照它
+    hits.forEach((t, i) => h1.parentElement.style.setProperty('--h' + (i + 1), t.toFixed(3) + 's'));   // 每個字著地，整塊標題震一小下（v0.11.9）
     const NS = 'http://www.w3.org/2000/svg', f = (v) => v.toFixed(1);
     // 身後橫掃一筆：用遊戲自己的毛筆（BRUSH）寫一個大大的橫，頭實尾虛（飛白）
     const sh = BRUSH.shape('H', [[40, 132], [968, 92]], 96, 1, 2024);
