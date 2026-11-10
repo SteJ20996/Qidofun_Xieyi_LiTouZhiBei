@@ -63,7 +63,7 @@ await shot('01-start');
 merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const R = ZHAN.R, I = ZHAN_INPUT, TS = SPACE.TESS;
-  ok('start page: 力透紙背 / Through the Page, series, no rare 矟, an English line', document.querySelector('#start h1').textContent === '力透紙背' && /Through the Page/.test(document.querySelector('#start .entitle').textContent) && /寫意.*第二部/.test(document.querySelector('#start .series').textContent) && !/矟/.test(document.getElementById('start').textContent) && /You are 人/.test(document.querySelector('#start p.en:not(.entitle)').textContent));
+  ok('start page: 力透紙背 / Through the Page, series, no rare 矟, an English line', [...document.querySelectorAll('#start h1 > span')].map(s => s.firstChild.nodeValue).join('') === '力透紙背' && /Through the Page/.test(document.querySelector('#start .entitle').textContent) && /寫意.*第二部/.test(document.querySelector('#start .series').textContent) && !/矟/.test(document.getElementById('start').textContent) && /You are 人/.test(document.querySelector('#start p.en:not(.entitle)').textContent));
   ok('no saved run on a clean slate: continue hidden', document.getElementById('btn-cont').classList.contains('hidden'));
   ok('fourteen achievements (v0.10.1: 筆走龍蛇 shelved in archive/), all still locked', document.querySelectorAll('#achrow .ach').length === 14 && R.ACH_ORDER.join() === '由點及線,由線及面,一字不差,力透紙背,表裡如一,由面及體,毫髮無傷,眼觀六路,耳聽八方,心領神會,登堂入室,入木三分,周而復始,臨池學書' && !document.querySelector('#achrow .ach.on'));
   ok('the old 八胞歸一 is read as 耳聽八方', R.ACH_OLD['八胞歸一'] === '耳聽八方');
@@ -96,11 +96,11 @@ merge(await page.evaluate(() => {
 }));
 await page.click('[data-lang="hans"]');
 await page.waitForTimeout(200);
-const hansTitle = await page.evaluate(() => document.querySelector('#start h1').textContent);
+const hansTitle = await page.evaluate(() => [...document.querySelectorAll('#start h1 > span')].map(s => s.firstChild.nodeValue).join(''));
 await shot('02-start-hans');
 await page.click('[data-lang="hant"]');
 await page.waitForTimeout(200);
-ok('language toggle: 力透纸背 ↔ 力透紙背', hansTitle === '力透纸背' && await page.evaluate(() => document.querySelector('#start h1').textContent) === '力透紙背', hansTitle);
+ok('language toggle: 力透纸背 ↔ 力透紙背', hansTitle === '力透纸背' && await page.evaluate(() => [...document.querySelectorAll('#start h1 > span')].map(s => s.firstChild.nodeValue).join('')) === '力透紙背', hansTitle);
 
 // ============ A2. 主頁背景：三份實機示範（v0.11.3；v0.11.4 由中心切三個 120° 的扇形、慢慢順時鐘轉；v0.11.5 切割線照草圖彎成漩渦、六十息一圈） ============
 await page.waitForTimeout(1800);
@@ -117,7 +117,7 @@ ok('start page background (v0.11.3): three parts of the game itself behind the p
   let cover = true; for (let i = 0; i < 60; i++) { const x = Math.random() * innerWidth, y = Math.random() * innerHeight; if ([0, 1, 2].filter(k => A.inLane(k, x, y)).length !== 1) cover = false; }
   const focus = A.lanes.every(L => A.inLane(L.k, L.fx, L.fy));   // 每份的紙心在自己那一份裡（露在面板外那一塊的重心）
   const cut = A.cutPanel([0, 0, innerWidth, innerHeight]).every(q => q[2] <= A.pn.l + 4 || q[0] >= A.pn.r - 4 || q[3] <= A.pn.t + 4 || q[1] >= A.pn.b - 4);   // 面板底下不畫
-  const r0 = A.rot, T0 = A.T; A.T += 10; A.frame(1 / 30, true);
+  A.frame(1 / 30, true); const r0 = A.rot, T0 = A.T; A.T += 10; A.frame(1 / 30, true);   // 先走一步讓 rot 對上 T（戰鬥畫面不是每幀都重算），再量十息轉了多少
   const turned = Math.abs(wrap(A.rot - r0) - (10 + 1 / 30) / A.SPIN * TAU) < 1e-3 && A.lanes.every(L => near(wrap(L.a - A.laneAngle(L.k)), 0));   // 角度變大＝畫面上順時鐘
   A.T = T0 + 1 / 30;
   const sizes = A.lanes.every(L => L.r.cv.width === Math.round(innerWidth * A.k)) && A.cv.width === Math.round(innerWidth * A.k);
@@ -1275,8 +1275,19 @@ merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const h1 = document.querySelector('#start h1.logo'), spans = [...h1.querySelectorAll(':scope > span')];
   const sweep = h1.querySelector('svg.sweep'), splat = spans[0].querySelector('svg.splat');
-  ok('logo: four characters, still read as 力透紙背; each carries its own glyph for the bleed and the see-through ghost', spans.length === 4 && h1.textContent === '力透紙背' && spans.map(s => s.dataset.g).join('') === '力透紙背');
-  ok('logo: 力 is cinnabar and larger, the title is bold, every character is inked through #f-ink', getComputedStyle(spans[0]).color === 'rgb(180, 57, 42)' && parseFloat(getComputedStyle(spans[0]).fontSize) > parseFloat(getComputedStyle(spans[1]).fontSize) && getComputedStyle(h1).fontWeight === '700' && spans.every(s => /f-ink/.test(getComputedStyle(s).filter)));
+  ok('logo: four characters, still read as 力透紙背; each carries its own glyph for the bleed and the see-through ghost', spans.length === 4 && spans.map(s => s.firstChild.nodeValue).join('') === '力透紙背' && spans.map(s => s.dataset.g).join('') === '力透紙背');
+  ok('logo: 力 is cinnabar and larger, the title is bold, every character is inked through #f-ink', getComputedStyle(spans[0].querySelector('svg.ti text')).fill === 'rgb(180, 57, 42)' && getComputedStyle(spans[1].querySelector('svg.ti text')).fill === 'rgb(28, 26, 23)' && parseFloat(getComputedStyle(spans[0]).fontSize) > parseFloat(getComputedStyle(spans[1]).fontSize) && getComputedStyle(h1).fontWeight === '700' && spans.every(s => /f-ink/.test(getComputedStyle(s).filter)));
+  {   // v0.11.7 照筆順寫：每個字一張 SVG，遮罩沿中線一筆一筆描；一個字一拍、四拍，橫掃那一筆最後
+    const svgs = spans.map(s => s.querySelector('svg.ti')), sec = (v) => parseFloat(v) || 0;
+    const strokes = svgs.map(v => [...v.querySelectorAll('.ti-s')].map(p => sec(p.style.animationDelay)));
+    const starts = strokes.map(d => d[0]), ends = svgs.map(v => sec(v.querySelector('.ti-fill').style.animationDelay));
+    const order = strokes.every(d => d.every((t, i) => i === 0 || t > d[i - 1]));   // 一個字裡一筆接一筆
+    const beats = starts.every((t, i) => i === 0 || Math.abs(t - starts[i - 1] - 0.56) < 0.01) && ends.every((e, i) => e > starts[i] && (i === 3 || e < starts[i + 1]));   // 一拍一個字、寫完才下一個
+    const counts = svgs.map(v => v.querySelectorAll('.ti-s').length).join() === [...'力透紙背'].map(c => TITLEINK.DATA[c].length).join();
+    const swDelay = sec(getComputedStyle(sweep).animationDelay), fin = Math.max(...ends);
+    const r = { counts, order, beats, aria: svgs.every(v => v.getAttribute('aria-hidden') === 'true'), text: svgs.map(v => v.querySelector('text').textContent).join('') === '力透紙背', sweepLast: swDelay > fin, splat: sec(getComputedStyle(splat.firstChild).animationDelay) >= ends[0] - 0.05 };
+    ok('logo (v0.11.7): written stroke by stroke like the mark — one beat per character (力, 透, 紙, 背), each character\'s strokes in order, then the horizontal sweep last', Object.values(r).every(Boolean), r);
+  }
   ok('logo: the sweep is the game\'s own brush (no NaN) with dry-brush streaks, and 力 has its splatter', !!sweep && /^M[\d.\- LMZ]+$/.test(sweep.querySelector('path').getAttribute('d')) && sweep.querySelectorAll('path').length === 3 && !!splat && splat.querySelectorAll('g').length >= 8);
   ok('logo and seal filters exist; the seal (v0.10 recut): only its red ground goes through #f-stamp, the bold characters through #f-carve, nothing punched through the whole face', ['f-ink', 'f-bleed', 'f-dry', 'f-stamp', 'f-carve'].every(id => document.getElementById(id) && document.getElementById(id).tagName === 'filter') && /f-stamp/.test(getComputedStyle(document.getElementById('seal'), '::before').filter) && getComputedStyle(document.getElementById('seal')).filter === 'none' && [...document.querySelectorAll('#seal span')].every(s => /f-carve/.test(getComputedStyle(s).filter)) && getComputedStyle(document.getElementById('seal')).fontWeight === '700');
   return c;
@@ -1287,6 +1298,7 @@ ok('mark: drawn on a canvas (760×514) with the 人 on top, right of the title a
   const hit = (e) => { const q = e.getBoundingClientRect(); return !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom); };
   return MARK.mounted && m.getAttribute('aria-hidden') === 'true' && !!cv && cv.width === 760 && cv.height === 514 && !!ren && ren.complete && ren.naturalWidth === 760 && [...document.querySelectorAll('#start .series, #start h1.logo, #start .entitle, #start .title-subs .sub')].every(e => !hit(e)) && r.left > document.querySelector('#start h1.logo').getBoundingClientRect().right;
 }));
+await page.waitForFunction(() => getComputedStyle(document.querySelector('#start .xieyi-seal')).opacity === '1' && !document.querySelector('#start .xieyi-seal').getAnimations().some(x => x.playState === 'running'), null, { timeout: 8000 }).catch(() => {});   // v0.11.7 起印在標題寫完、掃完才蓋（約 2.8 息）
 ok('寫意 seal (v0.11.6, like 墨畫蒼生): the same seal as in 墨畫蒼生\'s wordmark (red ground, 寫意 in the bold face), stamped at the lower right of the title, left of the mark', await page.evaluate(() => {
   const s = document.querySelector('#start .xieyi-seal'), r = s.getBoundingClientRect(), h = document.querySelector('#start h1.logo').getBoundingClientRect(), m = document.querySelector('#start .mark').getBoundingClientRect();
   const chars = [...s.querySelectorAll('[data-char]')].map(e => e.dataset.char).join('');
@@ -1313,7 +1325,7 @@ merge(await page.evaluate(() => {
   return c;
 }));
 await page.click('[data-lang="hans"]'); await page.waitForTimeout(200);
-ok('logo in 简体: 纸 in the text and in the bleed glyph alike', await page.evaluate(() => document.querySelector('#start h1.logo').textContent === '力透纸背' && [...document.querySelectorAll('#start h1.logo > span')].map(s => s.dataset.g).join('') === '力透纸背'));
+ok('logo in 简体: 纸 in the text, the bleed glyph and the written glyph alike, and it is written with 纸\'s own seven strokes', await page.evaluate(() => [...document.querySelectorAll('#start h1.logo > span')].map(s => s.firstChild.nodeValue + s.dataset.g + s.querySelector('svg.ti').getAttribute('data-ch') + s.querySelector('svg.ti text').textContent).join('') === '力力力力透透透透纸纸纸纸背背背背' && document.querySelectorAll('#start h1.logo > span:nth-of-type(3) svg.ti .ti-s').length === TITLEINK.DATA['纸'].length));
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
 
 // 起始頁的版面（v0.11.2 照《墨畫蒼生》）：標題那一塊置中、兩句副題並排一行、存檔格撐滿一列；

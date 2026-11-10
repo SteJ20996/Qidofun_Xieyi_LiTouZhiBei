@@ -964,11 +964,21 @@
     finally { requestAnimationFrame(frame); }
   }
   // ---------- 標題（v0.8.1） ----------
-  // 每個字的 data-g 是墨暈與紙背反字用的（::after／::before 的 content）；簡體轉換改了字就跟著改
+  // 每個字的 data-g 是墨暈與紙背反字用的（::after／::before 的 content）；簡體轉換改了字就跟著改。
+  // v0.11.7 照筆順一筆一筆寫出來（src/title-ink.js）：一個字一拍，四拍寫完，橫掃那一筆最後才掃（使用者：跟標誌一樣分四個階段，有節奏感）
+  const LOGO_BEAT = { t0: 0.15, beat: 0.56, dur: 0.5 };   // 起筆、每拍、每字寫多久（息）
   function initLogo() {
     const h1 = document.querySelector('#start h1.logo'); if (!h1) return;
-    const spans = [...h1.querySelectorAll(':scope > span')];
-    const sync = () => spans.forEach(s => { const t = s.firstChild && s.firstChild.nodeValue; if (t && s.dataset.g !== t) s.dataset.g = t; });
+    const spans = [...h1.querySelectorAll(':scope > span')], B = LOGO_BEAT;
+    const starts = spans.map((s, i) => B.t0 + i * B.beat);
+    if (window.TITLEINK) {
+      TITLEINK.mount(h1, { starts, dur: B.dur });
+      h1.parentElement.style.setProperty('--fin', (starts[starts.length - 1] + B.dur).toFixed(2) + 's');   // 四個字都寫完：橫掃、一震、蓋印照它
+    }
+    const sync = () => spans.forEach(s => {
+      const t = s.firstChild && s.firstChild.nodeType === 3 && s.firstChild.nodeValue;
+      if (t && s.dataset.g !== t) { s.dataset.g = t; if (window.TITLEINK) TITLEINK.swap(s, t); }
+    });
     sync(); new MutationObserver(sync).observe(h1, { subtree: true, characterData: true, childList: true });
     const NS = 'http://www.w3.org/2000/svg', f = (v) => v.toFixed(1);
     // 身後橫掃一筆：用遊戲自己的毛筆（BRUSH）寫一個大大的橫，頭實尾虛（飛白）

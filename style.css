@@ -404,22 +404,33 @@ html.lang-en .hbar b { font: 11px var(--ui); width: 2.6em; }
 @media (prefers-reduced-motion: reduce) { .panel .pkeys .pk.next { animation: none; } }
 
 /* 標題（v0.8.1）：力透紙背——筆力透過紙背。重墨（粗體、毛邊）、墨暈滲進紙、紙背透過來的反字、
-   身後橫掃一筆帶飛白、「力」落下時濺出硃砂。進場：先掃一筆，力砸下來（整行一震），透紙背接著落 */
+   身後橫掃一筆帶飛白、「力」寫完濺出硃砂。
+   v0.11.7 進場改成照筆順寫（使用者：跟標誌一樣分四個階段，最後再來橫著的一筆，有節奏感）：src/title-ink.js 給每個字疊一張 SVG，
+   一個字一拍（ui.js 的 LOGO_BEAT：起筆 .15 息、每拍 .56 息、每字寫 .5 息），四拍寫完，橫掃那一筆最後才掃過去、整行一震，印跟著蓋下。
+   每個 span 帶 --d（起筆）、--e（寫完），標題那一塊帶 --fin（四個字都寫完） */
 .fxdefs { position: absolute; width: 0; height: 0; overflow: hidden; }
-#start h1.logo { position: relative; isolation: isolate; width: fit-content; font-weight: 700; padding: 10px 0 14px; align-items: flex-end; animation: logo-thud .28s .4s ease-out both; }
-#start h1.logo > span { position: relative; display: inline-block; filter: url(#f-ink); animation: logo-slam .34s var(--d) cubic-bezier(.2, .9, .3, 1.2) both; }
-#start h1.logo > span:nth-of-type(1) { --d: .16s; font-size: 1.22em; rotate: -5deg; margin-right: -.02em; translate: 0 .04em; }
-#start h1.logo > span:nth-of-type(2) { --d: .5s; rotate: 1.5deg; }
-#start h1.logo > span:nth-of-type(3) { --d: .6s; font-size: .95em; rotate: -1deg; translate: 0 .03em; }
-#start h1.logo > span:nth-of-type(4) { --d: .7s; font-size: 1.04em; rotate: 2deg; }
-/* 墨暈：同一個字放粗、模糊、照紙的纖維扭開，淡淡地墊在底下，落下以後才慢慢滲開 */
-#start h1.logo > span::after { content: attr(data-g); position: absolute; inset: 0; z-index: -1; filter: url(#f-bleed); opacity: .2; animation: logo-soak 1.5s calc(var(--d) + .2s) ease-out both; }
+#start h1.logo { position: relative; isolation: isolate; width: fit-content; font-weight: 700; padding: 10px 0 14px; align-items: flex-end; animation: logo-thud .28s calc(var(--fin, 2.33s) + .3s) ease-out both; }
+#start h1.logo > span { --c: var(--ink); color: transparent; position: relative; display: inline-block; filter: url(#f-ink); animation: logo-beat .24s var(--e, .65s) ease-out both; }
+#start h1.logo > span:first-child { --c: var(--red); }
+#start h1.logo > span:nth-of-type(1) { font-size: 1.22em; rotate: -5deg; margin-right: -.02em; translate: 0 .04em; }
+#start h1.logo > span:nth-of-type(2) { rotate: 1.5deg; }
+#start h1.logo > span:nth-of-type(3) { font-size: .95em; rotate: -1deg; translate: 0 .03em; }
+#start h1.logo > span:nth-of-type(4) { font-size: 1.04em; rotate: 2deg; }
+/* 寫字（src/title-ink.js）：SVG 的字疊在透明的 HTML 字上；遮罩沿中線一筆一筆描、寫完補滿 */
+svg.ti { position: absolute; left: 0; top: 0; width: 1em; height: 1em; overflow: visible; pointer-events: none; user-select: none; }
+svg.ti text { font: inherit; font-size: 100px; letter-spacing: 0; fill: var(--c); }
+svg.ti .ti-s { fill: none; stroke: #fff; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; animation-name: ti-write; animation-fill-mode: both; animation-timing-function: cubic-bezier(.35, .05, .4, 1); }
+svg.ti .ti-fill { fill: #fff; animation-name: ti-fill; animation-fill-mode: both; animation-timing-function: linear; }
+@keyframes ti-write { from { stroke-dashoffset: 1.02; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes ti-fill { from { opacity: 0; } to { opacity: 1; } }
+/* 墨暈：同一個字放粗、模糊、照紙的纖維扭開，淡淡地墊在底下，寫完以後才慢慢滲開 */
+#start h1.logo > span::after { content: attr(data-g); color: var(--c); position: absolute; inset: 0; z-index: -1; filter: url(#f-bleed); opacity: .2; animation: logo-soak 1.5s var(--e, .65s) ease-out both; }
 /* 紙背：反過來的字從紙的另一面透過來（第二章紙背的反字也是這樣） */
-#start h1.logo > span::before { content: attr(data-g); position: absolute; inset: 0; z-index: -2; transform: scaleX(-1) translate(.06em, .07em); filter: blur(1.2px); opacity: .09; animation: logo-soak-b 2s calc(var(--d) + .5s) ease-out both; }
-#start h1.logo .sweep { position: absolute; left: -7%; width: 116%; top: 30%; height: 66%; z-index: -3; pointer-events: none; overflow: visible; animation: logo-sweep .32s .02s cubic-bezier(.3, .7, .2, 1) both; }
+#start h1.logo > span::before { content: attr(data-g); color: var(--c); position: absolute; inset: 0; z-index: -2; transform: scaleX(-1) translate(.06em, .07em); filter: blur(1.2px); opacity: .09; animation: logo-soak-b 2s calc(var(--e, .65s) + .3s) ease-out both; }
+#start h1.logo .sweep { position: absolute; left: -7%; width: 116%; top: 30%; height: 66%; z-index: -3; pointer-events: none; overflow: visible; animation: logo-sweep .32s calc(var(--fin, 2.33s) + .06s) cubic-bezier(.3, .7, .2, 1) both; }
 #start h1.logo .splat { position: absolute; left: -38%; top: -38%; width: 176%; height: 176%; z-index: -1; pointer-events: none; overflow: visible; rotate: 4deg; }
-#start h1.logo .splat > * { transform-box: fill-box; transform-origin: center; animation: logo-splat .2s calc(.38s + var(--i, 0) * .02s) cubic-bezier(.2, .8, .3, 1.3) both; }
-@keyframes logo-slam { 0% { opacity: 0; transform: translateY(-22%) scale(1.9); } 55% { opacity: 1; transform: translateY(3%) scale(.92); } 100% { opacity: 1; transform: none; } }
+#start h1.logo .splat > * { transform-box: fill-box; transform-origin: center; animation: logo-splat .2s calc(var(--e, .65s) + var(--i, 0) * .02s) cubic-bezier(.2, .8, .3, 1.3) both; }
+@keyframes logo-beat { 0%, 100% { transform: none; } 40% { transform: scale(1.07); } }
 @keyframes logo-soak { from { opacity: 0; transform: scale(.88); } to { opacity: .2; transform: none; } }
 @keyframes logo-soak-b { from { opacity: 0; } to { opacity: .09; } }
 @keyframes logo-sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-20% -2% -20% 0); } }
@@ -427,7 +438,7 @@ html.lang-en .hbar b { font: 11px var(--ui); width: 2.6em; }
 @keyframes logo-splat { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: none; } }
 html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; letter-spacing: .1em; }
 @media (max-width: 720px) { #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 50px; letter-spacing: .04em; } }
-@media (prefers-reduced-motion: reduce) { #start h1.logo, #start h1.logo > span, #start h1.logo > span::after, #start h1.logo > span::before, #start h1.logo .sweep, #start h1.logo .splat > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #start h1.logo, #start h1.logo > span, #start h1.logo > span::after, #start h1.logo > span::before, #start h1.logo .sweep, #start h1.logo .splat > *, svg.ti .ti-s, svg.ti .ti-fill { animation: none; } }
 
 /* 起始頁的標題那一塊（v0.11.2 照《墨畫蒼生》，使用者：參考它的主頁樣式）：標題與標誌排成一列、整塊在面板裡置中（左右留白一樣），
    兩句副題並排一行擺在下面、窄了自己換行；故事、存檔格、按鈕照舊靠左。原本標誌釘在右上角、蓋著標題那幾行的右半邊，
@@ -456,7 +467,7 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; lett
 /* 「寫意」朱印（v0.11.6，使用者：要像《墨畫蒼生》一樣標上寫意）：跟《墨畫蒼生》字標裡的印同一份，大小照標題字高的一半上下（墨畫蒼生是 0.45）；
    蓋在標題右下、標誌左邊，英文、日文版挨著 Through the Page。標題落定、濺完墨之後才蓋下去 */
 #start .title-text { position: relative; margin-right: calc(var(--seal-h, 40px) * .68 + 10px); }
-#start .xieyi-seal { --seal-h: 40px; position: absolute; z-index: 1; left: calc(100% + 10px); bottom: 16px; height: var(--seal-h); width: auto; aspect-ratio: 38 / 56; overflow: visible; animation: seal-stamp .24s 1.05s cubic-bezier(.2, .9, .3, 1.25) both; }
+#start .xieyi-seal { --seal-h: 40px; position: absolute; z-index: 1; left: calc(100% + 10px); bottom: 16px; height: var(--seal-h); width: auto; aspect-ratio: 38 / 56; overflow: visible; animation: seal-stamp .24s calc(var(--fin, 2.33s) + .5s) cubic-bezier(.2, .9, .3, 1.25) both; }
 html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal { bottom: 4px; }
 @keyframes seal-stamp { from { opacity: 0; transform: scale(1.6) rotate(-8deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
 @media (max-width: 720px) { #start .title-text { margin-right: 0; } #start .xieyi-seal { --seal-h: 26px; left: calc(100% + 6px); bottom: 10px; } }
