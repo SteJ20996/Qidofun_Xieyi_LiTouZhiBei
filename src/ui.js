@@ -424,7 +424,7 @@
       $('dimcard-title').textContent = '八個胞合起來，你走進超正方體的裡面';
       $('dimcard-body').innerHTML = wDiagram() +
         '<p>多了一個方向 <b>w</b>：<kbd>Y</kbd> 往 w 小、<kbd>U</kbd> 往 w 大；<kbd>空白</kbd>／<kbd>B</kbd> 照舊是前後，可以一起按。<span class="en" data-noconv>Y and U move along w; Space and B still move forward and back.</span></p>' +
-        '<p>別的 w 上的敵只剩<b>影子</b>（紅在 w 小、藍在 w 大）：筆打不到，寫它的字照樣飛得過去。<span class="en" data-noconv>Ghosts on other w: strokes miss them, writing still reaches.</span></p>' +
+        '<p>你看得清的，只是你所在那一層的<b>三維切面</b>。別的 w 上的敵只剩<b>影子</b>（紅在 w 小、藍在 w 大）：筆打不到，寫它的字照樣飛得過去。<span class="en" data-noconv>Ghosts on other w: strokes miss them, writing still reaches.</span></p>' +
         '<p>沿 w 壓過來的降維：躲進<b>金色方盒子</b>。<span class="en" data-noconv>A sweep along w: hide in the gold box.</span></p>' +
         '<p class="dim small">第四章目前是樣板：一關三陣，塗在最後。右下的直尺是 w。</p>';
     } else {
@@ -455,7 +455,7 @@
       $('dimcard-title').textContent = 'The eight cells close: you step inside the tesseract';
       $('dimcard-body').innerHTML = wDiagram() +
         '<p>One more direction, <b>w</b>: <kbd>Y</kbd> toward smaller w, <kbd>U</kbd> toward larger w. <kbd>Space</kbd>/<kbd>B</kbd> still move forward and back, and you can press both.</p>' +
-        '<p>Enemies on other w are only <b>ghosts</b> (red below you, blue above): strokes miss them, but writing their character still reaches them.</p>' +
+        '<p>What you see clearly is only the <b>3D slice</b> at your own w. Enemies on other w are only <b>ghosts</b> (red below you, blue above): strokes miss them, but writing their character still reaches them.</p>' +
         '<p>When a sweep comes along w, hide in the <b>gold box</b>.</p>' +
         '<p class="dim small">Chapter 4 is a prototype: one level, three waves, 塗 at the end. The ruler at the lower right is w.</p>';
     } else {
@@ -484,7 +484,7 @@
       $('dimcard-title').textContent = '八つの胞が閉じ、超立方体の内側へ';
       $('dimcard-body').innerHTML = wDiagram() +
         '<p>方向がもう一つ、<b>w</b>：<kbd>Y</kbd> で w の小さいほうへ、<kbd>U</kbd> で大きいほうへ。<kbd>スペース</kbd>／<kbd>B</kbd> は前後のままで、同時に押せる。</p>' +
-        '<p>別の w にいる敵は<b>影</b>だけ（赤は w の小さいほう、青は大きいほう）：画は届かないが、字を書けば飛んでいく。</p>' +
+        '<p>はっきり見えるのは、いま居る層の<b>三次元の切り口</b>だけ。別の w にいる敵は<b>影</b>になる（赤は w の小さいほう、青は大きいほう）：画は届かないが、字を書けば飛んでいく。</p>' +
         '<p>w に沿って迫る次元下げ：<b>金色の箱</b>に入れ。</p>' +
         '<p class="dim small">第四章はまだ試作：一面三陣、最後に塗。右下の物差しが w。</p>';
     } else {

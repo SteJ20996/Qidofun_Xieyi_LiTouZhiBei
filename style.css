@@ -69,7 +69,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 #banner { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; pointer-events: none !important; animation: banner 1.6s ease forwards; }
 #banner.up { top: 24%; }   /* 一維：線在畫面中間、教程框在下面，橫幅往上讓 */
 #banner-title { font: 46px/1.2 var(--font); color: var(--ink); letter-spacing: .12em; text-shadow: 0 0 12px rgba(239,229,207,.9); white-space: nowrap; }   /* 擠成一行，長的章名由 showBanner 縮字 */
-#banner-lore { font: 17px/1.6 var(--font); color: var(--ink-2); margin-top: 6px; text-shadow: 0 0 8px rgba(239,229,207,1); }
+#banner-lore { font: 17px/1.6 var(--font); color: var(--ink-2); margin-top: 6px; text-shadow: 0 0 8px rgba(239,229,207,1); text-wrap: balance; }   /* v0.11.12：第四章那句長，分行要勻，不留一兩個字在最後一行 */
 @keyframes banner { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* 下方：筆跡欄與字帖 */

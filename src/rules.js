@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.11.11';
+  R.VERSION = '0.11.12';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -62,7 +62,7 @@
     1: { name: '一維', place: '線', chapter: '第一章', chapterEn: 'Chapter 1', en: '1D · The Line', strokes: 5, lore: '世界只有一條線。敵從左右兩頭來，擋在最前面的那一個，就是你要寫的字。寫著寫著，線會彎起來、首尾相連。', loreEn: 'The world is a single line. Write the character of the enemy in front. As you go, the line curls until its ends meet.' },
     2: { name: '二維', place: '面', chapter: '第二章', chapterEn: 'Chapter 2', en: '2D · The Page', strokes: 10, lore: '圈圍出一張紙：上下左右都能走了，十種筆畫全開。紙有正面、背面，還有只剩一面的莫比烏斯環；紙上慢慢浮出摺痕。', loreEn: 'The closed circle becomes a page: front, back and a Möbius strip. Fold lines slowly appear.' },
     3: { name: '三維', place: '體', chapter: '第三章', chapterEn: 'Chapter 3', en: '3D · The Solid', strokes: 10, lore: '紙沿著摺痕摺成一個正方體，你在裡面。空白鍵向前，B 後退；V 換視角（身後、高處、斜側）。它只是超正方體的八個胞之一。', loreEn: 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Space: forward. B: back. V: change view (behind, above, side).' },
-    4: { name: '四維', place: '超體', chapter: '第四章', chapterEn: 'Chapter 4', en: '4D · The Hypersolid (prototype)', strokes: 10, lore: '八個胞合成超正方體，你走進它的裡面。多了一個方向 w：Y 往 w 小、U 往 w 大，空白與 B 照舊是前後。', loreEn: 'The eight cells close into a tesseract and you step inside. Y and U move along w; Space and B are still forward and back.' },
+    4: { name: '四維', place: '超體', chapter: '第四章', chapterEn: 'Chapter 4', en: '4D · The Hypersolid (prototype)', strokes: 10, lore: '八個胞合成超正方體，你走進它的裡面。多了一個方向 w：Y 往 w 小、U 往 w 大，空白與 B 照舊是前後。你看得清的，只是你所在那一層的三維切面；別的 w 上的東西，只剩影子。', loreEn: 'The eight cells close into a tesseract and you step inside. Y and U move along w; Space and B are still forward and back. What you see clearly is only the 3D slice at your own w; anything at another w is only a ghost.' },
   };
   // 成就：寫完一章、穿過紙背、三維裡六個方向走得熟就得一個；記在 xieyi.zhan.ach
   // 三維的兩個（眼觀六路、耳聽八方）是使用者定的；四維樣板的「心領神會」接著眼、耳往下走：四維看不見也聽不到，只能用心推。
@@ -420,7 +420,7 @@
     1: ['第一章', '一次元 · 線', '世界は一本の線。敵は左右から来る。いちばん前の敵の字を書く。書いているうちに線は曲がり、端と端がつながる。'],
     2: ['第二章', '二次元 · 面', '輪が紙を囲む：上下左右に動け、十画がすべて開く。紙には表と裏、そして片面しかないメビウスの帯。紙に折り目がにじみ出る。'],
     3: ['第三章', '三次元 · 立体', '紙が折り目に沿って立方体に折れ、あなたはその中にいる。スペースで前へ、B で後ろへ。V で視点を変える（背後・俯瞰・斜め）。この立方体は超立方体の八つの胞の一つにすぎない。'],
-    4: ['第四章', '四次元 · 超立体（試作）', '八つの胞が超立方体に閉じ、あなたはその内側へ入る。方向がもう一つ増える w：Y で w の小さいほうへ、U で大きいほうへ。スペースと B は前後のまま。'],
+    4: ['第四章', '四次元 · 超立体（試作）', '八つの胞が超立方体に閉じ、あなたはその内側へ入る。方向がもう一つ増える w：Y で w の小さいほうへ、U で大きいほうへ。スペースと B は前後のまま。はっきり見えるのは、いま居る層の三次元の切り口だけ。別の w にあるものは、影しか残らない。'],
   };
   for (const d in DIMS_JA) { const [chapterJa, ja, loreJa] = DIMS_JA[d]; Object.assign(R.DIMS[d], { chapterJa, ja, loreJa }); }
   const ACH_JA = {
