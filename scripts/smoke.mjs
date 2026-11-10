@@ -1332,6 +1332,79 @@ await page.click('[data-lang="hans"]'); await page.waitForTimeout(200);
 ok('logo in 简体: 纸 in the text and in the bleed glyph alike', await page.evaluate(() => document.querySelector('#start h1.logo').textContent === '力透纸背' && [...document.querySelectorAll('#start h1.logo > span')].map(s => s.dataset.g).join('') === '力透纸背'));
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
 
+// ============ P. 越南文版（v0.12） ============
+await page.evaluate(() => { ZHAN.ui.goHome(); });
+await page.click('[data-enlang="vi"]');
+await page.waitForTimeout(300);
+await shot('24b-vi-start');
+merge(await page.evaluate(() => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const R = ZHAN.R, VN = /[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+  ok('越南文: chosen from the start page, saved as xieyi.lang = vi; EN.on and EN.vi true, EN.ja false', EN.on && EN.vi && !EN.ja && EN.lang === 'vi' && localStorage.getItem('xieyi.lang') === 'vi' && document.documentElement.classList.contains('lang-vi') && !document.documentElement.classList.contains('lang-en') && !document.documentElement.classList.contains('lang-ja') && document.documentElement.lang === 'vi' && document.querySelector('[data-enlang="vi"]').classList.contains('on') && !document.querySelector('[data-enlang="en"]').classList.contains('on'));
+  ok('越南文 start page: buttons, difficulty names (Truyện, Nhập môn, Thông thấu, Lô hỏa thuần thanh), the Vietnamese story and the Hán Việt title', document.getElementById('btn-new').textContent === 'Hạ bút' && /Truyện/.test(document.querySelector('[data-diff="story"]').textContent) && /Nhập môn/.test(document.querySelector('[data-diff="easy"]').textContent) && /Thông thấu/.test(document.querySelector('[data-diff="normal"]').textContent) && /Lô hỏa thuần thanh/.test(document.querySelector('[data-diff="hard"]').textContent) && getComputedStyle(document.querySelector('#start .lore.vi-only')).display !== 'none' && getComputedStyle(document.querySelector('#start .lore.zh-only')).display === 'none' && getComputedStyle(document.querySelector('#start p.en:not(.entitle)')).display === 'none' && getComputedStyle(document.querySelector('#start .entitle.vi-only')).display !== 'none' && getComputedStyle(document.querySelector('#start .entitle.en-only')).display === 'none' && /Hán Việt/.test(document.querySelector('#start .lore.vi-only').textContent));
+  ok('every data-en element also carries data-vi; every data-en-title a data-vi-title; all shown text is Vietnamese', [...document.querySelectorAll('[data-en]')].every(e => e.hasAttribute('data-vi')) && [...document.querySelectorAll('[data-en-title]')].every(e => e.hasAttribute('data-vi-title')) && document.getElementById('btn-pro').textContent === 'Mở đầu' && document.querySelector('#start .series').textContent === 'Loạt trò chơi «Tả ý» · Phần 2');
+  ok('every writable character has a Hán Việt reading, a Vietnamese meaning and a word slot; chEn gives 大 (đại – to, lớn)', Object.keys(R.SEQ).every(ch => R.MEAN_VI[ch] && R.MEAN_VI[ch][0] && R.MEAN_VI[ch][1] && typeof R.MEAN_VI[ch][2] === 'string') && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descVi) && EN.meanOf('大')[0] === 'đại' && EN.chEn('大') === '大 (đại – to, lớn)' && R.MEAN_VI['永'][0] === 'vĩnh' && R.MEAN_VI['主'][0] === 'chủ');
+  ok('every stroke has a Vietnamese name (ngang, sổ, phẩy, chấm, mác, hất…), short name, how-to, trait and lore; the stroke bar shows them', R.STROKE_ALL.every(k => { const s = R.STROKES[k]; return s.vi && s.shortVi && s.howVi && s.traitVi && s.loreVi; }) && R.STROKE_ORDER.map(k => R.STROKES[k].vi).slice(0, 6).join(',') === 'ngang,sổ,phẩy,chấm,mác,hất' && [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ALL.map(k => R.STROKES[k].shortVi).join(','));
+  ok('chapters, pages, cells (Khôn Chấn Khảm Cấn Tốn Ly Đoài Càn), boons, achievements, difficulties, stretches and views all carry Vietnamese', Object.values(R.DIMS).every(d => d.chapterVi && d.vi && d.loreVi) && R.PAGES.every(p => p.vi && p.loreVi) && R.SPACE.CELLS.map(c => c.hv).join(' ') === 'Khôn Chấn Khảm Cấn Tốn Ly Đoài Càn' && Object.values(R.BOONS).every(b => b.vi && b.descVi) && R.ACH_ORDER.every(a => R.ACH[a].vi && R.ACH[a].descVi) && Object.values(R.DIFF).every(d => d.vi && d.descVi) && R.LINE.arcs.map(a => a.vi).join(' ') === 'Khởi Thừa Hợp' && R.HYPER.levels.every(l => l.vi && l.loreVi) && R.VIEWS.every(v => v.vi && v.tipVi));
+  const toasts = ['這三筆只在通透、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：豎鉤要升維後才開'];
+  const bad = toasts.filter(t => { const m = EN.msg(t); return m === t || !VN.test(m); });
+  ok('every in-game message has a Vietnamese version (not the English fallback)', bad.length === 0, bad.map(t => [t, EN.msg(t)]));
+  ok('floating words are Vietnamese (正 → đúng, 過 → qua, 墨 +5 → mực +5)', EN.word('正') === 'đúng' && EN.word('過') === 'qua' && EN.word('墨 +5') === 'mực +5' && EN.word('倍') === 'x2');
+  ok('EN.tr: the fourth argument is Vietnamese; without it, English', EN.tr('甲', 'a', 'あ', 'ă') === 'ă' && EN.tr('甲', 'a', 'あ') === 'a');
+  return c;
+}));
+await page.click('#btn-help');
+await page.waitForTimeout(200);
+ok('越南文 help: the Vietnamese page shows with Vietnamese stroke names, Hán Việt and khởi thừa chuyển hợp; the other three pages hidden', await page.evaluate(() => getComputedStyle(document.querySelector('#help .vi-only')).display !== 'none' && ['en-only', 'ja-only', 'zh-only'].every(k => getComputedStyle(document.querySelector('#help .' + k)).display === 'none') && document.querySelectorAll('#help .vi-only .help-strokes .st').length === (localStorage.getItem('xieyi.zhan.x13') ? 13 : 10) && /ngang gập móc/.test(document.querySelector('#help .vi-only').textContent) && /Hán Việt/.test(document.querySelector('#help .vi-only').textContent) && /khởi, thừa, chuyển, hợp/.test(document.querySelector('#help .vi-only').textContent)));
+await page.keyboard.press('Escape');
+await page.click('#btn-pro');
+await page.waitForTimeout(400);
+await run('vietnamese-prologue', async () => {
+  const { g, ok, S, sleep } = T, R = ZHAN.R;
+  ok('越南文 prologue: six practice characters (大 天 文 中 王 火), each drawn in the grid; every step has Vietnamese text', g.pro.steps === PROLOGUE.STEPS_VI && g.pro.steps.length === PROLOGUE.STEPS.length + 6 && g.pro.steps.filter(s => s.kind === 'try').map(s => s.ch).join('') === '大天文中王火' && g.pro.steps.filter(s => s.kind === 'try').every(s => PROLOGUE.GLYPHS[s.ch] && PROLOGUE.GLYPHS[s.ch].length === R.SEQ[s.ch].length && R.MEAN_VI[s.ch]) && g.pro.steps.every(s => typeof s.vi === 'string' && s.vi.length > 0));
+  ok('the six try steps tie each character to something Vietnamese (Đại Việt, Văn Miếu, Trung thu, Hùng Vương, ngũ hành)', ['Đại Việt', 'Văn Miếu', 'Trung thu', 'Hùng Vương', 'ngũ hành'].every(w => g.pro.steps.some(s => s.kind === 'try' && s.vi.indexOf(w) >= 0)));
+  ok('…the panel speaks Vietnamese: step text, title, status line', getComputedStyle(document.getElementById('pro-zh')).display === 'none' && /Không chiều/.test(document.getElementById('pro-en').textContent) && /Mở đầu 1/.test(document.getElementById('pro-step').textContent) && /Quyển 1 · Mở đầu/.test(document.getElementById('status').textContent));
+  while (g.pro && !(PROLOGUE.step(g).kind === 'try' && PROLOGUE.step(g).ch === '王')) PROLOGUE.next(g);
+  await sleep(60);
+  ok('the 王 step shows vương and the lit key 1', /vương/.test(document.getElementById('pro-vis').textContent) && /Viết thử/.test(document.getElementById('pro-title').textContent) && [...document.querySelectorAll('#strokebar .sk.next')].map(b => b.dataset.code).join('') === 'H');
+  T.toasts.length = 0; S('S');
+  ok('a wrong stroke on 王 toasts in Vietnamese', T.toasts.some(t => /Nét thứ 1 của 王 là nét ngang/.test(EN.msg(t))), T.toasts);
+  S('H'); S('H'); S('S'); S('H');
+  ok('writing 王 with 1 1 2 1 completes the practice', g.pro.ok);
+  return T.checks.splice(0);
+});
+await page.evaluate(() => { PROLOGUE.skip(ZHAN.game); ZHAN.game.tutor = null; ZHAN.ui.closePanel(); });
+await page.waitForTimeout(400);
+ok('越南文 HUD: status line and stroke-bar titles in Vietnamese', await page.evaluate(() => /Quyển 1 · Chương 1/.test(document.getElementById('status').textContent) && /Phím 1: nét ngang/.test(document.querySelector('#strokebar .sk').title) && /địch/.test(document.getElementById('status').textContent) && !/Scroll|Chapter/.test(document.getElementById('status').textContent)));
+await page.evaluate(() => { const g = ZHAN.game; g.hurt = () => false; g.enterDim(2, { tutorial: false }); });
+await page.waitForTimeout(400);
+ok('越南文 ascend card: Vietnamese title and three starting characters with Hán Việt readings', await page.evaluate(() => !document.getElementById('dimcard').classList.contains('hidden') && /Thăng chiều/.test(document.getElementById('dimcard').textContent) && /Vòng tròn thành trang giấy/.test(document.getElementById('dimcard').textContent) && /đại · to, lớn/.test(document.getElementById('dimcard').textContent) && !/Ascend|Chapter/.test(document.getElementById('dimcard').textContent)));
+await page.keyboard.press('Enter');
+await page.waitForTimeout(600);
+await page.keyboard.press('Tab');
+await page.waitForTimeout(200);
+ok('越南文 thiếp chữ: Hán Việt, meaning and a familiar word (口 khẩu · miệng · nhân khẩu)', await page.evaluate(() => !document.getElementById('book').classList.contains('hidden') && document.querySelectorAll('#book-list h3').length === (localStorage.getItem('xieyi.zhan.x13') ? 4 : 3) && /khẩu · miệng · nhân khẩu/.test(document.getElementById('book-list').textContent) && /Mặt: chữ chiêu/.test(document.getElementById('book-list').textContent)));
+await page.keyboard.press('Escape');
+await page.evaluate(() => { ZHAN.ui.setPause(true); });
+await page.waitForTimeout(100);
+ok('越南文 pause panel: Vietnamese buttons, with English, 日本語 and 中文 as the others', await page.evaluate(() => document.getElementById('pause-resume').textContent === 'Tiếp tục' && document.getElementById('pause-en').textContent === 'English' && document.getElementById('pause-ja').textContent === '日本語' && document.getElementById('pause-vi').textContent === '中文' && getComputedStyle(document.getElementById('pause-lang')).display === 'none'));
+await page.click('#pause-ja'); await page.waitForTimeout(200);
+ok('pause: Tiếng Việt → 日本語 switches straight across', await page.evaluate(() => EN.ja && !EN.vi && localStorage.getItem('xieyi.lang') === 'ja' && document.getElementById('pause-resume').textContent === '続ける' && document.getElementById('pause-vi').textContent === 'Tiếng Việt'));
+await page.click('#pause-vi'); await page.waitForTimeout(200);
+ok('pause: 日本語 → Tiếng Việt and back again', await page.evaluate(() => EN.vi && localStorage.getItem('xieyi.lang') === 'vi' && document.getElementById('pause-resume').textContent === 'Tiếp tục' && /Quyển 1/.test(document.getElementById('status').textContent)));
+await page.click('#pause-vi'); await page.waitForTimeout(200);
+ok('pause: 中文 from Vietnamese restores the Chinese page and saves hant', await page.evaluate(() => !EN.on && localStorage.getItem('xieyi.lang') === 'hant' && document.getElementById('pause-resume').textContent === '繼續' && /卷一/.test(document.getElementById('status').textContent)));
+await page.evaluate(() => { ZHAN.ui.setPause(false); ZHAN.ui.goHome(); });
+await page.click('[data-enlang="vi"]'); await page.waitForTimeout(150);
+await page.reload({ waitUntil: 'load' });
+await page.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 });
+ok('Tiếng Việt survives a reload', await page.evaluate(() => EN.vi && document.getElementById('btn-new').textContent === 'Hạ bút' && document.querySelector('[data-enlang="vi"]').classList.contains('on')));
+await page.click('#btn-practice'); await page.waitForTimeout(200);
+ok('Luyện chữ in Vietnamese: title, count, key names and the familiar word under the character', await page.evaluate(() => document.querySelector('#practice h2').textContent === 'Luyện chữ' && /Đã viết \d+\/89 chữ/.test(document.getElementById('prac-count').textContent) && /ngang/.test(document.getElementById('prac-keys').textContent) && (!ZHAN.R.MEAN_VI[document.querySelector('#prac-list .pch.on').dataset.ch][2] || document.querySelector('#prac-vis .mean.word'))));
+await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
+ok('Tiếng Việt → 繁體: back to Traditional Chinese', await page.evaluate(() => !EN.on && !I18N.hans && document.getElementById('btn-new').textContent === '落筆' && localStorage.getItem('xieyi.lang') === 'hant'));
+
 // 起始頁的版面（v0.11.2 照《墨畫蒼生》）：標題那一塊置中、兩句副題並排一行、存檔格撐滿一列；
 // 1280×720、四格都有存檔（續卷也在）時，三種文字都不用捲，落筆、續卷、那一排小字、文字列都在畫面裡
 await page.evaluate(() => {
@@ -1339,7 +1412,7 @@ await page.evaluate(() => {
   ['xieyi.zhan.run', 'xieyi.zhan.run2', 'xieyi.zhan.run3'].forEach((k) => localStorage.setItem(k, JSON.stringify(Object.assign({}, god, { god: false, dim: 2, page: 1, diff: 'hard' }))));
   ZHAN.game.setSlot(1); ZHAN.ui.goHome();
 });
-for (const lang of ['en', 'ja', 'hant']) {
+for (const lang of ['en', 'ja', 'vi', 'hant']) {   // v0.12 加越南文
   await page.click(lang === 'hant' ? '[data-lang="hant"]' : '[data-enlang="' + lang + '"]'); await page.waitForTimeout(250);
   if (lang === 'hant') await shot('28-start-720');
   ok('start page (' + lang + ', 1280×720, four saves): nothing to scroll; 落筆, 續卷, the links and the language row all on screen', await page.evaluate(() => {

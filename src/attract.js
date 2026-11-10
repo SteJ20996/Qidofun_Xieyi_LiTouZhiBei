@@ -215,7 +215,7 @@
     const g = L.g; if (!g.run) return;
     const [x, y] = armPt(L.a, armTo(L.a, (px, py) => px >= 70 && px <= A.W - 70 && py >= 30 && py <= A.H - 30)), a = 0.42 * fadeOf(L);
     if (a <= 0.01 || inPanel(x, y)) return;
-    const d = R.DIMS[g.dim], s = EN.tr(d.name + ' · ' + d.place, d.en.replace(/ \(prototype\)/, ''), d.ja.replace(/（試作）/, ''));
+    const d = R.DIMS[g.dim], s = EN.tr(d.name + ' · ' + d.place, d.en.replace(/ \(prototype\)/, ''), d.ja.replace(/（試作）/, ''), d.vi.replace(/ \(bản thử\)/, ''));
     c.save(); c.font = '18px "LXGW WenKai TC", "Noto Serif TC", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = 'rgba(' + INK + ',' + a + ')'; c.fillText(window.I18N ? I18N.t(s) : s, x, y);
     c.restore();

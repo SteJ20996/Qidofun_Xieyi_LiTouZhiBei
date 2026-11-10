@@ -33,18 +33,27 @@
     both: '左右から一体ずつ。自分で向きを変えて書く。頭の上の小さな字がその筆順とキー。', go: '覚えた。この線を書き切れば次元が満ちる。スペースで次元を上げて二次元へ：十画がすべて開く。',
   };
   for (const s of STEPS) { if (!JA[s.id]) throw new Error('日文版教程缺一步：' + s.id); s.ja = JA[s.id]; }
+  // 越南文版（v0.12）：每一步一句越南文
+  const VI = {
+    you: 'Chữ này là 人 (nhân – người): chính là bạn.', bar: 'Phía trên màn hình là mười nét bút: phím 1 đến 0 trên bàn phím, mỗi phím một nét. Trên Đường chỉ mở năm nét đầu.',
+    k1: 'Nhấn 1: viết một nét ngang.', k2: 'Nhấn 2: nét sổ.', k3: 'Nhấn 3: nét phẩy.', k4: 'Nhấn 4: nét chấm.', k5: 'Nhấn 5: nét mác.',
+    shi: 'Viết các nét theo đúng thứ tự là thành chữ. Bên phải có chữ 十 (thập – mười): nhấn 1 (一), rồi 2 (丨).', ren: 'Địch cũng tới từ bên trái. Nhấn ← để quay sang trái, rồi viết 人: 3 (丿), 5 (乀).',
+    rule: 'Trên Đường, chỉ viết được chữ của con địch đứng đầu ở phía bạn đang hướng tới. Sai một nét là phải viết lại từ đầu, và nó sẽ lao tới.',
+    both: 'Mỗi bên một con. Tự quay đầu, tự viết. Mấy dấu nhỏ trên đầu địch là thứ tự nét và phím của nó.', go: 'Học xong rồi. Viết hết đường thẳng này thì thanh Chiều đầy, nhấn Space để thăng chiều lên hai chiều: mở đủ mười nét.',
+  };
+  for (const s of STEPS) { if (!VI[s.id]) throw new Error('越南文版教程缺一步：' + s.id); s.vi = VI[s.id]; }
 
   // v0.11 十三筆：通透、爐火純青第一次進三維（或在三維、四維換到這兩級）時，這一關開打前先教 I O P 三筆，再寫一個用到它的字
   const X_STEPS = [
-    { id: 'x0', zh: '通透、爐火純青從三維起，鍵盤多三筆：I、O、P。（暫停只剩 Esc。）', en: 'On Advanced and Mastery, from 3D on, three more strokes open: I, O and P. (Pause is now Esc only.)', ja: '上級と達人では、三次元から画が三つ増える：I・O・P。（一時停止は Esc だけになる。）', vis: { extra: true }, wait: 'next' },
-    { id: 'xi', zh: '按 I：豎彎鉤，直下、轉彎、往上一鉤。', en: 'Press I: vertical bend hook. Down, round the corner, flick up.', ja: 'I を押す：縦曲がりはね。下ろして、角を曲げ、上へはねる。', vis: { keys: 'U' }, wait: 'stroke:U' },
-    { id: 'xo', zh: '按 O：撇折，往左下撇、再折往右上。', en: 'Press O: left-falling turn. Fall to the lower left, then turn up to the right.', ja: 'O を押す：左払い折れ。左下へ払い、折り返して右上へ。', vis: { keys: 'X' }, wait: 'stroke:X' },
-    { id: 'xp', zh: '按 P：豎折，直下、在角上一頓、往右。', en: 'Press P: vertical turn. Down, stop at the corner, then right.', ja: 'P を押す：縦折れ。下ろして、角で止め、右へ。', vis: { keys: 'L' }, wait: 'stroke:L' },
-    { id: 'xch', zh: '敵身上會出現用到這三筆的字。前面來了一個「元」：照筆順寫它。', en: 'Enemies will carry characters that need these strokes. 元 (origin) is ahead: write it in order.', ja: 'この三つの画を使う字を持った敵が出てくる。前に「元」が来た：筆順どおりに書く。', vis: { ch: '元' }, wait: 'zheng',
+    { id: 'x0', zh: '通透、爐火純青從三維起，鍵盤多三筆：I、O、P。（暫停只剩 Esc。）', en: 'On Advanced and Mastery, from 3D on, three more strokes open: I, O and P. (Pause is now Esc only.)', ja: '上級と達人では、三次元から画が三つ増える：I・O・P。（一時停止は Esc だけになる。）', vi: 'Ở mức Thông thấu và Lô hỏa thuần thanh, từ ba chiều trở đi có thêm ba nét: I, O, P. (Tạm dừng giờ chỉ còn Esc.)', vis: { extra: true }, wait: 'next' },
+    { id: 'xi', zh: '按 I：豎彎鉤，直下、轉彎、往上一鉤。', en: 'Press I: vertical bend hook. Down, round the corner, flick up.', ja: 'I を押す：縦曲がりはね。下ろして、角を曲げ、上へはねる。', vi: 'Nhấn I: sổ cong móc. Sổ xuống, uốn tròn ở góc, rồi móc lên.', vis: { keys: 'U' }, wait: 'stroke:U' },
+    { id: 'xo', zh: '按 O：撇折，往左下撇、再折往右上。', en: 'Press O: left-falling turn. Fall to the lower left, then turn up to the right.', ja: 'O を押す：左払い折れ。左下へ払い、折り返して右上へ。', vi: 'Nhấn O: phẩy gập. Phẩy xuống dưới bên trái, rồi gập lại hất lên bên phải.', vis: { keys: 'X' }, wait: 'stroke:X' },
+    { id: 'xp', zh: '按 P：豎折，直下、在角上一頓、往右。', en: 'Press P: vertical turn. Down, stop at the corner, then right.', ja: 'P を押す：縦折れ。下ろして、角で止め、右へ。', vi: 'Nhấn P: sổ gập. Sổ xuống, dừng ở góc, rồi kéo sang phải.', vis: { keys: 'L' }, wait: 'stroke:L' },
+    { id: 'xch', zh: '敵身上會出現用到這三筆的字。前面來了一個「元」：照筆順寫它。', en: 'Enemies will carry characters that need these strokes. 元 (origin) is ahead: write it in order.', ja: 'この三つの画を使う字を持った敵が出てくる。前に「元」が来た：筆順どおりに書く。', vi: 'Sẽ có địch mang những chữ cần ba nét này. Phía trước có chữ 元 (nguyên – đầu, như trong “Nguyên Đán”): viết theo đúng thứ tự nét.', vis: { ch: '元' }, wait: 'zheng',
       setup(g) { const p = g.p; SPACE.spawn(g, 'float', { ch: '元', x: Math.min(R.SPACE.X - 1, p.x + 3.5), y: Math.max(1, p.y - 1.5), z: p.z + 5, w: p.w || 0, form: 0.3 }); } },
-    { id: 'xgo', zh: '其餘照舊。這一關開打。', en: 'Everything else is as before. The level begins.', ja: 'ほかはこれまでどおり。この関が始まる。', vis: { extra: true }, wait: 'next' },
+    { id: 'xgo', zh: '其餘照舊。這一關開打。', en: 'Everything else is as before. The level begins.', ja: 'ほかはこれまでどおり。この関が始まる。', vi: 'Mọi thứ khác vẫn như cũ. Màn này bắt đầu.', vis: { extra: true }, wait: 'next' },
   ];
-  for (const s of X_STEPS) if (!s.zh || !s.en || !s.ja) throw new Error('十三筆的教程缺三語：' + s.id);
+  for (const s of X_STEPS) if (!s.zh || !s.en || !s.ja || !s.vi) throw new Error('十三筆的教程缺四語：' + s.id);
 
   const TUTOR = {
     STEPS, X_STEPS,

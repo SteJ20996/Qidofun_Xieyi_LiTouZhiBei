@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.11.12';
+  R.VERSION = '0.12';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -530,10 +530,177 @@
   };
   for (const k in DIFF_JA) { const [ja, descJa] = DIFF_JA[k]; Object.assign(R.DIFF[k], { ja, descJa }); }
 
+  // ---------- 越南文版（v0.12） ----------
+  // 越南人讀漢字用漢越音（âm Hán Việt），很多越南語詞本來就是漢越詞，所以越南文版不只翻介面：字義給「漢越音 – 越南語意思」，
+  // 再附一個用到這個字的常用漢越詞（第三格，沒有恰當的就留空）；筆畫照越南學中文的叫法（ngang 橫、sổ 豎、phẩy 撇、chấm 點、mác 捺、hất 提、móc 鉤、gập 折）；
+  // 《筆陣圖》、永字八法的句子給漢越讀法再加越南語解釋；成就、難度、悟盡量用越南語裡本來就用的漢越成語（lô hỏa thuần thanh、nhập mộc tam phân……）。
+  // 漢越音對過 hvdic（Thiều Chửu、Trần Văn Chánh 等字典）與 Unihan 的 kVietnamese；越南的小數點是逗號（1,5 giây）。
+  const STROKE_VI = {   // 名、十筆列的短名、怎麼寫、性質、出處
+    H: ['ngang', 'ngang', 'Từ trái sang phải, gần như nằm ngang, hơi chếch lên.', 'Dài: vươn xa nhất', '“Như thiên lý trận vân” – như mây trận nghìn dặm (Bút trận đồ)'],
+    S: ['sổ', 'sổ', 'Từ trên xuống dưới, thẳng một mạch.', 'Quấn: địch trúng nét chậm 40% trong 1,2 giây', '“Như vạn tuế khô đằng” – như dây leo khô vạn năm (Bút trận đồ)'],
+    P: ['phẩy', 'phẩy', 'Từ trên bên phải xuống dưới bên trái, nhẹ dần rồi hất bút ra.', 'Chém: gấp rưỡi sát thương lên địch là chữ và lên 塗', '“Như lục đoạn tê tượng” – như chém đứt tê giác, voi trên cạn (Bút trận đồ)'],
+    D: ['chấm', 'chấm', 'Ấn một cái rồi nhấc, như một giọt mực rơi.', 'Nặng: đòn mạnh nhất, cắt ngang thế vận lực', '“Như cao phong trụy thạch” – như đá rơi từ đỉnh núi cao (Bút trận đồ)'],
+    N: ['mác', 'mác', 'Từ trên bên trái xuống dưới bên phải, đè bút nặng dần, dừng một nhịp rồi đưa ra phẳng.', 'Đẩy: địch trúng nét lùi 1,5 ô', '“Như băng lãng lôi bôn” – như sóng đổ sấm rền (Bút trận đồ)'],
+    T: ['hất', 'hất', 'Từ dưới bên trái hất lên trên bên phải, ngắn và nhanh.', 'Hất: viết nhanh; địch trúng nét khựng 0,5 giây', 'Nét “sách” (策, roi) trong Vĩnh tự bát pháp'],
+    G: ['sổ móc', 'sổ móc', 'Sổ thẳng xuống, tới đáy hất móc lên bên trái.', 'Móc: kéo địch trúng nét lại gần', 'Nét “địch” (趯, nhảy) trong Vĩnh tự bát pháp'],
+    Z: ['ngang gập', 'ng.gập', 'Viết ngang, dừng ở góc rồi gập xuống thành sổ.', 'Gập: gấp rưỡi sát thương', '“Khuất chiết giả, sát lục dã” – gập gãy là sát phạt (Vương Hy Chi)'],
+    J: ['ngang gập móc', 'gập móc', 'Viết ngang, gập xuống, tới đáy móc sang trái.', 'Gập rồi móc: nặng, lại kéo địch lại gần', '“Như kính nỗ cân tiết” – như gân khớp của nỏ cứng (Bút trận đồ)'],
+    W: ['ngang phẩy', 'ng.phẩy', 'Một nét ngang ngắn, rồi gập lại phẩy xuống dưới bên trái.', 'Lướt: gạt địch sang bên', 'Nét “lược” (掠, lướt) trong Vĩnh tự bát pháp'],
+    U: ['sổ cong móc', 'cong móc', 'Sổ thẳng xuống, uốn tròn ở góc sang phải, cuối cùng hất móc lên.', 'Vơ: kéo địch lại gần và quấn nó 1 giây', '“Như bách quân nỗ phát” – như nỏ trăm quân bật dây (Bút trận đồ, nét “乙”)'],
+    X: ['phẩy gập', 'phẩy gập', 'Phẩy xuống dưới bên trái, rồi gập lại hất lên bên phải.', 'Quay lại: địch là chữ chịu thêm 30% sát thương; địch trúng nét khựng một chút', '“Vô vãng bất thu” – không nét đi nào không thu về (Mễ Phất)'],
+    L: ['sổ gập', 'sổ gập', 'Sổ thẳng xuống, dừng ở góc, rồi kéo ngang sang phải.', 'Gập: gấp rưỡi sát thương, đẩy lùi một ô', '“Vô thùy bất súc” – không nét buông nào không co lại (Mễ Phất)'],
+  };
+  for (const k in STROKE_VI) { const [vi, shortVi, howVi, traitVi, loreVi] = STROKE_VI[k]; Object.assign(R.STROKES[k], { vi, shortVi, howVi, traitVi, loreVi }); }
+  const DIMS_VI = {
+    0: ['Mở đầu', 'Không chiều · Điểm', 'Chỉ có một điểm. Trước hết học dáng của mười nét, rồi ghép nét thành chữ theo đúng thứ tự. Cuối cùng viết chữ 一, điểm kéo dài thành đường.'],
+    1: ['Chương 1', 'Một chiều · Đường', 'Thế giới là một đường thẳng, địch tới từ trái và phải. Viết chữ của con địch đứng đầu. Viết dần, đường thẳng cuộn lại cho tới khi hai đầu chạm nhau.'],
+    2: ['Chương 2', 'Hai chiều · Mặt', 'Vòng tròn bao lấy trang giấy: đi được lên xuống trái phải, mở đủ mười nét. Giấy có mặt trước, mặt sau, và dải Möbius chỉ có một mặt. Nếp gấp dần hiện lên trên giấy.'],
+    3: ['Chương 3', 'Ba chiều · Khối', 'Giấy gấp theo nếp thành khối lập phương, bạn ở bên trong. Space tiến, B lùi; V đổi góc nhìn (phía sau, trên cao, chếch bên). Khối này chỉ là một trong tám ô của siêu lập phương.'],
+    4: ['Chương 4', 'Bốn chiều · Siêu khối (bản thử)', 'Tám ô khép thành siêu lập phương, bạn bước vào bên trong. Có thêm một hướng w: Y về phía w nhỏ, U về phía w lớn; Space và B vẫn là tiến lùi. Thứ bạn thấy rõ chỉ là lát cắt ba chiều ở tầng w của bạn; những gì ở w khác chỉ còn là bóng.'],
+  };
+  for (const d in DIMS_VI) { const [chapterVi, vi, loreVi] = DIMS_VI[d]; Object.assign(R.DIMS[d], { chapterVi, vi, loreVi }); }
+  const ACH_VI = {
+    '由點及線': ['Từ điểm thành đường', 'Viết xong phần mở đầu: viết chữ 永 để làm quen chữ Hán, điền chữ 一 vào “cửu cửu quy nhất”, điểm kéo thành đường'],
+    '由線及面': ['Từ đường thành mặt', 'Viết xong chương 1: đường thẳng khép đầu đuôi thành vòng, bao lấy một mặt'],
+    '一字不差': ['Không sai một nét', 'Viết xong ba đoạn của chương 1 (Khởi, Thừa, Hợp) mà không sai nét nào'],
+    '力透紙背': ['Lực thấu chỉ bối', 'Viết xuyên mặt trước tờ giấy, tới mặt sau'],
+    '表裡如一': ['Biểu lý như nhất', 'Đi trên dải Möbius đủ hai vòng theo cùng một hướng: mặt trong chính là mặt ngoài, bạn trở về mặt ban đầu'],
+    '由面及體': ['Từ mặt thành khối', 'Đánh tan 塗 trên dải Möbius, viết xong chương 2: tờ giấy gấp thành khối lập phương'],
+    '毫髮無傷': ['Không mảy may sứt mẻ', 'Từ chương 2 trở đi, qua trọn một màn mà không trúng đòn nào'],
+    '眼觀六路': ['Nhãn quan lục lộ', 'Trong ba chiều, đi đủ 25 ô theo mỗi hướng trong sáu hướng (lên, xuống, trái, phải, tiến, lùi) khi đang giao chiến'],
+    '耳聽八方': ['Nhĩ thính bát phương', 'Viết xong tám ô của siêu lập phương: hết chương 3'],
+    '心領神會': ['Tâm lĩnh thần hội', 'Viết xong chương 4 (bản thử bốn chiều): chiều không nhìn thấy, lấy tâm mà suy ra'],
+    '登堂入室': ['Đăng đường nhập thất', 'Viết xong một quyển chỉ dùng Thông thấu và Lô hỏa thuần thanh (không dùng Truyện hay Nhập môn)'],
+    '入木三分': ['Nhập mộc tam phân', 'Viết trọn một quyển ở mức Lô hỏa thuần thanh (đạt luôn cả “Đăng đường nhập thất”)'],
+    '周而復始': ['Chu nhi phục thủy', 'Viết xong quyển thứ hai: cửu cửu quy nhất, rồi lại bắt đầu từ đường thẳng'],
+    '臨池學書': ['Lâm trì học thư', 'Trong Luyện chữ, viết mỗi chữ trong thiếp ít nhất một lần (như thư pháp gia Trương Chi đời Hán luyện chữ bên ao đến đen cả nước ao)'],
+  };
+  for (const n in ACH_VI) { const [vi, descVi] = ACH_VI[n]; Object.assign(R.ACH[n], { vi, descVi }); }
+  // 字義：[漢越音, 越南語意思, 用到這個字的常用漢越詞（沒有恰當的留空）]。單筆的「字」是筆名。
+  R.MEAN_VI = {
+    '一': ['nhất', 'một', 'thống nhất'], '丨': ['cổn', 'nét sổ', ''], '丿': ['phiệt', 'nét phẩy', ''], '丶': ['chủ', 'nét chấm', ''], '乀': ['phất', 'nét mác', ''],
+    '二': ['nhị', 'hai', 'độc nhất vô nhị'], '十': ['thập', 'mười', 'thập tự'], '人': ['nhân', 'người', 'nhân dân'], '八': ['bát', 'tám', 'bát quái'], '入': ['nhập', 'vào', 'nhập môn'], '卜': ['bốc', 'bói', 'bốc quẻ'],
+    '口': ['khẩu', 'miệng', 'nhân khẩu'], '寸': ['thốn', 'tấc (đơn vị đo)', ''], '才': ['tài', 'tài năng', 'thiên tài'], '干': ['can', 'cái khiên; can dự', 'can thiệp'], '刃': ['nhận', 'lưỡi dao', ''], '子': ['tử', 'con', 'quân tử'],
+    '夕': ['tịch', 'chiều tối', 'Thất tịch'], '久': ['cửu', 'lâu', 'vĩnh cửu'], '巾': ['cân', 'khăn', ''], '工': ['công', 'việc; thợ', 'công nhân'], '土': ['thổ', 'đất', 'thổ địa'],
+    '大': ['đại', 'to, lớn', 'đại học'], '三': ['tam', 'ba', 'tam giác'], '上': ['thượng', 'trên', 'thượng nguồn'], '下': ['hạ', 'dưới', 'thiên hạ'], '千': ['thiên', 'nghìn', 'thiên niên kỷ'], '川': ['xuyên', 'sông', 'sơn xuyên'],
+    '中': ['trung', 'giữa', 'Trung thu'], '月': ['nguyệt', 'trăng; tháng', 'nguyệt thực'], '水': ['thủy', 'nước', 'thủy triều'], '手': ['thủ', 'tay', 'thủ công'], '方': ['phương', 'vuông; hướng', 'phương hướng'], '尺': ['xích', 'thước (đơn vị đo)', ''],
+    '木': ['mộc', 'cây, gỗ', 'thợ mộc'], '火': ['hỏa', 'lửa', 'hỏa hoạn'], '王': ['vương', 'vua', 'Hùng Vương'], '天': ['thiên', 'trời', 'thiên nhiên'], '文': ['văn', 'chữ; văn chương', 'Văn Miếu'], '不': ['bất', 'không', 'bất tử'],
+    '牛': ['ngưu', 'trâu, bò', 'Ngưu Lang'], '太': ['thái', 'rất; to lớn', 'thái dương'], '斤': ['cân', 'cái rìu; cân (đơn vị nặng)', ''],
+    '永': ['vĩnh', 'mãi mãi', 'vĩnh viễn'], '可': ['khả', 'có thể', 'khả năng'], '用': ['dụng', 'dùng', 'sử dụng'], '古': ['cổ', 'xưa', 'cổ tích'], '石': ['thạch', 'đá', 'hóa thạch'], '打': ['đả', 'đánh', 'đả kích'],
+    '本': ['bản', 'gốc', 'căn bản'], '平': ['bình', 'phẳng; yên', 'hòa bình'], '玉': ['ngọc', 'ngọc', 'Ngọc Hoàng'], '主': ['chủ', 'chủ', 'dân chủ'], '半': ['bán', 'nửa', 'bán đảo'],
+    '五': ['ngũ', 'năm', 'ngũ hành'], '六': ['lục', 'sáu', 'lục bát'], '左': ['tả', 'trái', 'tả hữu'], '多': ['đa', 'nhiều', 'đa số'], '足': ['túc', 'chân; đủ', 'sung túc'],
+    '耳': ['nhĩ', 'tai', 'mộc nhĩ'], '羊': ['dương', 'dê, cừu', 'sơn dương'], '米': ['mễ', 'gạo', ''], '豆': ['đậu', 'đậu', 'đậu phụ'], '力': ['lực', 'sức', 'nỗ lực'],
+    '又': ['hựu', 'lại', ''], '井': ['tỉnh', 'giếng', ''], '片': ['phiến', 'mảnh, tấm', 'phiến đá'], '友': ['hữu', 'bạn', 'bằng hữu'], '分': ['phân', 'chia; phút', 'phân chia'],
+    '父': ['phụ', 'cha', 'phụ huynh'], '正': ['chính', 'ngay thẳng, đúng', 'chính xác'], '史': ['sử', 'sử, lịch sử', 'sử sách'], '立': ['lập', 'đứng; dựng', 'độc lập'], '冬': ['đông', 'mùa đông', 'Đông chí'],
+    '末': ['mạt', 'ngọn; cuối', 'mạt hạng'], '生': ['sinh', 'sống; sinh ra', 'sinh nhật'], '同': ['đồng', 'cùng', 'đồng ý'], '名': ['danh', 'tên', 'danh sách'], '合': ['hợp', 'hợp lại', 'hợp tác'],
+    '竹': ['trúc', 'tre, trúc', 'Trúc Lâm'], '交': ['giao', 'giao nhau; trao', 'giao thông'], '冰': ['băng', 'băng, nước đá', 'băng tuyết'], '羽': ['vũ', 'lông chim', 'lông vũ'], '村': ['thôn', 'làng', 'nông thôn'],
+    '辛': ['tân', 'cay; vất vả', 'tân khổ'], '坐': ['tọa', 'ngồi', 'tọa thiền'], '赤': ['xích', 'đỏ', 'xích đạo'], '血': ['huyết', 'máu', 'huyết áp'], '丁': ['đinh', 'cái đinh; trai tráng', 'tráng đinh'],
+    // v0.11 十三筆的字
+    '毛': ['mao', 'lông', 'mao mạch'], '元': ['nguyên', 'đầu; gốc', 'Nguyên Đán'], '尤': ['vưu', 'đặc biệt; hơn hẳn', 'vưu vật'], '巴': ['ba', 'bám; mong ngóng', 'Ba Lê'],
+    '公': ['công', 'chung; công bằng', 'công bằng'], '允': ['doãn', 'cho phép, ưng thuận', ''], '幻': ['huyễn, ảo', 'không thật', 'ảo thuật'], '兄': ['huynh', 'anh', 'huynh đệ'],
+    '他': ['tha', 'người khác; anh ấy', 'vị tha'], '去': ['khứ', 'đi; đã qua', 'quá khứ'], '幼': ['ấu', 'nhỏ, non', 'ấu thơ'], '世': ['thế', 'đời; thế gian', 'thế giới'], '出': ['xuất', 'ra', 'xuất khẩu'],
+    '塗': ['đồ', 'bôi, trát', 'hồ đồ'], '九': ['cửu', 'chín', 'cửu chương'], '歸': ['quy', 'về', 'hồi quy'], '林': ['lâm', 'rừng', 'lâm nghiệp'], '地': ['địa', 'đất', 'địa lý'], '是': ['thị', 'là; đúng', 'thị phi'],
+  };
+  const CHAR_VI = {
+    '大': 'Một vòng mực bung ra quanh bạn, đẩy địch ở gần ra xa',
+    '口': 'Một khung chữ khẩu bao quanh bạn 5 giây, chặn địch và mực',
+    '寸': 'Thốn kình: 70 sát thương lên con địch gần nhất',
+    '三': 'Ba vệt mực ngang bay về phía trước, xuyên qua mọi thứ trên đường',
+    '土': 'Dựng một bức tường đất phía trước 8 giây, chặn địch và mực; nét nào lao vào bị choáng 1,5 giây',
+    '上': 'Nhảy lên phía trước 4,5 ô: trên không không bị thương, khi đáp xuống gây thương cho địch xung quanh',
+    '下': 'Một đòn nặng phía trước: sát thương lớn và choáng 1 giây',
+    '千': 'Mười sáu mũi kim mực bắn ra tám hướng',
+    '川': 'Một con sóng rộng dâng về phía trước, cuốn địch lùi 3,5 ô',
+    '才': 'Tài tứ: hồi 30 mực',
+    '干': 'Khiên (can): trong 1,5 giây không gì làm bạn bị thương',
+    '合': 'Hợp: kéo địch trong vòng 5 ô lại gần và làm choáng; tiếp ngay bằng 大',
+    '刃': 'Lưỡi dao: chém xuống phía trước, 48 sát thương',
+    '子': 'Để lại một chữ 子 bằng mực làm mồi nhử; nổ sau 4 giây hoặc khi bị phá',
+    '夕': 'Hoàng hôn: địch chỉ còn 40% tốc độ trong 2,5 giây',
+    '久': 'Trì cửu: hồi 15 máu',
+    '巾': 'Lau bằng khăn: xóa mọi vết mực của địch trên giấy (thế vận lực, vũng mực, mực bay)',
+    '中': 'Trúng đích: 40 sát thương lên mỗi con trong ba con địch gần nhất',
+    '太': '大 thêm một chấm: vòng mực to hơn, nặng hơn',
+    '天': 'Bốn vệt mực dọc từ trời rơi xuống bốn con địch gần nhất',
+    '木': 'Bám rễ: địch trong vòng 3 ô bị giữ chặt 2,5 giây',
+    '火': 'Lửa cháy dưới chân bạn 4 giây, mỗi giây 14 sát thương',
+    '文': 'Sửa đúng chữ sai gần nhất, nó đánh giúp bạn 10 giây; nếu gần đó không có chữ sai, các nét và chấm ở gần bị choáng 2 giây',
+    '不': 'Trong 2,5 giây không gì làm bạn bị thương; mực chạm vào bạn đều bị xóa',
+    '王': 'Uy vương: địch trong vòng 5 ô bỏ chạy 3 giây; địch là chữ còn bị choáng thêm 1,5 giây',
+    '牛': 'Lao tới 5 ô, không bị thương, húc văng địch sang hai bên',
+    '斤': 'Rìu: chém rộng phía trước, 60 sát thương',
+    '本': 'Về gốc: hồi 30 máu',
+    '平': 'Bình định: xóa mọi vết mực của địch trên giấy và hồi 10 máu',
+    '玉': '王 thêm một chấm: giáp ngọc 40 điểm trong 8 giây, đỡ đòn trước cả mực',
+  };
+  for (const ch in CHAR_VI) R.CHARS[ch].descVi = CHAR_VI[ch];
+  const PAGES_VI = [
+    ['Mặt trước', 'Mặt trước tờ giấy. Nét rời chỉ lao theo đường của chính nó; từ đợt thứ ba, các nét chạm nhau sẽ hợp thành chữ sai.'],
+    ['Mặt sau', 'Lực thấu chỉ bối: mực mặt trước thấm qua, chữ nào cũng bị lật trái phải. 丿 nằm như nét mác — hãy đánh nó bằng nét mác.'],
+    ['Dải Möbius', 'Vặn dải giấy nửa vòng rồi nối hai đầu: chỉ còn một mặt, một mép. Cứ đi một hướng, bạn sẽ về chỗ cũ nhưng lộn ngược.'],
+  ];
+  R.PAGES.forEach((p, i) => { const [vi, loreVi] = PAGES_VI[i]; Object.assign(p, { vi, loreVi }); });
+  const CELLS_VI = [   // 卦名的漢越音、自然、一句話（越南人從風水、易經就認得 Khôn Chấn Khảm Cấn Tốn Ly Đoài Càn）
+    ['Khôn', 'Đất', 'Một khối lập phương. Tiến, lùi, trái, phải, lên, xuống: đâu cũng viết tới.'],
+    ['Chấn', 'Sấm', 'Sấm: cột bị khoanh đỏ sẽ bị sét đánh xuyên từ trước ra sau sau một giây. Tránh sang bên.'],
+    ['Khảm', 'Nước', 'Nước: trong hơi nước không thấy gì quá sáu ô, và bạn đi chậm lại.'],
+    ['Cấn', 'Núi', 'Núi: hai bức vách chia chiều sâu; chỉ qua được ở chỗ có lỗ. Vách cũng chặn cả mực bay.'],
+    ['Tốn', 'Gió', 'Gió: từng cơn gió đẩy bạn sang ngang, và gió đổi hướng.'],
+    ['Ly', 'Lửa', 'Lửa: một tầng sâu bốc cháy (đỏ lên một giây trước): nhấn Space hoặc B để thoát ra.'],
+    ['Đoài', 'Đầm', 'Đầm: mặt nước là tấm gương, trái phải đảo ngược. Chữ bị lật; nét phẩy của bạn đánh theo đường nét mác.'],
+    ['Càn', 'Trời', 'Trời: ô ngoài cùng. 塗 chờ ở đây sau bốn tấm khiên chữ.'],
+  ];
+  R.SPACE.CELLS.forEach((c, i) => { const [hv, natVi, loreVi] = CELLS_VI[i]; Object.assign(c, { hv, natVi, loreVi }); });
+  const BOONS_VI = {   // 書法的漢越術語：bút lực、phi bạch、tàng phong……越南書法（thư pháp）本來就這麼叫
+    '筆力': ['Bút lực', 'Sát thương của mười nét +20%'], '墨池': ['Mặc trì', 'Giới hạn mực +20'], '研墨': ['Nghiên mặc', 'Mực hồi nhanh hơn 30%'],
+    '心正': ['Tâm chính', '“Tâm chính thì bút chính”: khoảng nghỉ trước khi thành chữ dài thêm 0,15 giây, mỗi nét của chữ chiêu tốn ít đi 1 mực'],
+    '骨力': ['Cốt lực', 'Giới hạn máu +20, và hồi 20'], '飛白': ['Phi bạch', 'Khi lướt né để lại vệt phi bạch, địch bị quét trúng chịu 12 sát thương; thời gian chờ lướt ngắn hơn 30%'],
+    '藏鋒': ['Tàng phong', 'Sát thương nét chấm +50%'], '長鋒': ['Trường phong', 'Nét dài thêm 20%'], '一氣呵成': ['Nhất khí a thành', 'Thành chữ trong vòng 3 giây sau chữ trước thì không tốn mực'],
+  };
+  for (const n in BOONS_VI) { const [vi, descVi] = BOONS_VI[n]; Object.assign(R.BOONS[n], { vi, descVi }); }
+  const DIFF_VI = {
+    story: ['Truyện', 'Chỉ để đọc hết một quyển. Địch còn 50% máu, 40% sát thương, ít hơn 15% và chỉ nhanh bằng 45%.'],
+    easy: ['Nhập môn', 'Cho người cần nửa giây cho mỗi nét. Địch còn 85% máu, 82% sát thương, nhanh bằng 95%.'],
+    normal: ['Thông thấu', 'Cho bàn tay đã vững.'],
+    hard: ['Lô hỏa thuần thanh', 'Địch thêm 15% máu, thêm 25% sát thương, đông hơn 10% và nhanh hơn gần 10%.'],
+  };
+  for (const k in DIFF_VI) { const [vi, descVi] = DIFF_VI[k]; Object.assign(R.DIFF[k], { vi, descVi }); }
+  // 一維三段：起承合是越南文學課本裡「khởi, thừa, chuyển, hợp」的前三個
+  const ARCS_VI = [
+    ['Khởi', 'Đoạn đầu của đường thẳng: địch chỉ tới từ bên phải, toàn chữ một nét. Viết theo thứ tự; hết địch, đường thẳng cuộn được một phần ba vòng.'],
+    ['Thừa', 'Đoạn thứ hai: địch tới từ hai đầu, toàn chữ hai nét (二 十 人 八 入 卜). Quay trái quay phải, đừng để con sau lưng áp sát.'],
+    ['Hợp', 'Đoạn thứ ba: thêm một nét, toàn chữ ba nét (大 土 三 下 …), nhiều chữ trong đó sẽ thành chiêu của bạn ở chương 2. Sửa đúng con cuối cùng, đường thẳng khép đầu đuôi, bao ra một trang giấy.'],
+  ];
+  R.LINE.arcs.forEach((a, i) => { const [vi, loreVi] = ARCS_VI[i]; Object.assign(a, { vi, loreVi }); });
+  const HYPER_VI = [
+    ['Vào', 'Bên trong siêu lập phương. Bóng đỏ ở phía w nhỏ (nhấn Y), bóng xanh ở phía w lớn (nhấn U): trước hết hãy đi cho quen theo w.'],
+    ['Dạo', 'Những kẻ phun mực rải khắp các tầng w. Nét không đánh trúng bóng, nhưng nhìn bóng mà viết chữ của nó thì chữ vẫn bay tới.'],
+    ['Về', '塗 ở đây, khiên chữ rải trên các tầng w; khi đợt hạ chiều quét dọc theo w, hãy nấp vào hộp vàng. Viết xong là cửu cửu quy nhất.'],
+  ];
+  R.HYPER.levels.forEach((l, i) => { const [vi, loreVi] = HYPER_VI[i]; Object.assign(l, { vi, natVi: 'bản thử', loreVi }); });
+  const VIEWS_VI = {
+    back: ['Phía sau', 'Nhìn ngang từ phía sau: lên, xuống, trái, phải rõ nhất'],
+    high: ['Trên cao', 'Nhìn chếch xuống từ trên cao: chiều sâu tách thành trên dưới, mực bay, lửa, sét cách bạn bao xa nhìn là thấy'],
+    side: ['Chếch bên', 'Nhìn chếch từ phía sau bên phải: chiều sâu tách thành trái phải, thấy ngay ai đang ở trên tờ giấy của bạn'],
+  };
+  for (const v of R.VIEWS) { const [vi, tipVi] = VIEWS_VI[v.key]; Object.assign(v, { vi, tipVi }); }
+
   // ---------- 自我檢查 ----------
   for (const ch in R.SEQ) if (!R.MEAN[ch]) throw new Error('英文版缺字義：' + ch);
   for (const ch in R.SEQ) if (!R.MEAN_JA[ch]) throw new Error('日文版缺字義：' + ch);
   for (const ch in R.CHARS) if (!R.CHARS[ch].descJa) throw new Error('日文版缺招的說明：' + ch);
+  // 越南文版（v0.12）：每一樣都要有越南文
+  for (const ch in R.SEQ) if (!R.MEAN_VI[ch] || R.MEAN_VI[ch].length !== 3) throw new Error('越南文版缺字義（漢越音、意思、詞）：' + ch);
+  for (const ch in R.CHARS) if (!R.CHARS[ch].descVi) throw new Error('越南文版缺招的說明：' + ch);
+  for (const k of R.STROKE_ALL) if (!R.STROKES[k].vi || !R.STROKES[k].shortVi || !R.STROKES[k].howVi || !R.STROKES[k].traitVi || !R.STROKES[k].loreVi) throw new Error('越南文版缺筆畫：' + k);
+  for (const d in R.DIMS) if (!R.DIMS[d].chapterVi || !R.DIMS[d].vi || !R.DIMS[d].loreVi) throw new Error('越南文版缺章：' + d);
+  for (const n in R.ACH) if (!R.ACH[n].vi || !R.ACH[n].descVi) throw new Error('越南文版缺成就：' + n);
+  for (const k in R.DIFF) if (!R.DIFF[k].vi || !R.DIFF[k].descVi) throw new Error('越南文版缺難度：' + k);
+  for (const n in R.BOONS) if (!R.BOONS[n].vi || !R.BOONS[n].descVi) throw new Error('越南文版缺悟：' + n);
+  for (const p of R.PAGES) if (!p.vi || !p.loreVi) throw new Error('越南文版缺二維的關：' + p.name);
+  for (const c of R.SPACE.CELLS) if (!c.hv || !c.natVi || !c.loreVi) throw new Error('越南文版缺胞：' + c.name);
+  for (const a of [...R.LINE.arcs, ...R.HYPER.levels]) if (!a.vi || !a.loreVi) throw new Error('越南文版缺一維或四維的段：' + a.name);
+  for (const v of R.VIEWS) if (!v.vi || !v.tipVi) throw new Error('越南文版缺視角：' + v.name);
   for (const k of R.STROKE_ALL) if (!R.STROKES[k].ja || !R.STROKES[k].shortJa || !R.STROKES[k].howJa || !R.STROKES[k].traitJa || !R.STROKES[k].loreJa) throw new Error('日文版缺筆畫：' + k);
   for (const k of R.STROKE_ALL) if (!R.STROKES[k].short || !R.STROKES[k].pinyin || !R.STROKES[k].how || !R.STROKES[k].traitEn || !R.STROKES[k].loreEn) throw new Error('英文版缺筆畫：' + k);
   if (R.STROKE_ALL.map(k => R.STROKES[k].key).join('') !== '1234567890IOP' || R.STROKE_EXTRA.some(k => !R.STROKES[k].extra)) throw new Error('十三筆的鍵：1–0 與 I O P');

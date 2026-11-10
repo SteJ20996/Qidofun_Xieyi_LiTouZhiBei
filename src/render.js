@@ -133,7 +133,7 @@
       if (g.tutor && g.tutor.point === 'player' && g.dim === 1) {
         const q = this.lineAt(p.x), x = q[0], y = q[1] - 1.1 * this.T, b = Math.sin(now * 5) * 4;
         ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.beginPath(); ctx.moveTo(x, y + b); ctx.lineTo(x - 9, y - 14 + b); ctx.lineTo(x + 9, y - 14 + b); ctx.closePath(); ctx.fill();
-        this.glyph(ctx, EN.tr('你 · You', 'You', 'あなた'), x, y - 28 + b, 18, 'rgba(' + RED + ',0.95)');
+        this.glyph(ctx, EN.tr('你 · You', 'You', 'あなた', 'Bạn'), x, y - 28 + b, 18, 'rgba(' + RED + ',0.95)');
       }
       if (p.hurtT > 0) { ctx.fillStyle = 'rgba(' + RED + ',' + (p.hurtT * 0.5) + ')'; ctx.fillRect(0, 0, this.w, 6); ctx.fillRect(0, this.h - 6, this.w, 6); ctx.fillRect(0, 0, 6, this.h); ctx.fillRect(this.w - 6, 0, 6, this.h); }
     }
@@ -165,7 +165,7 @@
       const lit = this.netLit(g), s = 15, W = 4 * s + 26, H = 3 * s + 34, x0 = this.w - W - 16, y0 = Math.max(this.oy + 120, this.h - H - 170);
       ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
-      this.glyph(ctx, EN.tr('展開圖 ' + lit + '／6', 'net ' + lit + '/6', '展開図 ' + lit + '／6'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
+      this.glyph(ctx, EN.tr('展開圖 ' + lit + '／6', 'net ' + lit + '/6', '展開図 ' + lit + '／6', 'khai triển ' + lit + '/6'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
       const N = this.NET(), bx = x0 + 13, by = y0 + 22;
       NET_ORDER.forEach((k, i) => {
         const [qx, qy] = N.sq[k], x = bx + (qx - N.x0) / N.s * s, y = by + qy / N.s * s, on = i < lit;
@@ -302,8 +302,8 @@
       if (arc) this.drawLine(ctx, g, now); else SPACE.draw(this, g);
       const lv = arc ? R.LINE.arcs[sh.page] : R.HYPER.levels[sh.page]; if (!lv || al <= 0.01) return;
       const cx = this.sx(R.W / 2), cy = this.sy(R.H / 2) - 0.6 * T, n = sh.page + 1;
-      const sub = arc ? EN.tr('第' + NUM_CN[n] + '段 · 線已捲到 ' + R.LINE.arcs[sh.page - 1].deg + '°', 'Stretch ' + n + ' · ' + lv.en + ' · the line has curled ' + R.LINE.arcs[sh.page - 1].deg + '°', '第' + NUM_CN[n] + '段 · 線は ' + R.LINE.arcs[sh.page - 1].deg + '° まで巻いた')
-        : EN.tr('第四章 · 第' + NUM_CN[n] + '段', 'Chapter 4 · stretch ' + n + ' · ' + lv.en, '第四章 · 第' + NUM_CN[n] + '段');
+      const sub = arc ? EN.tr('第' + NUM_CN[n] + '段 · 線已捲到 ' + R.LINE.arcs[sh.page - 1].deg + '°', 'Stretch ' + n + ' · ' + lv.en + ' · the line has curled ' + R.LINE.arcs[sh.page - 1].deg + '°', '第' + NUM_CN[n] + '段 · 線は ' + R.LINE.arcs[sh.page - 1].deg + '° まで巻いた', 'Đoạn ' + n + ' · ' + lv.vi + ' · đường thẳng đã cuộn ' + R.LINE.arcs[sh.page - 1].deg + '°')
+        : EN.tr('第四章 · 第' + NUM_CN[n] + '段', 'Chapter 4 · stretch ' + n + ' · ' + lv.en, '第四章 · 第' + NUM_CN[n] + '段', 'Chương 4 · đoạn ' + n + ' · ' + lv.vi);
       // 大字放在橫幅（標題與說明）上面，不跟它疊在一起
       const gy = cy - 4.3 * T - 0.3 * T * (1 - al), g0 = ctx.createRadialGradient(cx, gy, 0, cx, gy, 2.4 * T);
       g0.addColorStop(0, 'rgba(' + PAPER + ',' + 0.9 * al + ')'); g0.addColorStop(0.7, 'rgba(' + PAPER + ',' + 0.55 * al + ')'); g0.addColorStop(1, 'rgba(' + PAPER + ',0)');
@@ -676,7 +676,7 @@
       const W = 150, H = 96, x0 = this.w - W - 16, y0 = Math.max(108, this.oy - 4);
       ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
-      this.glyph(ctx, EN.tr('莫比烏斯環', 'Möbius strip', 'メビウスの帯'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
+      this.glyph(ctx, EN.tr('莫比烏斯環', 'Möbius strip', 'メビウスの帯', 'Dải Möbius'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
       const dots = [];
       if (g.boss) dots.push({ x: g.boss.x, y: g.boss.y, col: FOE, r: 4 });
       dots.push({ x: g.p.x, y: g.p.y, col: RED, r: 3.5 });
@@ -695,7 +695,7 @@
       for (let k = Math.ceil((c0 - 1) / L); k * L < c0 + R.W + 1; k++) {
         const X = this.sx(k * L);
         ctx.strokeStyle = 'rgba(' + GOLD + ',0.5)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X, y0); ctx.lineTo(X, y0 + H); ctx.stroke(); ctx.setLineDash([]);
-        this.glyph(ctx, EN.tr('接', 'seam', '継ぎ目'), X + 10, y0 + 12, 12, 'rgba(' + GOLD + ',0.8)');
+        this.glyph(ctx, EN.tr('接', 'seam', '継ぎ目', 'mối nối'), X + 10, y0 + 12, 12, 'rgba(' + GOLD + ',0.8)');
       }
       ctx.restore();
       // 上下兩條邊：顏色沿著環慢慢變，走一圈（L 格）上邊的顏色正好變成下邊的

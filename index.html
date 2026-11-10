@@ -49,44 +49,44 @@
 <canvas id="world"></canvas>
 
 <div id="hud" class="hidden">
-  <div id="seal" title="力透紙背：紙為陣，筆為兵，墨為甲" data-en-title="Through the Page: paper is the battlefield, the brush the soldier, ink the armor" data-ja-title="紙背に透る：紙は陣、筆は兵、墨は甲"><span>力</span><span>透</span><span>紙</span><span>背</span></div>
+  <div id="seal" title="力透紙背：紙為陣，筆為兵，墨為甲" data-en-title="Through the Page: paper is the battlefield, the brush the soldier, ink the armor" data-ja-title="紙背に透る：紙は陣、筆は兵、墨は甲" data-vi-title="Lực thấu chỉ bối – nét bút xuyên mặt sau tờ giấy: giấy là trận, bút là binh, mực là giáp"><span>力</span><span>透</span><span>紙</span><span>背</span></div>
   <div id="bars">
-    <div class="hbar hp" title="命：歸零就被降維" data-en-title="HP: at zero you are flattened" data-ja-title="HP：ゼロになると次元を下げられる"><b data-en="HP" data-ja="HP">命</b><div class="track"><div class="fill" id="hp-fill"></div></div><span id="hp-num"></span></div>
-    <div class="hbar ink" id="ink-bar" title="墨者鍪甲也：有墨時，傷的六成由墨扛；成字也耗墨（二維起）" data-en-title="Ink is armor: while you have ink it takes 60% of the damage; spells cost ink (from chapter 2)" data-ja-title="墨は鎧：墨があるあいだ、ダメージの六割を墨が受ける。技にも墨を使う（第二章から）"><b data-en="Ink" data-ja="墨">墨</b><div class="track"><div class="fill" id="ink-fill"></div><div class="jade" id="jade-fill"></div></div><span id="ink-num"></span></div>
-    <div class="hbar wei" id="wei-bar" title="維：這一章寫到哪裡；滿了按空白鍵升維" data-en-title="Dimension: how far through this chapter you are; when full, press Space to ascend" data-ja-title="次元：この章をどこまで書いたか。満ちたらスペースで次元を上げる"><b data-en="Dim" data-ja="次元">維</b><div class="track"><div class="fill" id="wei-fill"></div></div><span id="wei-num"></span></div>
+    <div class="hbar hp" title="命：歸零就被降維" data-en-title="HP: at zero you are flattened" data-ja-title="HP：ゼロになると次元を下げられる" data-vi-title="Máu: về không là bị hạ chiều"><b data-en="HP" data-ja="HP" data-vi="Máu">命</b><div class="track"><div class="fill" id="hp-fill"></div></div><span id="hp-num"></span></div>
+    <div class="hbar ink" id="ink-bar" title="墨者鍪甲也：有墨時，傷的六成由墨扛；成字也耗墨（二維起）" data-en-title="Ink is armor: while you have ink it takes 60% of the damage; spells cost ink (from chapter 2)" data-ja-title="墨は鎧：墨があるあいだ、ダメージの六割を墨が受ける。技にも墨を使う（第二章から）" data-vi-title="Mực là giáp: còn mực thì mực gánh 60% sát thương; tung chiêu cũng tốn mực (từ chương 2)"><b data-en="Ink" data-ja="墨" data-vi="Mực">墨</b><div class="track"><div class="fill" id="ink-fill"></div><div class="jade" id="jade-fill"></div></div><span id="ink-num"></span></div>
+    <div class="hbar wei" id="wei-bar" title="維：這一章寫到哪裡；滿了按空白鍵升維" data-en-title="Dimension: how far through this chapter you are; when full, press Space to ascend" data-ja-title="次元：この章をどこまで書いたか。満ちたらスペースで次元を上げる" data-vi-title="Chiều: chương này đã viết tới đâu; đầy rồi thì nhấn Space để thăng chiều"><b data-en="Dim" data-ja="次元" data-vi="Chiều">維</b><div class="track"><div class="fill" id="wei-fill"></div></div><span id="wei-num"></span></div>
   </div>
   <div id="strokebar" aria-label="十種筆畫：鍵盤 1 到 0"></div>
   <div id="topright">
     <div id="status"></div>
-    <div class="hudbtns"><button id="btn-view" class="hidden" title="換視角：身後、高處、斜側（V）" data-en-title="Change the view: behind, above, side (V)" data-ja-title="視点を変える：背後・俯瞰・斜め（V）">視角</button><button id="btn-book" title="字帖（Tab）" data-en-title="Copybook (Tab)" data-ja-title="字帖（Tab）" data-en="Copybook" data-ja="字帖">字帖</button><button id="btn-pause" title="暫停（Esc）" data-en-title="Pause (Esc)" data-ja-title="一時停止（Esc）" data-en="Pause" data-ja="一時停止">暫停</button></div>
+    <div class="hudbtns"><button id="btn-view" class="hidden" title="換視角：身後、高處、斜側（V）" data-en-title="Change the view: behind, above, side (V)" data-ja-title="視点を変える：背後・俯瞰・斜め（V）" data-vi-title="Đổi góc nhìn: phía sau, trên cao, chếch bên (V)">視角</button><button id="btn-book" title="字帖（Tab）" data-en-title="Copybook (Tab)" data-ja-title="字帖（Tab）" data-vi-title="Thiếp chữ (Tab)" data-en="Copybook" data-ja="字帖" data-vi="Thiếp chữ">字帖</button><button id="btn-pause" title="暫停（Esc）" data-en-title="Pause (Esc)" data-ja-title="一時停止（Esc）" data-vi-title="Tạm dừng (Esc)" data-en="Pause" data-ja="一時停止" data-vi="Tạm dừng">暫停</button></div>
   </div>
   <div id="bossbar" class="hidden"><b>塗</b><div class="track"><div class="fill" id="boss-fill"></div></div></div>
   <div id="toasts"></div>
   <div id="banner" class="hidden"><div id="banner-title"></div><div id="banner-lore"></div></div>
   <div id="prologue" class="hidden">
-    <div class="coach-top"><span id="pro-step" class="dim small"></span><span id="pro-title" class="small"></span><button id="pro-skip" class="ghost small" title="跳過序章，直接進第一章" data-en-title="Skip the prologue and start chapter 1" data-ja-title="序章を飛ばして第一章へ" data-en="Skip prologue" data-ja="序章を飛ばす">跳過序章</button></div>
+    <div class="coach-top"><span id="pro-step" class="dim small"></span><span id="pro-title" class="small"></span><button id="pro-skip" class="ghost small" title="跳過序章，直接進第一章" data-en-title="Skip the prologue and start chapter 1" data-ja-title="序章を飛ばして第一章へ" data-vi-title="Bỏ qua phần mở đầu, vào thẳng chương 1" data-en="Skip prologue" data-ja="序章を飛ばす" data-vi="Bỏ qua mở đầu">跳過序章</button></div>
     <div id="pro-vis"></div>
     <p id="pro-zh"></p>
     <p id="pro-en" class="en" data-noconv></p>
-    <div class="coach-row" id="pro-row"><button id="pro-next" data-en="Next" data-ja="次へ">繼續</button><span class="dim small" id="pro-hint">Enter</span></div>
+    <div class="coach-row" id="pro-row"><button id="pro-next" data-en="Next" data-ja="次へ" data-vi="Tiếp">繼續</button><span class="dim small" id="pro-hint">Enter</span></div>
   </div>
-  <div id="achpop" class="hidden"><div class="achseal" id="achpop-name"></div><div><div class="dim small" data-en="Achievement" data-ja="実績">成就</div><div id="achpop-desc" class="small"></div><div id="achpop-en" class="en small" data-noconv></div></div></div>
+  <div id="achpop" class="hidden"><div class="achseal" id="achpop-name"></div><div><div class="dim small" data-en="Achievement" data-ja="実績" data-vi="Thành tựu">成就</div><div id="achpop-desc" class="small"></div><div id="achpop-en" class="en small" data-noconv></div></div></div>
   <div id="coach" class="hidden">
-    <div class="coach-top"><span id="coach-step" class="dim small"></span><button id="coach-skip" class="ghost small" title="跳過教程（Esc）" data-en-title="Skip the tutorial (Esc)" data-ja-title="チュートリアルを飛ばす（Esc）" data-en="Skip tutorial" data-ja="チュートリアルを飛ばす">跳過教程</button></div>
+    <div class="coach-top"><span id="coach-step" class="dim small"></span><button id="coach-skip" class="ghost small" title="跳過教程（Esc）" data-en-title="Skip the tutorial (Esc)" data-ja-title="チュートリアルを飛ばす（Esc）" data-vi-title="Bỏ qua hướng dẫn (Esc)" data-en="Skip tutorial" data-ja="チュートリアルを飛ばす" data-vi="Bỏ qua hướng dẫn">跳過教程</button></div>
     <div id="coach-vis"></div>
     <p id="coach-zh"></p>
     <p id="coach-en" class="en" data-noconv></p>
-    <div class="coach-row"><button id="coach-next" data-en="Next" data-ja="次へ">繼續</button><span class="dim small">Enter</span></div>
+    <div class="coach-row"><button id="coach-next" data-en="Next" data-ja="次へ" data-vi="Tiếp">繼續</button><span class="dim small">Enter</span></div>
   </div>
   <div id="ascend" class="hidden">
     <div id="ascend-title"></div>
     <div id="ascend-sub" class="dim"></div>
-    <button id="ascend-go" data-en="Ascend" data-ja="次元を上げる">升維</button>
-    <div class="dim small" data-en="&lt;kbd&gt;Space&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;" data-ja="&lt;kbd&gt;スペース&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;"><kbd>空白</kbd>／<kbd>Enter</kbd></div>
+    <button id="ascend-go" data-en="Ascend" data-ja="次元を上げる" data-vi="Thăng chiều">升維</button>
+    <div class="dim small" data-en="&lt;kbd&gt;Space&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;" data-ja="&lt;kbd&gt;スペース&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;" data-vi="&lt;kbd&gt;Space&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;"><kbd>空白</kbd>／<kbd>Enter</kbd></div>
   </div>
   <div id="bottom">
-    <div id="brush" title="筆跡：一筆一筆記在這裡" data-en-title="Your brush: each stroke you write is kept here" data-ja-title="筆跡：書いた画がここに並ぶ"></div>
-    <div id="copybook" title="寫得出的字與筆順：寫對的筆會亮起來" data-en-title="Characters you can write and their strokes: the right strokes light up" data-ja-title="書ける字とその筆順：正しく書いた画が光る"></div>
+    <div id="brush" title="筆跡：一筆一筆記在這裡" data-en-title="Your brush: each stroke you write is kept here" data-ja-title="筆跡：書いた画がここに並ぶ" data-vi-title="Nét bút: mỗi nét bạn viết được giữ lại ở đây"></div>
+    <div id="copybook" title="寫得出的字與筆順：寫對的筆會亮起來" data-en-title="Characters you can write and their strokes: the right strokes light up" data-ja-title="書ける字とその筆順：正しく書いた画が光る" data-vi-title="Những chữ viết được và thứ tự nét: nét viết đúng sẽ sáng lên"></div>
   </div>
   <div id="keys" class="dim"></div>
 </div>
@@ -96,7 +96,7 @@
     <p class="series" id="dimcard-kicker"></p>
     <h2 id="dimcard-title"></h2>
     <div id="dimcard-body"></div>
-    <div class="row"><button id="dimcard-go" data-en="Start" data-ja="始める">開始</button><span class="dim small">Enter</span></div>
+    <div class="row"><button id="dimcard-go" data-en="Start" data-ja="始める" data-vi="Bắt đầu">開始</button><span class="dim small">Enter</span></div>
   </div>
 </div>
 
@@ -110,24 +110,24 @@
 
 <div id="achpanel" class="overlay hidden">
   <div class="panel achpanel">
-    <div class="coach-top"><h2 data-en="Achievements" data-ja="実績">成就</h2><span id="ach-count" class="dim small"></span></div>
-    <p class="dim small" data-en="Earned achievements stay with you, whichever save you play. Slot four (invincible) earns none." data-ja="得た実績はどのセーブで遊んでも残る。四つ目の枠（無敵）では得られない。">得到的成就跟著人走，不分存檔；第四格（無敵）不算。</p>
+    <div class="coach-top"><h2 data-en="Achievements" data-ja="実績" data-vi="Thành tựu">成就</h2><span id="ach-count" class="dim small"></span></div>
+    <p class="dim small" data-en="Earned achievements stay with you, whichever save you play. Slot four (invincible) earns none." data-ja="得た実績はどのセーブで遊んでも残る。四つ目の枠（無敵）では得られない。" data-vi="Thành tựu đã đạt đi theo bạn, dù chơi ô lưu nào. Ô thứ tư (bất tử) không tính thành tựu.">得到的成就跟著人走，不分存檔；第四格（無敵）不算。</p>
     <div id="achrow" class="achlist"></div>
-    <div class="row"><button id="ach-close" data-en="Back" data-ja="戻る">回去</button><span class="dim small"><kbd>Esc</kbd></span></div>
+    <div class="row"><button id="ach-close" data-en="Back" data-ja="戻る" data-vi="Quay lại">回去</button><span class="dim small"><kbd>Esc</kbd></span></div>
   </div>
 </div>
 
 <div id="practice" class="overlay hidden">
   <div class="panel pracpanel">
-    <div class="coach-top"><h2 data-en="Practice" data-ja="習字">習字</h2><span id="prac-count" class="dim small"></span></div>
-    <p class="dim small" data-en="Pick a character and write it stroke by stroke with keys 1–0, in the standard order. A wrong key stops at that stroke: the lit key is the one. No enemies, no HP; how many times you have written each character is remembered. Every character is the same in Traditional and Simplified, with the same stroke order on both sides of the strait." data-ja="字を選び、キー 1–0 で筆順どおりに一画ずつ書く。間違えるとその画で止まる：光っているキーが正しい。敵も HP もなく、何回書いたかは記録される。どの字も繁体・簡体で同じ形・同じ筆順（中国語の筆順。王・玉・主は日本と違う）。">挑一個字，照筆順按 1–0，一筆一筆寫進米字格；寫錯停在那一筆，亮著的鍵才是。這裡不打仗、不扣血，寫過幾次會記下來。所有字都繁簡一體、兩岸同筆順。</p>
+    <div class="coach-top"><h2 data-en="Practice" data-ja="習字" data-vi="Luyện chữ">習字</h2><span id="prac-count" class="dim small"></span></div>
+    <p class="dim small" data-en="Pick a character and write it stroke by stroke with keys 1–0, in the standard order. A wrong key stops at that stroke: the lit key is the one. No enemies, no HP; how many times you have written each character is remembered. Every character is the same in Traditional and Simplified, with the same stroke order on both sides of the strait." data-ja="字を選び、キー 1–0 で筆順どおりに一画ずつ書く。間違えるとその画で止まる：光っているキーが正しい。敵も HP もなく、何回書いたかは記録される。どの字も繁体・簡体で同じ形・同じ筆順（中国語の筆順。王・玉・主は日本と違う）。" data-vi="Chọn một chữ, nhấn phím 1–0 theo đúng thứ tự nét để viết từng nét vào ô chữ mễ. Bấm sai thì dừng lại ở nét đó: phím đang sáng mới là phím đúng. Không có địch, không mất máu; số lần bạn viết mỗi chữ được ghi lại. Mọi chữ đều có cùng một dạng ở phồn thể và giản thể, cùng thứ tự nét ở Đài Loan và Trung Quốc đại lục. Bên cạnh mỗi chữ là âm Hán Việt và nghĩa.">挑一個字，照筆順按 1–0，一筆一筆寫進米字格；寫錯停在那一筆，亮著的鍵才是。這裡不打仗、不扣血，寫過幾次會記下來。所有字都繁簡一體、兩岸同筆順。</p>
     <div class="pracbody">
       <div id="prac-list" class="plist"></div>
       <div class="pmain">
         <div id="prac-vis"></div>
         <div id="prac-keys" class="pkeys"></div>
         <p id="prac-hint"></p>
-        <div class="row"><button id="prac-again" data-en="Write again" data-ja="もう一度">再寫一次</button><button id="prac-prev" class="ghost" title="上一個字" data-en-title="Previous character" data-ja-title="前の字">←</button><button id="prac-next" class="ghost" title="下一個字" data-en-title="Next character" data-ja-title="次の字">→</button><button id="prac-close" class="ghost" data-en="Back" data-ja="戻る">回去</button><span class="dim small" data-en="Enter: write again · ← →: another character · Esc: back" data-ja="Enter もう一度 · ← → 字を変える · Esc 戻る">Enter 再寫 · ← → 換字 · Esc 回去</span></div>
+        <div class="row"><button id="prac-again" data-en="Write again" data-ja="もう一度" data-vi="Viết lại">再寫一次</button><button id="prac-prev" class="ghost" title="上一個字" data-en-title="Previous character" data-ja-title="前の字" data-vi-title="Chữ trước">←</button><button id="prac-next" class="ghost" title="下一個字" data-en-title="Next character" data-ja-title="次の字" data-vi-title="Chữ sau">→</button><button id="prac-close" class="ghost" data-en="Back" data-ja="戻る" data-vi="Quay lại">回去</button><span class="dim small" data-en="Enter: write again · ← →: another character · Esc: back" data-ja="Enter もう一度 · ← → 字を変える · Esc 戻る" data-vi="Enter: viết lại · ← →: đổi chữ · Esc: quay lại">Enter 再寫 · ← → 換字 · Esc 回去</span></div>
       </div>
     </div>
   </div>
@@ -135,10 +135,10 @@
 
 <div id="book" class="overlay hidden">
   <div class="panel bookpanel">
-    <h2 data-en="Copybook" data-ja="字帖">字帖</h2>
-    <p class="dim small" data-en="Under each character are its strokes and keys, with its pinyin and meaning. Every character you write is the same in Traditional and Simplified Chinese, with the same stroke order. The game is paused while the copybook is open." data-ja="字の下にその筆順とキー、読みと意味。敵を正すために書く字はどれも繁体・簡体で同じ形、同じ筆順（中国語の筆順。王・玉・主は日本の筆順と違う）。字帖を開いているあいだは止まっている。">每個字下面是它的筆順與按鍵。所有寫來禦敵的字都是繁簡一體、兩岸筆順相同的字：選繁體還是簡體，寫的都是同一個字、同一個筆順。打開字帖時一切都停著。</p>
+    <h2 data-en="Copybook" data-ja="字帖" data-vi="Thiếp chữ">字帖</h2>
+    <p class="dim small" data-en="Under each character are its strokes and keys, with its pinyin and meaning. Every character you write is the same in Traditional and Simplified Chinese, with the same stroke order. The game is paused while the copybook is open." data-ja="字の下にその筆順とキー、読みと意味。敵を正すために書く字はどれも繁体・簡体で同じ形、同じ筆順（中国語の筆順。王・玉・主は日本の筆順と違う）。字帖を開いているあいだは止まっている。" data-vi="Dưới mỗi chữ là thứ tự nét và phím bấm, kèm âm Hán Việt, nghĩa và một từ tiếng Việt quen thuộc dùng chữ ấy. Mọi chữ bạn viết để chống địch đều có cùng một dạng ở phồn thể và giản thể, cùng một thứ tự nét. Khi mở thiếp chữ, mọi thứ tạm dừng.">每個字下面是它的筆順與按鍵。所有寫來禦敵的字都是繁簡一體、兩岸筆順相同的字：選繁體還是簡體，寫的都是同一個字、同一個筆順。打開字帖時一切都停著。</p>
     <div id="book-list"></div>
-    <div class="row"><button id="book-close" data-en="Back" data-ja="戻る">回去</button><span class="dim small"><kbd>Tab</kbd>／<kbd>Esc</kbd></span></div>
+    <div class="row"><button id="book-close" data-en="Back" data-ja="戻る" data-vi="Quay lại">回去</button><span class="dim small"><kbd>Tab</kbd>／<kbd>Esc</kbd></span></div>
   </div>
 </div>
 
@@ -243,41 +243,76 @@
       </div>
     </div>
     </div>
-<div class="row"><button id="help-close" data-en="Back" data-ja="戻る">回去</button><span class="dim small"><kbd>H</kbd>／<kbd>Esc</kbd></span></div>
+    <div class="vi-only" data-noconv lang="vi">
+    <h2>Bút trận đồ · Cách chơi</h2>
+    <p class="lore">“Giấy là trận, bút là đao giáo, mực là mũ giáp.” <span class="dim small">— Vương Hy Chi, lời đề sau «Bút trận đồ» của Vệ phu nhân (夫紙者陣也，筆者刀槊也，墨者鍪甲也)</span></p>
+    <h3>Bạn là 人 <span class="small dim">nhân – người</span></h3>
+    <p>Chữ 人 trên trang giấy chính là bạn. Địch là những đám mực viết sai: viết đúng chữ thì đánh bại được chúng. Mọi chữ bạn viết đều có cùng một dạng ở phồn thể và giản thể, cùng thứ tự nét ở Đài Loan và Trung Quốc đại lục.</p>
+    <h3>Chữ Hán và tiếng Việt</h3>
+    <p>Ông cha ta đã viết chữ Hán (chữ Nho) hàng nghìn năm, và rất nhiều từ tiếng Việt là từ Hán Việt. Vì vậy mỗi chữ trong trò chơi đều kèm <b>âm Hán Việt</b>, nghĩa, và trong thiếp chữ, luyện chữ còn có một từ quen thuộc dùng chữ ấy: 大 <i>đại</i> trong “đại học”, 中 <i>trung</i> trong “Trung thu”, 文 <i>văn</i> trong “Văn Miếu”. Có khi bạn đã biết mặt chữ mà không hay.</p>
+    <h3>Mười nét, phím 1–0</h3>
+    <div class="help-strokes"></div>
+    <p class="dim small">Tính chất của năm nét đầu lấy từ «Bút trận đồ» của Vệ phu nhân; năm nét sau lấy từ «Vĩnh tự bát pháp» và câu của Vương Hy Chi “khuất chiết giả sát lục dã” (屈折者殺戮也, gập gãy là sát phạt). Tác giả của cả hai văn bản từ lâu vẫn còn bị nghi vấn.</p>
+    <p class="dim small">Chữ Hán không chỉ có mười nét này: còn nét sổ cong móc của 七, 元; nét móc chéo của 我; nét móc nằm của 心; nét gập của 山, 么; nét gập nhiều lần của 乃… tùy cách đếm, có đến hai ba mươi loại. Nhiều sách học tiếng Trung ở Việt Nam dạy “8 nét cơ bản” (ngang, sổ, chấm, hất, phẩy, mác, gập, móc); trò chơi dùng đúng những tên gọi ấy, ghép gập và móc thành vài nét thông dụng, tổng cộng mười nét, mỗi phím một nét. Chữ viết được đều chỉ cần mười nét ấy, có cùng một dạng ở phồn thể và giản thể, cùng thứ tự nét ở hai bờ eo biển.</p>
+    <div class="cols">
+      <div>
+        <h3>Mở đầu · Không chiều · Điểm</h3>
+        <p>Thế giới chỉ có một điểm. Học dáng của mười nét — nét bắt đầu và kết thúc ở đâu —, các dáng khác nhau của cùng một nét, và những quy tắc lớn của thứ tự nét. Chỉ phím cần nhấn mới sáng. Bản tiếng Việt có thêm sáu chữ để viết thử, mỗi chữ kèm âm Hán Việt và một điều quen thuộc với người Việt (大 天 文 中 王 火). Viết chữ 永 (<i>vĩnh</i>, của «Vĩnh tự bát pháp»), rồi điền chữ 一 vào thành ngữ 九九歸一 (<i>cửu cửu quy nhất</i>). Có thể bỏ qua.</p>
+        <h3>Chương 1 · Một chiều · Đường</h3>
+        <p>Thế giới là một đường thẳng, địch đến từ hai đầu và không ai vượt được ai. <kbd>←</kbd><kbd>→</kbd> (hoặc <kbd>A</kbd><kbd>D</kbd>) để quay và đi. Nhấn <kbd>1</kbd>–<kbd>5</kbd> theo thứ tự nét hiện trên đầu <b>con địch đứng đầu ở phía bạn đang hướng tới</b>: viết xong chữ của nó là sửa đúng nó. Sai một nét thì phải viết lại từ đầu, và địch lao tới. Ba đoạn mang tên Khởi, Thừa, Hợp — như bố cục “khởi, thừa, chuyển, hợp” trong văn chương.</p>
+        <h3>Chương 2 · Hai chiều · Mặt</h3>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hoặc phím mũi tên để đi; mở đủ mười nét. Mỗi nét tỏa ra theo đúng hình dáng của nó, lấy bạn làm tâm, đánh địch nằm trên đường nét ấy. Viết một chữ đã học (từ ba nét) là tung chiêu, tốn mực; viết chữ hiện trên đầu một chữ sai ở gần là sửa đúng nó, không tốn mực. Mỗi chữ chiêu dùng được mười lần; hết lượt thì tạm thời không viết được: lượt hồi lại theo thời gian (độ khó càng cao càng chậm) và mỗi khi hạ địch. Con số nhỏ trên hàng thiếp chữ là số lượt còn lại.</p>
+        <p>Ba màn: <b>mặt trước</b>; <b>mặt sau</b> — lực thấu chỉ bối, mực mặt trước thấm qua nên chữ nào cũng bị lật trái phải (丿 trông như 捺); và <b>dải Möbius</b>, chỉ có một mặt, một mép: cứ đi một hướng sẽ về chỗ cũ nhưng lộn ngược. 塗 (<i>đồ</i> – bôi nhòe, chữ “đồ” trong “hồ đồ”) chờ trên dải.</p>
+        <p class="dim small"><kbd>J</kbd> cộng hướng cũng viết được năm nét đầu. Nét chỉ đến từ phím: kéo chuột trên giấy không viết được.</p>
+      </div>
+      <div>
+        <h3>Chương 3 · Ba chiều · Khối</h3>
+        <p>Trang giấy dựng lên thành một khối lập phương, bạn ở bên trong. WASD / phím mũi tên vẫn là <b>lên, xuống, trái, phải</b>; <kbd>Space</kbd> tiến, <kbd>B</kbd> lùi; <kbd>V</kbd> đổi góc nhìn (phía sau, trên cao, chếch bên; hoặc nút «Góc nhìn» ở góc trên bên phải); kéo trên màn hình để liếc nhìn, thả ra là trở lại; tạm dừng rồi nhấn phím mũi tên hoặc «Nhìn quanh» để nhìn quanh khi mọi thứ đứng yên. Nét chỉ đánh địch trên <b>tờ giấy của bạn</b> (trước sau một ô): những con được khoanh đỏ. Viết chữ trên mình địch ở xa, chữ sẽ bay tới sửa đúng nó.</p>
+        <p>Khối lập phương hóa ra chỉ là một ô của siêu lập phương. Tám ô mang tên Tiên thiên bát quái, ô nào cũng có biến hóa riêng: Khôn 坤 (đất), Chấn 震 (sấm), Khảm 坎 (nước), Cấn 艮 (núi), Tốn 巽 (gió), Ly 離 (lửa), Đoài 兌 (đầm, soi gương) và Càn 乾 (trời, nơi 塗 chờ).</p>
+        <h3>Chương 4 · Bốn chiều · Siêu khối (bản thử)</h3>
+        <p>Tám ô khép lại thành siêu lập phương và bạn bước vào bên trong. Có thêm một hướng nữa, w: <kbd>Y</kbd> về phía w nhỏ, <kbd>U</kbd> về phía w lớn; <kbd>Space</kbd>/<kbd>B</kbd> vẫn là tiến lùi. Thứ bạn thấy rõ chỉ là lát cắt ba chiều ở đúng tầng w của bạn; địch ở w khác chỉ còn là bóng (đỏ ở w nhỏ, xanh ở w lớn): nét không đánh tới, nhưng viết chữ của chúng thì chữ vẫn bay tới. Khi đợt hạ chiều quét dọc theo w, hãy nấp vào hộp vàng.</p>
+        <h3>Mực là giáp</h3>
+        <p>Từ chương 2 bạn mang theo mực: mực gánh 60% sát thương bạn nhận, tung chiêu cũng tốn mực. Địch bị đánh tan rơi ra giọt mực.</p>
+        <h3>Phím khác</h3>
+        <p><kbd>K</kbd>/<kbd>Shift</kbd> lướt né (không bị thương khi đang lướt) · <kbd>V</kbd> đổi góc nhìn, kéo màn hình để liếc (từ 3 chiều) · <kbd>Tab</kbd> thiếp chữ · <kbd>H</kbd> trang này · <kbd>Esc</kbd> tạm dừng · <kbd>N</kbd> tắt tiếng</p>
+      </div>
+    </div>
+    </div>
+<div class="row"><button id="help-close" data-en="Back" data-ja="戻る" data-vi="Quay lại">回去</button><span class="dim small"><kbd>H</kbd>／<kbd>Esc</kbd></span></div>
   </div>
 </div>
 
 <div id="pause" class="overlay hidden">
   <div class="panel title">
-    <h1 data-en="&lt;span&gt;Paused&lt;/span&gt;" data-ja="&lt;span&gt;一時&lt;/span&gt;&lt;span&gt;停止&lt;/span&gt;"><span>暫</span><span>停</span></h1>
-    <p class="dim small" data-en="Everything on the page has stopped. Press &lt;kbd&gt;Esc&lt;/kbd&gt; or Resume to go back." data-ja="紙の上のすべてが止まった。&lt;kbd&gt;Esc&lt;/kbd&gt; か「続ける」で戻る。">紙上的一切都停了。按 <kbd>Esc</kbd> 或點「繼續」回去。</p>
-    <div class="row"><button id="pause-resume" data-en="Resume" data-ja="続ける">繼續</button><button id="pause-look" class="ghost hidden" title="收起這一面，停著繞著看（拖曳畫面或方向鍵）" data-en-title="Hide this panel and look around while paused (drag the page or use the arrow keys)" data-ja-title="この画面を閉じ、止まったまま見回す（画面をドラッグか矢印キー）" data-en="Look around" data-ja="見回す">看看四周</button><button id="pause-help" class="ghost" data-en="How to play" data-ja="遊び方">筆陣圖</button><button id="pause-home" class="ghost" data-en="Home" data-ja="ホームへ">回到主頁</button><button id="pause-lang" class="ghost" data-noconv title="切換繁體／簡體">简体中文</button><button id="pause-en" class="ghost" data-noconv title="English / 中文">English</button><button id="pause-ja" class="ghost" data-noconv title="日本語 / 中文">日本語</button></div>
+    <h1 data-en="&lt;span&gt;Paused&lt;/span&gt;" data-ja="&lt;span&gt;一時&lt;/span&gt;&lt;span&gt;停止&lt;/span&gt;" data-vi="&lt;span&gt;Tạm dừng&lt;/span&gt;"><span>暫</span><span>停</span></h1>
+    <p class="dim small" data-en="Everything on the page has stopped. Press &lt;kbd&gt;Esc&lt;/kbd&gt; or Resume to go back." data-ja="紙の上のすべてが止まった。&lt;kbd&gt;Esc&lt;/kbd&gt; か「続ける」で戻る。" data-vi="Mọi thứ trên trang giấy đã dừng lại. Nhấn &lt;kbd&gt;Esc&lt;/kbd&gt; hoặc «Tiếp tục» để quay lại.">紙上的一切都停了。按 <kbd>Esc</kbd> 或點「繼續」回去。</p>
+    <div class="row"><button id="pause-resume" data-en="Resume" data-ja="続ける" data-vi="Tiếp tục">繼續</button><button id="pause-look" class="ghost hidden" title="收起這一面，停著繞著看（拖曳畫面或方向鍵）" data-en-title="Hide this panel and look around while paused (drag the page or use the arrow keys)" data-ja-title="この画面を閉じ、止まったまま見回す（画面をドラッグか矢印キー）" data-vi-title="Ẩn bảng này để nhìn quanh khi đang dừng (kéo màn hình hoặc dùng phím mũi tên)" data-en="Look around" data-ja="見回す" data-vi="Nhìn quanh">看看四周</button><button id="pause-help" class="ghost" data-en="How to play" data-ja="遊び方" data-vi="Cách chơi">筆陣圖</button><button id="pause-home" class="ghost" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button><button id="pause-lang" class="ghost" data-noconv title="切換繁體／簡體">简体中文</button><button id="pause-en" class="ghost" data-noconv title="English / 中文">English</button><button id="pause-ja" class="ghost" data-noconv title="日本語 / 中文">日本語</button><button id="pause-vi" class="ghost" data-noconv title="Tiếng Việt / 中文" lang="vi">Tiếng Việt</button></div>
     <div class="row diffrow" id="pause-diff"></div>
     <div class="row diffpick hidden" id="pause-diff-pick"></div>
     <p class="small diff-hint" id="pause-diff-hint"></p>
-    <p class="dim small" data-en="Going home saves the start of this level; Continue restarts it from there." data-ja="ホームへ戻ると、この面の始めが記録される。次の「続き」はそこから。">回到主頁會記下這一關的開頭，下次「續卷」從那裡重寫。</p>
+    <p class="dim small" data-en="Going home saves the start of this level; Continue restarts it from there." data-ja="ホームへ戻ると、この面の始めが記録される。次の「続き」はそこから。" data-vi="Về trang chính sẽ lưu lại đầu màn này; lần sau «Viết tiếp» sẽ bắt đầu lại từ đó.">回到主頁會記下這一關的開頭，下次「續卷」從那裡重寫。</p>
   </div>
 </div>
 
 <div id="lookbar" class="hidden" role="status">
-  <span data-en="Paused · drag the page or use the arrow keys to look around · &lt;kbd&gt;V&lt;/kbd&gt; changes the view · &lt;kbd&gt;Esc&lt;/kbd&gt; resumes" data-ja="一時停止中 · 画面をドラッグか矢印キーで見回す · &lt;kbd&gt;V&lt;/kbd&gt; で視点 · &lt;kbd&gt;Esc&lt;/kbd&gt; で続ける">暫停中 · 拖曳畫面或按方向鍵繞著看 · <kbd>V</kbd> 換視角 · <kbd>Esc</kbd> 繼續</span>
-  <button id="look-back" class="ghost" data-en="Pause menu" data-ja="一時停止に戻る">回暫停</button><button id="look-go" data-en="Resume" data-ja="続ける">繼續</button>
+  <span data-en="Paused · drag the page or use the arrow keys to look around · &lt;kbd&gt;V&lt;/kbd&gt; changes the view · &lt;kbd&gt;Esc&lt;/kbd&gt; resumes" data-ja="一時停止中 · 画面をドラッグか矢印キーで見回す · &lt;kbd&gt;V&lt;/kbd&gt; で視点 · &lt;kbd&gt;Esc&lt;/kbd&gt; で続ける" data-vi="Đang dừng · kéo màn hình hoặc nhấn phím mũi tên để nhìn quanh · &lt;kbd&gt;V&lt;/kbd&gt; đổi góc nhìn · &lt;kbd&gt;Esc&lt;/kbd&gt; tiếp tục">暫停中 · 拖曳畫面或按方向鍵繞著看 · <kbd>V</kbd> 換視角 · <kbd>Esc</kbd> 繼續</span>
+  <button id="look-back" class="ghost" data-en="Pause menu" data-ja="一時停止に戻る" data-vi="Về bảng dừng">回暫停</button><button id="look-go" data-en="Resume" data-ja="続ける" data-vi="Tiếp tục">繼續</button>
 </div>
 
 <div id="dead" class="overlay hidden">
   <div class="panel title">
-    <h1 data-en="&lt;span&gt;Flattened&lt;/span&gt;" data-ja="&lt;span&gt;次元&lt;/span&gt;&lt;span&gt;降下&lt;/span&gt;"><span>降</span><span>維</span></h1>
+    <h1 data-en="&lt;span&gt;Flattened&lt;/span&gt;" data-ja="&lt;span&gt;次元&lt;/span&gt;&lt;span&gt;降下&lt;/span&gt;" data-vi="&lt;span&gt;Bị hạ chiều&lt;/span&gt;"><span>降</span><span>維</span></h1>
     <p class="lore" id="dead-text"></p>
-    <div class="row"><button id="dead-again" data-en="Write again" data-ja="書き直す">重寫</button><button id="dead-home" class="ghost" data-en="Home" data-ja="ホームへ">回到主頁</button><span class="dim small" data-en="or press Enter" data-ja="Enter でも">回車亦可重寫</span></div>
+    <div class="row"><button id="dead-again" data-en="Write again" data-ja="書き直す" data-vi="Viết lại">重寫</button><button id="dead-home" class="ghost" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button><span class="dim small" data-en="or press Enter" data-ja="Enter でも" data-vi="hoặc nhấn Enter">回車亦可重寫</span></div>
   </div>
 </div>
 
 <div id="win" class="overlay hidden">
   <div class="panel title">
-    <h1 data-en="&lt;span&gt;The&lt;/span&gt;&lt;span&gt;End&lt;/span&gt;" data-ja="&lt;span&gt;巻&lt;/span&gt;&lt;span&gt;終&lt;/span&gt;"><span>卷</span><span>終</span></h1>
+    <h1 data-en="&lt;span&gt;The&lt;/span&gt;&lt;span&gt;End&lt;/span&gt;" data-ja="&lt;span&gt;巻&lt;/span&gt;&lt;span&gt;終&lt;/span&gt;" data-vi="&lt;span&gt;Hết quyển&lt;/span&gt;"><span>卷</span><span>終</span></h1>
     <p class="lore" id="win-text"></p>
-    <div class="row"><button id="win-next" data-en="Next scroll" data-ja="次の巻">續卷</button><button id="win-home" class="ghost" data-en="Home" data-ja="ホームへ">回到主頁</button></div>
-    <p class="dim small" data-en="Next scroll: keep the characters and techniques you learned and write the scroll again from chapter 1. Each scroll, enemies get 35% more HP, 20% more damage, 25% more numerous and almost 10% faster." data-ja="次の巻：覚えた字と悟った筆法を持ったまま、第一章からもう一巻書く。巻ごとに敵の HP が三割五分、ダメージが二割、数が二割五分、速さが一割近く増える。">續卷：帶著識的字與悟的筆法，從第一章再寫一卷。敵的命多三成五、傷多兩成、數目多兩成五、快近一成，一卷比一卷多。</p>
+    <div class="row"><button id="win-next" data-en="Next scroll" data-ja="次の巻" data-vi="Quyển tiếp">續卷</button><button id="win-home" class="ghost" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button></div>
+    <p class="dim small" data-en="Next scroll: keep the characters and techniques you learned and write the scroll again from chapter 1. Each scroll, enemies get 35% more HP, 20% more damage, 25% more numerous and almost 10% faster." data-ja="次の巻：覚えた字と悟った筆法を持ったまま、第一章からもう一巻書く。巻ごとに敵の HP が三割五分、ダメージが二割、数が二割五分、速さが一割近く増える。" data-vi="Quyển tiếp: giữ lại những chữ đã học và bút pháp đã ngộ, viết lại từ chương 1. Mỗi quyển, địch có thêm 35% máu, 20% sát thương, đông hơn 25% và nhanh hơn gần 10%.">續卷：帶著識的字與悟的筆法，從第一章再寫一卷。敵的命多三成五、傷多兩成、數目多兩成五、快近一成，一卷比一卷多。</p>
   </div>
 </div>
 
@@ -291,9 +326,10 @@
          v0.8.3 起照力的筆順寫出來（src/mark.js），「人」最後落在帶子翹起的地方。窄螢幕標誌在標題上面 -->
     <div class="title-head">
       <div class="title-text">
-        <p class="series" data-en="The &lt;i&gt;Xieyi&lt;/i&gt; series · Part 2" data-ja="「写意」シリーズ · 第二部">「寫意」系列 · 第二部</p>
+        <p class="series" data-en="The &lt;i&gt;Xieyi&lt;/i&gt; series · Part 2" data-ja="「写意」シリーズ · 第二部" data-vi="Loạt trò chơi «Tả ý» · Phần 2">「寫意」系列 · 第二部</p>
         <h1 class="logo"><span>力</span><span>透</span><span>紙</span><span>背</span></h1>
         <p class="en entitle en-only" data-noconv>Through the Page</p>
+        <p class="en entitle vi-only" data-noconv lang="vi">Lực Thấu Chỉ Bối</p>
         <!-- v0.11.6「寫意」朱印（使用者：要像《墨畫蒼生》一樣標上寫意）：跟《墨畫蒼生》字標裡那方印同一份（朱底、霞鶩文楷粗體「寫意」轉外框），
              蓋在標題右下、標誌左邊；英文、日文版正好挨著 Through the Page，跟墨畫蒼生的印挨著 InkWild 一樣 -->
         <svg class="xieyi-seal" viewBox="0 0 38 56" aria-hidden="true" focusable="false" data-noconv><g fill="#b4392a"><path d="M0 3Q1 0 4 1L34 0Q38 .4 37 4L38 52Q37 56 33 55L2 56Q0 56 .6 52Z" /><g fill="#fff6e4" data-typeface="LXGWWenKaiTC-Bold" data-weight="700"><path d="M177 -3Q177 -18 194.5 -31.0Q212 -44 223.0 -44.0Q234 -44 246.5 -27.5Q259 -11 271.5 12.0Q284 35 295.5 59.5Q307 84 314.0 102.5Q321 121 321 127Q321 143 299 151Q286 158 278 158Q265 158 257 137Q245 105 227.0 75.5Q209 46 185 17Q177 6 177 -3ZM459 11Q459 21 453.5 44.0Q448 67 440.5 93.0Q433 119 425 138Q415 163 399 163Q392 163 382 160Q359 152 359 137Q359 133 360.5 128.5Q362 124 363 119Q371 97 377.0 68.0Q383 39 386 10Q390 -17 411 -17Q414 -17 425.0 -16.0Q436 -15 447.5 -9.0Q459 -3 459 11ZM599 48Q599 56 590.5 77.5Q582 99 569.5 122.0Q557 145 543.5 163.0Q530 181 518.5 181.0Q507 181 493.0 172.0Q479 163 479 152Q479 143 486 133Q500 111 510.0 87.5Q520 64 527 41Q536 15 552 15Q555 15 563 17Q563 15 563 14Q563 2 577.5 -12.0Q592 -26 613.0 -42.0Q634 -58 657.0 -72.0Q680 -86 701.0 -96.0Q722 -106 734 -106Q741 -106 752.5 -101.5Q764 -97 777.5 -80.5Q791 -64 806.0 -29.5Q821 5 835.5 64.5Q850 124 863 215Q864 220 868.0 226.5Q872 233 872 242Q872 261 852.0 272.0Q832 283 818 283H807L411 263L425 275Q432 280 432 290Q432 303 413 322L422 314L736 328Q748 329 759.5 331.5Q771 334 771 346Q771 360 746 388L769 536Q770 540 773.0 546.5Q776 553 776 561Q776 576 765.0 585.5Q754 595 742.0 600.0Q730 605 723 605H715L565 595H552Q540 595 529.5 596.0Q519 597 508 600Q507 601 504 601Q493 601 493 589Q493 584 494 581Q506 547 524.5 540.0Q543 533 556 533Q559 533 563.0 533.5Q567 534 571 534L696 543L691 497L568 489H555Q545 489 536.5 490.0Q528 491 517 494Q516 494 515.0 494.5Q514 495 512 495Q501 495 501 484Q501 479 508.0 463.5Q515 448 527 438Q534 434 542.0 432.0Q550 430 562 430Q566 430 570.5 430.5Q575 431 579 431L683 437L678 388L311 371L306 420L465 429Q487 432 487.0 448.0Q487 464 468 480Q448 493 436 493Q434 493 430.0 493.0Q426 493 422 490Q414 487 404.5 484.5Q395 482 384 481L301 476L298 516Q378 532 471 575Q484 581 484 594Q484 603 477.5 617.5Q471 632 462 644Q459 649 456 652L841 673Q831 648 819.0 621.5Q807 595 789 565Q777 546 777 532Q777 517 790 517Q800 517 821.0 536.5Q842 556 868.5 590.0Q895 624 921 668Q926 675 933.0 682.5Q940 690 940 699Q940 713 922.5 726.0Q905 739 885 739H878L536 720L537 793Q537 809 521.0 817.0Q505 825 488.0 828.0Q471 831 461 831Q440 831 440 817Q440 812 446 804Q460 783 460 767V716L231 702L235 716Q239 732 239 737Q239 756 213 765Q203 768 196 768Q184 768 178.5 761.0Q173 754 169 742Q158 700 136.5 643.5Q115 587 88 539Q87 536 85.5 532.5Q84 529 84 525Q84 511 100.5 500.5Q117 490 132 490Q139 490 146.0 495.0Q153 500 161.0 514.0Q169 528 181.5 559.0Q194 590 210 638L431 650Q429 647 427 643Q425 639 414.0 628.0Q403 617 373.0 601.5Q343 586 282 569Q264 576 251.0 578.5Q238 581 229 581Q212 581 212 568Q212 563 216 555Q228 528 231 495L241 384Q242 377 242.0 370.5Q242 364 242 359Q242 352 242.0 346.5Q242 341 241 335V331Q241 318 247.5 309.0Q254 300 272 292Q286 285 296 285Q316 285 316 307V309L351 311Q350 305 339 294Q277 234 211.5 188.5Q146 143 72 110Q46 99 46.0 84.0Q46 69 68 69Q78 69 115.0 81.0Q152 93 207.5 121.0Q263 149 326 194L787 215Q779 143 763.5 84.0Q748 25 723 -21Q722 -23 721 -24H720Q720 -24 718 -24Q691 -16 661.5 -5.0Q632 6 602 18Q591 24 583 25Q585 26 588 28Q599 35 599 48ZM726 84Q726 92 715.0 110.5Q704 129 689.5 150.0Q675 171 660.0 187.0Q645 203 635.0 203.0Q625 203 612.0 193.0Q599 183 599.0 174.5Q599 166 608 153Q639 114 660 67Q669 46 682.0 46.0Q695 46 710.5 58.5Q726 71 726 84Z" data-char="寫" transform="translate(7.000 22.000) scale(0.023000 -0.023000)" /><path d="M587 703Q621 703 621 746Q617 786 405 812Q374 810 374 772Q375 757 401 751Q488 734 554 710Q565 707 572.5 705.0Q580 703 587 703ZM615 -75Q730 -75 760 -62Q799 -46 799 -21Q799 -7 777.5 14.5Q756 36 733.0 63.0Q710 90 693.0 113.5Q676 137 664.0 137.0Q652 137 652 119Q652 95 677 45L698 -1Q698 -2 612 -2Q503 -2 436.0 24.5Q369 51 345 122Q339 136 331 142Q352 145 352 172V178Q703 192 727 194Q740 194 740 207Q740 221 718 244Q743 390 745.5 394.5Q748 399 748.0 406.0Q748 413 735.5 429.5Q723 446 690 446L328 426Q274 444 259 444Q245 444 245 431Q245 427 248 421Q256 402 259.5 392.0Q263 382 270 303Q277 235 277 223Q277 203 274 188Q274 174 280.0 165.5Q286 157 302 150Q306 148 309 147Q278 144 278 116Q278 112 280 103Q315 4 411 -43Q476 -75 615 -75ZM71 -17Q71 -34 87.5 -45.5Q104 -57 116.0 -57.0Q128 -57 143.0 -37.0Q158 -17 174.5 10.0Q191 37 205.5 65.5Q220 94 229.5 116.0Q239 138 239 143Q239 158 215 170Q209 172 204.5 173.5Q200 175 195 175Q182 175 173 154Q136 71 80 6Q71 -7 71 -17ZM558 26Q567 26 582.0 40.0Q597 54 597 70Q597 91 540.5 134.0Q484 177 467 177Q454 177 443.5 163.0Q433 149 433 142Q433 132 446 122Q503 78 531 42Q545 26 558 26ZM907 -17Q915 -17 925.0 -8.5Q935 0 941.5 11.0Q948 22 948 30Q948 49 894 98Q801 186 779 186Q767 186 755.5 171.0Q744 156 744 148Q744 136 759 124Q821 72 881 0Q895 -17 907 -17ZM346 236 343 275 656 290 652 249ZM337 331 334 367 666 383 663 347ZM124 450 914 495Q940 498 940 513Q940 519 931.5 530.0Q923 541 911.0 551.0Q899 561 886 561Q851 554 844 554L628 542Q667 584 667 597Q667 608 654.0 618.0Q641 628 627 634L787 644Q815 645 815 665Q815 675 805.5 685.5Q796 696 783.5 703.5Q771 711 759 711Q754 711 751 710Q742 707 733.0 705.5Q724 704 483.5 689.5Q243 675 240.0 674.5Q237 674 233 674Q218 674 203 678Q199 679 194 679Q183 679 183.0 667.0Q183 655 191.5 641.5Q200 628 208.5 620.0Q217 612 242 612H258L344 617Q342 616 340 614Q326 601 326 588Q326 580 337 569Q364 544 381 521L375 527Q129 512 118 512Q99 512 79 516Q66 516 66 505Q66 488 86 465Q101 450 124 450ZM378 619 593 632Q591 629 591 626Q589 610 585.5 599.5Q582 589 572.5 574.0Q563 559 546 537L447 531V540Q447 556 411 591Q391 611 378 619Z" data-char="意" transform="translate(7.000 45.000) scale(0.023000 -0.023000)" /></g></g></svg>
@@ -301,18 +337,19 @@
       <div class="mark" aria-hidden="true"></div>
     </div>
     <div class="title-subs">
-      <p class="sub" data-en="Paper is the battlefield · the brush the soldier · ink the armor" data-ja="紙は陣 · 筆は兵 · 墨は甲">紙為陣 · 筆為兵 · 墨為甲</p>
-      <p class="sub motto" data-en="From point to line · line to plane · plane to solid" data-ja="点から線へ · 線から面へ · 面から立体へ">由點及線 · 由線及面 · 由面及體</p>
+      <p class="sub" data-en="Paper is the battlefield · the brush the soldier · ink the armor" data-ja="紙は陣 · 筆は兵 · 墨は甲" data-vi="Giấy là trận · bút là binh · mực là giáp">紙為陣 · 筆為兵 · 墨為甲</p>
+      <p class="sub motto" data-en="From point to line · line to plane · plane to solid" data-ja="点から線へ · 線から面へ · 面から立体へ" data-vi="Từ điểm thành đường · từ đường thành mặt · từ mặt thành khối">由點及線 · 由線及面 · 由面及體</p>
     </div>
     <p class="lore zh-only">字本是平的。塗來了：一團不成字的墨，所過之處，字被抹回散亂的筆畫與墨點。你是紙上剩下的一個「人」。<br>從一個點學會十種筆畫，寫下「一」；線寫到後來首尾相接成圈，圈圍出紙；寫穿紙背、繞過莫比烏斯環，紙摺成正方體；走過超正方體的八個胞，八胞合一，你走進它的裡面。九九歸一。</p>
     <p class="en en-only" data-noconv>You are 人, the character for "person". Write Chinese strokes with keys 1–0: first a point, then a line, a page (front, back, and a Möbius strip), the eight cubic cells of a tesseract, and finally its inside, a fourth direction (a prototype). The prologue teaches every stroke, lighting only the key to press, and can be skipped.</p>
     <p class="lore ja-only" data-noconv>字はもともと平らだった。塗が来た：字にならない墨の塊。通ったあとの字は、ばらばらの画と墨の点に戻される。あなたは紙に残った一つの「人」。<br>一つの点から十種の画を覚え、「一」を書く。線は書くうちに端と端がつながって輪になり、輪が紙を囲む。紙背を書き抜け、メビウスの帯を回り、紙は立方体に折れる。超立方体の八つの胞を歩き、八胞が一つに合わさって、その内側へ。九九帰一。<br><span class="dim small">キー 1–0 が十種の画。筆順は中国語（台湾の教育部標準）のもの。日本と違うのは王・玉・主の三字だけで、序章で説明する。</span></p>
+    <p class="lore vi-only" data-noconv lang="vi">Chữ vốn phẳng. Rồi 塗 kéo đến — một đám mực chẳng thành chữ — đi tới đâu, chữ ở đó tan thành nét rời và chấm mực. Bạn là chữ 人 (<i>nhân</i> – người) còn sót lại trên giấy.<br>Từ một điểm học mười nét, viết chữ 一; đường thẳng khép thành vòng, vòng bao lấy trang giấy; viết xuyên mặt sau, qua dải Möbius, giấy gấp thành khối lập phương; qua tám ô của siêu lập phương, bạn bước vào bên trong. Cửu cửu quy nhất.<br><span class="dim small">Lực thấu chỉ bối (力透紙背): nét bút mạnh đến thấu mặt sau tờ giấy. Chữ nào cũng có âm Hán Việt: 大 đại, 文 văn, 中 trung…</span></p>
     <!-- 存檔四格（v0.11.2 照《墨畫蒼生》：怎麼用寫在格子裡，上面那行說明拿掉） -->
     <div id="slots" class="slots"></div>
     <!-- v0.11.10 難度照《墨畫蒼生》的頁籤（使用者：學習墨畫蒼生的難度選擇 UI）：名字旁的墨點是多難（故事空心一圈，入門一點、通透兩點、爐火純青三點），
          選著的那一頁跟底下的說明框連成一塊，說明框先寫難度名、再寫說明；開局的提醒（會得哪個成就、暫停時可以換）接在說明下面 -->
     <div class="diffbox">
-      <span class="dim lab" data-en="Difficulty" data-ja="難易度">難度</span>
+      <span class="dim lab" data-en="Difficulty" data-ja="難易度" data-vi="Độ khó">難度</span>
       <div class="difftabs">
         <div class="row difftabrow" role="tablist"><button data-diff="story" class="tab" role="tab"><b>故事</b><i class="drops" data-n="0"></i></button><button data-diff="easy" class="tab" role="tab"><b>入門</b><i class="drops" data-n="1"></i></button><button data-diff="normal" class="tab on" role="tab"><b>通透</b><i class="drops" data-n="2"></i></button><button data-diff="hard" class="tab" role="tab"><b>爐火純青</b><i class="drops" data-n="3"></i></button></div>
         <div class="diffpane" role="tabpanel"><p id="diff-desc"></p><p id="diff-hint" class="small diff-hint"></p></div>
@@ -320,19 +357,19 @@
     </div>
     <!-- v0.10 起始頁精簡（使用者：按鈕太多太雜）：主要的兩顆（落筆、續卷）一行，其餘一行小字；成就收成一顆鈕，點開才是清單 -->
     <div class="row mainrow">
-      <button id="btn-new" data-en="Begin" data-ja="筆を下ろす">落筆</button>
-      <button id="btn-cont" class="ghost hidden" data-en="Continue" data-ja="続き">續卷</button>
+      <button id="btn-new" data-en="Begin" data-ja="筆を下ろす" data-vi="Hạ bút">落筆</button>
+      <button id="btn-cont" class="ghost hidden" data-en="Continue" data-ja="続き" data-vi="Viết tiếp">續卷</button>
       <span id="best" class="dim small"></span>
     </div>
     <div class="row subrow">
-      <button id="btn-pro" class="link" title="從序章（零維）開始一局" data-en-title="Start with the prologue (0D)" data-ja-title="序章（零次元）から始める" data-en="Prologue" data-ja="序章">序章</button>
-      <button id="btn-practice" class="link" title="習字：不打仗，挑一個字照筆順寫" data-en-title="Practice: pick a character and write it stroke by stroke, no enemies" data-ja-title="習字：敵なしで、字を選んで筆順どおりに書く" data-en="Practice" data-ja="習字">習字</button>
-      <button id="btn-help" class="link" data-en="How to play" data-ja="遊び方">筆陣圖</button>
-      <button id="btn-ach" class="link" title="成就清單" data-en-title="All achievements" data-ja-title="実績の一覧"><span data-en="Achievements" data-ja="実績">成就</span> <span id="ach-n" class="dim"></span></button>
-      <button id="btn-4d" class="link" title="直接試第四章（四維）的樣板" data-en-title="Try the chapter 4 (4D) prototype" data-ja-title="第四章（四次元）の試作を試す" data-en="4D prototype" data-ja="四次元の試作">四維樣板</button>
+      <button id="btn-pro" class="link" title="從序章（零維）開始一局" data-en-title="Start with the prologue (0D)" data-ja-title="序章（零次元）から始める" data-vi-title="Bắt đầu từ phần mở đầu (không chiều)" data-en="Prologue" data-ja="序章" data-vi="Mở đầu">序章</button>
+      <button id="btn-practice" class="link" title="習字：不打仗，挑一個字照筆順寫" data-en-title="Practice: pick a character and write it stroke by stroke, no enemies" data-ja-title="習字：敵なしで、字を選んで筆順どおりに書く" data-vi-title="Luyện chữ: chọn một chữ và viết từng nét, không có địch" data-en="Practice" data-ja="習字" data-vi="Luyện chữ">習字</button>
+      <button id="btn-help" class="link" data-en="How to play" data-ja="遊び方" data-vi="Cách chơi">筆陣圖</button>
+      <button id="btn-ach" class="link" title="成就清單" data-en-title="All achievements" data-ja-title="実績の一覧" data-vi-title="Tất cả thành tựu"><span data-en="Achievements" data-ja="実績" data-vi="Thành tựu">成就</span> <span id="ach-n" class="dim"></span></button>
+      <button id="btn-4d" class="link" title="直接試第四章（四維）的樣板" data-en-title="Try the chapter 4 (4D) prototype" data-ja-title="第四章（四次元）の試作を試す" data-vi-title="Chơi thử bản thử chương 4 (bốn chiều)" data-en="4D prototype" data-ja="四次元の試作" data-vi="Bản thử 4 chiều">四維樣板</button>
     </div>
-    <div class="row langrow small" data-noconv><span class="dim" data-en="Language" data-ja="言語">文字</span><button data-lang="hant" class="ghost on">繁體</button><button data-lang="hans" class="ghost">简体</button><button data-enlang="en" class="ghost">English</button><button data-enlang="ja" class="ghost">日本語</button></div>
-    <p class="dim small keys" data-en="1–0 write the ten strokes · strokes in order make a character · ←→ turn on the Line · WASD move on the Page · Space/B forward and back in 3D · Y/U along w in 4D · H how to play" data-ja="1–0 で十画 · 筆順どおりに字 · ←→ 線で向きを変える · WASD 面で動く · スペース／B 立体で前後 · Y／U 四次元で w · H 遊び方">1–0 寫十種筆畫 · 照筆順成字 · ←→ 一維轉向 · WASD 二維走 · 空白／B 三維前後 · Y／U 四維走 w · H 筆陣圖</p>
+    <div class="row langrow small" data-noconv><span class="dim" data-en="Language" data-ja="言語" data-vi="Ngôn ngữ">文字</span><button data-lang="hant" class="ghost on">繁體</button><button data-lang="hans" class="ghost">简体</button><button data-enlang="en" class="ghost">English</button><button data-enlang="ja" class="ghost">日本語</button><button data-enlang="vi" class="ghost" lang="vi">Tiếng Việt</button></div>
+    <p class="dim small keys" data-en="1–0 write the ten strokes · strokes in order make a character · ←→ turn on the Line · WASD move on the Page · Space/B forward and back in 3D · Y/U along w in 4D · H how to play" data-ja="1–0 で十画 · 筆順どおりに字 · ←→ 線で向きを変える · WASD 面で動く · スペース／B 立体で前後 · Y／U 四次元で w · H 遊び方" data-vi="1–0 viết mười nét · đúng thứ tự nét thành chữ · ←→ quay đầu trên Đường · WASD đi trên Mặt · Space/B tiến lùi trong 3 chiều · Y/U đi theo w trong 4 chiều · H cách chơi">1–0 寫十種筆畫 · 照筆順成字 · ←→ 一維轉向 · WASD 二維走 · 空白／B 三維前後 · Y／U 四維走 w · H 筆陣圖</p>
   </div>
 </div>
 

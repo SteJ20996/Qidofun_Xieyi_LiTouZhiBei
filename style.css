@@ -348,24 +348,27 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 @media (max-width: 720px) { #strokebar { top: calc(150px + env(safe-area-inset-top, 0px)); gap: 3px; } #strokebar .sk { width: 34px; height: 46px; } #strokebar .sk .n { display: none; } #strokebar .sk .sv { width: 22px; height: 22px; } }
 @media (max-width: 720px) { #strokebar.x13 { gap: 2px; } #strokebar.x13 .sk { width: 28px; } #strokebar.x13 .sk:not(.x) + .sk.x { margin-left: 4px; } }
 
-/* 英文版（v0.5）、日文版（v0.7）：html.lang-en／html.lang-ja；.zh-only／.en-only／.ja-only 只在各自的語言出現 */
+/* 英文版（v0.5）、日文版（v0.7）、越南文版（v0.12）：html.lang-en／lang-ja／lang-vi；.zh-only／.en-only／.ja-only／.vi-only 只在各自的語言出現。
+   越南文跟英文一樣是拉丁字母，排版照英文版（霞鶩文楷與思源宋體都有越南文的字集，聲調符號不會掉字） */
 html:not(.lang-en) .en-only { display: none; }
 html:not(.lang-ja) .ja-only { display: none; }
-html.lang-en .zh-only, html.lang-ja .zh-only { display: none; }
+html:not(.lang-vi) .vi-only { display: none; }
+html.lang-en .zh-only, html.lang-ja .zh-only, html.lang-vi .zh-only { display: none; }
 /* v0.10 使用者定：各語言只顯示自己的段落——中文版不帶英文（.en 是給中文旁邊附的英文：序章與教程的英文句、筆陣圖的英文小標、成就卡的英文說明） */
-html:not(.lang-en):not(.lang-ja) .en { display: none; }
-html.lang-en #pause-lang, html.lang-ja #pause-lang { display: none; }
-html.lang-en #pro-zh, html.lang-en #coach-zh, html.lang-ja #pro-zh, html.lang-ja #coach-zh { display: none; }
-html.lang-en #pro-en, html.lang-en #coach-en, html.lang-ja #pro-en, html.lang-ja #coach-en { font: 17px/1.55 var(--font); font-style: normal; color: var(--ink); }
+html:not(.lang-en):not(.lang-ja):not(.lang-vi) .en { display: none; }
+html.lang-en #pause-lang, html.lang-ja #pause-lang, html.lang-vi #pause-lang { display: none; }
+html.lang-en #pro-zh, html.lang-en #coach-zh, html.lang-ja #pro-zh, html.lang-ja #coach-zh, html.lang-vi #pro-zh, html.lang-vi #coach-zh { display: none; }
+html.lang-en #pro-en, html.lang-en #coach-en, html.lang-ja #pro-en, html.lang-ja #coach-en, html.lang-vi #pro-en, html.lang-vi #coach-en { font: 17px/1.55 var(--font); font-style: normal; color: var(--ink); }
 /* 日文版：假名用霞鶩文楷（它本來就是從日本的 Klee One 改的，假名齊全），介面字型換日文明朝；英文的那段起始頁說明藏起來 */
 html.lang-ja { --ui: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "LXGW WenKai TC", serif; }
-html.lang-ja #start p.en:not(.entitle) { display: none; }
+html.lang-ja #start p.en:not(.entitle), html.lang-vi #start p.en:not(.entitle) { display: none; }
 html.lang-ja .en, html.lang-ja .mean, html.lang-ja #pro-en, html.lang-ja #coach-en { font-style: normal; }
-html.lang-en .panel h1 { font-size: 64px; letter-spacing: .02em; }
+html.lang-vi .en, html.lang-vi .mean, html.lang-vi #pro-en, html.lang-vi #coach-en { font-style: normal; }
+html.lang-en .panel h1, html.lang-vi .panel h1 { font-size: 64px; letter-spacing: .02em; }
 html.lang-en #start p.en:not(.entitle) { font: 15px/1.65 var(--font); font-style: normal; color: var(--ink-2); }
-html.lang-en #strokebar .sk .n { font: 10px var(--ui); letter-spacing: -.01em; }
-html.lang-en #status { font-family: var(--ui); }
-html.lang-en .hbar b { font: 11px var(--ui); width: 2.6em; }
+html.lang-en #strokebar .sk .n, html.lang-vi #strokebar .sk .n { font: 10px var(--ui); letter-spacing: -.01em; }
+html.lang-en #status, html.lang-vi #status { font-family: var(--ui); }
+html.lang-en .hbar b, html.lang-vi .hbar b { font: 11px var(--ui); width: 2.6em; }
 .mean { display: block; font: 12px/1.3 var(--ui); color: var(--ink-2); font-style: italic; text-align: center; }
 .mean.tiny { font-size: 10px; }
 .cb .mean.tiny { display: inline; margin: 0 2px; }
@@ -431,8 +434,8 @@ html.lang-en .hbar b { font: 11px var(--ui); width: 2.6em; }
 @keyframes logo-sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-20% -2% -20% 0); } }
 @keyframes logo-thud { 0%, 100% { transform: none; } 20% { transform: translate(0, 5px); } 45% { transform: translate(-3px, -1px); } 70% { transform: translate(1px, 1px); } }
 @keyframes logo-splat { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: none; } }
-html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; letter-spacing: .1em; }
-@media (max-width: 720px) { #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 50px; letter-spacing: .04em; } }
+html.lang-en #start h1.logo, html.lang-ja #start h1.logo, html.lang-vi #start h1.logo { font-size: 84px; letter-spacing: .1em; }
+@media (max-width: 720px) { #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo, html.lang-vi #start h1.logo { font-size: 50px; letter-spacing: .04em; } }
 @media (prefers-reduced-motion: reduce) { #start h1.logo, #start h1.logo > span, #start h1.logo > span::after, #start h1.logo > span::before, #start h1.logo .sweep, #start h1.logo .splat > * { animation: none; } }
 
 /* 起始頁的標題那一塊（v0.11.2 照《墨畫蒼生》，使用者：參考它的主頁樣式）：標題與標誌排成一列、整塊在面板裡置中（左右留白一樣），
@@ -463,7 +466,7 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 84px; lett
    蓋在標題右下、標誌左邊，英文、日文版挨著 Through the Page。標題落定、濺完墨之後才蓋下去 */
 #start .title-text { position: relative; margin-right: calc(var(--seal-h, 40px) * .68 + 10px); animation: logo-jolt .2s var(--h1, .75s) ease-out, logo-jolt .2s var(--h2, 1.45s) ease-out, logo-jolt .2s var(--h3, 2.23s) ease-out, logo-jolt .24s var(--h4, 2.97s) ease-out; }
 #start .xieyi-seal { --seal-h: 40px; position: absolute; z-index: 1; left: calc(100% + 10px); bottom: 16px; height: var(--seal-h); width: auto; aspect-ratio: 38 / 56; overflow: visible; animation: seal-stamp .24s calc(var(--fin, 3.1s) + .5s) cubic-bezier(.2, .9, .3, 1.25) both; }
-html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal { bottom: 4px; }
+html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal, html.lang-vi #start .xieyi-seal { bottom: 4px; }
 @keyframes seal-stamp { from { opacity: 0; transform: scale(1.6) rotate(-8deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
 @media (max-width: 720px) { #start .title-text { margin-right: 0; } #start .xieyi-seal { --seal-h: 26px; left: calc(100% + 6px); bottom: 10px; } }
 @media (prefers-reduced-motion: reduce) { #start .xieyi-seal, #start .title-text { animation: none; } }
@@ -509,14 +512,14 @@ html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal { bottom: 4px; 
 @media (max-height: 1100px) and (min-width: 721px) {
   #start .panel.title { padding: 22px 32px; }
   #start .mark { height: 140px; }
-  #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 78px; padding: 8px 0 12px; }
+  #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo, html.lang-vi #start h1.logo { font-size: 78px; padding: 8px 0 12px; }
   #start .title-text, #start .xieyi-seal { --seal-h: 37px; }
   #start .xieyi-seal { bottom: 13px; }
 }
 @media (max-height: 900px) and (min-width: 721px) {
   #start .panel.title { padding: 14px 28px; }
   #start .mark { height: 112px; }
-  #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo { font-size: 62px; padding: 4px 0 8px; }
+  #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo, html.lang-vi #start h1.logo { font-size: 62px; padding: 4px 0 8px; }
   #start .title-text, #start .xieyi-seal { --seal-h: 30px; }
   #start .xieyi-seal { bottom: 9px; }
   #start .series { font-size: 13px; }

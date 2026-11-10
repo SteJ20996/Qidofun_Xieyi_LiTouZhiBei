@@ -617,7 +617,7 @@
       for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) { const e = cam.seg(c[a], c[b]); if (e) { ctx.moveTo(e[0][0], e[0][1]); ctx.lineTo(e[1][0], e[1][1]); } }
       ctx.stroke(); ctx.setLineDash([]);
       const c0 = cam.dep(x0, y0, s.z0) >= NEAR && P(x0, y0, s.z0);
-      if (c0) r.glyph(ctx, EN.tr('w 降維 · 差 ', 'w sweep · Δ ', 'w 次元下げ · 差 ') + d.toFixed(1), c0[0] + 40, c0[1] - 12, 13, 'rgba(' + RED + ',0.9)');
+      if (c0) r.glyph(ctx, EN.tr('w 降維 · 差 ', 'w sweep · Δ ', 'w 次元下げ · 差 ', 'hạ chiều theo w · Δ ') + d.toFixed(1), c0[0] + 40, c0[1] - 12, 13, 'rgba(' + RED + ',0.9)');
     },
     drawPlayer(r, g, cam) {
       const p = g.p, al = p.iframe > 0 && p.dashT <= 0 ? 0.55 : 1, col = p.hurtT > 0 ? RED : INK;
@@ -676,7 +676,7 @@
       const XX = (x) => x0 + x / X * W, ZZ = (z) => y0 + H - z / Z * H, sp = g.space;
       ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(x0 - 4, y0 - 18, W + 8, H + 24);
       ctx.strokeStyle = 'rgba(' + INK + ',0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
-      r.glyph(ctx, EN.tr('俯視', 'top view', '俯瞰'), x0 + W / 2, y0 - 9, 11, 'rgba(' + INK + ',0.55)');
+      r.glyph(ctx, EN.tr('俯視', 'top view', '俯瞰', 'nhìn từ trên'), x0 + W / 2, y0 - 9, 11, 'rgba(' + INK + ',0.55)');
       ctx.fillStyle = 'rgba(' + RED + ',0.25)'; ctx.fillRect(x0, ZZ(p.z + S.slice), W, Math.max(2, (2 * S.slice) / Z * H));
       if (sp) {
         for (const w of sp.def.walls || []) { ctx.strokeStyle = 'rgba(96,88,72,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, ZZ(w.z)); ctx.lineTo(XX(w.hole[0]), ZZ(w.z)); ctx.moveTo(XX(w.hole[2]), ZZ(w.z)); ctx.lineTo(x0 + W, ZZ(w.z)); ctx.stroke(); }
@@ -691,7 +691,7 @@
       if (i > 0 || (g.state === 'shift' && g.shift && g.shift.kind !== 'dim')) {
         const ty = y0 - 92, done = Array.from({ length: i }, (_, k) => k);
         ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(x0 - 4, ty - 16, W + 8, 84);
-        r.glyph(ctx, EN.tr('超正方體 · 第' + (i + 1) + '胞', 'tesseract · cell ' + (i + 1), '超立方体 · 第' + (i + 1) + '胞'), x0 + W / 2, ty - 6, 11, 'rgba(' + INK + ',0.55)');
+        r.glyph(ctx, EN.tr('超正方體 · 第' + (i + 1) + '胞', 'tesseract · cell ' + (i + 1), '超立方体 · 第' + (i + 1) + '胞', 'siêu lập phương · ô ' + (i + 1)), x0 + W / 2, ty - 6, 11, 'rgba(' + INK + ',0.55)');
         TESS.draw(r, ctx, x0 + W / 2, ty + 32, 19, g.tessM || TESS.orient(Math.min(i, S.CELLS.length - 1)), { cur: i, done, spin: performance.now() / 4000, fill: true });
       }
     },

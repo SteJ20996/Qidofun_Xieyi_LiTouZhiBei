@@ -2,6 +2,7 @@
 // 筆順的大規則與例外，把筆合成字、寫一個「永」熟悉漢字；最後補上成語「九九歸一」的「一」——點拉長成一條線，得成就「由點及線」，進第一章。可以跳過。
 // 每一步只亮該按的那一鍵（十筆列與筆順列），其餘黯淡；寫錯不必從頭，停在那一筆再按。
 // 英文版（v0.5）：在「本」之後多六關試寫（大天火中王子），每個字附拼音、字義與好記的說法；變體與規則的步驟另有英文的名字。
+// 越南文版（v0.12）：同一處多六關（大天文中王火），每個字附漢越音與越南人熟的詞（Đại Việt、Văn Miếu、Trung thu、Hùng Vương）。
 // 例字一律繁簡一體；筆形與筆順照教育部標準字體（用 g0v zh-stroke-data 的軌跡核對過，資料本身不放進遊戲）。
 (function () {
   'use strict';
@@ -211,13 +212,50 @@
     { kind: 'try', ch: '主', wait: 'write', zh: '試寫：主。點下一個王：先點，再照中文的筆順寫王（橫、橫、豎、橫）。', en: '主 (zhǔ) means master: a dot over 王. The dot first, then 王 in the Chinese order (horizontal, horizontal, vertical, horizontal).', ja: '主（シュ・ぬし）。点の下に王。点、それから王を中国語の筆順で：横・横・縦・横。日本の筆順（点・横・縦・横・横）とは違う。' },
   ];
   const STEPS_JA = STEPS.slice(0, iBen + 1).concat(TRY_JA, STEPS.slice(iBen + 1));
+
+  // 越南文版（v0.12）：二十九步各一句越南文（照 kind:code／ch 對上）；變體的標題與項目、規則名另給。
+  // 筆形的叫法照越南書法（huyền châm 懸針、thùy lộ 垂露）；規則六用越南學中文常說的「vào nhà rồi mới đóng cửa」。
+  const VI = {
+    'intro:': 'Không chiều: thế giới chỉ có một điểm. Điểm là khởi đầu của mọi nét — hạ bút là một điểm, kéo điểm dài ra thì thành đường. Mười bước tiếp theo, mỗi bước nhấn một phím, xem nét ấy bắt đầu từ đâu, kết thúc ở đâu.',
+    'stroke:H': '1 · Ngang: từ trái sang phải, gần như nằm ngang (hơi chếch lên).', 'stroke:S': '2 · Sổ: từ trên xuống dưới, thẳng một mạch.', 'stroke:P': '3 · Phẩy: từ trên bên phải xuống dưới bên trái, nhẹ dần rồi hất bút ra.',
+    'stroke:D': '4 · Chấm: ấn một cái rồi nhấc, như một giọt mực rơi trên giấy.', 'stroke:N': '5 · Mác: từ trên bên trái xuống dưới bên phải, đè bút nặng dần, dừng một nhịp rồi đưa ra phẳng.', 'stroke:T': '6 · Hất: từ dưới bên trái hất lên trên bên phải, ngắn và nhanh (nét thứ ba của 打).',
+    'stroke:G': '7 · Sổ móc: sổ thẳng xuống, tới đáy hất móc lên bên trái.', 'stroke:Z': '8 · Ngang gập: viết ngang, tới bên phải dừng một nhịp, gập xuống thành sổ.', 'stroke:J': '9 · Ngang gập móc: viết ngang, gập xuống, tới đáy móc sang trái.', 'stroke:W': '0 · Ngang phẩy: một nét ngang ngắn, gập lại phẩy xuống dưới bên trái.',
+    'variant:H': ['nét ngang: dài và ngắn', [['ngang dài', 'nét cuối'], ['ngang ngắn', 'nét giữa']], 'Ba nét ngang của 三 (tam – ba): nét đầu ngắn, nét giữa ngắn nhất, nét cuối dài nhất. Dài ngắn khác nhau nhưng đều nhấn 1.'],
+    'variant:S': ['nét sổ: đầu nhọn và đầu tròn', [['huyền châm', 'nét sổ giữa'], ['thùy lộ', 'nét sổ']], 'Nét sổ thu nhọn gọi là “huyền châm” (懸針, kim treo), như nét sổ giữa của 中; dừng bút tròn gọi là “thùy lộ” (垂露, giọt sương rủ), như nét sổ của 上. Đều nhấn 2.'],
+    'variant:P': ['nét phẩy: xiên, bằng, đứng', [['phẩy xiên', 'nét đầu'], ['phẩy bằng', 'nét đầu'], ['sổ phẩy', 'nét đầu']], 'Nét phẩy có phẩy xiên (人), phẩy bằng (nét đầu của 千, rất bằng) và sổ phẩy (nét đầu của 川 và 月: thẳng xuống rồi mới phẩy sang trái). Sổ phẩy có tên riêng trong chuẩn chữ viết; trò chơi tính cả ba là nét phẩy, nhấn 3.'],
+    'variant:D': ['nét chấm: dài ngắn, hướng, nhường chỗ', [['chấm ngắn', 'nét đầu'], ['chấm dài', 'nét cuối'], ['mác thành chấm', 'nét cuối của 木 bên trái']], 'Nét chấm có dài có ngắn: trên đầu 主 là chấm ngắn, nét cuối của 不 là chấm dài. Còn một kiểu nữa: 木 viết riêng thì nét cuối là nét mác, nhưng khi đứng bên trái chữ 林 (lâm – rừng) thì co lại thành chấm, nhường chỗ cho bên phải. Đều nhấn 4.'],
+    'variant:N': ['nét mác: xiên và bằng', [['mác xiên', 'nét cuối'], ['mác bằng', 'nét cuối']], 'Nét mác có mác xiên (人, 大) và mác bằng: nét cuối của 是 kéo bằng ra. Đều nhấn 5.'],
+    'variant:T': ['nét ngang ở bên trái hóa nét hất', [['ngang', 'nét cuối'], ['hất', 'nét cuối của 土 bên trái']], 'Khi một chữ co lại làm bộ bên trái, nét ngang cuối thường hóa thành nét hất: 土 (thổ) viết riêng là nét ngang, nhưng ở bên trái chữ 地 (địa) thì hất lên bên phải. Nét thứ ba của bộ 扌 bên trái chữ 打 cũng là nét hất. Nhấn 6.'],
+    'rule:十': ['ngang trước sổ sau', 'Quy tắc 1: ngang trước, sổ sau. Viết chữ 十.'], 'rule:人': ['phẩy trước mác sau', 'Quy tắc 2: phẩy trước, mác sau. Viết chữ 人 — chữ này chính là bạn.'],
+    'rule:三': ['trên trước dưới sau', 'Quy tắc 3: trên trước, dưới sau. Viết chữ 三.'], 'rule:川': ['trái trước phải sau', 'Quy tắc 4: trái trước, phải sau. Viết chữ 川.'],
+    'rule:月': ['ngoài trước trong sau', 'Quy tắc 5: ngoài trước, trong sau — viết khung trước rồi mới viết bên trong. Viết chữ 月.'], 'rule:口': ['vào nhà rồi mới đóng cửa', 'Quy tắc 6: khung bao kín bốn phía thì viết xong bên trong rồi mới đóng lại — “vào nhà rồi mới đóng cửa”: nét ngang dưới đáy chữ 口 viết sau cùng.'],
+    'rule:水': ['giữa trước hai bên sau', 'Quy tắc 7: chữ đối xứng trái phải thì viết phần giữa trước, hai bên sau. Viết chữ 水.'], 'rule:上': ['ngoại lệ', 'Quy tắc chỉ là hướng chung, không phải luật sắt: 上 viết nét sổ trước rồi mới tới hai nét ngang. Vì vậy chữ nào trong trò chơi cũng ghi thứ tự nét và phím, cứ theo đó mà viết.'],
+    'write:木': 'Ghép nét lại: ngang, sổ, phẩy, mác là chữ 木 (mộc – cây).', 'write:本': 'Chữ còn có thể thêm nét: dưới gốc 木 thêm một nét ngang ngắn là 本 (bản – gốc, như trong “căn bản”).',
+    'write:永': '«Vĩnh tự bát pháp»: tương truyền một chữ 永 (vĩnh) chứa đủ tám phép bút căn bản của thư pháp. Ngày nay tính là năm nét; tách các nét gập và móc ra thì thành tám động tác. Viết một chữ 永.',
+    'one:一': 'Nét cuối cùng: điền chữ 一 vào thành ngữ 九九歸一 (cửu cửu quy nhất). Vốn là câu khẩu quyết trên bàn tính: tính tới tính lui rồi cũng về chỗ cũ, ví như mọi sự rốt cuộc quy về gốc. Kéo điểm ra là thành đường; đi hết bốn chiều, bạn cũng sẽ trở về đường thẳng này.',
+  };
+  for (const s of STEPS) {
+    const j = VI[s.kind + ':' + (s.code || s.ch || '')]; if (j === undefined) throw new Error('越南文版序章缺一步：' + s.kind + (s.code || s.ch || ''));
+    if (s.kind === 'variant') { s.titleVi = j[0]; s.itemsVi = j[1]; s.vi = j[2]; } else if (s.kind === 'rule') { s.ruleVi = j[0]; s.vi = j[1]; } else s.vi = j;
+  }
+  // 越南文版多的六關：挑越南人一看就有感覺的字——Đại Việt、Văn Miếu、Tết Trung thu、Hùng Vương，再補上五行的火（前面已寫過木、水）。
+  // 字義與好記的說法照英文版的口徑（字源有疑的只說「好記」）；這六個字兩岸筆順相同，越南學中文多照大陸的筆順，也一樣。
+  const TRY_VI = [
+    { kind: 'try', ch: '大', wait: 'write', zh: TRY[0].zh, en: TRY[0].en, ja: TRY_JA[0].ja, vi: '大 (đại – to, lớn), chữ “đại” trong “Đại Việt”, “đại học”. Vốn vẽ một người dang rộng hai tay: viết nét ngang trước (hai cánh tay), rồi phẩy và mác (thân và hai chân).' },
+    { kind: 'try', ch: '天', wait: 'write', zh: TRY[1].zh, en: TRY[1].en, vi: '天 (thiên – trời), như trong “thiên nhiên”. Dễ nhớ: thêm một nét ngang trên chữ 大 — thứ ở trên đầu con người là trời. Hai nét ngang viết trước, nét trên trước, rồi phẩy và mác.' },
+    { kind: 'try', ch: '文', wait: 'write', zh: '試寫：文。先點，再一橫，最後撇與捺交叉。', en: '文 (wén) means writing or culture. The dot first, then the horizontal, then 丿 and 乀 crossing.', ja: '文（ブン・ふみ）。点、横、それから交差する左払いと右払い。日本の筆順と同じ。', vi: '文 (văn – chữ, văn chương), chữ “văn” trong Văn Miếu, nơi những tấm bia tiến sĩ khắc toàn chữ Hán. Chấm trước, rồi nét ngang, cuối cùng là phẩy và mác bắt chéo nhau.' },
+    { kind: 'try', ch: '中', wait: 'write', zh: TRY[3].zh, en: TRY[3].en, ja: TRY_JA[2].ja, vi: '中 (trung – giữa), chữ “trung” trong Tết Trung thu. Dễ nhớ: một nét sổ xuyên qua chính giữa chữ 口. Viết chữ 口 trước (sổ bên trái, ngang gập ở trên và bên phải, ngang đáy đóng lại), nét sổ dài viết sau cùng.' },
+    { kind: 'try', ch: '王', wait: 'write', zh: TRY[4].zh, en: TRY[4].en, ja: TRY_JA[3].ja, vi: '王 (vương – vua), chữ “vương” trong “Hùng Vương”. Ba ngang một sổ; thuyết cũ được «Thuyết văn giải tự» dẫn lại: ba nét ngang là trời, người, đất, người nối liền cả ba là vua. Ngang trên, ngang giữa, nét sổ, ngang dưới cùng viết sau cùng.' },
+    { kind: 'try', ch: '火', wait: 'write', zh: TRY[2].zh, en: TRY[2].en, ja: TRY_JA[1].ja, vi: '火 (hỏa – lửa). Trong ngũ hành Kim, Mộc, Thủy, Hỏa, Thổ, bạn vừa viết Mộc 木 và Thủy 水; giờ đến Hỏa. Vốn vẽ ngọn lửa: hai đốm lửa trước (chấm, rồi nét phẩy ngắn bên phải), sau đó là ngọn lửa — phẩy và mác.' },
+  ];
+  const STEPS_VI = STEPS.slice(0, iBen + 1).concat(TRY_VI, STEPS.slice(iBen + 1));
   const list = (g) => (g.pro && g.pro.steps) || STEPS;
 
   const PROLOGUE = {
-    STEPS, STEPS_EN, STEPS_JA, TRY, TRY_JA, GLYPHS, V,
+    STEPS, STEPS_EN, STEPS_JA, STEPS_VI, TRY, TRY_JA, TRY_VI, GLYPHS, V,
     Y: 2.7,   // 那個點在紙的上方，底下留給說明
-    // 開始時就決定走哪一份：英文版、日文版各多六關（中途換語言不改步數）
-    start(g) { g.pro = { i: -1, k: 0, t: 0, auto: 0, done: false, steps: window.EN && EN.ja ? STEPS_JA : window.EN && EN.on ? STEPS_EN : STEPS }; g.p.x = R.W / 2; g.p.y = PROLOGUE.Y; PROLOGUE.next(g); },
+    // 開始時就決定走哪一份：英文版、日文版、越南文版各多六關（中途換語言不改步數）
+    start(g) { g.pro = { i: -1, k: 0, t: 0, auto: 0, done: false, steps: window.EN && EN.ja ? STEPS_JA : window.EN && EN.vi ? STEPS_VI : window.EN && EN.on ? STEPS_EN : STEPS }; g.p.x = R.W / 2; g.p.y = PROLOGUE.Y; PROLOGUE.next(g); },
     step(g) { return g.pro && list(g)[g.pro.i]; },
     next(g) {
       const P = g.pro; if (!P) return;
@@ -236,14 +274,14 @@
       if (P.ok) return;
       if (st.wait === 'key') {
         if (code === st.code) { P.ok = true; P.auto = 0.9; g.emit('prologue', PROLOGUE.view(g)); }
-        else g.emit('toast', { s: EN.tr('這是' + s.name + '（' + s.key + '）；這一步要' + R.STROKES[st.code].name + '（' + R.STROKES[st.code].key + '）', 'That was ' + s.en + ' (key ' + s.key + '); this step needs ' + R.STROKES[st.code].en + ' (key ' + R.STROKES[st.code].key + ')', 'それは' + s.ja + '（' + s.key + '）。この歩は' + R.STROKES[st.code].ja + '（' + R.STROKES[st.code].key + '）'), k: 'dim' });
+        else g.emit('toast', { s: EN.tr('這是' + s.name + '（' + s.key + '）；這一步要' + R.STROKES[st.code].name + '（' + R.STROKES[st.code].key + '）', 'That was ' + s.en + ' (key ' + s.key + '); this step needs ' + R.STROKES[st.code].en + ' (key ' + R.STROKES[st.code].key + ')', 'それは' + s.ja + '（' + s.key + '）。この歩は' + R.STROKES[st.code].ja + '（' + R.STROKES[st.code].key + '）', 'Đó là nét ' + s.vi + ' (phím ' + s.key + '); bước này cần nét ' + R.STROKES[st.code].vi + ' (phím ' + R.STROKES[st.code].key + ')'), k: 'dim' });
       } else if (st.wait === 'write') {
         const seq = R.SEQ[st.ch];
         if (code === seq[P.k]) {
           P.k++; g.buf = seq.slice(0, P.k).split(''); g.emit('buf');
           if (P.k >= seq.length) { P.ok = true; P.auto = st.kind === 'one' ? 0.5 : 1.3; SFX.zheng(); g.emit('zheng', st.ch); }
         } else {   // 序章是教，寫錯不必從頭：停在這一筆，亮著的那一鍵才是
-          g.emit('toast', { s: EN.tr('「' + st.ch + '」的第' + (P.k + 1) + '筆是' + R.STROKES[seq[P.k]].name + '，按亮著的 ' + R.STROKES[seq[P.k]].key, 'Stroke ' + (P.k + 1) + ' of ' + st.ch + ' is ' + R.STROKES[seq[P.k]].en + ': press the lit key ' + R.STROKES[seq[P.k]].key, '「' + st.ch + '」の' + (P.k + 1) + '画目は' + R.STROKES[seq[P.k]].ja + '：光っている ' + R.STROKES[seq[P.k]].key + ' を押す'), k: 'red' });
+          g.emit('toast', { s: EN.tr('「' + st.ch + '」的第' + (P.k + 1) + '筆是' + R.STROKES[seq[P.k]].name + '，按亮著的 ' + R.STROKES[seq[P.k]].key, 'Stroke ' + (P.k + 1) + ' of ' + st.ch + ' is ' + R.STROKES[seq[P.k]].en + ': press the lit key ' + R.STROKES[seq[P.k]].key, '「' + st.ch + '」の' + (P.k + 1) + '画目は' + R.STROKES[seq[P.k]].ja + '：光っている ' + R.STROKES[seq[P.k]].key + ' を押す', 'Nét thứ ' + (P.k + 1) + ' của ' + st.ch + ' là nét ' + R.STROKES[seq[P.k]].vi + ': nhấn phím đang sáng ' + R.STROKES[seq[P.k]].key), k: 'red' });
           g.emit('locked', seq[P.k]); SFX.fizzle();
         }
         g.emit('prologue', PROLOGUE.view(g));
