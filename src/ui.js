@@ -235,8 +235,8 @@
     setPause(false); closePanel();
     if (game.state === 'play') game.saveRun(game.homeSave());
     game.state = 'start'; game.tutor = null;
-    ['hud', 'dead', 'win', 'reward', 'dimcard', 'prologue'].forEach(id => show(id, false)); show('start', true);
-    renderStart(); MARK.play();   // 回到主頁，標誌再寫一次
+    ['hud', 'dead', 'win', 'reward', 'dimcard', 'prologue'].forEach(id => show(id, false)); holdLogo(); show('start', true);
+    renderStart(); MARK.play();   // 回到主頁，標誌再寫一次（標題等它起筆一起砸）
   }
   // opts：{ prologue: 從序章開始, tutorial: 一維教程, dim: 直接從第幾章開始（四維樣板鈕） }
   function begin(cont, opts) {
@@ -1036,8 +1036,22 @@
     T.land = T.end2 + beat - 0.34 * 0.6;
     return MARK.hits();
   }
+  // v0.12.3：標題等標誌真的起筆才開始砸（MARK.onstart(t0)），兩邊同一個時鐘。停著的時候每個動畫都停在第一格（style.css 的 .title-text.hold），
+  // 字、橫掃、印都還沒出來；放開時把標題裡每個動畫（連 ::before／::after）的起點設成 t0——只拿掉 .hold 的話，
+  // 動畫要等下一幀才起跑，開頁時那一幀常被別的工作拖住，量過會晚 0.2 息上下。萬一標誌一直沒動，一息半後照樣放
+  let holdT = 0;
+  function holdLogo() {
+    const tt = document.querySelector('#start .title-text'); if (!tt) return;
+    tt.classList.add('hold'); clearTimeout(holdT); holdT = setTimeout(() => releaseLogo(), 1500);
+  }
+  function releaseLogo(t0) {
+    clearTimeout(holdT); const tt = document.querySelector('#start .title-text'); if (!tt) return;
+    tt.classList.remove('hold');
+    if (typeof t0 === 'number' && tt.getAnimations) for (const a of tt.getAnimations({ subtree: true })) { try { a.startTime = t0; } catch (e) { /* 舊瀏覽器：照 CSS 自己起跑 */ } }
+  }
   function initLogo() {
     const h1 = document.querySelector('#start h1.logo'); if (!h1) return;
+    holdLogo(); MARK.onstart = releaseLogo;
     const spans = [...h1.querySelectorAll(':scope > span')];
     const sync = () => spans.forEach(s => { const t = s.firstChild && s.firstChild.nodeValue; if (t && s.dataset.g !== t) s.dataset.g = t; });
     sync(); new MutationObserver(sync).observe(h1, { subtree: true, characterData: true, childList: true });

@@ -1305,11 +1305,27 @@ ok('mark: drawn on a canvas (760×514) with the 人 on top, right of the title a
   const hit = (e) => { const q = e.getBoundingClientRect(); return !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom); };
   return MARK.mounted && m.getAttribute('aria-hidden') === 'true' && !!cv && cv.width === 760 && cv.height === 514 && !!ren && ren.complete && ren.naturalWidth === 760 && [...document.querySelectorAll('#start .series, #start h1.logo, #start .entitle, #start .title-subs .sub')].every(e => !hit(e)) && r.left > document.querySelector('#start h1.logo').getBoundingClientRect().right;
 }));
-await page.waitForFunction(() => getComputedStyle(document.querySelector('#start .xieyi-seal')).opacity === '1' && !document.querySelector('#start .xieyi-seal').getAnimations().some(x => x.playState === 'running'), null, { timeout: 8000 }).catch(() => {});   // v0.11.7 起印在標題落定、掃完才蓋（v0.11.8 約 3.6 息）
+await page.waitForFunction(() => getComputedStyle(document.querySelector('#start .xieyi-seal')).opacity === '1' && !document.querySelector('#start .xieyi-seal').getAnimations().some(x => x.playState === 'running'), null, { timeout: 8000 }).catch(() => {});   // v0.11.7 起印在標題落定、掃完才蓋（v0.11.8 約 3.6 息，v0.12.3 約 3.25 息）
 ok('寫意 seal (v0.11.6, like 墨畫蒼生): the same seal as in 墨畫蒼生\'s wordmark (red ground, 寫意 in the bold face), stamped at the lower right of the title, left of the mark', await page.evaluate(() => {
   const s = document.querySelector('#start .xieyi-seal'), r = s.getBoundingClientRect(), h = document.querySelector('#start h1.logo').getBoundingClientRect(), m = document.querySelector('#start .mark').getBoundingClientRect();
   const chars = [...s.querySelectorAll('[data-char]')].map(e => e.dataset.char).join('');
   return chars === '寫意' && s.querySelector('g').getAttribute('fill') === '#b4392a' && s.getAttribute('aria-hidden') === 'true' && r.left >= h.right - 2 && r.right <= m.left && r.bottom <= h.bottom + 2 && r.top >= h.top + h.height * 0.3 && r.height > 20 && getComputedStyle(s).opacity === '1';
+}));
+// v0.12.3 開場不空等：標誌起筆前只停 0.1 息（原本 0.45 息是 v0.8.3 等標題落下，v0.11.8 起是標題跟著標誌，成了一段空白）；
+// 標題等標誌真的起筆才開始砸，每個動畫的起點就是標誌起筆的那一刻（MARK.onstart(t0)），兩邊同一個時鐘
+ok('title (v0.12.3): no dead air at the start — the mark lands its brush after 0.1 s, the first character lands within half a second, and every title animation starts on the mark\'s own clock', await page.evaluate(() => {
+  const tt = document.querySelector('#start .title-text'), st = tt.getAnimations({ subtree: true }).map(a => a.startTime);
+  return MARK.T.delay <= 0.15 && MARK.hits()[0] < 0.5 && !tt.classList.contains('hold') && st.length > 10 && st.every(v => v !== null && Math.abs(v - st[0]) < 0.5);
+}));
+ok('title (v0.12.3): back on the start page the title waits (paused on its first frame) until the mark starts again, then starts at exactly that moment', await page.evaluate(async () => {
+  const tt = document.querySelector('#start .title-text'), f = MARK.onstart, raf = () => new Promise(r => requestAnimationFrame(r));
+  let t0 = null, heldBefore = null;
+  MARK.onstart = (t) => { heldBefore = tt.classList.contains('hold') && tt.getAnimations({ subtree: true }).filter(a => a.animationName === 'logo-slam').every(a => a.playState === 'paused'); t0 = t; f(t); };
+  document.getElementById('start').classList.add('hidden'); void tt.offsetWidth;
+  ZHAN.ui.goHome(); await MARK.ready; await raf(); await raf();
+  MARK.onstart = f;
+  const an = tt.getAnimations({ subtree: true }), slam = an.filter(a => a.animationName === 'logo-slam');
+  return typeof t0 === 'number' && heldBefore === true && !tt.classList.contains('hold') && slam.length === 4 && an.every(a => Math.abs(a.startTime - t0) < 0.5);
 }));
 merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));

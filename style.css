@@ -412,7 +412,7 @@ html.lang-en .hbar b, html.lang-vi .hbar b { font: 11px var(--ui); width: 2.6em;
    四個字照標誌的四個時刻著地（src/mark.js 的 MARK.hits()：上面那一小段寫完、右邊大弧連底下一鉤寫完、撇寫完、「人」著地），
    ui.js 給每個 span 設 --d（砸下的動畫在第 55% 著地，所以 --d 比著地早 .19 息），四個字都落定才掃那一橫（--fin）、整行一震、印跟著蓋 */
 .fxdefs { position: absolute; width: 0; height: 0; overflow: hidden; }
-#start h1.logo { position: relative; isolation: isolate; width: fit-content; font-weight: 700; padding: 10px 0 14px; align-items: flex-end; animation: logo-thud .28s calc(var(--fin, 3.1s) + .3s) ease-out both; }
+#start h1.logo { position: relative; isolation: isolate; width: fit-content; font-weight: 700; padding: 10px 0 14px; align-items: flex-end; animation: logo-thud .28s calc(var(--fin, 2.74s) + .3s) ease-out both; }
 #start h1.logo > span { position: relative; display: inline-block; filter: url(#f-ink); animation: logo-slam .34s var(--d) cubic-bezier(.2, .9, .3, 1.2) both; }
 #start h1.logo > span:nth-of-type(1) { --d: .56s; font-size: 1.22em; rotate: -5deg; margin-right: -.02em; translate: 0 .04em; }
 #start h1.logo > span:nth-of-type(2) { --d: 1.26s; rotate: 1.5deg; }
@@ -422,7 +422,7 @@ html.lang-en .hbar b, html.lang-vi .hbar b { font: 11px var(--ui); width: 2.6em;
 #start h1.logo > span::after { content: attr(data-g); position: absolute; inset: 0; z-index: -1; filter: url(#f-bleed); opacity: .2; animation: logo-soak 1.5s calc(var(--d) + .2s) ease-out both; }
 /* 紙背：反過來的字從紙的另一面透過來（第二章紙背的反字也是這樣） */
 #start h1.logo > span::before { content: attr(data-g); position: absolute; inset: 0; z-index: -2; transform: scaleX(-1) translate(.06em, .07em); filter: blur(1.2px); opacity: .09; animation: logo-soak-b 2s calc(var(--d) + .5s) ease-out both; }
-#start h1.logo .sweep { position: absolute; left: -7%; width: 116%; top: 30%; height: 66%; z-index: -3; pointer-events: none; overflow: visible; animation: logo-sweep .32s var(--fin, 3.1s) cubic-bezier(.3, .7, .2, 1) both; }
+#start h1.logo .sweep { position: absolute; left: -7%; width: 116%; top: 30%; height: 66%; z-index: -3; pointer-events: none; overflow: visible; animation: logo-sweep .32s var(--fin, 2.74s) cubic-bezier(.3, .7, .2, 1) both; }
 #start h1.logo .splat { position: absolute; left: -38%; top: -38%; width: 176%; height: 176%; z-index: -1; pointer-events: none; overflow: visible; rotate: 4deg; }
 #start h1.logo .splat > * { transform-box: fill-box; transform-origin: center; animation: logo-splat .2s calc(var(--d) + .19s + var(--i, 0) * .02s) cubic-bezier(.2, .8, .3, 1.3) both; }
 /* v0.11.9 砸得再重一點（使用者：砸的力量再大一點點）：從更高、更大的地方加速落下（原本是減速落下），著地壓扁得更多、彈一下；
@@ -436,6 +436,8 @@ html.lang-en .hbar b, html.lang-vi .hbar b { font: 11px var(--ui); width: 2.6em;
 @keyframes logo-splat { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: none; } }
 html.lang-en #start h1.logo, html.lang-ja #start h1.logo, html.lang-vi #start h1.logo { font-size: 84px; letter-spacing: .1em; }
 @media (max-width: 720px) { #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo, html.lang-vi #start h1.logo { font-size: 50px; letter-spacing: .04em; } }
+/* v0.12.3：標誌起筆前，標題的動畫都停在第一格（ui.js 的 holdLogo()，MARK.onstart 一叫就放）：字、橫掃、濺點、印都還沒出來 */
+#start .title-text.hold, #start .title-text.hold *, #start .title-text.hold *::before, #start .title-text.hold *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { #start h1.logo, #start h1.logo > span, #start h1.logo > span::after, #start h1.logo > span::before, #start h1.logo .sweep, #start h1.logo .splat > * { animation: none; } }
 
 /* 起始頁的標題那一塊（v0.11.2 照《墨畫蒼生》，使用者：參考它的主頁樣式）：標題與標誌排成一列、整塊在面板裡置中（左右留白一樣），
@@ -464,8 +466,8 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo, html.lang-vi #start h1
 @media (prefers-reduced-motion: reduce) { #start .mark .ren.land { animation: none; opacity: 1; } }
 /* 「寫意」朱印（v0.11.6，使用者：要像《墨畫蒼生》一樣標上寫意）：跟《墨畫蒼生》字標裡的印同一份，大小照標題字高的一半上下（墨畫蒼生是 0.45）；
    蓋在標題右下、標誌左邊，英文、日文版挨著 Through the Page。標題落定、濺完墨之後才蓋下去 */
-#start .title-text { position: relative; margin-right: calc(var(--seal-h, 40px) * .68 + 10px); animation: logo-jolt .2s var(--h1, .75s) ease-out, logo-jolt .2s var(--h2, 1.45s) ease-out, logo-jolt .2s var(--h3, 2.23s) ease-out, logo-jolt .24s var(--h4, 2.97s) ease-out; }
-#start .xieyi-seal { --seal-h: 40px; position: absolute; z-index: 1; left: calc(100% + 10px); bottom: 16px; height: var(--seal-h); width: auto; aspect-ratio: 38 / 56; overflow: visible; animation: seal-stamp .24s calc(var(--fin, 3.1s) + .5s) cubic-bezier(.2, .9, .3, 1.25) both; }
+#start .title-text { position: relative; margin-right: calc(var(--seal-h, 40px) * .68 + 10px); animation: logo-jolt .2s var(--h1, .4s) ease-out, logo-jolt .2s var(--h2, 1.1s) ease-out, logo-jolt .2s var(--h3, 1.88s) ease-out, logo-jolt .24s var(--h4, 2.62s) ease-out; }
+#start .xieyi-seal { --seal-h: 40px; position: absolute; z-index: 1; left: calc(100% + 10px); bottom: 16px; height: var(--seal-h); width: auto; aspect-ratio: 38 / 56; overflow: visible; animation: seal-stamp .24s calc(var(--fin, 2.74s) + .5s) cubic-bezier(.2, .9, .3, 1.25) both; }
 html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal, html.lang-vi #start .xieyi-seal { bottom: 4px; }
 @keyframes seal-stamp { from { opacity: 0; transform: scale(1.6) rotate(-8deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
 @media (max-width: 720px) { #start .title-text { margin-right: 0; } #start .xieyi-seal { --seal-h: 26px; left: calc(100% + 6px); bottom: 10px; } }
