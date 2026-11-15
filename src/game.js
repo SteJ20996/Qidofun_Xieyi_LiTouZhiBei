@@ -18,7 +18,8 @@
   };
 
   // 方向鍵（含 WASD）
-  const DIRS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+  const DIRS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
+    TUp: [0, -1], TDown: [0, 1], TLeft: [-1, 0], TRight: [1, 0] };   // T 開頭的是觸控的搖桿（v0.13，src/touch.js），跟方向鍵分開記，放開搖桿不會把按著的方向鍵也放掉
   // 按住的方向 → 這一筆寫什麼（J 鍵用；只管前五筆）：沒按是點；左右是橫；上下是豎；↙↗ 是撇；↘↖ 是捺
   function strokeFromDir(ix, iy) {
     if (!ix && !iy) return 'D';

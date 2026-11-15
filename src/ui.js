@@ -260,7 +260,9 @@
       const s = R.STROKES[code], b = document.createElement('button');
       b.className = 'sk' + (s.extra ? ' x hidden' : ''); b.dataset.code = code; b.type = 'button';
       b.innerHTML = '<span class="k">' + s.key + '</span>' + strokeSvg(code) + '<span class="n"></span>';
-      b.addEventListener('click', (ev) => { ev.preventDefault(); SFX.init(); game.stroke(code); b.blur(); });
+      // 觸控（v0.13）：手指一碰就寫（pointerdown），不等放開；跟在後面的那一下 click 不再寫第二次。滑鼠照舊是 click
+      b.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse') return; ev.preventDefault(); b.dataset.td = Date.now(); SFX.init(); game.stroke(code); });
+      b.addEventListener('click', (ev) => { ev.preventDefault(); b.blur(); if (Date.now() - (+b.dataset.td || 0) < 1000) return; SFX.init(); game.stroke(code); });
       box.appendChild(b);
     }
     labelStrokebar();
@@ -354,7 +356,7 @@
   game.on('shift', (sh) => {
     show('ascend', false);
     const st = SHIFT_TEXT[sh.kind], e = EN.ja ? 4 : EN.vi ? 6 : EN.on ? 2 : 0;
-    const tx = sh.kind === 'dim' ? [T('升維 · ', 'Ascend · ', '次元を上げる · ', 'Thăng chiều · ') + dimName(sh.to), T(R.DIMS[sh.to].lore, R.DIMS[sh.to].loreEn, R.DIMS[sh.to].loreJa, R.DIMS[sh.to].loreVi)] : [st[e] + (sh.kind === 'cell' || sh.kind === 'tess' ? ' · ' + levelName(3, sh.page) : sh.kind === 'arc' ? ' · ' + levelName(1, sh.page) : sh.kind === 'seg' ? ' · ' + levelName(4, sh.page) : ''), st[e + 1]];
+    const tx = sh.kind === 'dim' ? [T('升維 · ', 'Ascend · ', '次元を上げる · ', 'Thăng chiều · ') + dimName(sh.to), TOUCH.on && LORE_TOUCH[sh.to] ? T(...LORE_TOUCH[sh.to]) : T(R.DIMS[sh.to].lore, R.DIMS[sh.to].loreEn, R.DIMS[sh.to].loreJa, R.DIMS[sh.to].loreVi)] : [st[e] + (sh.kind === 'cell' || sh.kind === 'tess' ? ' · ' + levelName(3, sh.page) : sh.kind === 'arc' ? ' · ' + levelName(1, sh.page) : sh.kind === 'seg' ? ' · ' + levelName(4, sh.page) : ''), st[e + 1]];
     showBanner(tx[0], tx[1], Math.max(2400, sh.T * 1000), false);
   });
   game.on('page', () => renderKeys(game.dim));   // 換難度（下一關起）在關頭套用：十三筆開不開跟著變
@@ -392,7 +394,7 @@
   function renderCoach(v) {
     if (!v) { show('coach', false); ui.barSig = ''; return; }
     show('coach', true);
-    const st = v.step, vis = st.vis || {};
+    const st = TOUCH.on && v.step.touch ? Object.assign({}, v.step, v.step.touch) : v.step, vis = st.vis || {};   // 觸控：講到鍵盤的那幾步換觸控的說法（v0.13）
     $('coach-step').textContent = (game.tutor && game.tutor.kind === 'x13' ? T('十三筆 ', 'Thirteen strokes ', '十三画 ', 'Mười ba nét ') : T('教程 ', 'Tutorial ', 'チュートリアル ', 'Hướng dẫn ')) + (v.i + 1) + '／' + v.n;
     $('coach-zh').textContent = st.zh; $('coach-en').textContent = EN.ja ? st.ja : EN.vi ? st.vi || st.en : st.en;
     let h = '';
@@ -400,15 +402,38 @@
     if (vis.bar) h = R.STROKE_ORDER.map((c, i) => '<span class="kc' + (i >= 5 ? ' lock' : '') + '"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>').join('');
     if (vis.extra) h = R.STROKE_EXTRA.map(c => '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span><span class="nm">' + sName(c) + '</span>').join('<span class="op">　</span>');
     if (vis.keys) { const c = vis.keys; h = '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span><span class="nm">' + sName(c) + '<small data-noconv>' + T('', R.STROKES[c].name + ' · ' + R.STROKES[c].pinyin, '', R.STROKES[c].name) + '</small></span>'; }
-    if (vis.ch) h = (vis.turn ? '<span class="kc big"><b>←</b></span><span class="op">→</span>' : '') + R.SEQ[vis.ch].split('').map(c => '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>').join('<span class="op">＋</span>') + '<span class="op">＝</span><span class="bigch">' + vis.ch + '</span>' + meanHtml(vis.ch) + (vis.wrong ? '<span class="dim small">' + T('（1 1 才是「二」；1 2 寫錯了）', '(1 1 makes 二; 1 2 is wrong)', '（1 1 が「二」。1 2 は間違い）', '(1 1 mới là 二; 1 2 là sai)') + '</span>' : '');
+    if (vis.ch) h = (vis.turn ? '<span class="kc big"><b>' + (TOUCH.on ? '◀' : '←') + '</b></span><span class="op">→</span>' : '') + R.SEQ[vis.ch].split('').map(c => '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>').join('<span class="op">＋</span>') + '<span class="op">＝</span><span class="bigch">' + vis.ch + '</span>' + meanHtml(vis.ch) + (vis.wrong ? '<span class="dim small">' + T('（1 1 才是「二」；1 2 寫錯了）', '(1 1 makes 二; 1 2 is wrong)', '（1 1 が「二」。1 2 は間違い）', '(1 1 mới là 二; 1 2 là sai)') + '</span>' : '');
     if (vis.both) h = '<span class="bigch sm">二</span>' + seqHtml(R.SEQ['二']) + '<span class="op">　</span><span class="bigch sm">卜</span>' + seqHtml(R.SEQ['卜']);
     $('coach-vis').innerHTML = h;
     $('coach').querySelector('.coach-row').classList.toggle('hidden', !v.canNext);
     ui.barSig = '';
   }
 
+  // 觸控（v0.13）：升維轉場那一句，三維、四維原本講到空白鍵、B、V、Y、U
+  const LORE_TOUCH = {
+    3: ['紙沿著摺痕摺成一個正方體，你在裡面。按著「前」向前、「後」後退；「視角」換鏡頭（身後、高處、斜側）。它只是超正方體的八個胞之一。', 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Hold Fwd or Back to move; View changes the camera (behind, above, side).', '紙が折り目に沿って立方体に折れ、あなたはその中にいる。「前」「後」を押して前後へ。「視点」でカメラを変える（背後・俯瞰・斜め）。この立方体は超立方体の八つの胞の一つにすぎない。', 'Giấy gấp theo nếp thành khối lập phương, bạn ở bên trong. Giữ «Tiến», «Lùi» để tiến lùi; «Góc nhìn» đổi máy quay (phía sau, trên cao, chếch bên). Khối này chỉ là một trong tám ô của siêu lập phương.'],
+    4: ['八個胞合成超正方體，你走進它的裡面。多了一個方向 w：「w−」往 w 小、「w＋」往 w 大，「前」「後」照舊。你看得清的，只是你所在那一層的三維切面；別的 w 上的東西，只剩影子。', 'The eight cells close into a tesseract and you step inside. w− and w+ move along w; Fwd and Back work as before. What you see clearly is only the 3D slice at your own w; anything at another w is only a ghost.', '八つの胞が超立方体に閉じ、あなたはその内側へ入る。方向がもう一つ増える w：「w−」で w の小さいほうへ、「w＋」で大きいほうへ。「前」「後」はそのまま。はっきり見えるのは、いま居る層の三次元の切り口だけ。別の w にあるものは、影しか残らない。', 'Tám ô khép thành siêu lập phương, bạn bước vào bên trong. Có thêm một hướng w: «w−» về phía w nhỏ, «w+» về phía w lớn; «Tiến», «Lùi» vẫn như cũ. Thứ bạn thấy rõ chỉ là lát cắt ba chiều ở tầng w của bạn; những gì ở w khác chỉ còn là bóng.'],
+  };
   // ---------- 升維時的說明卡 ----------
+  // 觸控（v0.13）：講按鍵的那一段（有 <kbd> 的段落）觸控時藏起來（style.css），開頭換成這一段
+  const CARD_TOUCH = {
+    2: ['走：左下的搖桿（直拿手機時，按住紙面拖）。寫：筆盤上 1 到 0，一按一筆。「閃」閃開一下。', 'Move: the stick at lower left (holding the phone upright, press and drag on the page). Write: tap 1 to 0 on the pad, one tap per stroke. Dash: a quick dodge.', '移動：左下のスティック（縦持ちなら紙面を押したままなぞる）。書く：筆盤の 1 から 0、一回押すと一画。「回避」でかわす。', 'Đi: cần điều khiển ở góc dưới bên trái (cầm dọc thì giữ và kéo trên trang giấy). Viết: chạm 1 đến 0 trên bàn phím nét, mỗi lần chạm một nét. «Né»: lướt né.'],
+    3: ['搖桿照舊<b>上下左右</b>；左手多了「前」「後」，按著就往前、往後走。右上的「視角」換鏡頭。', 'The stick still moves <b>up, down, left and right</b>; hold Fwd or Back at the left to move forward or back. The View button (top right) changes the camera.', 'スティックはこれまでどおり<b>上下左右</b>。左手の「前」「後」を押している間、前・後ろへ進む。右上の「視点」でカメラを変える。', 'Cần điều khiển vẫn là <b>lên, xuống, trái, phải</b>; giữ «Tiến» hoặc «Lùi» bên trái để tiến lùi. Nút «Góc nhìn» ở trên bên phải đổi máy quay.'],
+    4: ['多了一個方向 <b>w</b>：左手的「w−」往 w 小、「w＋」往 w 大（紅、藍跟影子同色）；「前」「後」照舊，可以跟搖桿換著按。', 'One more direction, <b>w</b>: w− at the left moves toward smaller w, w+ toward larger w (red and blue, like the ghosts); Fwd and Back work as before.', '方向がもう一つ、<b>w</b>：左手の「w−」で w の小さいほうへ、「w＋」で大きいほうへ（赤と青は影と同じ色）。「前」「後」はこれまでどおり。', 'Thêm một hướng nữa, <b>w</b>: «w−» bên trái về phía w nhỏ, «w+» về phía w lớn (đỏ và xanh như bóng); «Tiến», «Lùi» vẫn như cũ.'],
+  };
+  function touchCard(d) {
+    if (!TOUCH.on || !CARD_TOUCH[d]) return;
+    const p = document.createElement('p'); p.className = 'tpara'; p.innerHTML = T(...CARD_TOUCH[d]); p.toggleAttribute('data-noconv', EN.on);
+    const body = $('dimcard-body'), first = body.querySelector('p'); body.insertBefore(p, first || null);
+    // 俯視圖、w 尺在觸控時不在右下（橫拿在左上、直拿在右邊）：拿掉「右下」
+    for (const q of body.querySelectorAll('p')) for (const [a, b] of CARD_WHERE) if (q.innerHTML.indexOf(a) >= 0) q.innerHTML = q.innerHTML.replace(a, b);
+  }
+  const CARD_WHERE = [['右下角的俯視圖', '俯視圖'], ['右下的直尺是 w', '俯視圖旁的直尺是 w'], ['The top view at the lower right', 'The top view'], ['The ruler at the lower right is w', 'The ruler beside the top view is w'],
+    ['右下の俯瞰図で', '俯瞰図で'], ['右下の物差しが w', '俯瞰図の横の物差しが w'], ['Hình nhìn từ trên ở góc dưới bên phải', 'Hình nhìn từ trên'], ['Cây thước ở góc dưới bên phải là trục w', 'Cây thước cạnh hình nhìn từ trên là trục w']];
   function showDimCard(d) {
+    showDimCard0(d); touchCard(d);
+  }
+  function showDimCard0(d) {
     const ex = (ch) => '<span class="ex"><span class="bigch sm">' + ch + '</span>' + seqHtml(R.SEQ[ch]) + meanHtml(ch) + '</span>';
     if (EN.ja) { showDimCardJa(d, ex); openPanel('dimcard'); return; }
     if (EN.vi) { showDimCardVi(d, ex); openPanel('dimcard'); return; }
@@ -537,7 +562,7 @@
       '<rect x="20" y="104" width="380" height="6" rx="3" fill="url(#wg)"/><text x="20" y="126" font-size="12" fill="rgb(180,57,42)">' + T('w 小', 'smaller w', 'w 小', 'w nhỏ') + '</text><text x="400" y="126" text-anchor="end" font-size="12" fill="rgb(74,111,143)">' + T('w 大', 'larger w', 'w 大', 'w lớn') + '</text>' +
       '<rect x="178" y="18" width="64" height="92" rx="4" fill="rgba(180,57,42,.1)" stroke="rgba(180,57,42,.55)"/><text x="210" y="62" text-anchor="middle" font-size="28" fill="#1c1a17">人</text><text x="230" y="38" text-anchor="middle" font-size="15" fill="#34181a">中</text><text x="210" y="98" text-anchor="middle" font-size="11" fill="rgb(180,57,42)">' + T('你這一片', 'your slice', 'あなたの層', 'tầng của bạn') + '</text>' +
       ghost(70, '木', 'rgb(180,57,42)', T('w−3 · 影子', 'w−3 · ghost', 'w−3 · 影', 'w−3 · bóng')) + ghost(350, '月', 'rgb(74,111,143)', T('w+3 · 影子', 'w+3 · ghost', 'w+3 · 影', 'w+3 · bóng')) +
-      '<text x="132" y="16" text-anchor="middle" font-size="13" fill="rgb(180,57,42)">Y ←</text><text x="292" y="16" text-anchor="middle" font-size="13" fill="rgb(74,111,143)">→ U</text></svg>';
+      '<text x="132" y="16" text-anchor="middle" font-size="13" fill="rgb(180,57,42)">' + (TOUCH.on ? 'w− ←' : 'Y ←') + '</text><text x="292" y="16" text-anchor="middle" font-size="13" fill="rgb(74,111,143)">' + (TOUCH.on ? '→ w＋' : '→ U') + '</text></svg>';
   }
   // 章裡新的一關：紙背、莫比烏斯環、超正方體的第二個胞（其餘的胞用橫幅的一句話就夠）
   function showLevelCard(dim, page) {
@@ -675,7 +700,7 @@
     const canNext = st.wait === 'next' || v.ok;
     $('pro-row').classList.toggle('hidden', !canNext);
     const nx = !v.ok && (st.wait === 'key' ? st.code : st.wait === 'write' ? R.SEQ[st.ch][v.k] : null);
-    $('pro-hint').textContent = st.wait === 'next' ? 'Enter' : nx ? T('按亮著的那一鍵 · press the lit key: ', 'press the lit key: ', '光っているキーを押す：', 'nhấn phím đang sáng: ') + R.STROKES[nx].key : '';
+    $('pro-hint').textContent = st.wait === 'next' ? (TOUCH.on ? '' : 'Enter') : nx ? T('按亮著的那一鍵 · press the lit key: ', 'press the lit key: ', '光っているキーを押す：', 'nhấn phím đang sáng: ') + R.STROKES[nx].key : '';
     ui.barSig = '';
   }
 
@@ -707,7 +732,9 @@
     $('prac-keys').innerHTML = (PRACTICE.extraOpen() ? R.STROKE_ALL : R.STROKE_ORDER).map(c => { const s = R.STROKES[c]; return '<button class="pk' + (!v.ok && seq[v.k] === c ? ' next' : '') + '" data-code="' + c + '" title="' + s.key + '：' + sName(c) + '"><b>' + s.key + '</b>' + strokeSvg(c) + '<span' + (EN.on ? ' data-noconv' : '') + '>' + T(s.name, s.short, s.shortJa, s.shortVi) + '</span></button>'; }).join('');
     const hint = $('prac-hint');
     hint.className = v.ok ? 'ok' : v.wrong ? 'wrong' : '';
-    hint.textContent = v.ok
+    hint.textContent = v.ok && TOUCH.on   // 觸控（v0.13）：沒有 Enter 與方向鍵，講底下那排鈕
+      ? T('寫好了：「' + v.ch + '」第 ' + v.count + ' 次。「再寫一次」再寫，底下的 ← → 換一個字。', 'Done: ' + v.ch + ', time ' + v.count + '. Tap Write again, or the ← → buttons for another character.', '書けた：「' + v.ch + '」' + v.count + ' 回目。「もう一度」で書き直し、下の ← → で別の字。', 'Xong: ' + v.ch + ', lần ' + v.count + '. Chạm «Viết lại» để viết lại, nút ← → bên dưới để đổi chữ.')
+      : v.ok
       ? T('寫好了：「' + v.ch + '」第 ' + v.count + ' 次。Enter 再寫一次，← → 換一個字。', 'Done: ' + v.ch + ', time ' + v.count + '. Enter to write it again, ← → for another character.', '書けた：「' + v.ch + '」' + v.count + ' 回目。Enter でもう一度、← → で別の字。', 'Xong: ' + v.ch + ', lần ' + v.count + '. Enter để viết lại, ← → để đổi chữ.')
       : v.wrong
       ? T('這是' + R.STROKES[v.wrong].name + '（' + R.STROKES[v.wrong].key + '）；「' + v.ch + '」的第' + cn(v.k + 1) + '筆是' + R.STROKES[seq[v.k]].name + '，按亮著的 ' + R.STROKES[seq[v.k]].key, 'That was ' + R.STROKES[v.wrong].en + ' (key ' + R.STROKES[v.wrong].key + '); stroke ' + (v.k + 1) + ' of ' + v.ch + ' is ' + R.STROKES[seq[v.k]].en + ': press the lit key ' + R.STROKES[seq[v.k]].key, 'それは' + R.STROKES[v.wrong].ja + '（' + R.STROKES[v.wrong].key + '）。「' + v.ch + '」の' + (v.k + 1) + '画目は' + R.STROKES[seq[v.k]].ja + '：光っている ' + R.STROKES[seq[v.k]].key + ' を押す', 'Đó là nét ' + R.STROKES[v.wrong].vi + ' (phím ' + R.STROKES[v.wrong].key + '); nét thứ ' + (v.k + 1) + ' của ' + v.ch + ' là nét ' + R.STROKES[seq[v.k]].vi + ': nhấn phím đang sáng ' + R.STROKES[seq[v.k]].key)
@@ -788,6 +815,12 @@
   }
   // 筆陣圖的十筆：中文、英文、日文、越南文那四份各畫一次（.zh-only／.en-only／.ja-only／.vi-only 由 CSS 切換）
   function renderHelp() {
+    // 觸控（v0.13）：最上面一段講觸控怎麼操作（只在觸控時露出來）
+    const ht = $('help-touch'); ht.innerHTML = T('<b>觸控</b>：左下的搖桿走（直拿時按住紙面拖）；筆盤 1 到 0 一按一筆，十三筆時多 I、O、P；「閃」閃開一下。三維按著「前」「後」前後走，四維「w−」「w＋」沿 w 走。橫拿時三維、四維拖紙面是偷看。暫停在右上。',
+      '<b>Touch</b>: the stick at lower left moves you (holding the phone upright, press and drag on the page); tap 1–0 on the pad, one stroke per tap, plus I, O and P when thirteen strokes are open; Dash dodges. In 3D hold Fwd or Back; in 4D w− and w+ move along w. Held sideways, dragging the page in 3D and 4D lets you peek around. Pause is at the top right.',
+      '<b>タッチ</b>：左下のスティックで移動（縦持ちなら紙面を押したままなぞる）。筆盤の 1–0 を一回押すと一画、十三画のときは I・O・P も。「回避」でかわす。三次元は「前」「後」を押している間に前後へ、四次元は「w−」「w＋」で w に沿って動く。横持ちなら、三次元・四次元で紙面をなぞると見回せる。一時停止は右上。',
+      '<b>Cảm ứng</b>: cần điều khiển ở góc dưới bên trái để đi (cầm dọc thì giữ và kéo trên trang giấy); chạm 1–0 trên bàn phím nét, mỗi lần một nét, có thêm I, O, P khi mở mười ba nét; «Né» để lướt né. Ba chiều giữ «Tiến», «Lùi»; bốn chiều «w−», «w+» để đi theo w. Cầm ngang thì kéo trang giấy ở ba và bốn chiều để nhìn quanh. Tạm dừng ở góc trên bên phải.');
+    ht.toggleAttribute('data-noconv', EN.on);
     const [zh, en, jp, vn] = document.querySelectorAll('#help .help-strokes'), xs = Game.x13Done() ? '1' : '';
     if (zh.children.length && zh.dataset.x13 === xs) return;
     zh.dataset.x13 = xs;
@@ -836,7 +869,7 @@
     if (render.orbit && !canOrbit()) { render.orbit = null; drag = null; }   // 轉場、三選一、回到主頁：繞開的鏡頭不留
     const b = $('btn-view'), on = game.dim >= 3 && !!game.p && game.state !== 'start';
     if (b.classList.contains('hidden') === on) b.classList.toggle('hidden', !on);
-    if (on) setT(b, T('視角 · ', 'View · ', '視点 · ', 'Góc nhìn · ') + viewName(R.VIEWS[game.view] || R.VIEWS[0]));
+    if (on) setT(b, TOUCH.on && TOUCH.land ? T('視角', 'View', '視点', 'Góc nhìn') : T('視角 · ', 'View · ', '視点 · ', 'Góc nhìn · ') + viewName(R.VIEWS[game.view] || R.VIEWS[0]));   // 觸控橫拿：上面一排擠，只寫「視角」
   }
 
   // ---------- HUD（每幀；只改有變的） ----------
@@ -936,6 +969,7 @@
   let drag = null;
   cv.addEventListener('pointerdown', (e) => {
     SFX.init();
+    if (TOUCH.canvasDown(e)) return;   // 觸控（v0.13）：直式、一維二維按住紙面拖就是走（三維四維的橫式照舊是偷看）
     if (!canOrbit() || ui.panel || (ui.pauseOpen && !ui.look)) return;
     const o = render.orbit || { yaw: 0, pitch: 0 };
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: o.yaw, pitch: o.pitch };
@@ -1007,7 +1041,11 @@
     if (ui.panel === 'book') renderBook();
     if (ui.panel === 'practice') renderPractice();
     if (ui.pauseOpen) renderPauseDiff();
+    TOUCH.label();
   });
+
+  // ---------- 觸控（v0.13，src/touch.js） ----------
+  TOUCH.init({ game, render, T, canOrbit, toast: (s, k) => toast(s, k), blocked: () => !!ui.panel || ui.pauseOpen || game.paused });
 
   // ---------- 主迴圈 ----------
   let last = performance.now();
@@ -1019,6 +1057,7 @@
       game.update(dt);
       // v0.11.3：起始頁露著時，背後換成示範局（src/attract.js）；那時主畫面被蓋住，不畫
       const demo = ATTRACT.frame(dt, game.state === 'start' && !$('start').classList.contains('hidden'));
+      TOUCH.frame();   // 觸控：橫直、章、十三筆變了就重排，量紙能放多大
       if (!demo) render.draw(game);
       hud();
     }

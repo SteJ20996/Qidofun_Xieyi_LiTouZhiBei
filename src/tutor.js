@@ -55,6 +55,16 @@
   ];
   for (const s of X_STEPS) if (!s.zh || !s.en || !s.ja || !s.vi) throw new Error('十三筆的教程缺四語：' + s.id);
 
+  // 觸控（v0.13）：講到鍵盤的幾步，觸控時換這一份（src/touch.js 開著時 ui.js 的 renderCoach 用 s.touch）
+  const TOUCH_TXT = {
+    bar: { zh: '筆盤上是十種筆畫：1 到 0，一按一筆。一維只開前五種。', en: 'The pad holds the ten strokes: 1 to 0, one tap per stroke. On the Line, only 1–5 are open.', ja: '筆盤に十種の画：1 から 0、一回押すと一画。線では前の五つだけが開く。', vi: 'Bàn phím nét có mười nét bút: 1 đến 0, chạm một lần là một nét. Trên Đường chỉ mở năm nét đầu.' },
+    ren: { zh: '敵也會從左邊來。把搖桿往左推（直拿時在紙上往左拖）轉向左邊，再寫「人」：3（丿）、5（乀）。', en: 'Enemies come from the left too. Push the stick left (or drag left on the page) to face left, then write 人: 3, then 5.', ja: '敵は左からも来る。スティックを左へ倒して（縦持ちなら紙面を左へなぞって）左を向き、「人」を書く：3（丿）、5（乀）。', vi: 'Địch cũng tới từ bên trái. Đẩy cần sang trái (cầm dọc thì kéo sang trái trên trang giấy) để quay sang trái, rồi viết 人: 3 (丿), 5 (乀).' },
+    go: { zh: '學會了。寫滿這一條線，維就滿了，按「升維」：到二維，十種筆畫全開。', en: 'Done. Clear the Line to fill 維, then tap Ascend to reach 2D, where all ten strokes open.', ja: '覚えた。この線を書き切れば次元が満ちる。「次元を上げる」を押して二次元へ：十画がすべて開く。', vi: 'Học xong rồi. Viết hết đường thẳng này thì thanh Chiều đầy, chạm «Thăng chiều» để lên hai chiều: mở đủ mười nét.' },
+    x0: { zh: '通透、爐火純青從三維起，筆盤多三筆：I、O、P（紅框那三顆）。', en: 'On Advanced and Mastery, from 3D on, the pad gains three strokes: I, O and P (the three red-edged keys).', ja: '上級と達人では、三次元から筆盤に画が三つ増える：I・O・P（赤い枠の三つ）。', vi: 'Ở mức Thông thấu và Lô hỏa thuần thanh, từ ba chiều trở đi bàn phím nét có thêm ba nét: I, O, P (ba phím viền đỏ).' },
+  };
+  for (const s of STEPS.concat(X_STEPS)) if (TOUCH_TXT[s.id]) s.touch = TOUCH_TXT[s.id];
+  for (const id in TOUCH_TXT) if (!['zh', 'en', 'ja', 'vi'].every(k => TOUCH_TXT[id][k])) throw new Error('觸控的教程缺四語：' + id);
+
   const TUTOR = {
     STEPS, X_STEPS,
     attach(g) {

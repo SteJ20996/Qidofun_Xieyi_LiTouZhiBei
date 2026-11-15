@@ -24,11 +24,24 @@
       this.cv.style.width = this.w + 'px'; this.cv.style.height = this.h + 'px';
       this.pattern = null; this.layout();
     }
-    // 紙放在畫面中間；上面留給狀態、下面留給筆跡欄與字帖
+    // 紙放在畫面中間；上面留給狀態、下面留給筆跡欄與字帖。
+    // 觸控（v0.13）：src/touch.js 量好搖桿、筆盤、上下兩排佔掉的邊（this.inset = { t, b, l, r }），紙放進剩下的那一塊
     layout() {
+      const I = this.inset;
+      if (I) {
+        const W = Math.max(60, this.w - I.l - I.r), H = Math.max(60, this.h - I.t - I.b);
+        this.T = Math.max(8, Math.min(W / R.W, H / R.H));
+        this.ox = I.l + (W - R.W * this.T) / 2; this.oy = I.t + Math.max(0, (H - R.H * this.T) / 2);
+        return;
+      }
       const top = this.w < 720 ? 214 : this.w < 1100 ? 150 : 96, bottom = this.w < 720 ? 150 : 138, side = 16;   // 十筆列在頂上一排擺不下時另起一排，紙往下挪
       this.T = Math.max(14, Math.min((this.w - side * 2) / R.W, (this.h - top - bottom) / R.H));
       this.ox = (this.w - R.W * this.T) / 2; this.oy = top + Math.max(0, (this.h - top - bottom - R.H * this.T) / 2);
+    }
+    // 角上的小圖（展開圖、莫比烏斯小環、三維俯視圖）放哪：平常是右邊；觸控時右邊是筆盤，改放 touch.js 給的那一塊（this.mini = { x, y, w, h }）
+    miniAt(W, H, x0, y0) {
+      const m = this.mini; if (!m) return [x0, y0];
+      return [m.x + Math.max(0, m.w - W), m.y + Math.min(Math.max(0, m.h - H), Math.max(0, y0 - m.y))];
     }
     sx(x) { return this.ox + (x - this.camX) * this.T; }   // camX：莫比烏斯環上鏡頭跟著人左右捲
     sy(y) { return this.oy + y * this.T; }
@@ -162,7 +175,7 @@
       return Math.min(6, Math.floor((g.run.page + f) * 2 + 1e-6));
     }
     netMini(ctx, g) {
-      const lit = this.netLit(g), s = 15, W = 4 * s + 26, H = 3 * s + 34, x0 = this.w - W - 16, y0 = Math.max(this.oy + 120, this.h - H - 170);
+      const lit = this.netLit(g), s = 15, W = 4 * s + 26, H = 3 * s + 34, [x0, y0] = this.miniAt(W, H, this.w - W - 16, Math.max(this.oy + 120, this.h - H - 170));
       ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
       this.glyph(ctx, EN.tr('展開圖 ' + lit + '／6', 'net ' + lit + '/6', '展開図 ' + lit + '／6', 'khai triển ' + lit + '/6'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
@@ -673,7 +686,7 @@
     }
     // 莫比烏斯環上，右上角畫一個小環：你（紅）與塗（墨）在環上的哪裡
     mobiusMini(ctx, g, now) {
-      const W = 150, H = 96, x0 = this.w - W - 16, y0 = Math.max(108, this.oy - 4);
+      const W = 150, H = 96, [x0, y0] = this.miniAt(W, H, this.w - W - 16, Math.max(108, this.oy - 4));
       ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
       this.glyph(ctx, EN.tr('莫比烏斯環', 'Möbius strip', 'メビウスの帯', 'Dải Möbius'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');

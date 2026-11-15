@@ -1460,6 +1460,101 @@ ok('phone width: no horizontal page scroll; the stroke bar fits', await page.eva
 ok('phone width: the mark sits above the title inside the panel', await page.evaluate(() => { const m = document.querySelector('#start .mark').getBoundingClientRect(), s = document.querySelector('#start .series').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return m.bottom <= s.top + 1 && m.left >= p.left && m.right <= p.right && m.width > 150; }));
 ok('phone width: the logo shrinks to fit the start panel', await page.evaluate(() => { const r = document.querySelector('#start h1.logo').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return parseFloat(getComputedStyle(document.querySelector('#start h1.logo')).fontSize) <= 52 && r.right <= p.right; }));
 
+// ============ R. 觸控（v0.13，src/touch.js）：橫拿左手搖桿、右手撥號式筆盤；直拿筆盤在下、按住紙面拖著走 ============
+ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no Dash; the stroke bar stays a row on top', await page.evaluate(() => !document.documentElement.classList.contains('touch') && getComputedStyle(document.getElementById('tleft')).display === 'none' && getComputedStyle(document.getElementById('tdash')).display === 'none' && !TOUCH.on));
+{
+  const devs = pw.devices;
+  async function touchPage(dev, q, lang) {
+    const ctx = await browser.newContext({ ...devs[dev], locale: 'zh-TW' }), p = await ctx.newPage(), errs = [];
+    p.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+    if (lang) await p.addInitScript((l) => localStorage.setItem('xieyi.lang', l), lang);
+    await p.addInitScript(() => { window.__toasts = []; new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.textContent) window.__toasts.push(n.textContent); }).observe(document, { childList: true, subtree: true }); });
+    await p.goto(base + q, { waitUntil: 'load' }); await p.waitForTimeout(1200);
+    await p.evaluate(() => { const g = ZHAN.game; g.tutor = null; ZHAN.ui.closePanel(); document.getElementById('coach').classList.add('hidden'); g.foes = []; g.hz = []; if (g.space) g.space.introT = 1e9; if (g.line) { g.line.introT = 1e9; g.line.queue = []; } g.introT = 1e9; g.spawnT = 1e9; g.waveT = 1e9; if (g.p) g.p.hp = g.p.hpMax; });
+    await p.waitForTimeout(250);
+    const cdp = await ctx.newCDPSession(p);
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q[0], y: q[1], id: q[2] !== undefined ? q[2] : i })) });
+    const at = (sel) => p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+    return { ctx, p, errs, touch, at };
+  }
+  const box = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+  // ---- 橫拿，二維 ----
+  let t = await touchPage('iPhone 13 landscape', '?autostart=1&dim=2');
+  ok('touch landscape: html.touch-land; the pad is a phone keypad at lower right (1 2 3 / 4 5 6 / 7 8 9 / 0 under 8), every key at least 44 px, Dash in the corner, the stick at lower left', await t.p.evaluate((bx) => {
+    const box = eval(bx), ks = [...document.querySelectorAll('#strokebar .sk:not(.hidden)')].map(k => k.getBoundingClientRect()), W = innerWidth, H = innerHeight;
+    const k = (n) => ks[n - 1], cx = (r) => r.left + r.width / 2, d = box('#tdash'), j = box('#tjoy');
+    return document.documentElement.classList.contains('touch-land') && ks.length === 10 && ks.every(r => r.width >= 44 && r.height >= 44 && r.right <= W && r.bottom <= H) &&
+      Math.abs(k(1).top - k(3).top) < 1 && Math.abs(cx(k(1)) - cx(k(4))) < 1 && k(4).top > k(1).bottom && Math.abs(cx(ks[9]) - cx(k(8))) < 1 && ks[9].top > k(8).bottom &&
+      d.r > k(9).left && d.t > k(9).bottom && d.r <= W && d.b <= H && j.l < 40 && j.b > H - 40 && j.w >= 110;
+  }, box.toString()));
+  ok('touch landscape: the page sits between the stick and the pad (no overlap), still big (cell ≥ 14 px); no sideways scroll', await t.p.evaluate((bx) => {
+    const box = eval(bx), r = ZHAN.render, pad = box('#strokebar'), j = box('#tleft'), right = r.ox + 24 * r.T;
+    return r.T >= 14 && r.ox >= j.r - 1 && right <= pad.l + 1 && document.documentElement.scrollWidth <= innerWidth;
+  }, box.toString()), await t.p.evaluate(() => ({ T: ZHAN.render.T, inset: ZHAN.render.inset })));
+  let j = await t.at('#tjoy'); const x0 = await t.p.evaluate(() => ZHAN.game.p.x);
+  await t.touch('touchStart', [[j[0], j[1]]]); await t.touch('touchMove', [[j[0] + 40, j[1] + 2]]); await t.p.waitForTimeout(450);
+  const mv = await t.p.evaluate(() => ({ x: ZHAN.game.p.x, keys: [...ZHAN.game.keys] })); await t.touch('touchEnd', []); await t.p.waitForTimeout(80);
+  ok('touch: pushing the stick right holds a right direction and the 人 walks right; letting go stops', mv.keys.join() === 'TRight' && mv.x > x0 + 0.5 && await t.p.evaluate(() => ZHAN.game.keys.size === 0), { x0, mv });
+  const k1 = await t.at('#strokebar .sk[data-code="H"]');
+  await t.p.evaluate(() => { ZHAN.game.buf.length = 0; }); await t.touch('touchStart', [[k1[0], k1[1]]]); await t.touch('touchEnd', []); await t.p.waitForTimeout(120);
+  ok('touch: a tap on 1 writes exactly one 橫 on touch-down (the click that follows does not write a second)', await t.p.evaluate(() => ZHAN.game.buf.join('') === 'H'));
+  await t.p.evaluate(() => { ZHAN.game.buf.length = 0; });
+  await t.touch('touchStart', [[j[0], j[1], 1]]); await t.touch('touchMove', [[j[0] - 40, j[1], 1]]); await t.touch('touchStart', [[j[0] - 40, j[1], 1], [k1[0], k1[1], 2]]); await t.touch('touchMove', [[j[0] - 41, j[1], 1]]); await t.p.waitForTimeout(60);
+  const two = await t.p.evaluate(() => ({ keys: [...ZHAN.game.keys], buf: ZHAN.game.buf.join('') })); await t.touch('touchEnd', []);
+  ok('touch: two thumbs at once — the stick held left while the other thumb writes', two.keys.join() === 'TLeft' && two.buf === 'H', two);
+  await t.p.waitForTimeout(400); const d = await t.at('#tdash'); await t.touch('touchStart', [[d[0], d[1]]]); await t.touch('touchEnd', []);
+  ok('touch: Dash dashes', await t.p.evaluate(() => ZHAN.game.p.dashT > 0 || ZHAN.game.p.dashCd > 0));
+  await t.p.evaluate(() => { ZHAN.game.state = 'ascend'; ZHAN.ui.closePanel(); });
+  ok('touch: keyboard hints (Enter, Space) are hidden; the chapter card swaps its key paragraph for a touch one', await t.p.evaluate(() => {
+    ZHAN.game.state = 'play'; const hints = [...document.querySelectorAll('.khint')]; ZHAN.ui.openPanel('dimcard');
+    return hints.length >= 3 && hints.every(e => getComputedStyle(e).display === 'none');
+  }));
+  ok('touch: no page errors (landscape 2D)', t.errs.length === 0, t.errs.slice(0, 3));
+  await t.ctx.close();
+  // ---- 橫拿，三維、十三筆 ----
+  t = await touchPage('iPhone 13 landscape', '?autostart=1&dim=3&diff=hard');
+  ok('touch landscape 3D (Mastery): 13 keys, I O P a column left of the digits, Fwd and Back above the stick, the top view fits above them', await t.p.evaluate((bx) => {
+    const box = eval(bx), ks = [...document.querySelectorAll('#strokebar .sk:not(.hidden)')], I = ks[10].getBoundingClientRect(), one = ks[0].getBoundingClientRect(), P = ks[12].getBoundingClientRect(), seven = ks[6].getBoundingClientRect();
+    const fw = box('#tleft .tz'), m = ZHAN.render.mini;
+    return ks.length === 13 && I.right <= one.left && Math.abs(I.top - one.top) < 1 && Math.abs(P.top - seven.top) < 1 && getComputedStyle(document.querySelector('#tleft .tz')).display !== 'none' && fw.b <= box('#tjoy').t + 1 && !!m && m.y + m.h <= fw.t + 1;
+  }, box.toString()));
+  const z0 = await t.p.evaluate(() => ZHAN.game.p.z), fwd = await t.at('#tleft .tz .tb[data-key="Space"]');
+  await t.touch('touchStart', [[fwd[0], fwd[1]]]); await t.p.waitForTimeout(450); const held = await t.p.evaluate(() => ({ z: ZHAN.game.p.z, sp: ZHAN.game.keys.has('Space') })); await t.touch('touchEnd', []); await t.p.waitForTimeout(80);
+  ok('touch 3D: holding Fwd moves forward, letting go stops', held.sp && held.z > z0 + 0.3 && await t.p.evaluate(() => !ZHAN.game.keys.has('Space')), { z0, held });
+  const mid = await t.p.evaluate(() => [ZHAN.render.ox + 12 * ZHAN.render.T, ZHAN.render.oy + 5 * ZHAN.render.T]);
+  await t.touch('touchStart', [[mid[0], mid[1]]]); await t.touch('touchMove', [[mid[0] + 70, mid[1]]]); const pk = await t.p.evaluate(() => ({ o: !!ZHAN.render.orbit, n: ZHAN.game.keys.size })); await t.touch('touchEnd', []);
+  ok('touch landscape 3D: dragging the page peeks around (it does not walk)', pk.o && pk.n === 0, pk);
+  ok('touch: no page errors (landscape 3D)', t.errs.length === 0, t.errs.slice(0, 3));
+  await t.ctx.close();
+  // ---- 橫拿，四維，越南文：上面一排不壓到命墨條；按著 w＋ 往 w 大走 ----
+  t = await touchPage('iPhone 13 landscape', '?autostart=1&dim=4&diff=hard', 'vi');
+  ok('touch landscape 4D (Vietnamese): w− and w+ show; the top-right row does not run into the bars; holding w+ moves toward larger w', await (async () => {
+    const lay = await t.p.evaluate((bx) => { const box = eval(bx), b = box('#bars'), tr = box('#topright'); return getComputedStyle(document.querySelector('#tleft .tw')).display !== 'none' && tr.l >= b.r - 1 && document.documentElement.scrollWidth <= innerWidth; }, box.toString());
+    const w0 = await t.p.evaluate(() => ZHAN.game.p.w), wu = await t.at('#tleft .tw .w1');
+    await t.touch('touchStart', [[wu[0], wu[1]]]); await t.p.waitForTimeout(400); const w1 = await t.p.evaluate(() => ZHAN.game.p.w); await t.touch('touchEnd', []);
+    return lay && w1 > w0 + 0.2;
+  })());
+  ok('touch: no page errors (landscape 4D)', t.errs.length === 0, t.errs.slice(0, 3));
+  await t.ctx.close();
+  // ---- 直拿，二維：筆盤兩排在下、拖紙面走、提示橫過來 ----
+  t = await touchPage('iPhone 13', '?autostart=1&dim=2');
+  ok('touch portrait: html.touch-port; the pad is two rows of five at the bottom, keys at least 44 px, the page sits above the controls; a one-time hint to turn the phone', await t.p.evaluate((bx) => {
+    const box = eval(bx), ks = [...document.querySelectorAll('#strokebar .sk:not(.hidden)')].map(k => k.getBoundingClientRect()), r = ZHAN.render, bot = Math.min(box('#bottom').t, box('#strokebar').t, box('#tdash').t);
+    return document.documentElement.classList.contains('touch-port') && ks.length === 10 && Math.abs(ks[0].top - ks[4].top) < 1 && ks[5].top > ks[0].bottom && ks.every(k => k.width >= 44 && k.height >= 44 && k.right <= innerWidth) &&
+      r.oy + 14 * r.T <= bot + 1 && getComputedStyle(document.getElementById('tjoy')).display === 'none' && TOUCH.hinted === true && window.__toasts.some(t => /橫過來玩/.test(t));
+  }, box.toString()));
+  const y0 = await t.p.evaluate(() => ZHAN.game.p.y), pc = await t.p.evaluate(() => [ZHAN.render.ox + 12 * ZHAN.render.T, ZHAN.render.oy + 7 * ZHAN.render.T]);
+  await t.touch('touchStart', [[pc[0], pc[1]]]); await t.touch('touchMove', [[pc[0], pc[1] + 40]]); await t.p.waitForTimeout(450);
+  const dn = await t.p.evaluate(() => ({ y: ZHAN.game.p.y, keys: [...ZHAN.game.keys], ring: !document.getElementById('tfloat').classList.contains('hidden') })); await t.touch('touchEnd', []); await t.p.waitForTimeout(80);
+  ok('touch portrait: press and drag on the page walks that way, a ring shows where the thumb landed; letting go stops', dn.keys.join() === 'TDown' && dn.y > y0 + 0.5 && dn.ring && await t.p.evaluate(() => ZHAN.game.keys.size === 0), dn);
+  ok('touch: no page errors (portrait 2D)', t.errs.length === 0, t.errs.slice(0, 3));
+  await t.ctx.close();
+  // ---- 直拿起始頁：手機不跑背景示範 ----
+  t = await touchPage('iPhone 13 landscape', '');
+  ok('touch: a phone held sideways (wider than 720) does not run the three background demos', await t.p.evaluate(() => !ATTRACT.on));
+  await t.ctx.close();
+}
+
 } catch (e) { checks.push('FAIL harness stopped: ' + e.message.split('\n')[0]); }
 ok('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();

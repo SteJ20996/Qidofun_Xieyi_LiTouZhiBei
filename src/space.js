@@ -672,7 +672,12 @@
       r.glyph(ctx, p.w.toFixed(1), x + 21, y + h - 6, 11, 'rgba(' + INK + ',0.7)');
     },
     minimap(r, g) {
-      const ctx = r.ctx, p = g.p, W = 92, H = 92, x0 = r.w - W - 18, y0 = Math.max(200, r.h - H - 170);
+      const ctx = r.ctx, p = g.p, wr = hyper(g) ? 54 : 0;
+      let W = 92, H = 92, x0 = r.w - W - 18, y0 = Math.max(200, r.h - H - 170);
+      if (r.mini) {   // 觸控（v0.13）：放到 touch.js 給的那一塊，四維連左邊的 w 尺一起算；地方小就縮
+        W = H = Math.max(56, Math.min(92, r.mini.h - 28, r.mini.w - 8 - wr));
+        const m = r.miniAt(W + 8 + wr, H + 24, 0, 0); x0 = m[0] + 4 + wr; y0 = m[1] + 18;
+      }
       const XX = (x) => x0 + x / X * W, ZZ = (z) => y0 + H - z / Z * H, sp = g.space;
       ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(x0 - 4, y0 - 18, W + 8, H + 24);
       ctx.strokeStyle = 'rgba(' + INK + ',0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
@@ -686,8 +691,9 @@
       for (const e of g.foes) if (e.live && SPACE.seen(g, e)) { ctx.fillStyle = e.kind === 'boss' ? 'rgba(' + FOE + ',0.9)' : e.kind === 'shield' ? 'rgba(120,40,30,0.8)' : 'rgba(' + FOE + ',0.7)'; ctx.beginPath(); ctx.arc(XX(e.x), ZZ(e.z), e.kind === 'boss' ? 5 : e.kind === 'dot' ? 1.6 : 2.6, 0, 7); ctx.fill(); }
       ctx.fillStyle = 'rgba(' + RED + ',1)'; ctx.beginPath(); ctx.arc(XX(p.x), ZZ(p.z), 3.5, 0, 7); ctx.fill();
       if (hyper(g)) { SPACE.wRuler(r, g, x0 - 54, y0 - 18, H + 24); return; }
-      // 超正方體：寫過一個胞以後才出現；寫完的胞填上金色
+      // 超正方體：寫過一個胞以後才出現；寫完的胞填上金色（觸控時上面擺不下就不畫，第幾胞右上的狀態框有寫）
       const i = sp ? sp.i : 0;
+      if (r.mini && y0 - 108 < r.mini.y) return;
       if (i > 0 || (g.state === 'shift' && g.shift && g.shift.kind !== 'dim')) {
         const ty = y0 - 92, done = Array.from({ length: i }, (_, k) => k);
         ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(x0 - 4, ty - 16, W + 8, 84);

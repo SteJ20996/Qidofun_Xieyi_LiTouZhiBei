@@ -76,13 +76,13 @@
     <div id="coach-vis"></div>
     <p id="coach-zh"></p>
     <p id="coach-en" class="en" data-noconv></p>
-    <div class="coach-row"><button id="coach-next" data-en="Next" data-ja="次へ" data-vi="Tiếp">繼續</button><span class="dim small">Enter</span></div>
+    <div class="coach-row"><button id="coach-next" data-en="Next" data-ja="次へ" data-vi="Tiếp">繼續</button><span class="dim small khint">Enter</span></div>
   </div>
   <div id="ascend" class="hidden">
     <div id="ascend-title"></div>
     <div id="ascend-sub" class="dim"></div>
     <button id="ascend-go" data-en="Ascend" data-ja="次元を上げる" data-vi="Thăng chiều">升維</button>
-    <div class="dim small" data-en="&lt;kbd&gt;Space&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;" data-ja="&lt;kbd&gt;スペース&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;" data-vi="&lt;kbd&gt;Space&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;"><kbd>空白</kbd>／<kbd>Enter</kbd></div>
+    <div class="dim small khint" data-en="&lt;kbd&gt;Space&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;" data-ja="&lt;kbd&gt;スペース&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;" data-vi="&lt;kbd&gt;Space&lt;/kbd&gt;／&lt;kbd&gt;Enter&lt;/kbd&gt;"><kbd>空白</kbd>／<kbd>Enter</kbd></div>
   </div>
   <div id="bottom">
     <div id="brush" title="筆跡：一筆一筆記在這裡" data-en-title="Your brush: each stroke you write is kept here" data-ja-title="筆跡：書いた画がここに並ぶ" data-vi-title="Nét bút: mỗi nét bạn viết được giữ lại ở đây"></div>
@@ -96,7 +96,7 @@
     <p class="series" id="dimcard-kicker"></p>
     <h2 id="dimcard-title"></h2>
     <div id="dimcard-body"></div>
-    <div class="row"><button id="dimcard-go" data-en="Start" data-ja="始める" data-vi="Bắt đầu">開始</button><span class="dim small">Enter</span></div>
+    <div class="row"><button id="dimcard-go" data-en="Start" data-ja="始める" data-vi="Bắt đầu">開始</button><span class="dim small khint">Enter</span></div>
   </div>
 </div>
 
@@ -144,6 +144,7 @@
 
 <div id="help" class="overlay hidden">
   <div class="panel helppanel">
+    <p id="help-touch" class="touch-help"></p>
     <div class="zh-only">
     <h2>筆陣圖</h2>
     <p class="lore">夫紙者陣也，筆者刀槊也，墨者鍪甲也。<span class="dim small">——王羲之〈題衛夫人筆陣圖後〉</span></p>
@@ -391,6 +392,7 @@
 <script src="src/attract.js"></script>
 <script src="src/mark-data.js"></script>
 <script src="src/mark.js"></script>
+<script src="src/touch.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/hans.js"></script>
 <script src="src/i18n.js"></script>

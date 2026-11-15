@@ -564,3 +564,104 @@ html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal, html.lang-vi #
 #start.attract { background: var(--paper); backdrop-filter: none; }
 #start > .panel { z-index: 1; }
 @media (max-width: 720px), (prefers-reduced-motion: reduce) { #attract, #attract-ink { display: none; } }
+
+/* ============ 觸控（v0.13，src/touch.js）：橫式左手走、右手寫；直式筆盤在下、拖紙面走 ============
+   只在 html.touch（觸控螢幕，或網址 ?touch=1）時生效；筆盤就是原本的 #strokebar 換排法。--tl／--tr／--tt 是 touch.js 量好、紙放進去的那一塊的邊 */
+#tleft, #tdash, #tfloat { display: none; }
+html.touch #keys { display: none !important; }
+html.touch #hud, html.touch #hud * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.touch #strokebar .sk, html.touch #tleft, html.touch #tleft *, html.touch #tdash, html.touch #hud button { touch-action: none; -webkit-tap-highlight-color: transparent; }
+html.touch #strokebar { display: grid; gap: 5px; transform: none; top: auto; }
+html.touch #strokebar .sk { width: auto; height: auto; margin: 0 !important; border-radius: 9px; box-shadow: 0 2px 0 rgba(28,26,23,.16); }
+html.touch #strokebar .sk .n { display: none; }
+html.touch #strokebar .sk .k { font-size: 10px; left: 5px; top: 2px; }
+html.touch #strokebar .sk .sv { width: 26px; height: 26px; }
+html.touch #strokebar .sk:active, html.touch #strokebar .sk.hit { background: var(--ink); color: var(--paper); }
+html.touch #strokebar .sk:hover { border-color: rgba(28,26,23,.55); }
+html.touch #strokebar .sk.next { border-color: var(--red); }
+html.touch #strokebar.x13 .sk.x { border-color: rgba(180,57,42,.7); }
+html.touch #tleft { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+html.touch #tleft .trow { display: flex; gap: 6px; }
+html.touch:not([data-tdim="3"]):not([data-tdim="4"]) #tleft .tz, html.touch:not([data-tdim="4"]) #tleft .tw { display: none; }
+html.touch[data-tdim="0"] #tleft, html.touch[data-tdim="0"] #tdash { display: none; }
+html.touch #tleft .tb, html.touch #tdash { display: grid; place-items: center; min-width: 50px; height: 42px; padding: 0 8px; font: 16px/1 var(--font); color: var(--ink); background: rgba(255,250,238,.93); border: 1.5px solid rgba(28,26,23,.55); border-radius: 8px; box-shadow: 0 2px 0 rgba(28,26,23,.16); cursor: pointer; }
+html.touch #tleft .tb.on, html.touch #tdash.on { background: var(--ink); color: var(--paper); }
+html.touch #tleft .tb.w0 { color: #a8392c; border-color: rgba(168,57,44,.6); } html.touch #tleft .tb.w1 { color: #2f5f8a; border-color: rgba(47,95,138,.6); }   /* 紅 w 小、藍 w 大，跟影子同色 */
+html.touch #tleft .tb.w0.on { background: #a8392c; color: #fff8ea; } html.touch #tleft .tb.w1.on { background: #2f5f8a; color: #fff8ea; }
+html.touch #tdash { position: absolute; border-radius: 50%; min-width: 0; width: 46px; height: 46px; padding: 0; border-color: rgba(180,57,42,.65); color: var(--red-2); font-size: 17px; }
+html.touch #tdash.on { background: var(--red); border-color: var(--red); color: #fff8ea; }
+#tjoy { position: relative; width: 124px; height: 124px; touch-action: none; }
+#tjoy .ring { position: absolute; inset: 8px; border-radius: 50%; border: 2px solid rgba(28,26,23,.32); background: rgba(255,250,238,.5); }
+#tjoy .knob, #tfloat .knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(28,26,23,.72); box-shadow: 0 2px 6px rgba(28,26,23,.25); pointer-events: none; }
+html.touch #tfloat { display: block; position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px dashed rgba(28,26,23,.35); background: rgba(255,250,238,.3); pointer-events: none !important; }
+html.touch #tfloat.hidden { display: none; }
+html.touch #bossbar { top: calc(var(--tt, 60px) + 4px); }
+html.touch #toasts { top: calc(var(--tt, 60px) + 30px); }
+html.touch #achpop { top: calc(var(--tt, 60px) + 8px); right: var(--tr, 12px); }
+html.touch .hudbtns button { padding: 6px 12px; }
+
+/* ---- 橫式：上方一排、左下搖桿、右下撥號式筆盤 ---- */
+html.touch-land #seal { width: 42px; height: 42px; font-size: 19px; left: calc(10px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); padding: 0 2px 4px; }
+html.touch-land #bars { left: calc(62px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); gap: 2px; }
+html.touch-land .hbar { font-size: 12px; gap: 5px; }
+html.touch-land .hbar .track { width: min(130px, 17vw); height: 9px; }
+html.touch-land .hbar span { font-size: 10px; min-width: 3.6em; }
+html.touch-land #topright { top: calc(6px + env(safe-area-inset-top, 0px)); flex-direction: row-reverse; align-items: flex-start; gap: 6px; }
+html.touch-land #status { font-size: 11px; padding: 3px 8px; line-height: 1.35; flex: 0 1 auto; min-width: 0; }
+html.touch-land .hudbtns { flex: none; }
+html.touch-land #status b { font-size: 13px; }
+html.touch-land .hudbtns button { font-size: 12px; padding: 5px 9px; }
+html.touch-land #strokebar { left: auto; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); grid-template-columns: repeat(3, 46px); grid-auto-rows: 46px; }
+html.touch-land #strokebar.x13 { grid-template-columns: repeat(4, 46px); }
+/* 撥號式：1 2 3／4 5 6／7 8 9／　0　；十三筆時 I O P 一欄在左，數字往右挪一欄；右下角那一格是「閃」 */
+html.touch-land #strokebar .sk:nth-child(1) { grid-area: 1 / 1; } html.touch-land #strokebar .sk:nth-child(2) { grid-area: 1 / 2; } html.touch-land #strokebar .sk:nth-child(3) { grid-area: 1 / 3; }
+html.touch-land #strokebar .sk:nth-child(4) { grid-area: 2 / 1; } html.touch-land #strokebar .sk:nth-child(5) { grid-area: 2 / 2; } html.touch-land #strokebar .sk:nth-child(6) { grid-area: 2 / 3; }
+html.touch-land #strokebar .sk:nth-child(7) { grid-area: 3 / 1; } html.touch-land #strokebar .sk:nth-child(8) { grid-area: 3 / 2; } html.touch-land #strokebar .sk:nth-child(9) { grid-area: 3 / 3; }
+html.touch-land #strokebar .sk:nth-child(10) { grid-area: 4 / 2; }
+html.touch-land #strokebar.x13 .sk:nth-child(1) { grid-area: 1 / 2; } html.touch-land #strokebar.x13 .sk:nth-child(2) { grid-area: 1 / 3; } html.touch-land #strokebar.x13 .sk:nth-child(3) { grid-area: 1 / 4; }
+html.touch-land #strokebar.x13 .sk:nth-child(4) { grid-area: 2 / 2; } html.touch-land #strokebar.x13 .sk:nth-child(5) { grid-area: 2 / 3; } html.touch-land #strokebar.x13 .sk:nth-child(6) { grid-area: 2 / 4; }
+html.touch-land #strokebar.x13 .sk:nth-child(7) { grid-area: 3 / 2; } html.touch-land #strokebar.x13 .sk:nth-child(8) { grid-area: 3 / 3; } html.touch-land #strokebar.x13 .sk:nth-child(9) { grid-area: 3 / 4; }
+html.touch-land #strokebar.x13 .sk:nth-child(10) { grid-area: 4 / 3; }
+html.touch-land #strokebar .sk:nth-child(11) { grid-area: 1 / 1; } html.touch-land #strokebar .sk:nth-child(12) { grid-area: 2 / 1; } html.touch-land #strokebar .sk:nth-child(13) { grid-area: 3 / 1; }
+html.touch-land #tdash { right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+html.touch-land #bottom { left: var(--tl, 140px); right: var(--tr, 180px); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); padding: 0; flex-direction: row; justify-content: center; align-items: center; gap: 6px; }
+html.touch-land #brush { min-height: 40px; padding: 2px 6px; gap: 4px; flex: none; }
+html.touch-land #brush .sk { width: 32px; height: 32px; font-size: 24px; }
+html.touch-land #copybook { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; max-width: 100%; min-width: 0; scrollbar-width: none; }
+html.touch-land #copybook::-webkit-scrollbar { display: none; }
+html.touch-land .cb { flex: none; padding: 1px 6px 1px 4px; } html.touch-land .cb .c { font-size: 18px; } html.touch-land .seq i .sv { width: 15px; height: 15px; }
+html.touch-land #coach, html.touch-land #prologue { left: var(--tl, 140px); right: var(--tr, 180px); top: var(--tt, 56px); width: auto; transform: none; max-height: calc(100vh - var(--tt, 56px) - 10px); max-height: calc(100dvh - var(--tt, 56px) - 10px); overflow: auto; padding: 8px 12px 10px; }
+html.touch-land #prologue { left: calc(12px + env(safe-area-inset-left, 0px)); }   /* 序章不走路，左手那一塊空著，面板放寬 */
+html.touch-land #coach-zh, html.touch-land #pro-zh { font-size: 15px; }
+html.touch-land #banner-title { font-size: 30px; } html.touch-land #banner-lore { font-size: 14px; }
+html.touch-land #ascend { top: 50%; padding: 10px 20px; } html.touch-land #ascend-title { font-size: 22px; }
+
+/* ---- 直式：筆盤兩排在下（十三筆時 I O P 一排在上）、前後與 w 在左、「閃」在右，按住紙面拖著走 ---- */
+html.touch-port #strokebar { left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: min(440px, calc(100vw - 24px)); grid-template-columns: repeat(5, 1fr); grid-auto-rows: 54px; gap: 6px; }
+html.touch-port #strokebar .sk .sv { width: 30px; height: 30px; }
+html.touch-port #strokebar .sk:nth-child(-n+5) { grid-row: 1; } html.touch-port #strokebar .sk:nth-child(n+6):nth-child(-n+10) { grid-row: 2; }
+html.touch-port #strokebar.x13 .sk:nth-child(-n+5) { grid-row: 2; } html.touch-port #strokebar.x13 .sk:nth-child(n+6):nth-child(-n+10) { grid-row: 3; }
+html.touch-port #strokebar .sk:nth-child(11) { grid-area: 1 / 3; } html.touch-port #strokebar .sk:nth-child(12) { grid-area: 1 / 4; } html.touch-port #strokebar .sk:nth-child(13) { grid-area: 1 / 5; }
+html.touch-port #tleft { flex-direction: row; align-items: flex-end; bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
+html.touch-port #tjoy { display: none; }
+html.touch-port #tdash { right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
+html.touch-port.tx13 #tleft { bottom: calc(192px + env(safe-area-inset-bottom, 0px)); } html.touch-port.tx13 #tdash { bottom: calc(190px + env(safe-area-inset-bottom, 0px)); }
+html.touch-port #bottom { bottom: calc(186px + env(safe-area-inset-bottom, 0px)); }
+html.touch-port.tx13 #bottom { bottom: calc(246px + env(safe-area-inset-bottom, 0px)); }
+html.touch-port[data-tdim="0"] #bottom, html.touch-port[data-tdim="1"] #bottom { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }   /* 序章、一維沒有前後鈕 */
+html.touch #coach { bottom: auto; }   /* 1099 以下原本把教程框釘在下面（bottom: 118px），觸控時照 top 排 */
+html.touch-port #coach { top: calc(8px + env(safe-area-inset-top, 0px)); max-height: calc(100vh - 220px); max-height: calc(100dvh - 220px); overflow: auto; }   /* 直拿：教程框蓋在上面的命墨維上，紙中間的線留著看 */
+html.touch-port #prologue { max-height: calc(100vh - var(--tt, 130px) - 130px); max-height: calc(100dvh - var(--tt, 130px) - 130px); overflow: auto; }
+html.touch-port #prologue { top: calc(70px + env(safe-area-inset-top, 0px)); max-height: calc(100vh - 210px); max-height: calc(100dvh - 210px); }
+html.touch .khint { display: none !important; }   /* 「Enter」「空白鍵」這些鍵盤提示，觸控時不寫 */
+html.touch-land #coach-vis .kc.big, html.touch-land #pro-vis .kc.big { padding: 3px 7px; } html.touch-land #coach-vis .kc.big .sv { width: 22px; height: 22px; } html.touch-land #coach .nm { font-size: 16px; }
+html.touch-port #topright { left: calc(8px + env(safe-area-inset-left, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); justify-content: space-between; gap: 6px; }
+html.touch-port #status { font-size: 12px; padding: 3px 8px; flex: 1; min-width: 0; } html.touch-port #status b { font-size: 14px; }
+html.touch-port .hudbtns { flex: none; } html.touch-port .hudbtns button { font-size: 13px; padding: 6px 9px; white-space: nowrap; }
+html.touch-port #bottom { flex-direction: row; justify-content: center; align-items: center; gap: 6px; padding: 0 10px; }
+html.touch-port #brush { min-height: 40px; padding: 2px 6px; gap: 4px; flex: none; } html.touch-port #brush .sk { width: 32px; height: 32px; font-size: 24px; }
+html.touch-port #copybook { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; max-width: 100%; min-width: 0; scrollbar-width: none; } html.touch-port #copybook::-webkit-scrollbar { display: none; }
+html.touch-port .cb { flex: none; }
+.tpara { display: none; }
+html.touch #dimcard-body p:has(kbd) { display: none; } html.touch #dimcard-body p.tpara { display: block; }   /* 章卡：講按鍵的那一段換成觸控的說法（ui.js 的 touchCard） */
+.touch-help { display: none; } html.touch .touch-help { display: block; margin: 0 0 10px; padding: 8px 12px; border: 1.5px solid rgba(180,57,42,.45); border-radius: 4px; background: rgba(255,250,238,.9); font: 15px/1.6 var(--font); }
