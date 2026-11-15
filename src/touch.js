@@ -42,6 +42,7 @@
       root.classList.toggle('touch', TOUCH.on);
       if (!TOUCH.on) { root.classList.remove('touch-land', 'touch-port'); TOUCH.release(); if (TOUCH.api) { TOUCH.api.render.inset = null; TOUCH.api.render.mini = null; TOUCH.api.render.layout(); } }
       TOUCH.sig = '';
+      if (TOUCH.api && TOUCH.api.changed) TOUCH.api.changed();
     },
     // 放開一切：搖桿、拖紙面、按著的鈕
     release() {
@@ -50,7 +51,7 @@
       TOUCH.want([]);
       document.querySelectorAll('#tleft .tb.on, #tdash.on').forEach(b => { b.classList.remove('on'); if (TOUCH.api && b.dataset.key) TOUCH.api.game.keyUp(b.dataset.key); });
     },
-    // api：{ game, render, canOrbit(), blocked(), toast(text, cls), T(zh, en, ja, vi) }
+    // api：{ game, render, canOrbit(), blocked(), toast(text, cls), T(zh, en, ja, vi), changed()（開關一變，起始頁重畫：入門的手機提醒） }
     init(api) {
       TOUCH.api = api;
       const hud = $('hud');

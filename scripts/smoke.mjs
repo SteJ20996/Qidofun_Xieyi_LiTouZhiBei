@@ -1552,8 +1552,14 @@ ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no D
   // ---- 直拿起始頁：手機不跑背景示範 ----
   t = await touchPage('iPhone 13 landscape', '');
   ok('touch: a phone held sideways (wider than 720) does not run the three background demos', await t.p.evaluate(() => !ATTRACT.on));
+  ok('touch (v0.13.1): on a phone, picking Beginner adds a note to start with Story if you write slowly; other levels have no note', await t.p.evaluate(() => {
+    const pick = (k) => { document.querySelector('#start [data-diff="' + k + '"]').click(); const n = document.querySelector('#diff-desc .tnote'); return n ? n.textContent : ''; };
+    const e = pick('easy'), n = pick('normal'), s = pick('story');
+    return /故事/.test(e) && /手機/.test(e) && !n && !s;
+  }));
   await t.ctx.close();
 }
+ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', await page.evaluate(() => { const was = ZHAN.game.diff; document.querySelector('#start [data-diff="easy"]').click(); const none = !document.querySelector('#diff-desc .tnote'); document.querySelector('#start [data-diff="' + was + '"]').click(); return none; }));
 
 } catch (e) { checks.push('FAIL harness stopped: ' + e.message.split('\n')[0]); }
 ok('no page errors', errors.length === 0, errors.slice(0, 5));

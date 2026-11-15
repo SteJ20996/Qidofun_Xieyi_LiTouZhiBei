@@ -121,7 +121,9 @@
     // 難度頁籤（v0.11.10 照《墨畫蒼生》）：名字＋墨點（幾點＝多難）；說明框先寫難度名再寫說明，開局的提醒接在下面。指數不給玩家看（使用者定）
     const DROPS = { story: 0, easy: 1, normal: 2, hard: 3 };
     document.querySelectorAll('#start [data-diff]').forEach(x => { const on = x.dataset.diff === game.diff; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); x.innerHTML = '<b>' + diffName(x.dataset.diff) + '</b><i class="drops" data-n="' + DROPS[x.dataset.diff] + '"></i>'; x.toggleAttribute('data-noconv', EN.on); });
-    const dd = $('diff-desc'), d = R.DIFF[game.diff]; dd.innerHTML = '<b class="dname">' + esc(diffName(game.diff)) + '</b>' + esc(T(d.desc, d.descEn, d.descJa, d.descVi)); dd.toggleAttribute('data-noconv', EN.on);
+    const dd = $('diff-desc'), d = R.DIFF[game.diff]; dd.innerHTML = '<b class="dname">' + esc(diffName(game.diff)) + '</b>' + esc(T(d.desc, d.descEn, d.descJa, d.descVi)) +
+      // v0.13.1（使用者照我的建議定）：手機上一隻拇指寫得慢，入門在新手手速這一帶很陡（§10 第 13 輪）；數值不動，只在觸控時提醒手慢先玩故事
+      (TOUCH.on && game.diff === 'easy' ? '<span class="tnote">' + esc(T('在手機上寫得比較慢的話，建議先玩「' + diffName('story') + '」。', 'If you write slowly on a phone, start with ' + diffName('story') + '.', 'スマホでゆっくり書くなら、まず「' + diffName('story') + '」から。', 'Nếu viết chậm trên điện thoại, nên bắt đầu với «' + diffName('story') + '».')) + '</span>' : ''); dd.toggleAttribute('data-noconv', EN.on);
     const dh = $('diff-hint'); dh.innerHTML = startDiffHint(game.diff); dh.toggleAttribute('data-noconv', EN.on); dh.classList.toggle('hard', game.diff === 'hard');
     renderAchRow();
   }
@@ -1045,7 +1047,7 @@
   });
 
   // ---------- 觸控（v0.13，src/touch.js） ----------
-  TOUCH.init({ game, render, T, canOrbit, toast: (s, k) => toast(s, k), blocked: () => !!ui.panel || ui.pauseOpen || game.paused });
+  TOUCH.init({ game, render, T, canOrbit, toast: (s, k) => toast(s, k), blocked: () => !!ui.panel || ui.pauseOpen || game.paused, changed: () => { if (game.state === 'start') renderStart(); } });
 
   // ---------- 主迴圈 ----------
   let last = performance.now();

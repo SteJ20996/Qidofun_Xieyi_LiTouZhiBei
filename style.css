@@ -665,3 +665,4 @@ html.touch-port .cb { flex: none; }
 .tpara { display: none; }
 html.touch #dimcard-body p:has(kbd) { display: none; } html.touch #dimcard-body p.tpara { display: block; }   /* 章卡：講按鍵的那一段換成觸控的說法（ui.js 的 touchCard） */
 .touch-help { display: none; } html.touch .touch-help { display: block; margin: 0 0 10px; padding: 8px 12px; border: 1.5px solid rgba(180,57,42,.45); border-radius: 4px; background: rgba(255,250,238,.9); font: 15px/1.6 var(--font); }
+#diff-desc .tnote { display: block; margin-top: 4px; color: var(--red-2); }   /* v0.13.1：手機上選入門時，建議手慢先玩故事 */
