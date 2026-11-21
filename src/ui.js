@@ -657,10 +657,19 @@
     return '<svg class="pv" viewBox="0 0 100 100">' + inkSvg(code, pts, 15, 'ghost', false, 11) + (drawn ? inkSvg(code, pts, 15, 'inked', true, 11) : '') +
       '<circle class="start" cx="' + pts[0][0] + '" cy="' + pts[0][1] + '" r="5"/><path class="arrow" d="M0 -6 L12 0 L0 6 Z" transform="translate(' + bx + ',' + by + ') rotate(' + ang + ')"/></svg>';
   }
-  // 米字格裡的字：寫好的筆是墨（剛寫的那一筆描出來），下一筆亮紅、一閃一閃，其餘淡淡的
+  // 米字格裡的字：寫好的筆是墨（剛寫的那一筆描出來），下一筆亮紅、一閃一閃，其餘淡淡的。
+  // v0.13.2 起字形用 AnimCJK 的台灣楷書（src/kai.js：每一筆的輪廓 d 與中線 m，0–1000 的格子；Arphic Public License，習字面板有授權全文），
+  // 剛寫的那一筆照它的中線描出來（遮罩跟原本一樣，粗筆沿中線走）；KAI 沒有的字照舊用 PROLOGUE.GLYPHS 的關鍵點畫毛筆
+  function kaiInk(d, m, cls, drawn) {
+    if (!drawn) return '<path class="' + cls + '" d="' + d + '" fill="currentColor"/>';
+    const P = m.split(' ').map(q => q.split(',').map(Number)), id = 'ink' + (++maskN);
+    if (P.length > 1) { const dx = P[1][0] - P[0][0], dy = P[1][1] - P[0][1], n = Math.hypot(dx, dy) || 1; P[0] = [Math.round(P[0][0] - dx / n * 40), Math.round(P[0][1] - dy / n * 40)]; }   // 起筆往回多拉一點，筆頭才不露白
+    return '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000"><path class="drawn" pathLength="1" d="M' + P.map(q => q.join(' ')).join('L') + '" fill="none" stroke="#fff" stroke-width="180" stroke-linecap="round" stroke-linejoin="round"/></mask><path class="' + cls + '" d="' + d + '" fill="currentColor" mask="url(#' + id + ')"/>';
+  }
   function gridChar(ch, k) {
-    const G = PROLOGUE.GLYPHS[ch]; if (!G) return '';
+    const G = PROLOGUE.GLYPHS[ch], K = window.KAI && window.KAI[ch]; if (!G && !K) return '';
     let h = '<svg class="pg" viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" class="grid"/><path class="grid" d="M2 2 L98 98 M98 2 L2 98 M50 2 L50 98 M2 50 L98 50"/>';
+    if (K) return h + '<g class="kai" transform="scale(.1)">' + K.d.map((d, i) => kaiInk(d, K.m[i], i < k ? 'done' : i === k ? 'next' : 'todo', i === k - 1)).join('') + '</g></svg>';
     G.forEach((sk, i) => {
       const code = sk[0], pts = sk.slice(1).map(([a, b]) => [a * 100, b * 100]);
       const cls = i < k ? 'done' : i === k ? 'next' : 'todo';
@@ -705,6 +714,17 @@
     $('pro-hint').textContent = st.wait === 'next' ? (TOUCH.on ? '' : 'Enter') : nx ? T('按亮著的那一鍵 · press the lit key: ', 'press the lit key: ', '光っているキーを押す：', 'nhấn phím đang sáng: ') + R.STROKES[nx].key : '';
     ui.barSig = '';
   }
+
+  // 字形的授權全文（v0.13.2）：Arphic Public License 要原樣附著。單檔裡原樣內嵌在 #arphicpl，開發時照 data-src 讀 ARPHICPL.TXT
+  function kaiLicense() {
+    const pre = $('kai-lic-text'), src = $('arphicpl'), open = pre.classList.contains('hidden');
+    pre.classList.toggle('hidden', !open); $('kai-lic').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open || pre.textContent) return;
+    const txt = src ? src.textContent.trim() : '';
+    if (txt) { pre.textContent = txt; return; }
+    if (src && src.dataset.src) fetch(src.dataset.src).then(r => r.text()).then(t => { pre.textContent = t.trim(); }).catch(() => { pre.textContent = 'ARPHICPL.TXT'; });
+  }
+  $('kai-lic').addEventListener('click', kaiLicense);
 
   // ---------- 習字（v0.8） ----------
   // 字表只在換語言、第一次開時重畫；選到的字、寫過幾次每次都更新

@@ -15,6 +15,11 @@ body = html[html.index('<body>') + 6: html.index('</body>')]
 font_links = '\n'.join(l.strip() for l in head.splitlines() if 'fonts.g' in l)
 body = re.sub(r'<script src="([^"]+)"></script>',
               lambda m: '<script>\n' + (root / m.group(1)).read_text(encoding='utf-8') + '\n</script>', body)
+# 米字格字形的授權全文（Arphic Public License，v0.13.2）原樣內嵌：授權要求每一份都附著原文、不能改
+lic = (root / 'ARPHICPL.TXT').read_text(encoding='utf-8')
+assert '</' not in lic
+body = body.replace('<script type="text/plain" id="arphicpl" data-src="ARPHICPL.TXT"></script>', '<script type="text/plain" id="arphicpl">\n' + lic + '</script>')
+assert 'ARPHIC PUBLIC LICENSE' in body
 # 圖（img/ 底下的標誌）內嵌成 data URI，單檔才帶得走
 body = re.sub(r'src="(img/[^"]+\.png)"',
               lambda m: 'src="data:image/png;base64,' + base64.b64encode((root / m.group(1)).read_bytes()).decode() + '"', body)

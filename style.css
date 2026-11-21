@@ -391,6 +391,9 @@ html.lang-en .hbar b, html.lang-vi .hbar b { font: 11px var(--ui); width: 2.6em;
 .panel .pch.on .n { color: var(--paper); }
 #prac-vis { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px; min-height: 250px; }
 #prac-vis .pg { width: 240px; height: 240px; }
+.kai-credit { margin: 10px 0 0; }
+.panel .kai-credit button.link { font-size: 13px; padding: 0 2px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.kai-lic { margin: 8px 0 0; max-height: 34vh; overflow: auto; white-space: pre-wrap; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--ink-2); background: rgba(28,26,23,.04); padding: 10px 12px; border-left: 2px solid rgba(180,57,42,.4); }
 .okmark { font: 64px/1 var(--font); color: var(--red); }
 .pkeys { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 8px 0 2px; }
 .panel .pkeys .pk { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 6px; min-width: 52px; font: 12px var(--ui); background: transparent; color: var(--ink); border: 1.5px solid var(--ink-2); opacity: .38; filter: grayscale(1); }

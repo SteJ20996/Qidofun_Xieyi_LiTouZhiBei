@@ -1121,6 +1121,9 @@ merge(await page.evaluate(() => {
   const R = ZHAN.R;
   const bad = R.WRITABLE.filter(ch => !PROLOGUE.GLYPHS[ch] || PROLOGUE.GLYPHS[ch].map(s => s[0]).join('') !== R.SEQ[ch] || !PROLOGUE.GLYPHS[ch].every(s => s.length >= 3 && s.slice(1).every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)));
   ok('every writable character (89 + 13 for the thirteen strokes) has a grid glyph whose strokes match its stroke order and stay inside the grid', R.WRITABLE10.length === 89 && R.WRITABLE.length === 102 && bad.length === 0, bad);
+  // v0.13.2 米字格的字形改用 AnimCJK 的台灣楷書（src/kai.js，Arphic Public License）：每個寫得出的字、序章的每個字都要有，筆數跟筆順一樣、點都在格子裡
+  const K = window.KAI || {}, kbad = [...new Set([...R.WRITABLE, ...Object.keys(PROLOGUE.GLYPHS)])].filter(ch => { const k = K[ch]; return !k || k.d.length !== R.SEQ[ch].length || k.m.length !== R.SEQ[ch].length || !k.m.every(m => m.split(' ').length >= 2 && m.split(' ').every(q => q.split(',').every(n => +n >= 0 && +n <= 1000))) || !k.d.every(d => /^M[\d,]+[CQLZ]/.test(d) && (d.match(/-?\d+/g) || []).every(n => +n >= 0 && +n <= 1000)); });
+  ok('v0.13.2 every writable and prologue character (102) has an AnimCJK Kai outline and median per stroke, matching its stroke order, inside the grid', Object.keys(K).length === 102 && kbad.length === 0, kbad);
   // v0.12.1 米字格字形照教育部標準字體重量（使用者：「盡量使用規範字形」）：「五」的豎從上橫往左下斜、一直到底橫；橫折的橫從豎的左邊起、折下來往內收
   const W5 = PROLOGUE.GLYPHS['五'], S5 = W5[1], Z5 = W5[2], H5 = W5[3];
   ok('v0.12.1 standard glyph forms: 五\'s vertical slants down-left to the bottom stroke, and its turn starts left of the vertical and comes back in', S5[0] === 'S' && S5[2][0] < S5[1][0] - 0.08 && S5[2][1] > H5[1][1] - 0.08 && Z5[0] === 'Z' && Z5[1][0] < S5[1][0] - 0.1 && Z5[3][0] < Z5[2][0], W5);
@@ -1139,9 +1142,13 @@ await page.click('#prac-list .pch[data-ch="永"]'); await page.waitForTimeout(10
 await page.keyboard.press('Digit3'); await page.waitForTimeout(100);
 ok('a wrong key on 永 stays at stroke 1, says which key is lit, and only key 4 is lit', await page.evaluate(() => { const v = PRACTICE.view(); return v.ch === '永' && v.k === 0 && v.wrong === 'P' && document.getElementById('prac-hint').classList.contains('wrong') && /按亮著的 4/.test(document.getElementById('prac-hint').textContent) && document.querySelectorAll('#prac-keys .pk.next').length === 1 && document.querySelector('#prac-keys .pk.next').dataset.code === 'D' && document.querySelectorAll('#prac-vis .pg path.done').length === 0; }));
 for (const k of ['Digit4', 'Digit9', 'Digit0', 'Digit3']) { await page.keyboard.press(k); await page.waitForTimeout(60); }
+ok('v0.13.2 the practice grid draws 永 from the AnimCJK outlines; the stroke just written is traced along its median', await page.evaluate(() => { const g = document.querySelector('#prac-vis .pg g.kai'); return !!g && g.querySelectorAll(':scope > path').length === 5 && g.querySelectorAll('mask path.drawn').length === 1 && g.querySelector('path[mask]').classList.contains('done') && !document.querySelector('#prac-vis .pg > path:not(.grid)'); }));
 ok('four right keys: four strokes inked in the grid, stroke 5 (捺, key 5) lit', await page.evaluate(() => { const v = PRACTICE.view(); return v.k === 4 && !v.ok && !v.wrong && document.querySelectorAll('#prac-vis .pg path.done').length === 4 && document.querySelector('#prac-keys .pk.next').dataset.code === 'N' && !document.getElementById('prac-hint').classList.contains('wrong'); }));
 await page.keyboard.press('Digit5'); await page.waitForTimeout(100);
 ok('the last key finishes 永: 正, count 1, saved in xieyi.zhan.copy, the list marks it, no key lit', await page.evaluate(() => { const v = PRACTICE.view(); return v.ok && v.count === 1 && JSON.parse(localStorage.getItem('xieyi.zhan.copy'))['永'] === 1 && document.querySelector('#prac-list .pch[data-ch="永"]').classList.contains('done') && document.querySelector('#prac-list .pch[data-ch="永"] .n').textContent === '1' && /1／89/.test(document.getElementById('prac-count').textContent) && document.querySelectorAll('#prac-keys .pk.next').length === 0 && document.querySelector('#prac-vis .okmark') !== null; }));
+ok('v0.13.2 practice credits the grid glyphs (AnimCJK, Arphic Public License); the license text stays folded', await page.evaluate(() => /AnimCJK/.test(document.querySelector('#practice .kai-credit').textContent) && /文鼎/.test(document.querySelector('#practice .kai-credit').textContent) && document.getElementById('kai-lic-text').classList.contains('hidden')));
+await page.click('#kai-lic'); await page.waitForTimeout(250);
+ok('…the license button unfolds the full Arphic Public License, unaltered; again folds it', await page.evaluate(() => { const t = document.getElementById('kai-lic-text'); return !t.classList.contains('hidden') && /^ARPHIC PUBLIC LICENSE\s+Copyright \(C\) 1999 Arphic Technology/.test(t.textContent) && /8\. DAMAGES WAIVER/.test(t.textContent) && document.getElementById('kai-lic').getAttribute('aria-expanded') === 'true'; }) && (await page.click('#kai-lic'), await page.waitForTimeout(60), await page.evaluate(() => document.getElementById('kai-lic-text').classList.contains('hidden'))));
 await page.keyboard.press('Digit1'); await page.waitForTimeout(60);
 ok('keys after 正 change nothing', await page.evaluate(() => { const v = PRACTICE.view(); return v.ok && v.k === 5 && v.count === 1; }));
 await page.keyboard.press('Enter'); await page.waitForTimeout(80);
@@ -1155,10 +1162,12 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 ok('Esc closes 習字; still on the start page, the run save untouched', await page.evaluate((before) => document.getElementById('practice').classList.contains('hidden') && ZHAN.game.state === 'start' && localStorage.getItem('xieyi.zhan.run') === before, runBefore));
 await page.click('[data-enlang="ja"]'); await page.waitForTimeout(150);
 await page.click('#btn-practice'); await page.waitForTimeout(200);
+ok('v0.13.2 the glyph credit in Japanese', await page.evaluate(() => /マス目の字形/.test(document.querySelector('#practice .kai-credit').textContent) && document.getElementById('kai-lic').textContent === 'Arphic Public License'));
 ok('習字 in Japanese: title, count, hint and key names; reopening keeps 可 at stroke 2', await page.evaluate(() => document.querySelector('#practice h2').textContent === '習字' && /書いた字 1／89/.test(document.getElementById('prac-count').textContent) && /次は 2 画目/.test(document.getElementById('prac-hint').textContent) && PRACTICE.view().ch === '可' && PRACTICE.view().k === 1 && document.querySelector('#prac-keys .pk span').textContent === '横' && document.getElementById('btn-practice').textContent === '習字'));
 await page.keyboard.press('Escape');
 await page.click('[data-enlang="en"]'); await page.waitForTimeout(150);
 await page.click('#btn-practice'); await page.waitForTimeout(200);
+ok('v0.13.2 the glyph credit in English', await page.evaluate(() => /^Grid glyphs: Taiwan kaishu forms from AnimCJK/.test(document.querySelector('#practice .kai-credit').textContent)));
 ok('Practice in English: title, count, hint, key names, readings', await page.evaluate(() => document.querySelector('#practice h2').textContent === 'Practice' && /1 of 89 characters written/.test(document.getElementById('prac-count').textContent) && /stroke 2 next/.test(document.getElementById('prac-hint').textContent) && document.querySelector('#prac-keys .pk span').textContent === 'horiz.' && /kě/.test(document.getElementById('prac-vis').textContent) && document.getElementById('btn-practice').textContent === 'Practice'));
 await page.keyboard.press('Escape');
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
@@ -1419,6 +1428,7 @@ await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 });
 ok('Tiếng Việt survives a reload', await page.evaluate(() => EN.vi && document.getElementById('btn-new').textContent === 'Hạ bút' && document.querySelector('[data-enlang="vi"]').classList.contains('on')));
 await page.click('#btn-practice'); await page.waitForTimeout(200);
+ok('v0.13.2 the glyph credit in Vietnamese', await page.evaluate(() => /^Mẫu chữ trong ô/.test(document.querySelector('#practice .kai-credit').textContent)));
 ok('Luyện chữ in Vietnamese: title, count, key names and the familiar word under the character', await page.evaluate(() => document.querySelector('#practice h2').textContent === 'Luyện chữ' && /Đã viết \d+\/89 chữ/.test(document.getElementById('prac-count').textContent) && /ngang/.test(document.getElementById('prac-keys').textContent) && (!ZHAN.R.MEAN_VI[document.querySelector('#prac-list .pch.on').dataset.ch][2] || document.querySelector('#prac-vis .mean.word'))));
 await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
