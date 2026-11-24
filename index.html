@@ -329,6 +329,8 @@
     <!-- v0.11.2 照《墨畫蒼生》的起始頁（使用者：參考它的主頁樣式）：標題與標誌合成一塊、在面板裡置中，兩句副題並排一行擺在下面；
          故事、存檔格、按鈕照舊靠左。標誌（v0.8.2，使用者挑的）：一張紙捲成莫比烏斯環，也是一個「力」；
          v0.8.3 起照力的筆順寫出來（src/mark.js），「人」最後落在帶子翹起的地方。窄螢幕標誌在標題上面 -->
+    <!-- v0.13.3 手機只做橫拿：矮螢幕（觸控橫拿）時這兩塊左右並排（左邊標題與故事、右邊存檔與落筆）；平常 display: contents，版面照舊 -->
+    <div class="scol sl">
     <div class="title-head">
       <div class="title-text">
         <p class="series" data-en="The &lt;i&gt;Xieyi&lt;/i&gt; series · Part 2" data-ja="「写意」シリーズ · 第二部" data-vi="Loạt trò chơi «Tả ý» · Phần 2">「寫意」系列 · 第二部</p>
@@ -349,6 +351,8 @@
     <p class="en en-only" data-noconv>You are 人, the character for "person". Write Chinese strokes with keys 1–0: first a point, then a line, a page (front, back, and a Möbius strip), the eight cubic cells of a tesseract, and finally its inside, a fourth direction (a prototype). The prologue teaches every stroke, lighting only the key to press, and can be skipped.</p>
     <p class="lore ja-only" data-noconv>字はもともと平らだった。塗が来た：字にならない墨の塊。通ったあとの字は、ばらばらの画と墨の点に戻される。あなたは紙に残った一つの「人」。<br>一つの点から十種の画を覚え、「一」を書く。線は書くうちに端と端がつながって輪になり、輪が紙を囲む。紙背を書き抜け、メビウスの帯を回り、紙は立方体に折れる。超立方体の八つの胞を歩き、八胞が一つに合わさって、その内側へ。九九帰一。<br><span class="dim small">キー 1–0 が十種の画。筆順は中国語（台湾の教育部標準）のもの。日本と違うのは王・玉・主の三字だけで、序章で説明する。</span></p>
     <p class="lore vi-only" data-noconv lang="vi">Chữ vốn phẳng. Rồi 塗 kéo đến — một đám mực chẳng thành chữ — đi tới đâu, chữ ở đó tan thành nét rời và chấm mực. Bạn là chữ 人 (<i>nhân</i> – người) còn sót lại trên giấy.<br>Từ một điểm học mười nét, viết chữ 一; đường thẳng khép thành vòng, vòng bao lấy trang giấy; viết xuyên mặt sau, qua dải Möbius, giấy gấp thành khối lập phương; qua tám ô của siêu lập phương, bạn bước vào bên trong. Cửu cửu quy nhất.<br><span class="dim small">Lực thấu chỉ bối (力透紙背): nét bút mạnh đến thấu mặt sau tờ giấy. Chữ nào cũng có âm Hán Việt: 大 đại, 文 văn, 中 trung…</span></p>
+    </div>
+    <div class="scol sr">
     <!-- 存檔四格（v0.11.2 照《墨畫蒼生》：怎麼用寫在格子裡，上面那行說明拿掉） -->
     <div id="slots" class="slots"></div>
     <!-- v0.11.10 難度照《墨畫蒼生》的頁籤（使用者：學習墨畫蒼生的難度選擇 UI）：名字旁的墨點是多難（故事空心一圈，入門一點、通透兩點、爐火純青三點），
@@ -375,6 +379,7 @@
     </div>
     <div class="row langrow small" data-noconv><span class="dim" data-en="Language" data-ja="言語" data-vi="Ngôn ngữ">文字</span><button data-lang="hant" class="ghost on">繁體</button><button data-lang="hans" class="ghost">简体</button><button data-enlang="en" class="ghost">English</button><button data-enlang="ja" class="ghost">日本語</button><button data-enlang="vi" class="ghost" lang="vi">Tiếng Việt</button></div>
     <p class="dim small keys" data-en="1–0 write the ten strokes · strokes in order make a character · ←→ turn on the Line · WASD move on the Page · Space/B forward and back in 3D · Y/U along w in 4D · H how to play" data-ja="1–0 で十画 · 筆順どおりに字 · ←→ 線で向きを変える · WASD 面で動く · スペース／B 立体で前後 · Y／U 四次元で w · H 遊び方" data-vi="1–0 viết mười nét · đúng thứ tự nét thành chữ · ←→ quay đầu trên Đường · WASD đi trên Mặt · Space/B tiến lùi trong 3 chiều · Y/U đi theo w trong 4 chiều · H cách chơi">1–0 寫十種筆畫 · 照筆順成字 · ←→ 一維轉向 · WASD 二維走 · 空白／B 三維前後 · Y／U 四維走 w · H 筆陣圖</p>
+    </div>
   </div>
 </div>
 

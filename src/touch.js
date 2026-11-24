@@ -2,7 +2,8 @@
 // 看過三種示意圖後照我的建議定：
 //   橫式「左手走、右手寫」：左下搖桿（三維多「前」「後」、四維多「w−」「w＋」），右下筆盤照電話撥號排（1–9、0；十三筆時 I O P 一欄在左），
 //     筆盤右下角一顆「閃」；上方一排是命墨維與關名。
-//   直式「筆盤在下」：兩排五鍵（十三筆時 I O P 一排在上），按住紙面拖著走；紙比較小，第二章起提示一次「橫過來玩」，但照樣能玩。
+//   v0.13 原本另有直式「筆盤在下」；v0.13.3 使用者：「這個遊戲也是默認橫屏，不考慮縱屏」——直拿時整面蓋上「把手機橫過來」（#trotate），
+//   遊戲中轉成直的就暫停（轉回來是暫停面板，按繼續接著打）。一維、二維在紙上按住拖照樣是走。
 // 筆盤就是原本的十筆列（#strokebar）換個排法，鎖、下一筆、引導、閃一下都照舊；這裡只管搖桿、按鈕、拖紙面，以及量出紙能放多大（render.inset）。
 // 只在觸控螢幕（hover: none 且 pointer: coarse）開；網址 ?touch=1／?touch=0 強制開關（測試用）。鍵盤照舊能用。
 (function () {
@@ -17,7 +18,7 @@
   const root = document.documentElement;
 
   const TOUCH = {
-    on: false, land: false, api: null, sig: '', joy: null, float: null, hinted: false,
+    on: false, land: false, api: null, sig: '', joy: null, float: null,
     // 推往 (dx, dy)、半徑 rad：回這一下要按著哪幾個方向
     dirs(dx, dy, rad) {
       const l = Math.hypot(dx, dy); if (l < DEAD * rad) return [];
@@ -51,11 +52,11 @@
       TOUCH.want([]);
       document.querySelectorAll('#tleft .tb.on, #tdash.on').forEach(b => { b.classList.remove('on'); if (TOUCH.api && b.dataset.key) TOUCH.api.game.keyUp(b.dataset.key); });
     },
-    // api：{ game, render, canOrbit(), blocked(), toast(text, cls), T(zh, en, ja, vi), changed()（開關一變，起始頁重畫：入門的手機提醒） }
+    // api：{ game, render, canOrbit(), blocked(), toast(text, cls), T(zh, en, ja, vi), changed()（開關一變，起始頁重畫：入門的手機提醒）, pause()（直拿時暫停，v0.13.3） }
     init(api) {
       TOUCH.api = api;
       const hud = $('hud');
-      // 左手：搖桿＋前後＋w；右下的「閃」；直式拖紙面時浮出來的圈
+      // 左手：搖桿＋前後＋w；右下的「閃」；拖紙面時浮出來的圈
       const left = document.createElement('div'); left.id = 'tleft'; left.setAttribute('aria-hidden', 'true');
       left.innerHTML = '<div class="trow tw"><button class="tb w0" data-key="KeyY" type="button">w−</button><button class="tb w1" data-key="KeyU" type="button">w＋</button></div>' +
         '<div class="trow tz"><button class="tb" data-key="Space" type="button" data-zh="前"></button><button class="tb" data-key="KeyB" type="button" data-zh="後"></button></div>' +
@@ -63,6 +64,11 @@
       hud.appendChild(left);
       const dash = document.createElement('button'); dash.id = 'tdash'; dash.type = 'button'; dash.dataset.key = 'KeyK'; dash.setAttribute('aria-hidden', 'true'); hud.appendChild(dash);
       const fl = document.createElement('div'); fl.id = 'tfloat'; fl.className = 'hidden'; fl.innerHTML = '<div class="knob"></div>'; hud.appendChild(fl);
+      // 直拿時蓋在最上面的那一面（v0.13.3）：一支手機從直的轉成橫的
+      const rot = document.createElement('div'); rot.id = 'trotate'; rot.setAttribute('role', 'alert');
+      rot.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 14a46 46 0 0 1 42 27" fill="none" stroke="rgba(180,57,42,.7)" stroke-width="3" stroke-linecap="round"/><path d="M98 32l5 10-11 1" fill="none" stroke="rgba(180,57,42,.7)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<g class="ph"><rect x="40" y="26" width="40" height="70" rx="7" fill="#fffaf0" stroke="currentColor" stroke-width="3"/><rect x="45" y="34" width="30" height="50" rx="2" fill="rgba(180,57,42,.14)"/><circle cx="60" cy="89" r="2.6" fill="currentColor"/></g></svg><b></b><span></span>';
+      document.body.appendChild(rot);
       TOUCH.label();
       // 按著才算的鈕（前、後、w−、w＋）與一按就走的「閃」
       const hold = (b) => {
@@ -107,12 +113,12 @@
       const dx = e.clientX - j.cx, dy = e.clientY - j.cy;
       TOUCH.knob(document.querySelector('#tjoy .knob'), dx, dy, j.rad); TOUCH.want(TOUCH.dirs(dx, dy, j.rad));
     },
-    // 紙上按下去：要拿來走（直式；橫式的一維、二維）就接手，回 true；三維、四維的橫式照舊是偷看（ui.js 的 drag）
+    // 紙上按下去：一維、二維拿來走就接手，回 true；三維、四維照舊是偷看（ui.js 的 drag）
     canvasDown(e) {
       if (!TOUCH.on || e.pointerType === 'mouse') return false;
       const api = TOUCH.api, g = api.game;
       if (g.state !== 'play' || api.blocked() || !g.p || g.dim === 0) return false;
-      if (TOUCH.land && api.canOrbit()) return false;
+      if (!TOUCH.land || api.canOrbit()) return false;
       const rad = 46;
       TOUCH.float = { id: e.pointerId, x: e.clientX, y: e.clientY, rad };
       const fl = $('tfloat'); fl.style.left = e.clientX + 'px'; fl.style.top = e.clientY + 'px'; fl.querySelector('.knob').style.transform = ''; fl.classList.remove('hidden');
@@ -123,27 +129,36 @@
       const T = TOUCH.api.T;
       document.querySelectorAll('#tleft .tz .tb').forEach((b, i) => { b.textContent = i ? T('後', 'Back', '後', 'Lùi') : T('前', 'Fwd', '前', 'Tiến'); b.toggleAttribute('data-noconv', EN.on); });
       const d = $('tdash'); d.textContent = T('閃', 'Dash', '回避', 'Né'); d.toggleAttribute('data-noconv', EN.on);
+      const r = $('trotate');
+      if (r) { r.querySelector('b').textContent = T('把手機橫過來', 'Turn your phone sideways', 'スマホを横向きに', 'Hãy xoay ngang điện thoại'); r.querySelector('span').textContent = T('這個遊戲橫著玩：左手走，右手寫。', 'This game is played in landscape: left thumb walks, right thumb writes.', 'このゲームは横画面で遊ぶ：左手で歩き、右手で書く。', 'Trò chơi này chơi màn hình ngang: tay trái đi, tay phải viết.'); r.toggleAttribute('data-noconv', EN.on); }
       TOUCH.sig = '';
     },
-    // 每一幀看一次：橫直、章、十三筆、畫面大小變了，就重排、重量紙能放多大
+    // 每一幀看一次：橫直、章、十三筆、畫面大小變了，就重排、重量紙能放多大（直拿只蓋板子、不排）
     frame() {
       if (!TOUCH.on || !TOUCH.api) return;
       if ((TOUCH.joy || TOUCH.float) && TOUCH.cur && TOUCH.cur.length) TOUCH.want(TOUCH.cur);   // 暫停、開面板會清掉按著的方向；手指還按著，接著打時補回來
       const api = TOUCH.api, g = api.game, r = api.render, w = innerWidth, h = innerHeight;
       const land = w > h, bar = $('strokebar'), x13 = bar.classList.contains('x13'), bot = $('bottom');
+      // 直拿（v0.13.3）：蓋上「把手機橫過來」；手指全放開，打到一半就暫停，紙不重排（轉回來再量）
+      if (!land) {
+        if (TOUCH.land || !root.classList.contains('touch-port')) { root.classList.add('touch-port'); root.classList.remove('touch-land'); TOUCH.land = false; TOUCH.sig = ''; TOUCH.release(); }
+        if (api.pause) api.pause();
+        return;
+      }
+      root.classList.remove('touch-port');
       const hgt = (id) => { const e = $(id); return e ? Math.round(e.offsetHeight / 6) + ',' + Math.round(e.offsetWidth / 12) : ''; };   // 狀態框、筆跡欄一長大就重量
       const sig = [w, h, land, g.dim, x13, g.state, EN.lang, hgt('bottom'), hgt('topright'), hgt('bars'), hgt('tleft')].join('|');
       if (sig === TOUCH.sig) return;
       TOUCH.sig = sig; TOUCH.land = land;
-      root.classList.toggle('touch-land', land); root.classList.toggle('touch-port', !land); root.classList.toggle('tx13', x13);
+      root.classList.add('touch-land'); root.classList.toggle('tx13', x13);
       root.dataset.tdim = g.dim;
       if (g.state === 'start') { r.inset = null; r.mini = null; r.layout(); return; }
       // 量：版面先照新的 class 排好，再讀各塊的位置
       const rect = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? el.getBoundingClientRect() : null;
       // 橫拿：右上那一排（鈕＋狀態框）不能伸到命墨條上，太長就讓狀態框折行
-      const br = land ? rect($('bars')) : null; $('topright').style.maxWidth = br ? Math.max(200, w - br.right - 16) + 'px' : '';
+      const br = rect($('bars')); $('topright').style.maxWidth = br ? Math.max(200, w - br.right - 16) + 'px' : '';
       const top = Math.max(...['bars', 'topright'].map(id => { const q = rect($(id)); return q ? q.bottom : 0; }), 0) + 6;
-      if (land) {
+      {
         const L = rect($('tleft')), P = rect(bar);
         const l = L ? L.right + 8 : 12, rr = P ? w - P.left + 8 : 12, b = Math.max(10, h - (rect(bot) ? rect(bot).top : h) + 6);
         r.inset = { t: top, b, l, r: rr };
@@ -151,20 +166,9 @@
         const colH = (L ? L.top : h) - top - 6;
         r.mini = colH >= 84 ? { x: 8, y: top, w: Math.max(96, l - 14), h: colH } : { x: l + 4, y: top + 4, w: 156, h: 104 };
         root.style.setProperty('--tl', l + 'px'); root.style.setProperty('--tr', rr + 'px');
-      } else {
-        const tops = [bot, bar, $('tdash'), ...document.querySelectorAll('#tleft .trow')].map(rect).filter(Boolean).map(q => q.top);
-        const b = h - Math.min(h, ...tops) + 6;
-        r.inset = { t: top, b, l: 8, r: 8 };
-        r.mini = { x: w - 160, y: Math.max(top, h - b - 104), w: 152, h: 100 };
-        root.style.setProperty('--tl', '8px'); root.style.setProperty('--tr', '8px');
       }
       root.style.setProperty('--tt', top + 'px');
       r.layout();
-      // 直式：第二章起提示一次橫過來玩（不強制，使用者定）
-      if (!land && g.dim >= 2 && g.state === 'play' && !TOUCH.hinted) {
-        TOUCH.hinted = true;
-        api.toast(api.T('橫過來玩，紙比較大', 'Turn your phone sideways for a bigger page', '横向きにすると紙が大きくなる', 'Xoay ngang điện thoại để trang giấy to hơn'), 'gold');
-      }
     },
   };
   window.TOUCH = TOUCH;

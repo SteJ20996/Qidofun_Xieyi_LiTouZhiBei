@@ -1470,7 +1470,7 @@ ok('phone width: no horizontal page scroll; the stroke bar fits', await page.eva
 ok('phone width: the mark sits above the title inside the panel', await page.evaluate(() => { const m = document.querySelector('#start .mark').getBoundingClientRect(), s = document.querySelector('#start .series').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return m.bottom <= s.top + 1 && m.left >= p.left && m.right <= p.right && m.width > 150; }));
 ok('phone width: the logo shrinks to fit the start panel', await page.evaluate(() => { const r = document.querySelector('#start h1.logo').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return parseFloat(getComputedStyle(document.querySelector('#start h1.logo')).fontSize) <= 52 && r.right <= p.right; }));
 
-// ============ R. 觸控（v0.13，src/touch.js）：橫拿左手搖桿、右手撥號式筆盤；直拿筆盤在下、按住紙面拖著走 ============
+// ============ R. 觸控（v0.13，src/touch.js）：橫拿左手搖桿、右手撥號式筆盤；v0.13.3 起直拿只蓋一面「把手機橫過來」 ============
 ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no Dash; the stroke bar stays a row on top', await page.evaluate(() => !document.documentElement.classList.contains('touch') && getComputedStyle(document.getElementById('tleft')).display === 'none' && getComputedStyle(document.getElementById('tdash')).display === 'none' && !TOUCH.on));
 {
   const devs = pw.devices;
@@ -1546,20 +1546,54 @@ ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no D
   })());
   ok('touch: no page errors (landscape 4D)', t.errs.length === 0, t.errs.slice(0, 3));
   await t.ctx.close();
-  // ---- 直拿，二維：筆盤兩排在下、拖紙面走、提示橫過來 ----
-  t = await touchPage('iPhone 13', '?autostart=1&dim=2');
-  ok('touch portrait: html.touch-port; the pad is two rows of five at the bottom, keys at least 44 px, the page sits above the controls; a one-time hint to turn the phone', await t.p.evaluate((bx) => {
-    const box = eval(bx), ks = [...document.querySelectorAll('#strokebar .sk:not(.hidden)')].map(k => k.getBoundingClientRect()), r = ZHAN.render, bot = Math.min(box('#bottom').t, box('#strokebar').t, box('#tdash').t);
-    return document.documentElement.classList.contains('touch-port') && ks.length === 10 && Math.abs(ks[0].top - ks[4].top) < 1 && ks[5].top > ks[0].bottom && ks.every(k => k.width >= 44 && k.height >= 44 && k.right <= innerWidth) &&
-      r.oy + 14 * r.T <= bot + 1 && getComputedStyle(document.getElementById('tjoy')).display === 'none' && TOUCH.hinted === true && window.__toasts.some(t => /橫過來玩/.test(t));
-  }, box.toString()));
+  // ---- 橫拿二維：按住紙面拖就是走（v0.13 原本是直拿的做法，橫拿的一維、二維也一樣） ----
+  t = await touchPage('iPhone 13 landscape', '?autostart=1&dim=2');
   const y0 = await t.p.evaluate(() => ZHAN.game.p.y), pc = await t.p.evaluate(() => [ZHAN.render.ox + 12 * ZHAN.render.T, ZHAN.render.oy + 7 * ZHAN.render.T]);
   await t.touch('touchStart', [[pc[0], pc[1]]]); await t.touch('touchMove', [[pc[0], pc[1] + 40]]); await t.p.waitForTimeout(450);
   const dn = await t.p.evaluate(() => ({ y: ZHAN.game.p.y, keys: [...ZHAN.game.keys], ring: !document.getElementById('tfloat').classList.contains('hidden') })); await t.touch('touchEnd', []); await t.p.waitForTimeout(80);
-  ok('touch portrait: press and drag on the page walks that way, a ring shows where the thumb landed; letting go stops', dn.keys.join() === 'TDown' && dn.y > y0 + 0.5 && dn.ring && await t.p.evaluate(() => ZHAN.game.keys.size === 0), dn);
-  ok('touch: no page errors (portrait 2D)', t.errs.length === 0, t.errs.slice(0, 3));
+  ok('touch landscape 2D: press and drag on the page walks that way, a ring shows where the thumb landed; letting go stops', dn.keys.join() === 'TDown' && dn.y > y0 + 0.5 && dn.ring && await t.p.evaluate(() => ZHAN.game.keys.size === 0), dn);
+  ok('touch: no page errors (drag on the page)', t.errs.length === 0, t.errs.slice(0, 3));
   await t.ctx.close();
-  // ---- 直拿起始頁：手機不跑背景示範 ----
+  // ---- 直拿（v0.13.3，使用者：「這個遊戲也是默認橫屏，不考慮縱屏」）：整面蓋上「把手機橫過來」，打到一半就暫停 ----
+  t = await touchPage('iPhone 13', '?autostart=1&dim=2');
+  await t.p.waitForTimeout(250);
+  ok('v0.13.3 touch portrait: a full-screen "turn your phone sideways" cover sits on top of everything, and the game pauses', await t.p.evaluate(() => {
+    const r = document.getElementById('trotate'), hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    return document.documentElement.classList.contains('touch-port') && !document.documentElement.classList.contains('touch-land') && getComputedStyle(r).display !== 'none' && !!hit && !!hit.closest('#trotate') &&
+      /把手機橫過來/.test(r.textContent) && ZHAN.game.paused && !document.getElementById('pause').classList.contains('hidden');
+  }));
+  await t.p.setViewportSize({ width: 750, height: 342 }); await t.p.waitForTimeout(300);
+  ok('…turned sideways: the cover goes, the pause panel waits for Resume; Resume plays on', await t.p.evaluate(() => getComputedStyle(document.getElementById('trotate')).display === 'none' && document.documentElement.classList.contains('touch-land') && ZHAN.game.paused && !document.getElementById('pause').classList.contains('hidden')) &&
+    (await t.p.click('#pause-resume'), await t.p.waitForTimeout(150), await t.p.evaluate(() => !ZHAN.game.paused && ZHAN.game.state === 'play')));
+  ok('touch: no page errors (portrait cover)', t.errs.length === 0, t.errs.slice(0, 3));
+  await t.ctx.close();
+  t = await touchPage('iPhone 13', '', 'en');
+  ok('v0.13.3 touch portrait start page: the cover is up too, in the page language', await t.p.evaluate(() => getComputedStyle(document.getElementById('trotate')).display !== 'none' && /Turn your phone sideways/.test(document.getElementById('trotate').textContent)));
+  await t.ctx.close();
+  // ---- 手機橫拿、矮螢幕（v0.13.3）：起始頁兩欄、落筆不用捲；習字的米字格與鍵同一屏；序章不用捲 ----
+  t = await touchPage('iPhone 13 landscape', '');
+  await t.p.waitForTimeout(400);
+  ok('v0.13.3 phone landscape start page: two columns (title and story left, slots and Begin right); Begin is on screen without scrolling', await t.p.evaluate(() => {
+    const sl = document.querySelector('#start .scol.sl').getBoundingClientRect(), sr = document.querySelector('#start .scol.sr').getBoundingClientRect(), b = document.getElementById('btn-new').getBoundingClientRect();
+    return sl.right <= sr.left + 1 && Math.abs(sl.top - sr.top) < 4 && b.top >= 0 && b.bottom <= innerHeight && b.height > 0;
+  }));
+  await t.p.evaluate(() => ZHAN.ui.openPractice()); await t.p.waitForTimeout(300);
+  ok('v0.13.3 phone landscape practice: the list sits left; the grid and every key are on screen at once', await t.p.evaluate(() => {
+    const on = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
+    return on('#prac-vis .pg') && [...document.querySelectorAll('#prac-keys .pk')].every(k => { const r = k.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }) && document.querySelector('.plist').getBoundingClientRect().right <= document.querySelector('#prac-vis').getBoundingClientRect().left;
+  }));
+  await t.ctx.close();
+  t = await touchPage('iPhone 13 landscape', '?autostart=1&pro=1');
+  const proFit = [];
+  for (let i = 0; i < 29; i++) {
+    proFit.push(await t.p.evaluate(() => { const e = document.getElementById('prologue'); return e.classList.contains('hidden') ? 0 : e.scrollHeight - e.clientHeight; }));
+    if (await t.p.evaluate(() => ZHAN.game.dim !== 0 || ZHAN.game.pro.i >= 28)) break;
+    await t.p.evaluate(() => { const g = ZHAN.game, st = g.pro.steps[g.pro.i]; if (st.wait === 'write' && st.ch) { for (const c of ZHAN.R.SEQ[st.ch]) PROLOGUE.stroke(g, c); } else if (st.wait === 'key') PROLOGUE.stroke(g, st.code); PROLOGUE.next(g); });
+    await t.p.waitForTimeout(60);
+  }
+  ok('v0.13.3 phone landscape prologue: every step fits its panel without scrolling', proFit.length >= 28 && proFit.every(v => v <= 2), proFit);
+  await t.ctx.close();
+  // ---- 手機起始頁：不跑背景示範 ----
   t = await touchPage('iPhone 13 landscape', '');
   ok('touch: a phone held sideways (wider than 720) does not run the three background demos', await t.p.evaluate(() => !ATTRACT.on));
   ok('touch (v0.13.1): on a phone, picking Beginner adds a note to start with Story if you write slowly; other levels have no note', await t.p.evaluate(() => {

@@ -419,7 +419,7 @@
   // ---------- 升維時的說明卡 ----------
   // 觸控（v0.13）：講按鍵的那一段（有 <kbd> 的段落）觸控時藏起來（style.css），開頭換成這一段
   const CARD_TOUCH = {
-    2: ['走：左下的搖桿（直拿手機時，按住紙面拖）。寫：筆盤上 1 到 0，一按一筆。「閃」閃開一下。', 'Move: the stick at lower left (holding the phone upright, press and drag on the page). Write: tap 1 to 0 on the pad, one tap per stroke. Dash: a quick dodge.', '移動：左下のスティック（縦持ちなら紙面を押したままなぞる）。書く：筆盤の 1 から 0、一回押すと一画。「回避」でかわす。', 'Đi: cần điều khiển ở góc dưới bên trái (cầm dọc thì giữ và kéo trên trang giấy). Viết: chạm 1 đến 0 trên bàn phím nét, mỗi lần chạm một nét. «Né»: lướt né.'],
+    2: ['走：左下的搖桿（也可以按住紙面拖）。寫：筆盤上 1 到 0，一按一筆。「閃」閃開一下。', 'Move: the stick at lower left (or press and drag on the page). Write: tap 1 to 0 on the pad, one tap per stroke. Dash: a quick dodge.', '移動：左下のスティック（紙面を押したままなぞってもいい）。書く：筆盤の 1 から 0、一回押すと一画。「回避」でかわす。', 'Đi: cần điều khiển ở góc dưới bên trái (hoặc giữ và kéo trên trang giấy). Viết: chạm 1 đến 0 trên bàn phím nét, mỗi lần chạm một nét. «Né»: lướt né.'],
     3: ['搖桿照舊<b>上下左右</b>；左手多了「前」「後」，按著就往前、往後走。右上的「視角」換鏡頭。', 'The stick still moves <b>up, down, left and right</b>; hold Fwd or Back at the left to move forward or back. The View button (top right) changes the camera.', 'スティックはこれまでどおり<b>上下左右</b>。左手の「前」「後」を押している間、前・後ろへ進む。右上の「視点」でカメラを変える。', 'Cần điều khiển vẫn là <b>lên, xuống, trái, phải</b>; giữ «Tiến» hoặc «Lùi» bên trái để tiến lùi. Nút «Góc nhìn» ở trên bên phải đổi máy quay.'],
     4: ['多了一個方向 <b>w</b>：左手的「w−」往 w 小、「w＋」往 w 大（紅、藍跟影子同色）；「前」「後」照舊，可以跟搖桿換著按。', 'One more direction, <b>w</b>: w− at the left moves toward smaller w, w+ toward larger w (red and blue, like the ghosts); Fwd and Back work as before.', '方向がもう一つ、<b>w</b>：左手の「w−」で w の小さいほうへ、「w＋」で大きいほうへ（赤と青は影と同じ色）。「前」「後」はこれまでどおり。', 'Thêm một hướng nữa, <b>w</b>: «w−» bên trái về phía w nhỏ, «w+» về phía w lớn (đỏ và xanh như bóng); «Tiến», «Lùi» vẫn như cũ.'],
   };
@@ -427,7 +427,7 @@
     if (!TOUCH.on || !CARD_TOUCH[d]) return;
     const p = document.createElement('p'); p.className = 'tpara'; p.innerHTML = T(...CARD_TOUCH[d]); p.toggleAttribute('data-noconv', EN.on);
     const body = $('dimcard-body'), first = body.querySelector('p'); body.insertBefore(p, first || null);
-    // 俯視圖、w 尺在觸控時不在右下（橫拿在左上、直拿在右邊）：拿掉「右下」
+    // 俯視圖、w 尺在觸控時不在右下（觸控時在左上）：拿掉「右下」
     for (const q of body.querySelectorAll('p')) for (const [a, b] of CARD_WHERE) if (q.innerHTML.indexOf(a) >= 0) q.innerHTML = q.innerHTML.replace(a, b);
   }
   const CARD_WHERE = [['右下角的俯視圖', '俯視圖'], ['右下的直尺是 w', '俯視圖旁的直尺是 w'], ['The top view at the lower right', 'The top view'], ['The ruler at the lower right is w', 'The ruler beside the top view is w'],
@@ -838,10 +838,10 @@
   // 筆陣圖的十筆：中文、英文、日文、越南文那四份各畫一次（.zh-only／.en-only／.ja-only／.vi-only 由 CSS 切換）
   function renderHelp() {
     // 觸控（v0.13）：最上面一段講觸控怎麼操作（只在觸控時露出來）
-    const ht = $('help-touch'); ht.innerHTML = T('<b>觸控</b>：左下的搖桿走（直拿時按住紙面拖）；筆盤 1 到 0 一按一筆，十三筆時多 I、O、P；「閃」閃開一下。三維按著「前」「後」前後走，四維「w−」「w＋」沿 w 走。橫拿時三維、四維拖紙面是偷看。暫停在右上。',
-      '<b>Touch</b>: the stick at lower left moves you (holding the phone upright, press and drag on the page); tap 1–0 on the pad, one stroke per tap, plus I, O and P when thirteen strokes are open; Dash dodges. In 3D hold Fwd or Back; in 4D w− and w+ move along w. Held sideways, dragging the page in 3D and 4D lets you peek around. Pause is at the top right.',
-      '<b>タッチ</b>：左下のスティックで移動（縦持ちなら紙面を押したままなぞる）。筆盤の 1–0 を一回押すと一画、十三画のときは I・O・P も。「回避」でかわす。三次元は「前」「後」を押している間に前後へ、四次元は「w−」「w＋」で w に沿って動く。横持ちなら、三次元・四次元で紙面をなぞると見回せる。一時停止は右上。',
-      '<b>Cảm ứng</b>: cần điều khiển ở góc dưới bên trái để đi (cầm dọc thì giữ và kéo trên trang giấy); chạm 1–0 trên bàn phím nét, mỗi lần một nét, có thêm I, O, P khi mở mười ba nét; «Né» để lướt né. Ba chiều giữ «Tiến», «Lùi»; bốn chiều «w−», «w+» để đi theo w. Cầm ngang thì kéo trang giấy ở ba và bốn chiều để nhìn quanh. Tạm dừng ở góc trên bên phải.');
+    const ht = $('help-touch'); ht.innerHTML = T('<b>觸控</b>：手機橫著拿。左下的搖桿走（一維、二維也可以按住紙面拖）；筆盤 1 到 0 一按一筆，十三筆時多 I、O、P；「閃」閃開一下。三維按著「前」「後」前後走，四維「w−」「w＋」沿 w 走。三維、四維拖紙面是偷看。暫停在右上。',
+      '<b>Touch</b>: hold the phone sideways. The stick at lower left moves you (in 1D and 2D you can also press and drag on the page); tap 1–0 on the pad, one stroke per tap, plus I, O and P when thirteen strokes are open; Dash dodges. In 3D hold Fwd or Back; in 4D w− and w+ move along w. In 3D and 4D, dragging the page lets you peek around. Pause is at the top right.',
+      '<b>タッチ</b>：スマホは横向きで持つ。左下のスティックで移動（一次元・二次元は紙面を押したままなぞってもいい）。筆盤の 1–0 を一回押すと一画、十三画のときは I・O・P も。「回避」でかわす。三次元は「前」「後」を押している間に前後へ、四次元は「w−」「w＋」で w に沿って動く。三次元・四次元で紙面をなぞると見回せる。一時停止は右上。',
+      '<b>Cảm ứng</b>: cầm ngang điện thoại. Cần điều khiển ở góc dưới bên trái để đi (một và hai chiều cũng có thể giữ và kéo trên trang giấy); chạm 1–0 trên bàn phím nét, mỗi lần một nét, có thêm I, O, P khi mở mười ba nét; «Né» để lướt né. Ba chiều giữ «Tiến», «Lùi»; bốn chiều «w−», «w+» để đi theo w. Ở ba và bốn chiều, kéo trang giấy để nhìn quanh. Tạm dừng ở góc trên bên phải.');
     ht.toggleAttribute('data-noconv', EN.on);
     const [zh, en, jp, vn] = document.querySelectorAll('#help .help-strokes'), xs = Game.x13Done() ? '1' : '';
     if (zh.children.length && zh.dataset.x13 === xs) return;
@@ -1067,7 +1067,7 @@
   });
 
   // ---------- 觸控（v0.13，src/touch.js） ----------
-  TOUCH.init({ game, render, T, canOrbit, toast: (s, k) => toast(s, k), blocked: () => !!ui.panel || ui.pauseOpen || game.paused, changed: () => { if (game.state === 'start') renderStart(); } });
+  TOUCH.init({ game, render, T, canOrbit, toast: (s, k) => toast(s, k), blocked: () => !!ui.panel || ui.pauseOpen || game.paused, changed: () => { if (game.state === 'start') renderStart(); }, pause: () => { if ((game.state === 'play' || game.state === 'ascend') && !ui.pauseOpen && !ui.panel) setPause(true); } });   // pause：直拿時暫停（v0.13.3）
 
   // ---------- 主迴圈 ----------
   let last = performance.now();
