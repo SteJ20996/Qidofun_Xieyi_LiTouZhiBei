@@ -93,8 +93,12 @@
   const diffName = (k) => T(R.DIFF[k].name, R.DIFF[k].en, R.DIFF[k].ja, R.DIFF[k].vi);
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // 一格存檔的一句話
+  // 試玩（v0.13.6）：正面寫完的存檔寫「試玩寫完」；完整版走得更遠的存檔試玩接不上
+  const demoTag = (s) => !Game.demo() ? '' : !Game.demoOk(s) ? T('（完整版的進度，試玩接不上）', ' (full-game progress; the demo can’t resume it)', '（製品版の進行。体験版では続けられない）', ' (tiến độ bản đầy đủ; bản thử không tiếp được)') : s.reward && s.dim === 2 ? T('（試玩寫完）', ' (demo complete)', '（体験版クリア）', ' (đã xong bản thử)') : '';
+  const rewardTag = (s, long) => !s.reward || (Game.demo() && s.dim === 2) ? '' : long ? T('（待識字）', ' (choosing a reward)', '（識字待ち）', ' (đang chọn phần thưởng)') : T('（待識字）', ' (reward)', '（識字待ち）', ' (phần thưởng)');
+  const contOk = (n) => { const s = Game.savedRun(n); return !!s && (!Game.demo() || Game.demoOk(s)); };
   function saveText(s) {
-    return where(s.loop, s.dim, s.page) + (s.reward ? T('（待識字）', ' (choosing a reward)', '（識字待ち）', ' (đang chọn phần thưởng)') : '') + ' · ' + diffName(s.diff) + T(' · 識字 ' + s.learned.length + ' · 命 ' + Math.round(s.hp) + ' · 斃敵 ' + s.kills, ' · ' + s.learned.length + ' characters · HP ' + Math.round(s.hp) + ' · ' + s.kills + ' defeated', ' · 識字 ' + s.learned.length + ' · HP ' + Math.round(s.hp) + ' · 撃破 ' + s.kills, ' · ' + s.learned.length + ' chữ · máu ' + Math.round(s.hp) + ' · hạ ' + s.kills + ' địch');
+    return where(s.loop, s.dim, s.page) + rewardTag(s, true) + demoTag(s) + ' · ' + diffName(s.diff) + T(' · 識字 ' + s.learned.length + ' · 命 ' + Math.round(s.hp) + ' · 斃敵 ' + s.kills, ' · ' + s.learned.length + ' characters · HP ' + Math.round(s.hp) + ' · ' + s.kills + ' defeated', ' · 識字 ' + s.learned.length + ' · HP ' + Math.round(s.hp) + ' · 撃破 ' + s.kills, ' · ' + s.learned.length + ' chữ · máu ' + Math.round(s.hp) + ' · hạ ' + s.kills + ' địch');
   }
   // 存檔四格：點一格選它；有存檔的格子多「續」「清」兩顆鈕。第四格是無敵格，空了就自動補一個無敵的新局
   function renderSlots() {
@@ -108,15 +112,19 @@
       if (s) d.title = saveText(s) + (s.god ? T('（不扣血）', ' (no HP loss)', '（HP が減らない）', ' (không mất máu)') : '');   // 細節（識字、命、斃敵）放在滑過去的提示裡，格子上只寫到哪裡
       // v0.11.2 照《墨畫蒼生》：起始頁上面那行說明拿掉，怎麼用寫進格子——空格「選這一格，落筆開新卷」，無敵格標它的規矩
       d.innerHTML = '<div class="save-no">' + (god ? T('無敵', 'God', '無敵', 'Bất tử') + '<small>' + T('不扣血 · 不算成就', 'no HP lost · no achievements', 'HP 減らず · 実績なし', 'không mất máu · không tính thành tựu') + '</small>' : T(cn(n), String(n), cn(n), String(n))) + '</div>' +
-        '<div class="save-body">' + (s ? where(s.loop, s.dim, s.page) + (s.reward ? T('（待識字）', ' (reward)', '（識字待ち）', ' (phần thưởng)') : '') + ' · ' + diffName(s.diff) : T('空格', 'Empty', '空き', 'Ô trống') + '<span class="save-tip">' + T('選這一格，落筆開新卷。', 'Pick it; Begin starts a new scroll here.', '選んで「筆を下ろす」で新しい巻。', 'Chọn ô này; «Hạ bút» để mở quyển mới ở đây.') + '</span>') + '</div>' +
-        (s ? '<div class="slot-btns"><button class="ghost small slot-go">' + T('續', 'Resume', '続き', 'Tiếp') + '</button><button class="ghost small slot-del">' + T('清', 'Clear', '消す', 'Xóa') + '</button></div>' : '');
+        '<div class="save-body">' + (s ? where(s.loop, s.dim, s.page) + rewardTag(s) + demoTag(s) + ' · ' + diffName(s.diff) : T('空格', 'Empty', '空き', 'Ô trống') + '<span class="save-tip">' + T('選這一格，落筆開新卷。', 'Pick it; Begin starts a new scroll here.', '選んで「筆を下ろす」で新しい巻。', 'Chọn ô này; «Hạ bút» để mở quyển mới ở đây.') + '</span>') + '</div>' +
+        (s ? '<div class="slot-btns">' + (contOk(n) ? '<button class="ghost small slot-go">' + T('續', 'Resume', '続き', 'Tiếp') + '</button>' : '') + '<button class="ghost small slot-del">' + T('清', 'Clear', '消す', 'Xóa') + '</button></div>' : '');
       box.appendChild(d);
     }
     box.toggleAttribute('data-noconv', EN.on);   // 外語的格子不給簡體轉換碰
-    show('btn-cont', !!Game.savedRun(game.slot));
+    show('btn-cont', contOk(game.slot));
   }
   function renderStart() {
     renderSlots();
+    // 試玩（v0.13.6）：落筆旁一枚小籤寫試玩到哪裡；四維樣板鈕收起來
+    const demo = Game.demo();
+    show('demo-note', demo); show('btn-4d', !demo);
+    if (demo) { $('demo-note').textContent = T('試玩版 · 序章到第二章的正面', 'Demo · prologue to the front of chapter 2', '体験版 · 序章から第二章の表まで', 'Bản chơi thử · mở đầu đến mặt trước chương 2'); $('demo-note').toggleAttribute('data-noconv', EN.on); }
     $('best').textContent = bestText(Game.best());
     // 難度頁籤（v0.11.10 照《墨畫蒼生》）：名字＋墨點（幾點＝多難）；說明框先寫難度名再寫說明，開局的提醒接在下面。指數不給玩家看（使用者定）
     const DROPS = { story: 0, easy: 1, normal: 2, hard: 3 };
@@ -237,20 +245,22 @@
     setPause(false); closePanel();
     if (game.state === 'play') game.saveRun(game.homeSave());
     game.state = 'start'; game.tutor = null;
-    ['hud', 'dead', 'win', 'reward', 'dimcard', 'prologue'].forEach(id => show(id, false)); holdLogo(); show('start', true);
+    ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue'].forEach(id => show(id, false)); holdLogo(); show('start', true);
     renderStart(); MARK.play();   // 回到主頁，標誌再寫一次（標題等它起筆一起砸）
   }
   // opts：{ prologue: 從序章開始, tutorial: 一維教程, dim: 直接從第幾章開始（四維樣板鈕） }
   function begin(cont, opts) {
     SFX.init();
-    ['start', 'dead', 'win', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
+    if (cont && !contOk(game.slot) && Game.savedRun(game.slot)) return;   // 試玩：完整版走得更遠的存檔接不上（v0.13.6）
+    ['start', 'dead', 'win', 'demoend', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
     ui.cardSeen = {}; ui.lessonSeen = {}; ui.lessonDue = false; ui.panel = null;
     if (cont) { if (!game.continueRun(game.slot)) game.newRun(game.diff); }
     else game.newRun(game.diff, opts || {});
-    if (params.get('learn') === 'all') game.run.learned = Object.keys(R.CHARS);
+    const jump = !Game.demo();   // 試玩不認跳關（網址 ?dim= ?page= ?learn=、四維樣板鈕）
+    if (jump && params.get('learn') === 'all') game.run.learned = Object.keys(R.CHARS);
     // 直接從某一章開始：網址 ?dim= 不跳說明卡（測試用），四維樣板鈕要跳
-    const dim = (opts && opts.dim) || parseInt(params.get('dim'), 10), pg = parseInt(params.get('page'), 10);
-    if (!cont && (dim >= 2 || pg > 0 || params.get('learn') === 'all')) game.run.skip = true;   // 跳關開的局寫完不算「全程」（入木三分、登堂入室）
+    const dim = jump ? (opts && opts.dim) || parseInt(params.get('dim'), 10) : 0, pg = jump ? parseInt(params.get('page'), 10) : 0;
+    if (!cont && (dim >= 2 || pg > 0 || (jump && params.get('learn') === 'all'))) game.run.skip = true;   // 跳關開的局寫完不算「全程」（入木三分、登堂入室）
     if (!cont && dim >= 1 && dim <= 4) { game.tutor = null; ui.cardSeen[dim] = opts && opts.dim ? false : params.get('card') !== '1'; game.enterDim(dim, { page: pg > 0 ? pg : 0, tutorial: false }); }
     ui.bufSig = ''; ui.lastSig = ''; ui.barSig = ''; ui.proSig = ''; buildStrokebar(); renderBrush(); renderCopybook();
   }
@@ -384,6 +394,18 @@
       '塗は散った。点、線、紙とその裏、メビウスの帯、超立方体の八つの胞とその内側——すべて書き終えた。九九帰一、次の巻はまたあの線から。巻' + cn(s.loop + 1) + '（' + diffEn(s.diff) + '）：正字 ' + s.zheng + '、撃破 ' + s.kills + '、成字 ' + s.casts + ' 回、識字 ' + s.learned + '、' + s.time + ' 秒。', '塗 đã tan. Một điểm, một đường, một trang giấy và mặt sau của nó, một dải Möbius, tám ô của siêu lập phương và bên trong nó: tất cả đã viết xong. Cửu cửu quy nhất: quyển sau lại bắt đầu từ đường thẳng ấy. Quyển ' + (s.loop + 1) + ' (' + diffEn(s.diff) + '): sửa đúng ' + s.zheng + ' chữ, hạ ' + s.kills + ' địch, thành chữ ' + s.casts + ' lần, biết ' + s.learned + ' chữ, trong ' + s.time + ' giây.');
     setTimeout(() => { if (game.state === 'win') show('win', true); }, 1200);
   });
+  // 試玩寫完正面（v0.13.6）：結尾卡寫這一局的數，連到網站上這個語言的介紹頁
+  const SITE_DIR = { en: 'en/', ja: 'ja/', vi: 'vi/' };
+  game.on('demoend', (s) => {
+    $('demoend-text').textContent = T('正面寫完了，試玩到這裡。翻過這一頁，墨就透到紙背——字全成了反字；再往後，紙條扭成莫比烏斯環、摺成正方體，最後你要走進超正方體的裡面。這一局（' + s.diff + '）正字 ' + s.zheng + ' 個，斃敵 ' + s.kills + '，成字 ' + s.casts + ' 回，歷時 ' + s.time + ' 息。',
+      'The front of the page is written: that’s the end of the demo. Turn the page and the ink soaks through to the back, where every character is mirrored; after that the strip twists into a Möbius band, folds into a cube, and at last you walk inside a tesseract. This run (' + diffEn(s.diff) + '): ' + s.zheng + ' corrected, ' + s.kills + ' defeated, ' + s.casts + ' spells cast, ' + s.time + ' s.',
+      '表を書き終えた。体験版はここまで。この紙をめくれば墨は紙背に透り、字はみな鏡文字になる。その先では紙がメビウスの帯にねじれ、立方体に折れ、最後は超立方体の内側へ歩いて入る。この一局（' + diffEn(s.diff) + '）：正字 ' + s.zheng + '、撃破 ' + s.kills + '、成字 ' + s.casts + ' 回、' + s.time + ' 秒。',
+      'Đã viết xong mặt trước: bản chơi thử dừng ở đây. Lật trang này, mực thấm sang mặt sau — mọi chữ đều bị ngược; xa hơn nữa, dải giấy xoắn thành dải Möbius, gấp thành khối lập phương, và cuối cùng bạn bước vào bên trong siêu lập phương. Ván này (' + diffEn(s.diff) + '): sửa đúng ' + s.zheng + ' chữ, hạ ' + s.kills + ' địch, thành chữ ' + s.casts + ' lần, trong ' + s.time + ' giây.');
+    $('demoend-text').toggleAttribute('data-noconv', EN.on);
+    $('demoend-site').href = 'https://stejoy.com/' + (EN.on ? SITE_DIR[EN.lang] : window.I18N && I18N.hans ? 'zh-hans/' : '') + 'litouzhibei/';
+    setTimeout(() => { if (game.state === 'demoend') show('demoend', true); }, 1200);
+  });
+  $('demoend-home').addEventListener('click', () => goHome());
 
   // summary 的難度是中文名（故事／入門／通透／爐火純青）：英文版換回英文
   const diffEn = (name) => { for (const k in R.DIFF) if (R.DIFF[k].name === name) return EN.ja ? R.DIFF[k].ja : EN.vi ? R.DIFF[k].vi : R.DIFF[k].en; return name; };
@@ -1018,7 +1040,7 @@
       return;
     }
     if (!$('start').classList.contains('hidden')) {
-      if (c === 'Enter') begin(!!Game.savedRun(game.slot));
+      if (c === 'Enter') { if (contOk(game.slot) || !Game.savedRun(game.slot)) begin(contOk(game.slot)); }   // 試玩：完整版的存檔不接、也不蓋掉（要開新局按落筆）
       else if (c === 'KeyH') { renderHelp(); openPanel('help'); } else if (c === 'Escape') closePanel();
       return;
     }
@@ -1026,6 +1048,7 @@
     if (ui.panel === 'lesson') { if (c === 'Enter' || c === 'Space' || c === 'Escape') closePanel(); return; }   // 這一關的字（v0.13.4）
     if (game.tutor && !ui.panel && !ui.pauseOpen && c === 'Enter') { TUTOR.advance(game); return; }
     if (game.state === 'reward' && !ui.panel) { if (/^Digit[1-3]$/.test(c)) game.choose(+c.slice(-1) - 1); else if (c === 'Tab') { renderBook(); openPanel('book'); } return; }
+    if (game.state === 'demoend') { if (c === 'Enter' && !$('demoend').classList.contains('hidden')) goHome(); return; }   // 試玩寫完（v0.13.6）
     if (game.state === 'dead') { if (c === 'Enter' && !$('dead').classList.contains('hidden')) begin(false, { prologue: false, tutorial: false }); return; }
     if (game.state === 'win') { if (c === 'Enter' && !$('win').classList.contains('hidden')) { show('win', false); game.nextLoop(); } return; }
     if (c === 'Escape') { if (ui.panel) closePanel(); else setPause(!ui.pauseOpen); return; }

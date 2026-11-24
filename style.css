@@ -110,7 +110,12 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .panel button { font: 20px var(--font); padding: 8px 26px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; border-radius: 3px; transition: transform .1s, background .15s, color .15s; }   /* 字色跟底色一起變，免得滑過去的那一瞬間字先變白、底還沒紅 */
 .panel button:hover { transform: translateY(-2px); background: var(--red); border-color: var(--red); }
 .panel button.ghost { background: transparent; color: var(--ink); }
-.panel button.ghost:hover { color: var(--paper); background: var(--red); }   /* 原本只換字色、底還是透明：滑過去字就不見了 */
+.panel button.ghost:hover { color: var(--paper); background: var(--red); }
+/* v0.13.6 試玩：結尾卡上連到介紹頁的那一顆長得跟鈕一樣；起始頁落筆旁一枚朱色小籤 */
+.panel a.btnlink { font: 20px var(--font); padding: 8px 26px; border: 2px solid var(--ink); color: var(--ink); text-decoration: none; border-radius: 3px; transition: transform .1s, background .15s, color .15s; }
+.panel a.btnlink:hover { transform: translateY(-2px); color: var(--paper); background: var(--red); border-color: var(--red); }
+#demoend .demo-soon { color: var(--red); }
+#start .demo-note { font-size: 14px; color: var(--red); border: 1.5px solid var(--red); border-radius: 3px; padding: 2px 8px; line-height: 1.4; }   /* 原本只換字色、底還是透明：滑過去字就不見了 */
 .diffrow button, .langrow button { font-size: 17px; padding: 5px 16px; min-width: 64px; }
 .diffrow button.on, .langrow button.on { outline: 2px solid var(--red); }
 /* v0.10 換難度：點了別的難度就標起來、下面出兩條路（下一關起換／現在換重打這一關）；排定下一關換的那一顆虛線框；會丟掉全程成就時提醒變紅 */

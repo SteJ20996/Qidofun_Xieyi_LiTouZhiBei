@@ -41,7 +41,7 @@
 
   class Game {
     constructor() {
-      this.state = 'start';     // start | play | reward | ascend（一章寫完，等你升維）| shift（轉場：升維、翻到紙背、扭成環、換一個胞）| dead | win
+      this.state = 'start';     // start | play | reward | ascend（一章寫完，等你升維）| shift（轉場：升維、翻到紙背、扭成環、換一個胞）| dead | win | demoend（試玩寫完正面，v0.13.6）
       this.paused = false;
       this.keys = new Set();
       this.diff = store.get(DIFF_KEY) || 'normal';
@@ -374,9 +374,18 @@
       SFX.clear();
     }
     showReward() {
+      if (Game.demo() && this.dim === 2) { this.demoEnd(); return; }   // 試玩只到正面（v0.13.6）：寫完不出三選一
       this.offers = this.makeOffers();
       this.state = 'reward';
       this.emit('reward', this.offers);
+    }
+    // 試玩（v0.13.6）：src/demo.js 的 window.ZHAN_DEMO。試玩到第二章正面寫完為止；存檔照完整版的格式（正面寫完、待識字），
+    // 完整版讀進來就是那張三選一，接著翻到紙背
+    static demo() { return !!window.ZHAN_DEMO && !quiet; }   // 主頁背景的示範局（sandbox）照完整版跑，三選一照挑
+    static demoOk(s) { return !s || s.dim < 2 || (s.dim === 2 && s.page === 0); }   // 試玩讀得了的存檔：序章、一維、二維正面
+    demoEnd() {
+      this.state = 'demoend'; this.keys.clear(); this.offers = null;
+      this.emit('demoend', this.summary());
     }
     // 三選一：二維多半是兩個字一個悟；三維只出悟（三維用不到招）
     makeOffers() {
@@ -730,7 +739,7 @@
         if (this.shift.t >= this.shift.T) this.afterShift();
         return;
       }
-      if (this.state !== 'play') { if (this.state === 'ascend' || this.state === 'reward') this.decor(dt); return; }
+      if (this.state !== 'play') { if (this.state === 'ascend' || this.state === 'reward' || this.state === 'demoend') this.decor(dt); return; }
       if (this.hitStop > 0) { this.hitStop -= dt; this.decor(dt); return; }
       this.t += dt; this.run.time += dt;
       if (this.tutor) TUTOR.update(this, dt);

@@ -1685,6 +1685,49 @@ ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no D
 }
 ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', await page.evaluate(() => { const was = ZHAN.game.diff; document.querySelector('#start [data-diff="easy"]').click(); const none = !document.querySelector('#diff-desc .tnote'); document.querySelector('#start [data-diff="' + was + '"]').click(); return none; }));
 
+// ============ S. 試玩版（v0.13.6；使用者：放到網頁上，到二維第一關結束）：src/demo.js、build-single.py --demo ============
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW' }), d = await ctx.newPage(), derr = [];
+  d.on('pageerror', e => derr.push(e.message)); d.on('console', m => { if (m.type() === 'error') derr.push(m.text()); });
+  await d.addInitScript(() => { try { localStorage.setItem('xieyi.zhan.lesson', 'off'); } catch (e) {} });
+  await d.goto(base + '?demo=1&dim=3', { waitUntil: 'load' });
+  await d.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 }); await d.waitForTimeout(500);
+  ok('demo: the start page carries a 試玩 note and hides the 4D prototype link', await d.evaluate(() => Game.demo() && !document.getElementById('demo-note').classList.contains('hidden') && /試玩/.test(document.getElementById('demo-note').textContent) && document.getElementById('btn-4d').classList.contains('hidden')));
+  await d.click('#btn-new'); await d.waitForTimeout(400);
+  ok('demo: ?dim=3 in the address is ignored (no jumping past the demo)', await d.evaluate(() => ZHAN.game.dim <= 1 && !ZHAN.game.run.skip), await d.evaluate(() => ZHAN.game.dim));
+  await d.evaluate(() => { const g = ZHAN.game; g.tutor = null; g.enterDim(2, { page: 0, tutorial: false }); ZHAN.ui.closePanel(); g.introT = 0.05; });
+  for (let i = 0; i < 80 && await d.evaluate(() => ZHAN.game.state === 'play'); i++) { await d.evaluate(() => { const g = ZHAN.game; ZHAN.ui.closePanel(); for (const e of g.foes.slice()) { e.spawnT = 0; g.hitFoe(e, 1e6, {}); } }); await d.waitForTimeout(120); }
+  ok('demo: clearing the front ends the demo instead of the 三選一 (saved like the full game: front cleared, reward pending)', await d.evaluate(() => { const g = ZHAN.game, sv = JSON.parse(localStorage.getItem('xieyi.zhan.run')); return g.state === 'demoend' && !g.offers && document.getElementById('reward').classList.contains('hidden') && sv.dim === 2 && sv.page === 0 && sv.reward === true; }), await d.evaluate(() => ZHAN.game.state));
+  await d.waitForTimeout(1400);
+  ok('…the 待續 card shows on top, with this run’s numbers and a link to the game’s page', await d.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!e && !!e.closest('#demoend') && /試玩到這裡/.test(document.getElementById('demoend-text').textContent) && /正字 \d+/.test(document.getElementById('demoend-text').textContent) && document.getElementById('demoend-site').href === 'https://stejoy.com/litouzhibei/'; }));
+  await d.keyboard.press('Digit1'); await d.waitForTimeout(150);
+  ok('…keys 1–3 do nothing there (no 三選一 behind it)', await d.evaluate(() => ZHAN.game.state === 'demoend' && ZHAN.game.run.page === 0));
+  await d.keyboard.press('Enter'); await d.waitForTimeout(400);
+  ok('…Enter goes home; the slot says the demo is done and can still be resumed', await d.evaluate(() => !document.getElementById('start').classList.contains('hidden') && /試玩寫完/.test(document.querySelector('#slots .slot[data-slot="1"]').textContent) && !document.getElementById('btn-cont').classList.contains('hidden')));
+  await d.click('#btn-cont'); await d.waitForTimeout(400);
+  ok('…resuming that save lands on the 待續 card again, not the 三選一', await d.evaluate(() => ZHAN.game.state === 'demoend' && document.getElementById('reward').classList.contains('hidden')));
+  await d.waitForTimeout(1300); await d.keyboard.press('Enter'); await d.waitForTimeout(300);
+  await d.evaluate(() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); localStorage.setItem('xieyi.zhan.run2', JSON.stringify(Object.assign({}, s, { dim: 3, page: 2, reward: false }))); ZHAN.game.setSlot(2); ZHAN.ui.goHome(); });
+  await d.keyboard.press('Enter'); await d.waitForTimeout(300);
+  ok('demo: a full-game save that went further cannot be resumed (no 續, Enter does nothing, the save stays)', await d.evaluate(() => { const c = document.querySelector('#slots .slot[data-slot="2"]'); return !c.querySelector('.slot-go') && /試玩接不上/.test(c.textContent) && document.getElementById('btn-cont').classList.contains('hidden') && !document.getElementById('start').classList.contains('hidden') && JSON.parse(localStorage.getItem('xieyi.zhan.run2')).dim === 3; }));
+  // 1280×720、四格都有存檔時四種文字都不用捲（多了試玩那枚小籤）
+  await d.evaluate(() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); ['xieyi.zhan.run2', 'xieyi.zhan.run3'].forEach(k => localStorage.setItem(k, JSON.stringify(Object.assign({}, s, { dim: 1, page: 2, reward: false })))); ZHAN.game.setSlot(1); ZHAN.ui.goHome(); });
+  const dfit = [];
+  for (const lang of ['en', 'ja', 'vi', 'hant']) {
+    await d.click(lang === 'hant' ? '[data-lang="hant"]' : '[data-enlang="' + lang + '"]'); await d.waitForTimeout(250);
+    dfit.push(await d.evaluate(() => { const pn = document.querySelector('#start .panel'), r = document.getElementById('demo-note').getBoundingClientRect(), b = document.getElementById('btn-new').getBoundingClientRect(); return pn.scrollHeight <= pn.clientHeight + 1 && r.height > 0 && r.bottom <= innerHeight && b.bottom <= innerHeight; }));
+  }
+  ok('demo: start page at 1280×720 with four saves fits without scrolling in en, ja, vi and 繁體 (the 試玩 note on screen)', dfit.every(Boolean), dfit);
+  await d.goto(base + '?demo=1&lang=ja', { waitUntil: 'load' });
+  await d.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 }); await d.waitForTimeout(500);
+  ok('?lang=ja (from the site’s Japanese page) opens in Japanese, remembers it, and drops lang from the address but keeps demo', await d.evaluate(() => EN.lang === 'ja' && localStorage.getItem('xieyi.lang') === 'ja' && !/lang=/.test(location.search) && /demo=1/.test(location.search) && /体験版/.test(document.getElementById('demo-note').textContent)));
+  await d.goto(base + '?lang=hans', { waitUntil: 'load' });
+  await d.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 }); await d.waitForTimeout(500);
+  ok('?lang=hans opens in 简体; without demo=1 it is the full game (4D prototype link back)', await d.evaluate(() => I18N.hans && !EN.on && !Game.demo() && !document.getElementById('btn-4d').classList.contains('hidden') && document.getElementById('demo-note').classList.contains('hidden')));
+  ok('demo: no page errors', derr.length === 0, derr.slice(0, 5));
+  await ctx.close();
+}
+
 } catch (e) { checks.push('FAIL harness stopped: ' + e.message.split('\n')[0]); }
 ok('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();
