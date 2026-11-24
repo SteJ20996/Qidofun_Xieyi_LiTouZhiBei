@@ -221,6 +221,7 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 .seq i .sv { width: 18px; height: 18px; }
 .seq i b { font: 10px var(--ui); color: var(--dim); }
 .seq i.on, .seq i.on b { color: var(--red); }
+#copybook.nokey .seq i b { display: none; }   /* 四維：字帖列只有字和筆順（v0.13.5） */
 .cb { gap: 5px; }
 .cb .side { font: 14px var(--ui); color: var(--red-2); }
 .cb.foe .c { color: #3a1e18; }

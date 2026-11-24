@@ -606,8 +606,8 @@
       // 在你這張紙上（筆打得到）：一圈紅
       if (SPACE.inSlice(g, e) && e.kind !== 'shield' && !(e.kind === 'boss' && e.shields.length)) { ctx.strokeStyle = 'rgba(' + RED + ',0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(f[0], f[1], size * 0.62 * f[2], size * 0.62 * f[2], 0, 0, 7); ctx.stroke(); }
       if (e.kind === 'boss' && !e.shields.length) { const w = 3 * f[2]; ctx.fillStyle = 'rgba(' + INK + ',0.2)'; ctx.fillRect(f[0] - w / 2, f[1] + size * 0.55 * f[2], w, 4); ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.fillRect(f[0] - w / 2, f[1] + size * 0.55 * f[2], w * e.hp / e.hpMax, 4); }
-      // 字上方：筆順提示（鍵號），寫對的亮紅
-      if (e.seq && e.seq.length >= 2 && e.spawnT <= 0 && !e.doomed && e.z >= p.z - 1.5) r.hint(ctx, e.seq, f[0], f[1] - size * 0.62 * f[2] - 4, Math.max(12, 0.4 * f[2]), g.hintK(e), Math.max(0.6, fog(e.z)));
+      // 字上方：筆順提示，寫對的亮紅；三維底下寫鍵號，四維只畫筆（v0.13.5 使用者定）
+      if (e.seq && e.seq.length >= 2 && e.spawnT <= 0 && !e.doomed && e.z >= p.z - 1.5) r.hint(ctx, e.seq, f[0], f[1] - size * 0.62 * f[2] - 4, Math.max(12, 0.4 * f[2]), g.hintK(e), Math.max(0.6, fog(e.z)), g.dim === 4);
     },
     // 四維的影子：別的 w 上的敵，w 小偏紅、w 大偏藍，越遠越淡；身上的字照樣看得到、寫得到
     wTint(k) { k = U.clamp(k, 0, 1); return [Math.round(180 + (74 - 180) * k), Math.round(57 + (111 - 57) * k), Math.round(42 + (143 - 42) * k)].join(','); },
@@ -620,7 +620,7 @@
       ctx.strokeStyle = 'rgba(' + col + ',' + al * 0.6 + ')'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q[0], q[1], size * 0.6, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       r.glyph(ctx, e.t, q[0], q[1], size, 'rgba(' + col + ',' + al + ')');
       r.glyph(ctx, 'w' + (ew > 0 ? '+' : '−') + Math.abs(ew).toFixed(0), q[0] + size * 0.62, q[1] + size * 0.5, Math.max(10, 0.32 * q[2]), 'rgba(' + col + ',' + Math.min(1, al + 0.2) + ')');
-      if (e.seq && e.seq.length >= 2 && e.spawnT <= 0 && !e.doomed && e.z >= g.p.z - 1.5) r.hint(r.ctx, e.seq, q[0], q[1] - size * 0.62 - 4, Math.max(12, 0.4 * q[2]), g.hintK(e), 0.65);
+      if (e.seq && e.seq.length >= 2 && e.spawnT <= 0 && !e.doomed && e.z >= g.p.z - 1.5) r.hint(r.ctx, e.seq, q[0], q[1] - size * 0.62 - 4, Math.max(12, 0.4 * q[2]), g.hintK(e), 0.65, true);
     },
     // 四維的降維：一整個立體沿 w 壓過來；離你的 w 越近，紅得越濃；那個金色方盒子（x、y、z 都要對準）是唯一的洞
     drawWSweep(r, g, s, cam) {

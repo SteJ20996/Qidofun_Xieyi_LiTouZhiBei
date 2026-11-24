@@ -619,10 +619,16 @@ await run('hyper', async () => {
   ok('Space and U together: forward and along w at once', p.z > z1 + 0.5 && p.w > w2 + 0.5);
   T.quietSpace(0); const zq = g.p.z; g.keyDown('KeyU'); await sleep(200); g.keyUp('KeyU');
   ok('in 三維, Y and U do nothing', g.p.w === 0 && Math.abs(g.p.z - zq) < 0.01);
+  // 筆順提示（v0.13.5 使用者：四維只顯示字和筆畫順序）：記下這一幀每個 hint() 有沒有寫鍵號
+  const hints = () => { const r = ZHAN.render, h0 = r.hint, got = []; r.hint = function (...a) { got.push(!!a[7]); return h0.apply(this, a); }; try { r.draw(g); } finally { r.hint = h0; } return got; };
+  { const e3 = SPACE.spawn(g, 'float', { ch: '中', x: g.p.x, y: g.p.y, z: g.p.z + 2.5, form: 0 }); e3.spawnT = 0; const h3 = hints(); ok('in 三維 the stroke hint over a character still carries the key numbers', h3.length > 0 && h3.every(b => !b), h3); await sleep(150); ok('…and so does the 字帖 row', [...document.querySelectorAll('#copybook .cb .seq i b')].some(b => getComputedStyle(b).display !== 'none')); }
   T.quietHyper();
   T.quietHyper();
   const same = SPACE.spawn(g, 'float', { ch: '中', x: p.x + 1.5, y: p.y, z: p.z + 0.4, w: p.w, form: 0 }), other = SPACE.spawn(g, 'float', { ch: '月', x: p.x - 1.5, y: p.y, z: p.z + 0.4, w: p.w + 3, form: 0 });
   same.hp = same.hpMax = 1000; other.hp = other.hpMax = 1000;
+  { same.spawnT = 0; other.spawnT = 0; const h4 = hints(); ok('in 四維 the hint shows only the strokes in order, no key numbers (on your w and on a ghost)', h4.length >= 2 && h4.every(b => b), h4); }
+  await sleep(150);
+  ok('…and the 字帖 row at the bottom shows each character and its strokes without the key numbers', (() => { const bs = [...document.querySelectorAll('#copybook .cb .seq i b')]; return document.querySelectorAll('#copybook .cb .seq i .sv').length > 0 && bs.length > 0 && bs.every(b => getComputedStyle(b).display === 'none'); })());
   S('H'); T.land(); ok('a stroke hits the enemy on your sheet and your w', same.hp < 1000);
   ok('…but not one three steps away in w (only its ghost is here)', other.hp === 1000);
   ok('the ghost is in sight and can be written', SPACE.seen(g, other) && SPACE.targets(g).indexOf(other) >= 0);

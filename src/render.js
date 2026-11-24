@@ -112,13 +112,14 @@
       if (st.dot) { this.dotBrush(ctx, cx, cy, 1, 1, s * 0.2, rgb, alpha); return; }
       this.fillCached(ctx, 'm' + code + '|' + Math.round(s * 2), () => BRUSH.shape(code, st.path.map(([a, b]) => [a * s * 0.82, b * s * 0.82]), Math.max(2.4, s * 0.26), 1, 11).polys, cx, cy, rgb, alpha);
     }
-    // 敵頭上的筆順提示：一排小筆，底下是鍵號；寫對的亮紅
-    hint(ctx, seq, x, y, s, k, alpha) {
+    // 敵頭上的筆順提示：一排小筆，底下是鍵號；寫對的亮紅。bare：只畫筆、不寫鍵號（四維，v0.13.5 使用者：只顯示字和筆畫順序）
+    hint(ctx, seq, x, y, s, k, alpha, bare) {
       const n = seq.length, gap = s * 0.28, w = n * s + (n - 1) * gap, x0 = x - w / 2, al = alpha === undefined ? 1 : alpha;
-      ctx.fillStyle = 'rgba(' + PAPER + ',' + 0.82 * al + ')'; ctx.fillRect(x0 - 4, y - s - 3, w + 8, s * 1.75 + 6);
+      ctx.fillStyle = 'rgba(' + PAPER + ',' + 0.82 * al + ')'; ctx.fillRect(x0 - 4, y - s - 3, w + 8, bare ? s + 6 : s * 1.75 + 6);
       for (let i = 0; i < n; i++) {
         const cx = x0 + i * (s + gap) + s / 2, cy = y - s / 2, on = i < k;
         this.miniStroke(ctx, seq[i], cx, cy, s * 0.9, on ? RED : INK, (on ? 1 : 0.85) * al);
+        if (bare) continue;
         ctx.font = Math.round(s * 0.62) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(' + (on ? RED : INK) + ',' + 0.7 * al + ')'; ctx.fillText(R.STROKES[seq[i]].key, cx, y + s * 0.42);
       }

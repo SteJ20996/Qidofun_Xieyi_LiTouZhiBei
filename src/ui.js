@@ -844,6 +844,7 @@
     if (sig === ui.lastSig) return;
     ui.lastSig = sig;
     const box = $('copybook'); box.innerHTML = '';
+    box.classList.toggle('nokey', game.dim === 4);   // 四維只顯示字和筆順，不寫鍵號（v0.13.5 使用者定）
     if (game.dim === 1 && !cands.length) { box.innerHTML = '<span class="dim small">' + (game.tutor ? '' : T('左右沒有敵', 'No enemy on either side', '左右に敵がいない', 'Hai bên không có địch')) + '</span>'; return; }
     for (const c of cands) {
       const e = document.createElement('div');
