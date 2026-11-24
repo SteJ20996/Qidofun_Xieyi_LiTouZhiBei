@@ -28,7 +28,7 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const B = { plan: [], wait: 0 };
   function write(code) {   // 照人的速度寫一筆，偶爾寫錯
-    if (Math.random() < err) { const others = (g.dim === 1 ? R.BASIC : g.extraOn() ? R.STROKE_ALL : R.STROKE_ORDER).filter(c => c !== code); code = others[Math.floor(Math.random() * others.length)]; }
+    if (Math.random() < err) { const others = (g.dim === 1 ? R.BASIC : g.extraOn() ? R.STROKE_ALL : R.STROKE_ORDER).filter(c => c !== code); code = others[Math.floor(Math.random() * others.length)]; if (g.dim >= 2) B.plan = []; }   // v0.13.4 二維起寫錯一筆：這個字作廢、重寫（人也會），一維照舊寫完（一維寫錯就從頭）
     g.stroke(code); B.wait = gap * U.rand(0.8, 1.25);
   }
   function choose() {
@@ -36,6 +36,21 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
     let best = 0, bs = -1;
     g.offers.forEach((o, i) => { const s = o.kind === 'char' ? (pref.indexOf(o.ch) >= 0 ? 30 - pref.indexOf(o.ch) : 5) : (o.name === '骨力' || o.name === '墨池' ? 12 : 6); if (s > bs) { bs = s; best = i; } });
     g.choose(best);
+  }
+  // v0.13.4 接著寫下一個字行不行：筆跡是一個寫好的字、下一個字的第一筆會把它接成更長的字時，先停一下（等它提筆成字），跟人一樣
+  // 寫到一半（寫錯過）留下的殘筆：先模擬接著寫這個字會怎樣——殘筆會跟它湊成別的字（例如殘下一橫，再寫「土」就先成了「干」），
+  // 就先停下來等殘筆散掉（人寫錯也會停一下）；湊不成的殘筆會自己散掉，照寫
+  function nextOk(seq) {
+    if (!g.buf.length) return true;
+    const t = g.matchTable(), keys = [...t.keys()], b = g.buf.join('');
+    if (t.has(b)) return !keys.some(k => k.length > b.length && k.startsWith(b + seq[0]));
+    let cur = b;
+    for (let i = 0; i < seq.length; i++) {
+      cur += seq[i];
+      while (cur && !keys.some(k => k.startsWith(cur))) cur = cur.slice(1);
+      if (i < seq.length - 1 && t.has(cur) && !keys.some(k => k.length > cur.length && k.startsWith(cur))) return false;   // 還沒寫完就先成了別的字
+    }
+    return cur === seq;
   }
   function hits(code) {
     const p = g.p, s = R.STROKES[code]; let n = 0;
@@ -98,13 +113,16 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
     if (B.plan.length) { write(B.plan.shift()); return; }
     // 正字：眼前的錯字
     const wrong = foes.filter(e => e.d.dim === 2 && R.SEQ[e.t] && near(e, p) <= 7).sort((a, b) => near(a, p) - near(b, p))[0];
-    if (wrong && !g.buf.length) { B.plan = R.SEQ[wrong.t].split(''); write(B.plan.shift()); return; }
+    if (wrong && nextOk(R.SEQ[wrong.t])) { B.plan = R.SEQ[wrong.t].split(''); write(B.plan.shift()); return; }
     const big = g.run.learned.indexOf('太') >= 0 ? '太' : '大', seq = R.SEQ[big];
     const close = foes.filter(e => near(e, p) < 3.4).length;
     if (close >= 3 && p.ink >= R.cost(seq, g.boon('心正')) + 16 && g.uses(big) >= 1 && !g.buf.length) { B.plan = seq.split(''); write(B.plan.shift()); return; }   // 次數用完就不寫（v0.6）
+    // v0.13.4 筆寫成字才落實：挑這一關字表裡（不是招、不耗墨）照現在的位置寫下去打得最多的字，整個字照人的速度寫出來（會寫錯）
     let best = null, bs = 0;
-    for (const c of ['H', 'S', 'P', 'N', 'D', 'Z', 'W']) { const s = hits(c); if (s > bs) { bs = s; best = c; } }
-    if (best) { g.stroke(best); B.wait = gap * 0.6; }
+    // 挑期望打出最多的字：打到幾個 ×（1 ＋ 加成 × 筆數）× 每筆都寫對的機率 ÷ 筆數（寫得越長越容易錯、也越慢；手慢錯多的人會挑短的）
+    const per = g.D().solid || R.SOLID.per;
+    for (const ch of g.levelChars()) { if (g.run.learned.indexOf(ch) >= 0) continue; const n = R.SEQ[ch].length; let s = 0; for (const c of R.SEQ[ch]) s += hits(c); s = s * (1 + per * n) * Math.pow(1 - err, n) / n; if (s > bs) { bs = s; best = ch; } }
+    if (best && nextOk(R.SEQ[best])) { B.plan = R.SEQ[best].split(''); write(B.plan.shift()); }
   }
   // ---------- 三維 ----------
   function bot3() {
@@ -134,11 +152,12 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
     if (dz > 0.3) g.keys.add('Space'); else if (dz < -0.3) g.keys.add('KeyB');
     if (B.wait > 0 || p.strokeCd > 0) return;
     if (B.plan.length) { write(B.plan.shift()); return; }
-    if (g.boss && !g.boss.shields.length && SPACE.hittable(g, g.boss)) { g.stroke(['H', 'S', 'Z', 'W'][Math.floor(Math.random() * 4)]); B.wait = gap * 0.6; return; }   // 塗露出來了：先打它
+    const melee4 = () => { const cs = g.levelChars(); if (!cs.length) return; const ch = cs[Math.floor(Math.random() * cs.length)]; if (!nextOk(R.SEQ[ch])) return; B.plan = R.SEQ[ch].split(''); write(B.plan.shift()); };   // v0.13.4 寫成字筆才落實
+    if (g.boss && !g.boss.shields.length && SPACE.hittable(g, g.boss)) { melee4(); return; }   // 塗露出來了：先打它
     const ts = SPACE.targets(g).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z));
-    if (ts.length && !g.buf.length) { B.plan = ts[0].seq.split(''); write(B.plan.shift()); return; }
+    if (ts.length && nextOk(ts[0].seq)) { B.plan = ts[0].seq.split(''); write(B.plan.shift()); return; }
     const inSlice = live.filter(e => SPACE.hittable(g, e));
-    if (inSlice.length) { g.stroke(['H', 'S', 'Z', 'W'][Math.floor(Math.random() * 4)]); B.wait = gap * 0.6; }
+    if (inSlice.length) melee4();
   }
 
   for (let r = 0; r < runs; r++) {

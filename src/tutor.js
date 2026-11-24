@@ -98,7 +98,7 @@
     finish(g) {
       const x13 = g.tutor && g.tutor.kind === 'x13';
       if (x13) Game.setX13Done(); else Game.setTutorialDone();
-      g.tutor = null; g.foes = []; g.buf = [];
+      g.tutor = null; g.foes = []; if (g.scatter && g.pend) g.scatter(g.pend); g.buf = []; g.pend = [];
       if (g.line) { g.line.introT = 1.2; g.line.k = 0; g.line.target = null; }
       g.emit('tutor', null);
     },

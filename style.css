@@ -157,6 +157,16 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 
 /* 字帖 */
 .bookpanel { max-width: 900px; }
+/* 這一關寫得出的字（v0.13.4）：每一關開頭跳出來播筆順；右上「字表」也開這一面 */
+#lesson .panel { max-width: 1040px; }
+.lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 8px; margin: 10px 0 4px; max-height: calc(100vh - 250px); max-height: calc(100dvh - 250px); overflow: auto; }   /* 字多（三維十三個）時字格自己捲，下面的鈕一直看得到 */
+.lcard { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 6px 6px; border: 1px solid rgba(28,26,23,.25); background: rgba(255,250,238,.7); }
+.lcard.spell { border-color: rgba(180,57,42,.55); }
+.lcard .pg.lg { width: 104px; height: 104px; }
+.lcard .lc { display: flex; align-items: baseline; gap: 6px; } .lcard .lc b { font: 26px/1 var(--font); font-weight: 400; }
+.lcard .ltag { font: 11px var(--ui); font-style: normal; color: var(--red-2); }
+.lcard .seq { justify-content: center; }
+.lessonpanel .lauto { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 #book-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; margin: 10px 0; }
 .bk { display: grid; grid-template-columns: 54px 1fr; gap: 2px 10px; align-items: center; border: 1px solid rgba(28,26,23,.3); padding: 6px 10px; background: rgba(255,250,238,.7); }
 .bk .c { grid-row: span 2; font: 46px/1 var(--font); text-align: center; }
@@ -275,6 +285,7 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 #pro-vis > .pv:not(.sm) { width: 168px; height: 168px; }   /* 十筆的樣子：大筆形要比旁邊的鍵醒目 */
 .wdiag { display: block; width: 100%; max-width: 420px; margin: 4px auto 6px; font-family: var(--font); }
 .pv .ghost { color: rgba(28,26,23,.14); }
+.pv.vk { width: 92px; height: 92px; } .pv.vk .ghost { color: rgba(28,26,23,.16); } .pv.vk .vk { color: var(--ink); }   /* 序章的變體：字典例字裡的那一筆（v0.13.4） */
 .pv .start { fill: var(--red); opacity: .85; }
 .pv .arrow { fill: var(--red); }
 .pv path.drawn, .pg path.drawn { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pro-draw .6s ease forwards; }
@@ -692,7 +703,7 @@ html.touch #dimcard-body p:has(kbd) { display: none; } html.touch #dimcard-body 
   html.touch-land #prologue { bottom: auto; padding: 8px 14px; }
   html.touch-land #pro-vis { min-height: 0; gap: 8px 12px; margin: 2px 0; }
   html.touch-land #pro-vis > .pv:not(.sm) { width: 96px; height: 96px; }
-  html.touch-land #pro-vis .pv.sm { width: 52px; height: 52px; }
+  html.touch-land #pro-vis .pv.sm { width: 52px; height: 52px; } html.touch-land #pro-vis .pv.vk { width: 66px; height: 66px; }
   html.touch-land #pro-vis .pg { width: 104px; height: 104px; }
   html.touch-land #pro-vis .bigch { font-size: 36px; } html.touch-land #pro-vis .bigch.sm { font-size: 22px; }
   html.touch-land #pro-vis .var { padding: 2px 6px; } html.touch-land #pro-vis .var b { font-size: 13px; } html.touch-land #pro-vis .var .small { font-size: 11px; }
@@ -718,4 +729,8 @@ html.touch #dimcard-body p:has(kbd) { display: none; } html.touch #dimcard-body 
   html.touch-land .pmain > .row { position: absolute; top: 6px; right: 14px; margin: 0; gap: 6px; }
   html.touch-land .pmain > .row button { font-size: 13px; padding: 3px 10px; }
   html.touch-land .pmain > .row > span { display: none; }   /* 「Enter 再寫 · ← → 換字 · Esc 回去」是鍵盤的說法 */
+  html.touch-land #lesson .panel { padding: 8px 14px; width: calc(100vw - 20px); max-width: none; max-height: calc(100vh - 14px); max-height: calc(100dvh - 14px); }
+  html.touch-land .lgrid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin: 4px 0; max-height: calc(100vh - 128px); max-height: calc(100dvh - 128px); }
+  html.touch-land .lcard .pg.lg { width: 76px; height: 76px; } html.touch-land .lcard .lc b { font-size: 20px; }
+  html.touch-land #lesson-lead { font-size: 12px; margin: 2px 0; }
 }

@@ -328,6 +328,8 @@
 
   // ---------- 機器人（scripts/autoplay.mjs 的打法，不寫錯） ----------
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  // v0.13.4 筆跡是一個寫好的字、下一個字的第一筆會把它接成更長的字時，先停一下（等它提筆成字）
+  function nextOk(g, seq) { if (!g.buf.length) return true; const b = g.buf.join(''), t = g.matchTable(); return !t.has(b) || ![...t.keys()].some(k => k.length > b.length && k.startsWith(b + seq[0])); }
   function write(g, B, code) { g.stroke(code); B.wait = GAP * U.rand(0.8, 1.25); }
   function keys(g, dx, dy) {
     ['KeyA', 'KeyD', 'KeyW', 'KeyS'].forEach(k => g.keys.delete(k));
@@ -370,10 +372,11 @@
     if (wrong && !g.buf.length) { B.plan = R.SEQ[wrong.t].split(''); write(g, B, B.plan.shift()); return; }
     const seq = R.SEQ['大'];
     if (foes.filter(e => near(e, p) < 3.4).length >= 3 && p.ink >= R.cost(seq, g.boon('心正')) + 16 && g.uses('大') >= 1 && !g.buf.length) { B.plan = seq.split(''); write(g, B, B.plan.shift()); return; }
+    // v0.13.4 筆寫成字才落實：挑這一關字表裡（不是招、不耗墨）照現在的位置寫下去打得最多的字，整個字寫出來
     let best = null, bs = 0;
-    for (const c of ['H', 'S', 'P', 'N', 'D', 'Z', 'W']) { const s = hits(g, c); if (s > bs) { bs = s; best = c; } }
-    if (best) { g.stroke(best); B.wait = GAP * 0.6; }
-    else if (foes.length && nd < 6) { g.stroke(['H', 'S', 'P', 'N'][Math.floor(Math.random() * 4)]); B.wait = GAP * 2; }
+    for (const ch of g.levelChars()) { if (g.run.learned.indexOf(ch) >= 0) continue; let s = 0; for (const c of R.SEQ[ch]) s += hits(g, c); if (s > bs) { bs = s; best = ch; } }
+    if (!best && foes.length && nd < 6) { const cs = g.levelChars().filter(c => g.run.learned.indexOf(c) < 0); best = cs[Math.floor(Math.random() * cs.length)]; }
+    if (best && nextOk(g, R.SEQ[best])) { B.plan = R.SEQ[best].split(''); write(g, B, B.plan.shift()); }
   }
   // 三維、四維：靠近墨點與露出來的塗、對齊深度（四維另對齊 w）用筆打；遠處的敵寫它身上的字
   function bot3(g, B) {
@@ -391,7 +394,7 @@
     if (dz > 0.3) g.keys.add('Space'); else if (dz < -0.3) g.keys.add('KeyB');
     if (B.wait > 0 || p.strokeCd > 0) return;
     if (B.plan.length) { write(g, B, B.plan.shift()); return; }
-    const hit = () => { g.stroke(['H', 'S', 'Z', 'W'][Math.floor(Math.random() * 4)]); B.wait = GAP * 0.6; };
+    const hit = () => { const cs = g.levelChars(); if (!cs.length) return; const ch = cs[Math.floor(Math.random() * cs.length)]; if (!nextOk(g, R.SEQ[ch])) return; B.plan = R.SEQ[ch].split(''); write(g, B, B.plan.shift()); };   // v0.13.4 寫成字筆才落實
     if (g.boss && !g.boss.shields.length && SPACE.hittable(g, g.boss)) { hit(); return; }
     const ts = SPACE.targets(g).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z));
     if (ts.length && !g.buf.length) { B.plan = ts[0].seq.split(''); write(g, B, B.plan.shift()); return; }

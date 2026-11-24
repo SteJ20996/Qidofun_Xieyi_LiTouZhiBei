@@ -68,7 +68,7 @@
     reset() {
       this.p = null; this.run = null; this.dim = 1; this.shift = null; this.tutor = null;
       this.foes = []; this.hz = []; this.sp = []; this.marks = []; this.blooms = []; this.parts = []; this.drops = []; this.texts = []; this.flies = [];
-      this.buf = []; this.bufT = 0; this.queued = null; this.tried = 0;
+      this.buf = []; this.pend = []; this.bufT = 0; this.queued = null; this.tried = 0;
       this.t = 0; this.shake = 0; this.hitStop = 0; this.slowT = 0; this.slowK = 1;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 0;
       this.mergeTick = 0; this.nextId = 1;
@@ -221,7 +221,7 @@
     enterLevel(i, opts) {
       opts = opts || {};
       const d = this.dim;
-      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.bufT = 0; this.queued = null;
+      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.pend = []; this.bufT = 0; this.queued = null;
       this.boss = null; this.shift = null; this.slowT = 0; this.lvHit = false;
       if (this.run.diffNext) this.applyDiff(this.run.diffNext);   // 排了「下一關起」換難度：這一關開頭套用
       if (d === 1 && i === 0) this.run.lineWrong = 0;   // 一字不差：從起那一段算起
@@ -317,7 +317,7 @@
     // ---------- 二維：關 ----------
     startPage(i) {
       this.run.page = i;
-      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.buf = []; this.bufT = 0; this.boss = null;
+      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.scatter(this.pend || []); this.buf = []; this.pend = []; this.bufT = 0; this.boss = null;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 1.6; this.lvHit = false;
       const p = this.p; p.x = this.mob ? R.MOBIUS.L / 2 : R.W / 2; p.y = R.H / 2; p.ink = p.inkMax;   // 環上從紙條正中起：接縫在環的正後方，進環時看不到它被剪開（v0.9.2）
       this.state = 'play'; this.saveRun({ dim: 2, page: i, reward: false });
@@ -484,30 +484,46 @@
       else this.stroke2D(code);
       this.emit('stroke', code);
     }
-    // 二維：每一筆以人為中點擺開，打那一條（或那一折）線上的敵
+    // 二維：每一筆以人為中點擺開。v0.13.4 起筆先是虛的（使用者：玩家不能只靠單筆禦敵，寫完允許的字以前筆是虛線虛影）：
+    // 寫下去只留一道虛影、不傷敵；寫成這一關字表裡的字（tryCommit），這幾筆才在原處落實、打那一條（或那一折）線上的敵（solid2D）
     stroke2D(code) {
-      const p = this.p, s = R.STROKES[code], dmg = this.strokeDmg(code);
+      const p = this.p, s = R.STROKES[code];
       let mark;
-      if (s.dot) {
-        const cx = p.x + p.fx * s.reach, cy = p.y + p.fy * s.reach;
-        for (const e of this.foes.slice()) if (!e.ally && e.live && U.dist(e.x, e.y, cx, cy) <= s.r + e.r) this.hitFoe(e, dmg, { code, stagger: s.stagger });
-        mark = { code, x: cx, y: cy, fx: p.fx, fy: p.fy, r: s.r, life: 1.1 };
-      } else {
-        const pts = strokePts(code, p.x, p.y, this.strokeLen(code));
-        for (const e of this.foes.slice()) {
-          if (e.ally || !e.live) continue;
-          if (polyDist(e.x, e.y, pts) <= R.STROKE_W / 2 + e.r) this.hitFoe(e, dmg, { code, slow: s.slow, push: s.push, big: s.big, stun: s.stun, pull: s.pull });
-        }
-        mark = { code, pts, life: 1.1 };
-      }
-      mark.t = 0; mark.seed = (Math.random() * 1e9) | 0;
+      if (s.dot) mark = { code, x: p.x + p.fx * s.reach, y: p.y + p.fy * s.reach, fx: p.fx, fy: p.fy, r: s.r };
+      else mark = { code, pts: strokePts(code, p.x, p.y, this.strokeLen(code)) };
+      mark.t = 0; mark.life = Infinity; mark.ghost = true; mark.seed = (Math.random() * 1e9) | 0;
       this.marks.push(mark);
-      // 正面寫下的筆，到了背面會透過來（反的）
-      if (this.run.page === 0 && this.trace) { this.trace.push({ code, pts: mark.pts, x: mark.x, y: mark.y, fx: mark.fx, fy: mark.fy, r: mark.r, seed: mark.seed }); if (this.trace.length > 90) this.trace.shift(); }
-      this.pushBuf(code);
+      this.pushBuf(code, { code, mark });
     }
-    pushBuf(code) {
-      this.buf.push(code); if (this.buf.length > P.bufMax) this.buf.shift();
+    solid2D(pe, k) {
+      const s = R.STROKES[pe.code], dmg = this.strokeDmg(pe.code) * (k || 1), m = pe.mark, code = pe.code;
+      if (s.dot) { for (const e of this.foes.slice()) if (!e.ally && e.live && U.dist(e.x, e.y, m.x, m.y) <= s.r + e.r) this.hitFoe(e, dmg, { code, stagger: s.stagger }); }
+      else for (const e of this.foes.slice()) { if (e.ally || !e.live) continue; if (polyDist(e.x, e.y, m.pts) <= R.STROKE_W / 2 + e.r) this.hitFoe(e, dmg, { code, slow: s.slow, push: s.push, big: s.big, stun: s.stun, pull: s.pull }); }
+      m.ghost = false; m.t = 0; m.life = 1.1;
+      // 正面寫下（落實）的筆，到了背面會透過來（反的）
+      if (this.run.page === 0 && this.trace) { this.trace.push({ code, pts: m.pts, x: m.x, y: m.y, fx: m.fx, fy: m.fy, r: m.r, seed: m.seed }); if (this.trace.length > 90) this.trace.shift(); }
+    }
+    // 成字：這幾筆落實；寫不成字的筆散掉（往下掉、淡掉，不傷敵）
+    solidify(list) { const k = 1 + (this.D().solid || R.SOLID.per) * list.length;   // 威力乘 1 + per × 筆數（入門 0.6、故事 0.3，其餘 0.25）
+      for (const pe of list) { if (this.dim >= 3) SPACE.solid(this, pe, k); else this.solid2D(pe, k); } }
+    scatter(list) { for (const pe of list) if (pe && pe.mark && pe.mark.ghost) { pe.mark.ghost = false; pe.mark.fall = true; pe.mark.t = 0; pe.mark.life = 0.5; } }
+    // 這一關寫得出的字（v0.13.4）：關頭的筆順教程、「字表」、成字都照這一份。一維是這一段的字；二維是學過的招加上整章的十一個錯字（使用者：「該章節允許的漢字」）；
+    // 三維、四維是這一關挑好的那一組（space.js 的 start）
+    levelChars() {
+      if (!this.run) return [];
+      const out = [], add = (c) => { if (R.SEQ[c] && out.indexOf(c) < 0) out.push(c); };
+      if (this.dim === 1) for (const c of (R.LINE.arcs[this.run.page] || R.LINE.arcs[0]).chars) add(c);
+      else if (this.dim === 2) {
+        for (const c of this.run.learned) add(c);
+        for (const t in R.FOES) if (R.FOES[t].dim === 2) add(t);   // 整章的錯字都算（塗那一關沒有錯字，也要有字可寫）
+      } else if (this.dim >= 3 && this.space && this.space.chars) for (const c of this.space.chars) add(c);
+      return out;
+    }
+    pushBuf(code, pe) {
+      // 剛好寫成一個字、這一筆又接不下去：提筆成字，這一筆是下一個字的第一筆（v0.13.4，網站試寫同一個規矩；原本要停一下才成字，接著寫就丟了）
+      if (this.dim >= 2 && this.buf.length) { const t = this.matchTable(), b = this.buf.join(''); if (t.has(b) && ![...t.keys()].some(k => k.length > b.length && k.startsWith(b + code))) this.tryCommit(true); }
+      this.buf.push(code); if (pe) this.pend.push(pe);
+      if (this.buf.length > P.bufMax) { this.buf.shift(); if (this.pend.length > this.buf.length) this.scatter(this.pend.splice(0, this.pend.length - this.buf.length)); }
       this.bufT = P.gap + 0.15 * this.boon('心正'); this.bufWait = 0;
       for (const c of this.candidates()) if (c.k > this.tried) this.tried = c.k;
       this.tryCommit(false);
@@ -517,12 +533,14 @@
     // ---------- 提筆：成字與正字 ----------
     // 寫得出的字有兩種：已識的招字（二維），與眼前敵身上的字（二維的錯字、三維的敵）。寫出敵身上的字，就「正」了它。
     matchTable() {
-      const m = new Map(), add = (seq, k, v) => { if (!m.has(seq)) m.set(seq, { spell: null, foes: [] }); const o = m.get(seq); if (k === 'spell') o.spell = v; else o.foes.push(v); };
+      const m = new Map(), add = (seq, k, v) => { if (!m.has(seq)) m.set(seq, { spell: null, foes: [], ch: null }); const o = m.get(seq); if (k === 'spell') o.spell = v; else if (k === 'char') o.ch = o.ch || v; else o.foes.push(v); };
       if (this.dim === 2) {
         for (const c of this.run.learned) add(R.SEQ[c], 'spell', c);
         const p = this.p;
         for (const e of this.foes) if (!e.ally && e.live && e.spawnT <= 0 && e.d.dim === 2 && R.SEQ[e.t] && U.dist(e.x, e.y, p.x, p.y) <= R.MATCH_R) add(R.SEQ[e.t], 'foe', e);
       } else if (this.dim >= 3) for (const e of SPACE.targets(this)) add(e.seq, 'foe', e);
+      // v0.13.4 這一關字表裡的字：寫成了，寫過的筆就落實（不一定有敵帶著它、也不一定是招）
+      if (this.dim >= 2) for (const c of this.levelChars()) add(R.SEQ[c], 'char', c);
       return m;
     }
     // 某個敵身上的字，目前的筆跡寫到第幾筆了（畫在敵頭上的筆順提示用）
@@ -539,7 +557,7 @@
       for (const [seq, o] of this.matchTable()) {
         let k = 0;
         for (let i = Math.min(b.length, seq.length); i > 0; i--) if (b.endsWith(seq.slice(0, i))) { k = i; break; }
-        const ch = o.spell || o.foes[0].t;
+        const ch = o.spell || (o.foes[0] && o.foes[0].t) || o.ch;
         if (seen.has(ch)) continue; seen.add(ch);
         out.push({ ch, seq, k, spell: !!o.spell, foe: o.foes.length > 0 });
       }
@@ -547,26 +565,39 @@
     }
     tryCommit(final) {
       if (!this.buf.length || this.dim <= 1) return;
-      const table = this.matchTable(), b = this.buf.join('');
+      const table = this.matchTable(), keys = [...table.keys()];
+      // v0.13.4 再也接不成字的筆先散掉：最前面那幾筆，後面怎麼寫都成不了這一關的哪一個字
+      let i0 = 0; const b0 = this.buf.join('');
+      while (i0 < b0.length && !keys.some(k => k.startsWith(b0.slice(i0)))) i0++;
+      if (i0 > 0) { this.scatter(this.pend.splice(0, Math.min(i0, this.pend.length))); this.buf.splice(0, i0); if (!this.buf.length) { this.bufT = 0; this.tried = 0; this.emit('buf'); return; } }
+      const b = this.buf.join('');
       let best = null, alive = false;
       for (let i = 0; i < b.length && !best; i++) if (table.has(b.slice(i))) best = b.slice(i);
       // 還在寫的字：只看不短於 best 的字尾（寫完「三」，後兩筆不算「王」的開頭）
       for (let i = 0; i <= b.length - (best ? best.length : 1) && !alive; i++) {
         const suf = b.slice(i);
-        for (const s of table.keys()) if (s.length > suf.length && s.startsWith(suf)) { alive = true; break; }
+        for (const k of keys) if (k.length > suf.length && k.startsWith(suf)) { alive = true; break; }
       }
       if (!final && alive) return;
       // 寫到一半停下來想：還沒有成字、但寫下去還成得了字，就再等（最多 P.hold 息），不把寫了的筆丟掉
-      if (final && !best && alive && (this.bufWait || 0) < P.hold) { this.bufWait = (this.bufWait || 0) + P.gap; this.bufT = P.gap; return; }
+      if (final && !best && alive && (this.bufWait || 0) < P.hold + (this.D().extWait || 0) * P.gap) { this.bufWait = (this.bufWait || 0) + P.gap; this.bufT = P.gap; return; }
+      // v0.13.4 寫好的字還接得成更長的字（十 → 土）：手慢的難度多等幾個空檔再落實（R.DIFF 的 extWait：故事 2、入門 1），才寫得出長的那個；
+      // 通透、爐火純青照舊停一下就成字（接著寫下一個字的人不用等）
+      const ext = (this.D().extWait || 0) * P.gap;
+      if (final && best && alive && ext > 0 && (this.bufWait || 0) < ext - 1e-6) { this.bufWait = (this.bufWait || 0) + P.gap; this.bufT = P.gap; return; }
       if (best) {
-        const o = table.get(best);
-        if (o.foes.length) {
-          const p = this.p, d = (e) => (e.z !== undefined && this.dim >= 3 ? Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z, (e.w || 0) - (p.w || 0)) : U.dist(e.x, e.y, p.x, p.y));
-          this.zheng(o.foes.sort((a, c) => d(a) - d(c))[0]);
-        }
+        const o = table.get(best), n = Math.min(best.length, this.pend.length);
+        const used = this.pend.splice(this.pend.length - n, n);
+        this.scatter(this.pend.splice(0));
+        const p = this.p, d = (e) => (e.z !== undefined && this.dim >= 3 ? Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z, (e.w || 0) - (p.w || 0)) : U.dist(e.x, e.y, p.x, p.y));
+        const foes = o.foes.slice().sort((a, c) => d(a) - d(c));
+        this.solidify(used);   // 先落實：這幾筆在原處各打一次
+        const tg = foes.find(e => e.live && !e.doomed);
+        if (tg) this.zheng(tg);
         if (o.spell) this.cast(o.spell);
-      } else if (final && this.tried >= 2) this.emit('toast', { s: '不成字', k: 'dim' });
-      this.buf = []; this.bufT = 0; this.tried = 0; this.emit('buf');
+        this.emit('formed', o.ch || o.spell || (foes[0] && foes[0].t));
+      } else { this.scatter(this.pend.splice(0)); if (final && this.tried >= 2) this.emit('toast', { s: '不成字', k: 'dim' }); }
+      this.buf = []; this.pend = []; this.bufT = 0; this.tried = 0; this.emit('buf');
     }
     // 正字：寫出敵身上的字，那個字就飛過去把它寫正（不耗墨）
     zheng(e) {
@@ -731,7 +762,8 @@
     }
     decor(dt) {
       this.shake = Math.max(0, this.shake - dt);
-      for (const m of this.marks) m.t += dt; this.marks = this.marks.filter(m => m.t < m.life);
+      for (const m of this.marks) { m.t += dt; if (m.ghost && m.t > 30) { m.ghost = false; m.fall = true; m.t = 0; m.life = 0.5; } }   // 虛筆最多留半分鐘（保險：筆跡被別處清掉時不會一直掛著）
+      this.marks = this.marks.filter(m => m.t < m.life);
       for (const b of this.blooms) b.t += dt; this.blooms = this.blooms.filter(b => b.t < b.life);
       for (const f of this.flies) f.t += dt; this.flies = this.flies.filter(f => f.t < f.T + 0.15);
       for (const x of this.parts) { x.t += dt; x.x += x.vx * dt; x.y += x.vy * dt; x.vx *= 0.92; x.vy *= 0.92; } this.parts = this.parts.filter(x => x.t < x.life);

@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.13.3';
+  R.VERSION = '0.13.4';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -262,7 +262,7 @@
     '子': { dim: 2, name: '錯字', hp: 90, spd: 3.2, r: 0.56, touch: 6, dmg: 13, cd: 1.3, ink: 10, act: 'lunge' },
     '巾': { dim: 2, name: '錯字', hp: 120, spd: 1.1, r: 0.62, touch: 6, dmg: 14, cd: 2.8, ink: 11, act: 'cross' },
     '夕': { dim: 2, name: '錯字', hp: 150, spd: 1.3, r: 0.66, touch: 8, dmg: 15, cd: 3.4, ink: 12, act: 'ring' },
-    '塗': { dim: 3, name: '塗', hp: 1000, spd: 0.8, r: 1.5, touch: 10, ink: 0, act: 'boss', fling: 6 },
+    '塗': { dim: 3, name: '塗', hp: 560, spd: 0.8, r: 1.5, touch: 10, ink: 0, act: 'boss', fling: 6 },   // v0.13.4 一千 → 五百六：筆要寫成字才落實，出手慢了，塗打得太久（§10 第 14 輪）
   };
   // 兩個敵碰在一起、湊得成字就合（敵的升維）：鍵是兩個字照 Unicode 排好接起來
   R.MERGE = { '一丨': '十', '丿乀': '人', '一人': '大', '一十': '土' };
@@ -368,7 +368,7 @@
   R.P = {
     hp: 100, ink: 60, speed: 5, r: 0.38,
     dashT: 0.16, dashSpd: 17, dashIframe: 0.24, dashCd: 0.7,
-    strokeCd: 0.2, gap: 0.55, hold: 3, bufMax: 6,   // gap：寫完一個字停這麼久就成字；hold：寫到一半停下來，筆跡最多留這麼久
+    strokeCd: 0.2, gap: 0.55, hold: 1.65, bufMax: 6,   // gap：寫完一個字停這麼久就成字；hold：寫到一半停下來，筆跡最多留這麼久（v0.13.4 筆先是虛的，殘筆留太久會把下一個字劫走：3 → 1.65 息，故事、入門照 extWait 多留）
     inkRegen: 6, inkDelay: 1.2, inkArmor: 0.6, inkPerStroke: 4,
     clearHeal: 15, bossHeal: 40, ascendHeal: 999,   // 見塗之前多回一些；升維：命回滿
   };
@@ -381,8 +381,8 @@
   R.DIFF = {
     // 故事：v0.6 是 18，v0.10.2 使用者要「再降一些，大概是 8/100」——命 0.7→0.5、傷 0.55→0.4、數 0.9→0.85、快 0.88→0.85，指數 8；
     // v0.10.3 使用者定「敵人速度 x0.6」：快 0.85→0.6（走得慢，出招與一維出陣的間隔也跟著拉長），壓力 0.102，指數 6
-    story: { name: '故事', foeHp: 0.5, foeDmg: 0.4, count: 0.85, spd: 0.45, inkRegen: 1, heal: 1, useRegen: 5, desc: '只為把一卷看完。敵的命五成、傷四成、數目八成五、快慢四成五。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 50% HP, deal 40% damage, come 15% less often and move at 45% speed.' },
-    easy: { name: '入門', foeHp: 0.85, foeDmg: 0.82, count: 0.97, spd: 0.95, inkRegen: 1, heal: 1, useRegen: 7, desc: '給一筆要想半秒的人。敵的命八成五、傷八成二、快九成五。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 85% HP, deal 82% damage and move at 95% speed.' },
+    story: { name: '故事', foeHp: 0.5, foeDmg: 0.4, count: 0.85, spd: 0.45, inkRegen: 1, heal: 1, useRegen: 5, extWait: 2, solid: 0.3, desc: '只為把一卷看完。敵的命五成、傷四成、數目八成五、快慢四成五。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 50% HP, deal 40% damage, come 15% less often and move at 45% speed.' },
+    easy: { name: '入門', foeHp: 0.82, foeDmg: 0.8, count: 0.95, spd: 0.95, inkRegen: 1, heal: 1, useRegen: 7, extWait: 1, solid: 0.6, desc: '給一筆要想半秒的人。敵的命八成二、傷八成、數目與快慢九成五。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 82% HP, deal 80% damage, come 95% as many and move at 95% speed.' },
     normal: { name: '通透', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, useRegen: 9, desc: '照筆陣圖寫。', en: 'Advanced', descEn: 'For a steady hand.' },
     hard: { name: '爐火純青', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, useRegen: 12, desc: '敵的命多一成五、傷多兩成五、數目多一成、快近一成。', en: 'Mastery', descEn: 'Enemies have 15% more HP, deal 25% more damage, come 10% more often and move almost 10% faster.' },
   };
@@ -392,6 +392,9 @@
   // 塗露出來時（三維：字盾全破；二維：甩墨前泛紅蓄勢的那一下）打在它身上的傷乘這個數。v0.6 平衡走的路：讓手速在頭目戰也算數——
   // 露出來的那段時間裡寫得快的人打得多（§10）。不進難度指數：指數算的是敵給人的壓力，這是人給敵的。
   R.EXPOSED = 2;
+  // v0.13.4 成字才落實（使用者：玩家不能只靠單筆禦敵）：筆先是虛的，寫成這一關字表裡的字，這幾筆才在原處落實；
+  // 每一筆的威力乘 1 + per × 字的筆數（三筆字 1.75 倍、四筆 2 倍、五筆 2.25 倍）：補回要寫完整個字才出手的慢，也讓多筆的字值得寫
+  R.SOLID = { per: 0.25 };   // 寫好的字還接得成更長的字時多等幾個空檔再落實：R.DIFF 的 extWait（故事 2、入門 1，手慢的才寫得出「十」後面的「土」；通透、爐火純青 0，接著寫的人不用等）
   R.pressure = (d) => d.foeHp * d.foeDmg * d.count * d.spd / (d.inkRegen * d.heal);
   R.diffIndex = (k) => Math.round(100 * R.pressure(R.DIFF[k]) / R.pressure(R.DIFF.hard));
 
@@ -524,7 +527,7 @@
   for (const n in BOONS_JA) { const [ja, descJa] = BOONS_JA[n]; Object.assign(R.BOONS[n], { ja, descJa }); }
   const DIFF_JA = {
     story: ['物語', '巻を最後まで見るためだけに。敵の HP 五割、ダメージ四割、数八割五分、速さ四割五分。'],
-    easy: ['入門', '一画に半秒かかる人へ。敵の HP 八割五分、ダメージ八割二分、速さ九割五分。'],
+    easy: ['入門', '一画に半秒かかる人へ。敵の HP 八割二分、ダメージ八割、数と速さ九割五分。'],
     normal: ['上級', '筆陣図のとおりに書く人へ。'],
     hard: ['達人', '敵の HP 一割五分増、ダメージ二割五分増、数一割増、速さ一割近く増。'],
   };
@@ -660,7 +663,7 @@
   for (const n in BOONS_VI) { const [vi, descVi] = BOONS_VI[n]; Object.assign(R.BOONS[n], { vi, descVi }); }
   const DIFF_VI = {
     story: ['Truyện', 'Chỉ để đọc hết một quyển. Địch còn 50% máu, 40% sát thương, ít hơn 15% và chỉ nhanh bằng 45%.'],
-    easy: ['Nhập môn', 'Cho người cần nửa giây cho mỗi nét. Địch còn 85% máu, 82% sát thương, nhanh bằng 95%.'],
+    easy: ['Nhập môn', 'Cho người cần nửa giây cho mỗi nét. Địch còn 82% máu, 80% sát thương, số lượng và tốc độ bằng 95%.'],
     normal: ['Thông thấu', 'Cho bàn tay đã vững.'],
     hard: ['Lô hỏa thuần thanh', 'Địch thêm 15% máu, thêm 25% sát thương, đông hơn 10% và nhanh hơn gần 10%.'],
   };

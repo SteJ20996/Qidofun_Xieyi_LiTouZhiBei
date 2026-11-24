@@ -96,6 +96,12 @@
       const p = g.p, def = hyper(g) ? H.levels[i] || H.levels[0] : S.CELLS[i];
       p.x = X / 2; p.y = Y / 2; p.z = S.startZ; p.w = hyper(g) ? H.N / 2 : 0; p.fx = 1; p.fy = 0;
       g.space = { i, def, wave: -1, introT: 1.6, queue: [], spawnT: 0, orbs: [], sheets: [], bolts: [], fires: [], boltT: 2.2, fireT: 2.4, wind: [0, 0], windT: 0, done: false };
+      // v0.13.4 這一關寫得出的字先挑好一小組（四筆五個、五筆四個；十三筆開時各多兩個帶 I O P 的）：關頭的筆順教程與「字表」照這一組教，
+      // 敵身上的字也只從這一組出。寫成其中任何一個，寫過的虛筆才落實（使用者：玩家不能只靠單筆禦敵）
+      const take = (pool, n) => { const a = [...pool]; for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); const t = a[k]; a[k] = a[j]; a[j] = t; } return a.slice(0, n).join(''); };
+      const sp = g.space, xo = g.extraOn && g.extraOn();
+      sp.p4 = take(S.chars4, 5); sp.p5 = take(S.chars5, 4); sp.p4x = xo ? take(S.chars4x, 2) : ''; sp.p5x = xo ? take(S.chars5x, 2) : '';
+      sp.chars = [...sp.p4, ...sp.p4x, ...sp.p5, ...sp.p5x];
       g.tessM = TESS.orient(Math.min(i, S.CELLS.length - 1));
       g.emit('page', SPACE.info(g));
     },
@@ -135,7 +141,9 @@
     },
     pickChar(g, pool) {   // 同時在場的字不重複，免得一筆同時正兩個
       // v0.11 十三筆：通透、爐火純青的三維、四維，三成的字換成帶 I O P 筆的字（四筆、五筆各有一池）
-      if (g.extraOn && g.extraOn()) { const x = pool === S.chars4 ? S.chars4x : pool === S.chars5 ? S.chars5x : ''; if (x && Math.random() < R.EXTRA.share) pool = x; }
+      const sp = g.space, four = pool === S.chars4, five = pool === S.chars5;
+      if (g.extraOn && g.extraOn()) { const x = four ? (sp && sp.p4x) || S.chars4x : five ? (sp && sp.p5x) || S.chars5x : ''; if (x && Math.random() < R.EXTRA.share) pool = x; }
+      if (pool === S.chars4 && sp && sp.p4) pool = sp.p4; else if (pool === S.chars5 && sp && sp.p5) pool = sp.p5;   // v0.13.4 只從這一關挑好的那一組出
       const used = new Set(g.foes.filter(f => f.live).map(f => f.t));
       let ch = pick(pool); for (let i = 0; i < 16 && used.has(ch); i++) ch = pick(pool);
       return ch;
@@ -354,23 +362,33 @@
     // 筆打得到：同一張紙（z）；四維還要同一個 w
     inSlice(g, e) { const p = g.p; return Math.abs(e.z - p.z) <= S.slice + (e.kind === 'boss' ? 1.2 : e.r * 0.5) && (!hyper(g) || Math.abs(dw(g, e)) <= H.wSlice + (e.kind === 'boss' ? 0.6 : 0)); },
     mirrored(g) { return !!(g.space && g.space.def.twist === 'mirror'); },
+    // v0.13.4 筆先是虛的（使用者：寫完這一關允許的字以前，筆是虛線虛影）：寫下去只留一道虛影、不傷敵，記下寫在哪一層（z、w）；
+    // 寫成這一關字表裡的字（game.tryCommit），這幾筆才在原處落實、各打一次（SPACE.solid）。飛墨照舊一筆就掃得掉（使用者選的：虛筆照樣擋飛墨）
     stroke(g, code) {
-      const p = g.p, s = R.STROKES[code], dmg = g.strokeDmg(code), m = SPACE.mirrored(g);   // 澤：一切左右相反，筆也是
-      let pts = null;
+      const p = g.p, s = R.STROKES[code], m = SPACE.mirrored(g);   // 澤：一切左右相反，筆也是
+      let pts = null, mark;
       if (s.dot) {
         const cx = p.x + (m ? -p.fx : p.fx) * s.reach, cy = p.y + p.fy * s.reach;
-        for (const e of g.foes.slice()) if (SPACE.hittable(g, e) && U.dist(e.x, e.y, cx, cy) <= s.r + e.r) g.hitFoe(e, dmg, { code, stagger: s.stagger });
-        g.marks.push({ code, x: cx, y: cy, z: p.z, fx: m ? -p.fx : p.fx, fy: p.fy, r: s.r, t: 0, life: 0.9, seed: 1 });
+        mark = { code, x: cx, y: cy, z: p.z, fx: m ? -p.fx : p.fx, fy: p.fy, r: s.r, t: 0, life: Infinity, seed: 1, ghost: true };
       } else {
         pts = window.ZHAN_INPUT.strokePts(code, p.x, p.y, g.strokeLen(code));
         if (m) pts = pts.map(([x, y]) => [2 * p.x - x, y]);
-        for (const e of g.foes.slice()) if (SPACE.hittable(g, e) && window.ZHAN_INPUT.polyDist(e.x, e.y, pts) <= R.STROKE_W / 2 + e.r) g.hitFoe(e, dmg, { code, slow: s.slow, push: s.push, big: s.big, stun: s.stun, pull: s.pull });
-        g.marks.push({ code, pts, z: p.z, t: 0, life: 0.9, seed: (Math.random() * 1e9) | 0 });
+        mark = { code, pts, z: p.z, t: 0, life: Infinity, seed: (Math.random() * 1e9) | 0, ghost: true };
       }
+      g.marks.push(mark);
       // 筆也掃得掉你這張紙上的飛墨
       for (const o of g.space.orbs) if (Math.abs(o.z - p.z) <= 1.2 && (pts ? window.ZHAN_INPUT.polyDist(o.x, o.y, pts) <= 0.7 : U.dist(o.x, o.y, p.x + p.fx, p.y + p.fy) <= 1)) { o.dead = true; g.parts.push({ x: o.x, y: o.y, z: o.z, vx: 0, vy: -1, t: 0, life: 0.4, s: 0.2, k: 'ink' }); }
       g.space.orbs = g.space.orbs.filter(o => !o.dead);
-      g.pushBuf(code);
+      g.pushBuf(code, { code, mark, w: p.w || 0 });
+    },
+    // 成字：這一筆在寫下的那一層（z、w）落實，打那一筆線上（或那一點）現在的敵
+    solid(g, pe, k) {
+      const s = R.STROKES[pe.code], dmg = g.strokeDmg(pe.code) * (k || 1), mk = pe.mark;
+      const at = (e) => e.live && !e.doomed && e.spawnT <= 0 && e.kind !== 'shield' && !(e.kind === 'boss' && e.shields.length) &&
+        Math.abs(e.z - mk.z) <= S.slice + (e.kind === 'boss' ? 1.2 : e.r * 0.5) && (!hyper(g) || Math.abs((e.w || 0) - pe.w) <= H.wSlice + (e.kind === 'boss' ? 0.6 : 0));
+      if (s.dot) { for (const e of g.foes.slice()) if (at(e) && U.dist(e.x, e.y, mk.x, mk.y) <= s.r + e.r) g.hitFoe(e, dmg, { code: pe.code, stagger: s.stagger }); }
+      else for (const e of g.foes.slice()) if (at(e) && window.ZHAN_INPUT.polyDist(e.x, e.y, mk.pts) <= R.STROKE_W / 2 + e.r) g.hitFoe(e, dmg, { code: pe.code, slow: s.slow, push: s.push, big: s.big, stun: s.stun, pull: s.pull });
+      mk.ghost = false; mk.t = 0; mk.life = 0.9;
     },
     hittable(g, e) { return e.live && !e.doomed && e.spawnT <= 0 && e.kind !== 'shield' && !(e.kind === 'boss' && e.shields.length) && SPACE.inSlice(g, e); },
     // 看得清的距離（水氣裡只有幾格）
@@ -629,7 +647,14 @@
       }
     },
     drawMark(r, m, cam) {
-      const ctx = r.ctx, P = cam.proj, fade = m.t < 0.15 ? 0.9 : 0.9 * Math.max(0, 1 - (m.t - 0.15) / (m.life - 0.15)), prog = Math.min(1, m.t / 0.08);
+      const ctx = r.ctx;
+      if (m.ghost || m.fall) {   // v0.13.4 虛筆：淡淡的虛影加一條虛線；寫不成字的往下掉、淡掉
+        const k = m.fall ? Math.min(1, m.t / m.life) : 0, dy = m.fall ? 1.4 * k * k : 0, a = m.fall ? 0.34 * (1 - k) : 0.34, P = (x, y, z) => cam.proj(x, y + dy, z);
+        if (m.pts) { const q = m.pts.map(([x, y]) => P(x, y, m.z)); if (q.some(v => !v)) return; r.brushPoly(ctx, m.code, q.map(v => [v[0], v[1]]), R.STROKE_W * q[0][2], 1, INK, a, m.seed); r.ghostLine(ctx, q.map(v => [v[0], v[1]]), a * 2); }
+        else { const q = P(m.x, m.y, m.z); if (q) { r.dotBrush(ctx, q[0], q[1], m.fx, m.fy, m.r * q[2] * 0.8, INK, a); r.ghostRing(ctx, q[0], q[1], m.r * q[2], a * 2); } }
+        return;
+      }
+      const P = cam.proj, fade = m.t < 0.15 ? 0.9 : 0.9 * Math.max(0, 1 - (m.t - 0.15) / (m.life - 0.15)), prog = Math.min(1, m.t / 0.08);
       if (m.pts) { const q = m.pts.map(([x, y]) => P(x, y, m.z)); if (q.some(v => !v)) return; r.brushPoly(ctx, m.code, q.map(v => [v[0], v[1]]), R.STROKE_W * q[0][2], prog, INK, fade, m.seed); }
       else { const q = P(m.x, m.y, m.z); if (q) r.dotBrush(ctx, q[0], q[1], m.fx, m.fy, m.r * q[2] * 0.8, INK, fade); }
     },

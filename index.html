@@ -58,7 +58,7 @@
   <div id="strokebar" aria-label="十種筆畫：鍵盤 1 到 0"></div>
   <div id="topright">
     <div id="status"></div>
-    <div class="hudbtns"><button id="btn-view" class="hidden" title="換視角：身後、高處、斜側（V）" data-en-title="Change the view: behind, above, side (V)" data-ja-title="視点を変える：背後・俯瞰・斜め（V）" data-vi-title="Đổi góc nhìn: phía sau, trên cao, chếch bên (V)">視角</button><button id="btn-book" title="字帖（Tab）" data-en-title="Copybook (Tab)" data-ja-title="字帖（Tab）" data-vi-title="Thiếp chữ (Tab)" data-en="Copybook" data-ja="字帖" data-vi="Thiếp chữ">字帖</button><button id="btn-pause" title="暫停（Esc）" data-en-title="Pause (Esc)" data-ja-title="一時停止（Esc）" data-vi-title="Tạm dừng (Esc)" data-en="Pause" data-ja="一時停止" data-vi="Tạm dừng">暫停</button></div>
+    <div class="hudbtns"><button id="btn-view" class="hidden" title="換視角：身後、高處、斜側（V）" data-en-title="Change the view: behind, above, side (V)" data-ja-title="視点を変える：背後・俯瞰・斜め（V）" data-vi-title="Đổi góc nhìn: phía sau, trên cao, chếch bên (V)">視角</button><button id="btn-chars" class="hidden" title="這一關寫得出的字與筆順" data-en-title="Characters for this level, with stroke order" data-ja-title="この関で書ける字と筆順" data-vi-title="Chữ viết được ở màn này và thứ tự nét" data-en="Chars" data-ja="字表" data-vi="Bảng chữ">字表</button><button id="btn-book" title="字帖（Tab）" data-en-title="Copybook (Tab)" data-ja-title="字帖（Tab）" data-vi-title="Thiếp chữ (Tab)" data-en="Copybook" data-ja="字帖" data-vi="Thiếp chữ">字帖</button><button id="btn-pause" title="暫停（Esc）" data-en-title="Pause (Esc)" data-ja-title="一時停止（Esc）" data-vi-title="Tạm dừng (Esc)" data-en="Pause" data-ja="一時停止" data-vi="Tạm dừng">暫停</button></div>
   </div>
   <div id="bossbar" class="hidden"><b>塗</b><div class="track"><div class="fill" id="boss-fill"></div></div></div>
   <div id="toasts"></div>
@@ -135,6 +135,17 @@
   </div>
 </div>
 
+<!-- v0.13.4 這一關寫得出的字（使用者：每一章每一關之前都跳出可以跳過的筆順教程；戰鬥畫面多一顆鈕，列出本關寫得出的字，裡面一顆鈕播筆順動畫）：
+     每一關開頭自動跳出、一開就播；右上「字表」鈕也開這一面，先列字、按「看筆順動畫」再播 -->
+<div id="lesson" class="overlay hidden">
+  <div class="panel lessonpanel">
+    <div class="coach-top"><h2 id="lesson-title">這一關寫得出的字</h2><span id="lesson-sub" class="dim small"></span></div>
+    <p id="lesson-lead" class="dim small"></p>
+    <div id="lesson-grid" class="lgrid"></div>
+    <div class="row"><button id="lesson-go">跳過</button><button id="lesson-play" class="ghost">再播一次</button><label class="dim small lauto"><input type="checkbox" id="lesson-off"> <span id="lesson-off-t"></span></label></div>
+  </div>
+</div>
+
 <div id="book" class="overlay hidden">
   <div class="panel bookpanel">
     <h2 data-en="Copybook" data-ja="字帖" data-vi="Thiếp chữ">字帖</h2>
@@ -163,7 +174,7 @@
         <h3>第一章 · 一維 · 線</h3>
         <p>世界只有一條線。敵從左右兩頭來，誰也越不過誰。<kbd>←</kbd><kbd>→</kbd>（或 <kbd>A</kbd><kbd>D</kbd>）轉向與走，照<b>面向那一邊最前面</b>那個敵頭上的筆順按 <kbd>1</kbd>–<kbd>5</kbd>：寫完那個字，它就正了。寫錯一筆得從頭寫，它還往前一衝。</p>
         <h3>第二章 · 二維 · 面</h3>
-        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／方向鍵走，十筆全開。每一筆以你為中心擺開，打那條線（或那一折）上的敵。寫成已識的字（三筆起）就出招，耗墨；寫出錯字頭上的字就正了它，不耗墨。每個招字能寫十次，用完暫時寫不成：隨時間回（難度越高回得越慢）、斃敵也回；字帖列上的小數字是還剩幾次。</p>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／方向鍵走，十筆全開。每一筆以你為中心擺開，但寫下去先是虛影：寫成這一關字表裡的字（右上「字表」，每一關開頭也會跳出筆順），寫過的筆才落實、打那條線（或那一折）上的敵，字越多筆打得越重；單寫幾筆不傷敵。寫成已識的字（三筆起）還會出招，耗墨；寫出錯字頭上的字就正了它，不耗墨。每個招字能寫十次，用完暫時寫不成：隨時間回（難度越高回得越慢）、斃敵也回；字帖列上的小數字是還剩幾次。</p>
         <p>三關：<b>正面</b>；<b>背面</b>——力透紙背，正面的墨透過來，字都是反的，丿看起來成了捺；<b>莫比烏斯環</b>——紙條扭半圈接起來，只剩一面：往一個方向一直走會回到原處、上下顛倒。塗在環上。</p>
         <p class="dim small"><kbd>J</kbd>＋方向也寫得出前五筆。筆只從鍵來：滑鼠在紙上拖不出筆。</p>
       </div>
@@ -196,7 +207,7 @@
         <h3>Chapter 1 · 1D · The Line</h3>
         <p>The world is a line and enemies come from both ends. <kbd>←</kbd><kbd>→</kbd> (or <kbd>A</kbd><kbd>D</kbd>) turn and walk. Press <kbd>1</kbd>–<kbd>5</kbd> in the stroke order shown above <b>the front enemy on the side you face</b>: finish its character and it is corrected. A wrong stroke restarts the character, and the enemy lunges.</p>
         <h3>Chapter 2 · 2D · The Page</h3>
-        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows move you; all ten strokes are open. Each stroke strikes along its own shape, centered on you. Writing a character you know (three strokes or more) casts a spell and costs ink; writing the character shown above a nearby wrong character corrects it for free. Each spell character has ten uses; when they run out it cannot be written for a while: uses come back over time (slower on harder difficulties) and with each kill. The small number on its copybook row is what is left.</p>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows move you; all ten strokes are open. Each stroke spreads along its own shape, centered on you, but starts as a shadow: only when you finish a character from this level’s list (the Chars button at the top right; it also pops up with stroke order at the start of each level) do your strokes land and hit along their shapes, harder for characters with more strokes. Loose strokes hurt nothing. Writing a character you know (three strokes or more) also casts a spell and costs ink; writing the character shown above a nearby wrong character corrects it for free. Each spell character has ten uses; when they run out it cannot be written for a while: uses come back over time (slower on harder difficulties) and with each kill. The small number on its copybook row is what is left.</p>
         <p>Three levels: the <b>front</b>; the <b>back</b>, where ink from the front bleeds through mirrored (a 丿 now looks like a 捺); and a <b>Möbius strip</b>, one side and one edge: walk all the way around and you come back upside down. 塗 (tú, "smear") waits on the strip.</p>
         <p class="dim small"><kbd>J</kbd> plus a direction also writes the first five strokes. Strokes come from keys only: dragging on the paper writes nothing.</p>
       </div>
@@ -229,7 +240,7 @@
         <h3>第一章 · 一次元 · 線</h3>
         <p>世界は一本の線。敵は両端から来て、互いに追い越せない。<kbd>←</kbd><kbd>→</kbd>（または <kbd>A</kbd><kbd>D</kbd>）で向きを変えて歩き、<b>向いている側のいちばん前</b>の敵の頭にある筆順どおりに <kbd>1</kbd>–<kbd>5</kbd> を押す：字を書き終えると正される。一画間違えると最初からで、敵が突っ込んでくる。</p>
         <h3>第二章 · 二次元 · 面</h3>
-        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／矢印で動き、十画がすべて開く。画はあなたを中心にその形のまま広がり、その線（その折れ）の上の敵を打つ。知っている字（三画以上）を書けば技になり、墨を使う。近くの誤字の頭にある字を書けば、墨を使わずに正せる。技の字は一つ十回まで。使い切ると当分書けない：時間で戻り（難しいほど遅い）、撃破でも戻る。字帖の列の小さな数字が残り回数。</p>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／矢印で動き、十画がすべて開く。画はあなたを中心にその形のまま広がるが、書いたときは虚の影。この関の字表の字（右上の「字表」。各関の始めにも筆順が出る）を書き上げると、書いた画が実になり、その線（その折れ）の上の敵を打つ。画数が多い字ほど重い。ばらばらの画は当たらない。知っている字（三画以上）を書けば技になり、墨を使う。近くの誤字の頭にある字を書けば、墨を使わずに正せる。技の字は一つ十回まで。使い切ると当分書けない：時間で戻り（難しいほど遅い）、撃破でも戻る。字帖の列の小さな数字が残り回数。</p>
         <p>三つの面：<b>表</b>。<b>裏</b>——紙背に透る、表の墨が透けて字はみな鏡文字、丿が右払いに見える。<b>メビウスの帯</b>——帯を半回転ひねってつないだ、面が一つだけの帯：一方向に歩き続けると上下逆さまで元の場所に戻る。塗は帯の上にいる。</p>
         <p class="dim small"><kbd>J</kbd>＋方向でも前の五画が書ける。画はキーからだけ：マウスで紙をなぞっても書けない。</p>
       </div>
@@ -264,7 +275,7 @@
         <h3>Chương 1 · Một chiều · Đường</h3>
         <p>Thế giới là một đường thẳng, địch đến từ hai đầu và không ai vượt được ai. <kbd>←</kbd><kbd>→</kbd> (hoặc <kbd>A</kbd><kbd>D</kbd>) để quay và đi. Nhấn <kbd>1</kbd>–<kbd>5</kbd> theo thứ tự nét hiện trên đầu <b>con địch đứng đầu ở phía bạn đang hướng tới</b>: viết xong chữ của nó là sửa đúng nó. Sai một nét thì phải viết lại từ đầu, và địch lao tới. Ba đoạn mang tên Khởi, Thừa, Hợp — như bố cục “khởi, thừa, chuyển, hợp” trong văn chương.</p>
         <h3>Chương 2 · Hai chiều · Mặt</h3>
-        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hoặc phím mũi tên để đi; mở đủ mười nét. Mỗi nét tỏa ra theo đúng hình dáng của nó, lấy bạn làm tâm, đánh địch nằm trên đường nét ấy. Viết một chữ đã học (từ ba nét) là tung chiêu, tốn mực; viết chữ hiện trên đầu một chữ sai ở gần là sửa đúng nó, không tốn mực. Mỗi chữ chiêu dùng được mười lần; hết lượt thì tạm thời không viết được: lượt hồi lại theo thời gian (độ khó càng cao càng chậm) và mỗi khi hạ địch. Con số nhỏ trên hàng thiếp chữ là số lượt còn lại.</p>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hoặc phím mũi tên để đi; mở đủ mười nét. Mỗi nét tỏa ra theo đúng hình dáng của nó, lấy bạn làm tâm, nhưng lúc đầu chỉ là bóng: viết trọn một chữ trong bảng chữ của màn này (nút «Bảng chữ» ở trên bên phải; đầu mỗi màn cũng hiện thứ tự nét) thì các nét mới thành thật, đánh địch nằm trên đường nét ấy; chữ càng nhiều nét đánh càng mạnh. Nét lẻ không gây sát thương. Viết một chữ đã học (từ ba nét) là tung chiêu, tốn mực; viết chữ hiện trên đầu một chữ sai ở gần là sửa đúng nó, không tốn mực. Mỗi chữ chiêu dùng được mười lần; hết lượt thì tạm thời không viết được: lượt hồi lại theo thời gian (độ khó càng cao càng chậm) và mỗi khi hạ địch. Con số nhỏ trên hàng thiếp chữ là số lượt còn lại.</p>
         <p>Ba màn: <b>mặt trước</b>; <b>mặt sau</b> — lực thấu chỉ bối, mực mặt trước thấm qua nên chữ nào cũng bị lật trái phải (丿 trông như 捺); và <b>dải Möbius</b>, chỉ có một mặt, một mép: cứ đi một hướng sẽ về chỗ cũ nhưng lộn ngược. 塗 (<i>đồ</i> – bôi nhòe, chữ “đồ” trong “hồ đồ”) chờ trên dải.</p>
         <p class="dim small"><kbd>J</kbd> cộng hướng cũng viết được năm nét đầu. Nét chỉ đến từ phím: kéo chuột trên giấy không viết được.</p>
       </div>

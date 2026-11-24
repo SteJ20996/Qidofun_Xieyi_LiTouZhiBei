@@ -828,11 +828,24 @@
         if (s.look === 'water') this.glyph(ctx, '川', this.sx(s.x - ux * 0.5), this.sy(s.y - uy * 0.5), 0.8 * T, 'rgba(74,111,143,0.45)');
       }
     }
+    // v0.13.4 虛筆：還沒寫成字的筆是一道淡淡的虛影，中線一條虛線（三維、四維也用這兩個）
+    ghostLine(ctx, q, a) {
+      if (q.length < 2) return;
+      ctx.save(); ctx.setLineDash([6, 5]); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(' + INK + ',' + Math.min(0.8, a) + ')'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); ctx.restore();
+    }
+    ghostRing(ctx, x, y, r, a) { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(' + INK + ',' + Math.min(0.8, a) + ')'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y, Math.max(4, r), 0, 7); ctx.stroke(); ctx.restore(); }
     // 人寫下的筆，留在紙上慢慢淡掉
     inkMarks(ctx, g) {
       const T = this.T;
       for (const m of g.marks) {
         if (m.t < 0) continue;
+        if (m.ghost || m.fall) {   // 虛筆（v0.13.4）：寫成字才落實；寫不成字的往下掉、淡掉
+          const k = m.fall ? Math.min(1, m.t / m.life) : 0, dy = m.fall ? 1.4 * k * k * T : 0, a = m.fall ? 0.34 * (1 - k) : 0.34;
+          if (m.pts) { const q = m.pts.map(([a0, b0]) => [this.sx(a0), this.sy(b0) + dy]); this.brushPoly(ctx, m.code, q, R.STROKE_W * T, 1, INK, a, m.seed); this.ghostLine(ctx, q, a * 2); }
+          else if (m.code === 'D') { this.dotBrush(ctx, this.sx(m.x), this.sy(m.y) + dy, m.fx, m.fy, m.r * T * 0.8, INK, a); this.ghostRing(ctx, this.sx(m.x), this.sy(m.y) + dy, m.r * T, a * 2); }
+          continue;
+        }
         const top = m.big ? 0.6 : 0.9, prog = Math.min(1, m.t / 0.08), fade = m.t < 0.2 ? top : top * Math.max(0, 1 - (m.t - 0.2) / (m.life - 0.2));
         const rgb = INK, wbase = R.STROKE_W * T * (m.big || 1);
         if (m.pts) this.brushPoly(ctx, m.code, m.pts.map(([a, b]) => [this.sx(a), this.sy(b)]), wbase, prog, rgb, fade, m.seed);

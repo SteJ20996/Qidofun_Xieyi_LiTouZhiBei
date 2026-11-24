@@ -23,15 +23,20 @@ const { R, PROLOGUE } = ctx;
 
 const read = (f) => { const m = new Map(); for (const line of fs.readFileSync(f, 'utf8').split('\n')) { if (!line.trim()) continue; const o = JSON.parse(line); m.set(o.character, o); } return m; };
 const hant = read(hantFile), hans = read(hansFile);
-const DATE = '2026-11-21';   // 改了下面的換算就改這一天（授權要寫明哪天改的）
+const DATE = '2026-11-24';   // 2026-11-21 第一版；11-24 多收序章變體的例字   // 改了下面的換算就改這一天（授權要寫明哪天改的）
 // 1024 見方、y 朝上、基線 900 → 米字格 0–1000、y 朝下（畫的時候再縮成 0–100）
 const pt = (x, y) => Math.round(x * 1000 / 1024) + ',' + Math.round((900 - y) * 1000 / 1024);
 const path = (d) => d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x, y) => pt(+x, +y));
-const want = [...new Set([...Object.keys(PROLOGUE.GLYPHS), ...R.WRITABLE])];
+// 序章「同一筆，不同樣子」的例字（v0.13.4：三、中、上、人、千、川、主、不、林、大、是、土、地）只拿來看，有的不在字表裡（林、是、地、不）：
+// 這些沒有 R.SEQ 可對，改查那一步指定的第幾筆在不在
+const SHOW = new Map();
+for (const st of PROLOGUE.STEPS) if (st.kind === 'variant') for (const it of st.items) SHOW.set(it[2], Math.max(SHOW.get(it[2]) || 0, it[4]));
+const want = [...new Set([...Object.keys(PROLOGUE.GLYPHS), ...R.WRITABLE, ...SHOW.keys()])];
 const out = {}, fromHans = [], missing = [];
 for (const ch of want) {
   const g = hant.get(ch) || hans.get(ch); if (!g) { missing.push(ch); continue; }
-  if (g.strokes.length !== R.SEQ[ch].length || g.medians.length !== R.SEQ[ch].length) throw new Error('AnimCJK 筆數跟筆順不合：' + ch + ' ' + g.strokes.length + '／' + R.SEQ[ch].length);
+  if (R.SEQ[ch]) { if (g.strokes.length !== R.SEQ[ch].length || g.medians.length !== R.SEQ[ch].length) throw new Error('AnimCJK 筆數跟筆順不合：' + ch + ' ' + g.strokes.length + '／' + R.SEQ[ch].length); }
+  else if (!(SHOW.get(ch) < g.strokes.length)) throw new Error('序章的例字沒有第 ' + (SHOW.get(ch) + 1) + ' 筆：' + ch);
   if (!hant.has(ch)) fromHans.push(ch);
   out[ch] = { d: g.strokes.map(path), m: g.medians.map(M => M.map(([x, y]) => pt(x, y)).join(' ')) };
 }
@@ -42,7 +47,7 @@ const NOTICE = [
   'This file is a modified copy of that data and is licensed under the ARPHIC PUBLIC LICENSE; the license text is ARPHICPL.TXT at the root of this repository',
   '(also embedded verbatim in the single-file build, and shown in the game: Practice > Arphic Public License).',
   'You may copy, modify and redistribute this file under that license. It comes with NO WARRANTY.',
-  'Changed on ' + DATE + ' by scripts/kai-glyphs.mjs: kept only the ' + Object.keys(out).length + ' characters the game can write;',
+  'Changed on ' + DATE + ' by scripts/kai-glyphs.mjs: kept only the ' + Object.keys(out).length + ' characters the game can write or shows as examples;',
   'moved every point from the 1024 y-up box to this box (x\' = round(x * 1000 / 1024), y\' = round((900 - y) * 1000 / 1024));',
   'wrote each median as a list of "x,y" points. No outline or median was otherwise edited.',
 ];

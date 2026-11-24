@@ -67,7 +67,7 @@
   const game = new Game();
   const render = new Renderer($('world'));
   TUTOR.attach(game);
-  const ui = { panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, statSig: '', barSig: '', proSig: '' };
+  const ui = { panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '' };
 
   // ---------- 面板 ----------
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -244,7 +244,7 @@
   function begin(cont, opts) {
     SFX.init();
     ['start', 'dead', 'win', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
-    ui.cardSeen = {}; ui.panel = null;
+    ui.cardSeen = {}; ui.lessonSeen = {}; ui.lessonDue = false; ui.panel = null;
     if (cont) { if (!game.continueRun(game.slot)) game.newRun(game.diff); }
     else game.newRun(game.diff, opts || {});
     if (params.get('learn') === 'all') game.run.learned = Object.keys(R.CHARS);
@@ -317,6 +317,7 @@
   // ---------- 事件 ----------
   game.on('page', (info) => {
     const start = info.wave === 0 && (info.dim === 2 ? game.wave < 0 : info.dim === 1 ? game.line.wave < 0 : game.space.wave < 0);
+    if (start && info.dim >= 1) { const lk = info.loop + '.' + info.dim + '.' + info.page; if (!ui.lessonSeen[lk]) { ui.lessonSeen[lk] = true; ui.lessonDue = true; } }   // v0.13.4 這一關的筆順教程：等說明卡關了再跳
     if (start && !ui.cardSeen['L' + info.dim + '.' + info.page]) { ui.cardSeen['L' + info.dim + '.' + info.page] = true; if (showLevelCard(info.dim, info.page)) return; }
     if (start) showBanner(where(info.loop, info.dim, info.page), loreOf(info), 1700, info.dim === 1);
     else if (info.dim !== 2 && info.wave > 0) toast(T('第' + cn(info.wave + 1) + '陣', 'Wave ' + (info.wave + 1), '第' + cn(info.wave + 1) + '陣', 'Đợt ' + (info.wave + 1)), 'dim');
@@ -367,6 +368,7 @@
     show('ascend', false); ui.barSig = ''; ui.lastSig = ''; ui.statSig = '';
     renderKeys(d);
     show('prologue', d === 0 && !!game.pro);
+    $('btn-chars').classList.toggle('hidden', !(d >= 1));   // 字表（v0.13.4）：序章沒有
     if (d >= 2 && !ui.cardSeen[d]) { ui.cardSeen[d] = true; ui.cardSeen['L' + d + '.0'] = true; showDimCard(d); }
   });
   game.on('dead', (s) => {
@@ -446,7 +448,7 @@
       $('dimcard-body').innerHTML =
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／方向鍵：上下左右都能走了。<span class="en" data-noconv>Move up, down, left and right.</span></p>' +
         '<p>十種筆畫全開，多了五種：' + ['T', 'G', 'Z', 'J', 'W'].map(c => '<span class="kc"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>' + R.STROKES[c].name).join('　') + '<span class="en" data-noconv>Keys 6–0 open five more strokes.</span></p>' +
-        '<p>每一筆以你為中心擺開，打那條線（或那一折）上的敵。<span class="en" data-noconv>Each stroke strikes along its own shape, centered on you.</span></p>' +
+        '<p>每一筆以你為中心擺開，但先是虛影；寫成這一關字表裡的字，寫過的筆才落實、打那條線（或那一折）上的敵，字越多筆打得越重。<span class="en" data-noconv>Strokes start as shadows; finish a character from this level’s list and they land, harder for longer characters.</span></p>' +
         '<p>字要三筆起。你識得三個字，寫出來就是招（耗墨）；每個字能寫 ' + R.USE.max + ' 次，用完等它回來——隨時間回，斃敵也回：</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
         '<p>錯字頭上有它的筆順：寫出它的字，它就正了（不耗墨）。<span class="en" data-noconv>Write the character shown on an enemy to correct it.</span></p>' +
         '<p class="dim small">這一章三關：正面、背面（力透紙背）、莫比烏斯環（塗在這裡）。<span class="en" data-noconv>Three levels: front, back, and a Möbius strip.</span></p>';
@@ -478,7 +480,7 @@
       $('dimcard-body').innerHTML =
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows: now you can move up, down, left and right.</p>' +
         '<p>All ten strokes are open, five more than before: ' + ['T', 'G', 'Z', 'J', 'W'].map(key).join(' · ') + '.</p>' +
-        '<p>Each stroke strikes along its own shape, centered on you.</p>' +
+        '<p>Each stroke spreads along its own shape, centered on you, but starts as a shadow: finish a character from this level’s list (the Chars button) and your strokes land, harder for characters with more strokes.</p>' +
         '<p>A character needs three strokes or more. You know three; writing one casts a spell (and costs ink). Each character has ' + R.USE.max + ' uses; when they run out, wait: they come back over time and with each kill.</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
         '<p>Wrong characters show their stroke order above them: write the character and it is corrected (no ink).</p>' +
         '<p class="dim small">Three levels: the front, the back (through the page), and a Möbius strip, where 塗 waits.</p>';
@@ -507,7 +509,7 @@
       $('dimcard-body').innerHTML =
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／矢印キー：上下左右に動けるようになった。</p>' +
         '<p>十画がすべて開き、五つ増えた：' + ['T', 'G', 'Z', 'J', 'W'].map(key).join('　') + '。</p>' +
-        '<p>画はあなたを中心にその形のまま広がり、その線（その折れ）の上の敵を打つ。</p>' +
+        '<p>画はあなたを中心にその形のまま広がるが、書いたときは虚の影。この関の字表の字を書き上げると、書いた画が実になってその線の上の敵を打つ。画数が多い字ほど重い。</p>' +
         '<p>字は三画から。三つの字を知っている。書けば技になる（墨を使う）。一つの字は ' + R.USE.max + ' 回まで、使い切ったら戻るのを待つ——時間でも、撃破でも戻る：</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
         '<p>誤字の頭にはその筆順がある：その字を書けば正される（墨は使わない）。</p>' +
         '<p class="dim small">この章は三つの面：表、裏（紙背に透る）、メビウスの帯（塗がいる）。</p>';
@@ -536,7 +538,7 @@
       $('dimcard-body').innerHTML =
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / phím mũi tên: giờ đã đi được lên, xuống, trái, phải.</p>' +
         '<p>Mở đủ mười nét, thêm năm nét mới: ' + ['T', 'G', 'Z', 'J', 'W'].map(key).join(' · ') + '.</p>' +
-        '<p>Mỗi nét tỏa ra theo đúng hình dáng của nó, lấy bạn làm tâm, đánh địch nằm trên đường nét (hay chỗ gập) ấy.</p>' +
+        '<p>Mỗi nét tỏa ra theo đúng hình dáng của nó, lấy bạn làm tâm, nhưng lúc đầu chỉ là bóng: viết trọn một chữ trong bảng chữ của màn này thì các nét mới thành thật, đánh địch trên đường nét ấy; chữ càng nhiều nét đánh càng mạnh.</p>' +
         '<p>Chữ phải từ ba nét trở lên. Bạn biết ba chữ; viết ra là tung chiêu (tốn mực). Mỗi chữ dùng được ' + R.USE.max + ' lần, hết thì chờ nó hồi lại — theo thời gian, và mỗi khi hạ địch:</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
         '<p>Trên đầu mỗi chữ sai có thứ tự nét của nó: viết đúng chữ ấy là sửa được nó (không tốn mực).</p>' +
         '<p class="dim small">Chương này có ba màn: mặt trước, mặt sau (lực thấu chỉ bối) và dải Möbius, nơi 塗 chờ.</p>';
@@ -648,6 +650,13 @@
     if (v.dot) h += '<circle cx="' + v.dot[0] + '" cy="' + v.dot[1] + '" r="' + v.dot[2] + '" fill="currentColor"/>';
     return h;
   }
+  // 「同一筆，不同樣子」（v0.13.4，使用者：這部分筆畫形狀需要優化，根據字典裡的案例）：從例字的字典字形（src/kai.js）取那一筆，
+  // 整個例字淡淡的（.ghost）、那一筆實墨並照中線描出來；KAI 沒有那個字才用原本手畫的示意筆形
+  function varSvg(it) {
+    const K = window.KAI && window.KAI[it[2]], n = it[4];
+    if (!K || !(n >= 0) || !K.d[n]) return '<svg class="pv sm" viewBox="0 0 100 100">' + svgPath(it[1], 'drawn') + '</svg>';
+    return '<svg class="pv sm vk" viewBox="0 0 100 100"><g class="kai" transform="scale(.1)">' + K.d.map((d, i) => i === n ? '' : '<path class="ghost" d="' + d + '" fill="currentColor"/>').join('') + kaiInk(K.d[n], K.m[n], 'vk', true) + '</g></svg>';
+  }
   // 一筆放大：起筆處一個圈、收筆處一個箭頭，看得出往哪裡寫
   function bigStroke(code, drawn) {
     const st = R.STROKES[code];
@@ -660,11 +669,11 @@
   // 米字格裡的字：寫好的筆是墨（剛寫的那一筆描出來），下一筆亮紅、一閃一閃，其餘淡淡的。
   // v0.13.2 起字形用 AnimCJK 的台灣楷書（src/kai.js：每一筆的輪廓 d 與中線 m，0–1000 的格子；Arphic Public License，習字面板有授權全文），
   // 剛寫的那一筆照它的中線描出來（遮罩跟原本一樣，粗筆沿中線走）；KAI 沒有的字照舊用 PROLOGUE.GLYPHS 的關鍵點畫毛筆
-  function kaiInk(d, m, cls, drawn) {
+  function kaiInk(d, m, cls, drawn, at, dur) {
     if (!drawn) return '<path class="' + cls + '" d="' + d + '" fill="currentColor"/>';
-    const P = m.split(' ').map(q => q.split(',').map(Number)), id = 'ink' + (++maskN);
+    const P = m.split(' ').map(q => q.split(',').map(Number)), id = 'ink' + (++maskN), tm = at !== undefined ? ' style="animation-duration:' + dur + 's;animation-delay:' + at.toFixed(2) + 's;animation-fill-mode:both"' : '';
     if (P.length > 1) { const dx = P[1][0] - P[0][0], dy = P[1][1] - P[0][1], n = Math.hypot(dx, dy) || 1; P[0] = [Math.round(P[0][0] - dx / n * 40), Math.round(P[0][1] - dy / n * 40)]; }   // 起筆往回多拉一點，筆頭才不露白
-    return '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000"><path class="drawn" pathLength="1" d="M' + P.map(q => q.join(' ')).join('L') + '" fill="none" stroke="#fff" stroke-width="180" stroke-linecap="round" stroke-linejoin="round"/></mask><path class="' + cls + '" d="' + d + '" fill="currentColor" mask="url(#' + id + ')"/>';
+    return '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000"><path class="drawn" pathLength="1" d="M' + P.map(q => q.join(' ')).join('L') + '" fill="none" stroke="#fff" stroke-width="180" stroke-linecap="round" stroke-linejoin="round"' + tm + '/></mask><path class="' + cls + '" d="' + d + '" fill="currentColor" mask="url(#' + id + ')"/>';
   }
   function gridChar(ch, k) {
     const G = PROLOGUE.GLYPHS[ch], K = window.KAI && window.KAI[ch]; if (!G && !K) return '';
@@ -704,7 +713,7 @@
     const exCh = (c) => '<span class="exch"><span class="bigch sm">' + c + '</span>' + meanHtml(c, 'mean tiny') + '</span>';
     if (st.kind === 'intro') h = '<span class="bigdot"></span>';
     else if (st.kind === 'stroke') h = bigStroke(st.code, v.ok) + '<div class="pcol">' + key(st.code) + '<span class="nm">' + sName(st.code) + '<small data-noconv>' + T('', R.STROKES[st.code].name + ' · ' + R.STROKES[st.code].pinyin, '', R.STROKES[st.code].name) + '</small></span><span class="exs">' + st.ex.split('').map(exCh).join('') + '</span></div>';
-    else if (st.kind === 'variant') h = st.items.map((it, j) => '<div class="var"><svg class="pv sm" viewBox="0 0 100 100">' + svgPath(it[1], 'drawn') + '</svg><b>' + T(it[0], st.itemsEn[j][0], st.itemsJa[j][0], (st.itemsVi || st.itemsEn)[j][0]) + '</b>' + exCh(it[2]) + '<span class="dim small">' + T(it[3], st.itemsEn[j][1], st.itemsJa[j][1], (st.itemsVi || st.itemsEn)[j][1]) + '</span></div>').join('') + '<div class="pcol">' + key(st.code) + '<span class="dim small">' + T('都按 ', 'all key ', 'どれも ', 'đều là phím ') + R.STROKES[st.code].key + '</span></div>';
+    else if (st.kind === 'variant') h = st.items.map((it, j) => '<div class="var">' + varSvg(it) + '<b>' + T(it[0], st.itemsEn[j][0], st.itemsJa[j][0], (st.itemsVi || st.itemsEn)[j][0]) + '</b>' + exCh(it[2]) + '<span class="dim small">' + T(it[3], st.itemsEn[j][1], st.itemsJa[j][1], (st.itemsVi || st.itemsEn)[j][1]) + '</span></div>').join('') + '<div class="pcol">' + key(st.code) + '<span class="dim small">' + T('都按 ', 'all key ', 'どれも ', 'đều là phím ') + R.STROKES[st.code].key + '</span></div>';
     else if (st.kind === 'one') h = '<div class="pcol"><span class="idiom">' + '九九歸'.split('').map(c => '<span class="bigch faint">' + c + '</span>').join('') + '</span><span class="dim small">' + T('九九歸一 · 歸根到底', 'jiǔ jiǔ guī yī', '九九帰一 · 根本に帰る', '九九歸一 · cửu cửu quy nhất') + '<small class="en" data-noconv>' + T('jiǔ jiǔ guī yī · nine nines return to one', 'nine nines return to one', 'きゅうきゅうきいつ', 'chín chín về một: mọi sự rốt cuộc quy về gốc') + '</small></span></div>' + gridChar(st.ch, v.k) + nextKey(st, v);
     else h = gridChar(st.ch, v.k) + '<div class="pcol"><span class="bigch">' + st.ch + '</span>' + meanHtml(st.ch) + seqHtml(R.SEQ[st.ch], v.k, true) + '</div>' + nextKey(st, v);
     $('pro-vis').innerHTML = h;
@@ -725,6 +734,55 @@
     if (src && src.dataset.src) fetch(src.dataset.src).then(r => r.text()).then(t => { pre.textContent = t.trim(); }).catch(() => { pre.textContent = 'ARPHICPL.TXT'; });
   }
   $('kai-lic').addEventListener('click', kaiLicense);
+
+  // ---------- 這一關寫得出的字（v0.13.4） ----------
+  // 使用者：每一章每一關之前都跳出可以跳過的筆順教程（這一關寫得出的字）；戰鬥畫面多一顆鈕，列出本關寫得出的字，裡面一顆鈕播全部的筆順動畫。
+  // 筆寫下去先是虛的，寫成這裡的任何一個字才落實（game.levelChars()）。每一關開頭自動跳出、一開就播；右上「字表」先列字，按「看筆順動畫」再播。
+  const LESSON_KEY = 'xieyi.zhan.lesson';
+  const lessonAuto = () => { try { return localStorage.getItem(LESSON_KEY) !== 'off'; } catch (e) { return true; } };
+  const LESSON_STROKE = 0.42, LESSON_GAP = 0.12;   // 一筆描多久、筆與筆之間停多久（秒）
+  function lessonCard(ch, play, k) {
+    const K = window.KAI && window.KAI[ch], seq = R.SEQ[ch] || '';
+    let h = '<svg class="pg lg" viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" class="grid"/><path class="grid" d="M2 2 L98 98 M98 2 L2 98 M50 2 L50 98 M2 50 L98 50"/>', end = 0;
+    if (K) {
+      let t = 0.2 + (k % 8) * 0.1;   // 每張卡錯開一點起筆
+      h += '<g class="kai" transform="scale(.1)">' + K.d.map((d, i) => { if (!play) return '<path class="done" d="' + d + '" fill="currentColor"/>'; const out = '<path class="todo" d="' + d + '" fill="currentColor"/>' + kaiInk(d, K.m[i], 'done', true, t, LESSON_STROKE); t += LESSON_STROKE + LESSON_GAP; return out; }).join('') + '</g>';
+      end = t;
+    } else h += '<text x="50" y="72" text-anchor="middle" font-size="64" class="done" fill="currentColor">' + ch + '</text>';
+    h += '</svg>';
+    const spell = game.dim === 2 && game.run && game.run.learned.indexOf(ch) >= 0;
+    return { end, html: '<div class="lcard' + (spell ? ' spell' : '') + '" data-ch="' + ch + '">' + h + '<div class="lc"><b>' + ch + '</b>' + (spell ? '<i class="ltag" data-noconv>' + T('招 · 耗墨 ' + R.cost(seq, game.boon('心正')), 'spell · ink ' + R.cost(seq, game.boon('心正')), '技 · 墨 ' + R.cost(seq, game.boon('心正')), 'chiêu · mực ' + R.cost(seq, game.boon('心正'))) + '</i>' : '') + '</div>' + meanHtml(ch, 'mean tiny') + seqHtml(seq, 0) + '</div>' };
+  }
+  let lessonMode = 'auto', lessonEndT = 0;
+  function renderLesson(play) {
+    const chars = game.levelChars(), grid = $('lesson-grid');
+    let end = 0;
+    grid.innerHTML = chars.map((ch, k) => { const c = lessonCard(ch, play, k); end = Math.max(end, c.end); return c.html; }).join('');
+    $('lesson-title').textContent = T('這一關寫得出的字', 'Characters for this level', 'この関で書ける字', 'Chữ viết được ở màn này');
+    $('lesson-sub').textContent = game.run ? where(game.run.loop, game.dim, game.run.page) : '';
+    $('lesson-lead').textContent = game.dim === 1
+      ? T('照面前那個敵身上的字，一筆一筆寫對，就正了它。', 'Write the character on the enemy in front of you, stroke by stroke, to set it right.', '目の前の敵の字を一画ずつ正しく書けば、その敵を正せる。', 'Viết đúng từng nét chữ trên mình địch trước mặt là sửa được nó.')
+      : T('筆寫下去先是虛的；寫成下面任何一個字，寫過的筆才落實、打出去，字越多筆打得越重。', 'Strokes start as shadows. Finish any character below and they land for real; the more strokes, the harder they hit.', '画は書いたときは虚。下のどれかの字を書き上げると、書いた画が実になって当たる。画数が多いほど重い。', 'Nét viết ra lúc đầu chỉ là bóng. Viết trọn bất kỳ chữ nào dưới đây thì các nét mới thành thật và đánh ra; chữ càng nhiều nét đánh càng mạnh.');
+    const list = lessonMode === 'list';
+    $('lesson-go').textContent = list ? T('回去', 'Back', '戻る', 'Quay lại') : play ? T('跳過', 'Skip', 'スキップ', 'Bỏ qua') : T('開打', 'Fight', '始める', 'Vào trận');
+    $('lesson-play').textContent = play ? T('再播一次', 'Play again', 'もう一度', 'Xem lại') : T('看筆順動畫', 'Watch stroke order', '筆順アニメを見る', 'Xem thứ tự nét');
+    $('lesson-off-t').textContent = T('之後每一關開頭不自動跳出（右上「字表」隨時看得到）', 'Don’t show this at the start of each level (the Chars button at the top right still opens it)', '次の関からは自動で出さない（右上の「字表」でいつでも見られる）', 'Không tự hiện ở đầu mỗi màn nữa (nút «Bảng chữ» ở trên bên phải vẫn mở được)');
+    $('lesson-off').checked = !lessonAuto();
+    ['lesson-title', 'lesson-sub', 'lesson-lead', 'lesson-go', 'lesson-play', 'lesson-off-t'].forEach(id => $(id).toggleAttribute('data-noconv', EN.on));
+    clearTimeout(lessonEndT);
+    if (play && !list && !reduceMotion()) lessonEndT = setTimeout(() => { if (ui.panel === 'lesson' && lessonMode === 'auto') $('lesson-go').textContent = T('開打', 'Fight', '始める', 'Vào trận'); }, end * 1000);
+    else if (!list) $('lesson-go').textContent = T('開打', 'Fight', '始める', 'Vào trận');
+  }
+  const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function openLesson(mode) {
+    if (!game.run || game.dim < 1) return;
+    lessonMode = mode; renderLesson(mode === 'auto'); openPanel('lesson');
+    $('lesson-off').closest('label').classList.toggle('hidden', mode === 'list');
+  }
+  $('lesson-go').addEventListener('click', () => closePanel());
+  $('lesson-play').addEventListener('click', () => renderLesson(true));
+  $('lesson-off').addEventListener('change', (e) => { try { localStorage.setItem(LESSON_KEY, e.target.checked ? 'off' : 'on'); } catch (err) { /* 存不了：照舊每關跳 */ } });
+  $('btn-chars').addEventListener('click', () => { if (ui.panel === 'lesson') closePanel(); else openLesson('list'); });
 
   // ---------- 習字（v0.8） ----------
   // 字表只在換語言、第一次開時重畫；選到的字、寫過幾次每次都更新
@@ -963,6 +1021,7 @@
       return;
     }
     if (ui.panel === 'dimcard') { if (c === 'Enter' || c === 'Space' || c === 'Escape') closePanel(); return; }
+    if (ui.panel === 'lesson') { if (c === 'Enter' || c === 'Space' || c === 'Escape') closePanel(); return; }   // 這一關的字（v0.13.4）
     if (game.tutor && !ui.panel && !ui.pauseOpen && c === 'Enter') { TUTOR.advance(game); return; }
     if (game.state === 'reward' && !ui.panel) { if (/^Digit[1-3]$/.test(c)) game.choose(+c.slice(-1) - 1); else if (c === 'Tab') { renderBook(); openPanel('book'); } return; }
     if (game.state === 'dead') { if (c === 'Enter' && !$('dead').classList.contains('hidden')) begin(false, { prologue: false, tutorial: false }); return; }
@@ -1080,6 +1139,8 @@
       // v0.11.3：起始頁露著時，背後換成示範局（src/attract.js）；那時主畫面被蓋住，不畫
       const demo = ATTRACT.frame(dt, game.state === 'start' && !$('start').classList.contains('hidden'));
       TOUCH.frame();   // 觸控：橫直、章、十三筆變了就重排，量紙能放多大
+      // v0.13.4 這一關開頭的筆順教程：說明卡、教程框以外沒有別的面板時才跳（勾了「不自動跳出」就只記下、不跳）
+      if (ui.lessonDue && !ui.panel && !ui.pauseOpen && game.state === 'play' && game.dim >= 1 && game.run) { ui.lessonDue = false; if (lessonAuto()) openLesson('auto'); }
       if (!demo) render.draw(game);
       hud();
     }
