@@ -29,7 +29,7 @@ const HELPERS = `
     const ok = (name, cond, info) => checks.push((cond ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : ''));
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const until = async (cond, ms) => { const t0 = performance.now(); while (!cond() && performance.now() - t0 < (ms || 6000)) await sleep(30); return cond(); };
-    const reset = () => { const p = g.p; g.foes = []; g.hz = []; g.sp = g.sp.filter(s => s.kind === 'timer'); g.drops = []; g.boss = null; g.buf = []; g.pend = []; g.marks = g.marks.filter(m => !m.ghost); g.bufT = 0; g.slowT = 0; g.tried = 0; g.keys.clear(); g.queued = null; g.flies = [];
+    const reset = () => { const p = g.p; g.foes = []; g.hz = []; g.sp = g.sp.filter(s => s.kind === 'timer'); g.drops = []; g.boss = null; g.buf = []; g.pend = []; g.fork = null; g.marks = g.marks.filter(m => !m.ghost); g.bufT = 0; g.slowT = 0; g.tried = 0; g.keys.clear(); g.queued = null; g.flies = [];
       p.hp = p.hpMax; p.ink = g.dim >= 2 ? p.inkMax : 0; p.iframe = 0; p.noT = 0; p.jade = 0; p.leap = null; p.rush = null; p.dashT = 0; p.dashCd = 0; p.flatT = 0; p.freeT = 0; p.strokeCd = 0; p.fx = 1; p.fy = 0; };
     // 二維：清場、凍結出陣（page：第幾關）
     const quiet = (pg) => { if (g.dim !== 2 || (pg !== undefined && g.run.page !== pg)) { g.dim = 2; g.run.dim = 2; g.startPage(pg || 0); } ZHAN.ui.closePanel(); g.state = 'play'; g.introT = 1e9; reset(); g.p.x = R.W / 2; g.p.y = R.H / 2; };
@@ -368,6 +368,21 @@ await run('ghost', async () => {
   ok('v0.13.4 a finished character followed by a stroke that cannot extend it is formed first (干 lands); the extra stroke falls', e.hp < 1000 && !g.buf.length && g.marks.filter(m => m.fall).length === 1);
   const want2 = new Set([...g.run.learned, ...'十人大土口寸干刃子巾夕']);
   ok('v0.13.4 the 2D character list: your spells plus the chapter’s eleven wrong characters', g.levelChars().length === want2.size && g.levelChars().every(c => want2.has(c)), g.levelChars().join(''));
+  // 故事、入門寫錯寬容（使用者選乙）：寫到一半、接不上的那一筆只散它自己，前面的留著
+  quiet(0); e = put('丶', p.x + 1.8, p.y); e.hp = e.hpMax = 1000; g.marks = [];
+  const was = g.run.diff; g.run.diff = 'easy';
+  T.S('H'); T.S('T');
+  const kept = g.buf.join('') === 'H' && g.pend.length === 1 && g.fork && g.fork.code === 'T';
+  T.S('S'); g.bufWait = 99; g.tryCommit(true);   // 入門寫好的字還接得成更長的字（十 → 土）會多等一下：這裡直接提筆
+  ok('v0.13.4 Story and Beginner forgive a wrong stroke: it waits aside, the next stroke continues the 橫 (1 then 2 still makes 十) and the wrong one falls away', kept && e.hp < 1000 && !g.buf.length && !g.fork && g.marks.filter(m => m.fall).length === 1, { kept, hp: e.hp });
+  quiet(0); g.marks = []; g.run.diff = 'easy';
+  T.S('S'); T.S('P'); T.S('N');   // 寫了一豎（口、巾的開頭），改寫「人」：撇接不上豎，先擱著；捺跟它接得成「人」→ 舊的那一豎散掉，人照寫
+  g.bufWait = 99; g.tryCommit(true);
+  ok('…and if the next stroke goes with the one set aside (changing your mind: 撇 then 捺 = 人), the old stroke falls and the new character is written with nothing lost', !g.buf.length && !g.fork && g.marks.filter(m => m.fall).length === 1 && g.marks.filter(m => !m.fall && !m.ghost).length === 2);
+  g.run.diff = 'normal'; quiet(0); g.marks = [];
+  T.S('H'); T.S('T');
+  ok('…on Advanced a wrong stroke breaks the character: both strokes fall', !g.buf.length && g.marks.filter(m => m.fall).length === 2);
+  g.run.diff = was;
   // 三維：這一關挑好的一組字，敵身上的字只從這一組出；虛筆照樣掃掉飛墨
   quietSpace(0);
   const sp = g.space;

@@ -28,7 +28,8 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const B = { plan: [], wait: 0 };
   function write(code) {   // 照人的速度寫一筆，偶爾寫錯
-    if (Math.random() < err) { const others = (g.dim === 1 ? R.BASIC : g.extraOn() ? R.STROKE_ALL : R.STROKE_ORDER).filter(c => c !== code); code = others[Math.floor(Math.random() * others.length)]; if (g.dim >= 2) B.plan = []; }   // v0.13.4 二維起寫錯一筆：這個字作廢、重寫（人也會），一維照舊寫完（一維寫錯就從頭）
+    const want = code;
+    if (Math.random() < err) { const others = (g.dim === 1 ? R.BASIC : g.extraOn() ? R.STROKE_ALL : R.STROKE_ORDER).filter(c => c !== code); code = others[Math.floor(Math.random() * others.length)]; if (g.dim >= 2) { if (g.D().mercy) B.plan.unshift(want); else B.plan = []; } }   // v0.13.4 二維起寫錯一筆：故事、入門只散那一筆，補寫對的那一筆；其餘難度這個字作廢、重寫（人也會）。一維照舊寫完（一維寫錯就從頭）
     g.stroke(code); B.wait = gap * U.rand(0.8, 1.25);
   }
   function choose() {

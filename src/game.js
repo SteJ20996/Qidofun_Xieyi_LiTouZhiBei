@@ -68,7 +68,7 @@
     reset() {
       this.p = null; this.run = null; this.dim = 1; this.shift = null; this.tutor = null;
       this.foes = []; this.hz = []; this.sp = []; this.marks = []; this.blooms = []; this.parts = []; this.drops = []; this.texts = []; this.flies = [];
-      this.buf = []; this.pend = []; this.bufT = 0; this.queued = null; this.tried = 0;
+      this.buf = []; this.pend = []; this.fork = null; this.bufT = 0; this.queued = null; this.tried = 0;
       this.t = 0; this.shake = 0; this.hitStop = 0; this.slowT = 0; this.slowK = 1;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 0;
       this.mergeTick = 0; this.nextId = 1;
@@ -221,7 +221,7 @@
     enterLevel(i, opts) {
       opts = opts || {};
       const d = this.dim;
-      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.pend = []; this.bufT = 0; this.queued = null;
+      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.pend = []; this.fork = null; this.bufT = 0; this.queued = null;
       this.boss = null; this.shift = null; this.slowT = 0; this.lvHit = false;
       if (this.run.diffNext) this.applyDiff(this.run.diffNext);   // 排了「下一關起」換難度：這一關開頭套用
       if (d === 1 && i === 0) this.run.lineWrong = 0;   // 一字不差：從起那一段算起
@@ -317,7 +317,7 @@
     // ---------- 二維：關 ----------
     startPage(i) {
       this.run.page = i;
-      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.scatter(this.pend || []); this.buf = []; this.pend = []; this.bufT = 0; this.boss = null;
+      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.scatter((this.pend || []).concat(this.fork ? [this.fork.pe] : [])); this.buf = []; this.pend = []; this.fork = null; this.bufT = 0; this.boss = null;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 1.6; this.lvHit = false;
       const p = this.p; p.x = this.mob ? R.MOBIUS.L / 2 : R.W / 2; p.y = R.H / 2; p.ink = p.inkMax;   // 環上從紙條正中起：接縫在環的正後方，進環時看不到它被剪開（v0.9.2）
       this.state = 'play'; this.saveRun({ dim: 2, page: i, reward: false });
@@ -522,6 +522,18 @@
     pushBuf(code, pe) {
       // 剛好寫成一個字、這一筆又接不下去：提筆成字，這一筆是下一個字的第一筆（v0.13.4，網站試寫同一個規矩；原本要停一下才成字，接著寫就丟了）
       if (this.dim >= 2 && this.buf.length) { const t = this.matchTable(), b = this.buf.join(''); if (t.has(b) && ![...t.keys()].some(k => k.length > b.length && k.startsWith(b + code))) this.tryCommit(true); }
+      // v0.13.4 故事、入門寫錯寬容（R.DIFF 的 mercy，使用者選乙）：寫到一半的筆還接得成字、新的這一筆接不上，這一筆先擱著（fork，還是虛影）、
+      // 看下一筆：接得上前面的 → 擱著的那一筆是寫錯，散掉，前面寫對的留著；跟擱著的那一筆接得成字 → 是要寫別的字，前面的散掉、從擱著的那一筆接著寫。
+      // 寫錯、換字都不吞筆
+      if (this.dim >= 2 && pe && this.D().mercy && this.buf.length) {
+        const keys = [...this.matchTable().keys()], b = this.buf.join(''), live = (x) => keys.some(k => k.startsWith(x));
+        if (!keys.includes(b) && live(b)) {
+          if (live(b + code)) { if (this.fork) { this.scatter([this.fork.pe]); this.fork = null; } }
+          else if (!this.fork) { this.fork = { code, pe }; this.bufT = P.gap + 0.15 * this.boon('心正'); this.bufWait = 0; this.emit('buf'); return; }   // 擱著的時候兩邊都還活著：停筆計時重算（下一筆一定會決定往哪接，不會一直掛著）
+          else if (live(this.fork.code + code)) { this.scatter(this.pend.splice(0)); this.buf = [this.fork.code]; this.pend = [this.fork.pe]; this.fork = null; }
+          else { this.scatter(this.pend.splice(0).concat([this.fork.pe])); this.buf = []; this.fork = null; }
+        }
+      }
       this.buf.push(code); if (pe) this.pend.push(pe);
       if (this.buf.length > P.bufMax) { this.buf.shift(); if (this.pend.length > this.buf.length) this.scatter(this.pend.splice(0, this.pend.length - this.buf.length)); }
       this.bufT = P.gap + 0.15 * this.boon('心正'); this.bufWait = 0;
@@ -569,7 +581,7 @@
       // v0.13.4 再也接不成字的筆先散掉：最前面那幾筆，後面怎麼寫都成不了這一關的哪一個字
       let i0 = 0; const b0 = this.buf.join('');
       while (i0 < b0.length && !keys.some(k => k.startsWith(b0.slice(i0)))) i0++;
-      if (i0 > 0) { this.scatter(this.pend.splice(0, Math.min(i0, this.pend.length))); this.buf.splice(0, i0); if (!this.buf.length) { this.bufT = 0; this.tried = 0; this.emit('buf'); return; } }
+      if (i0 > 0) { this.scatter(this.pend.splice(0, Math.min(i0, this.pend.length))); this.buf.splice(0, i0); if (!this.buf.length) { if (this.fork) { this.scatter([this.fork.pe]); this.fork = null; } this.bufT = 0; this.tried = 0; this.emit('buf'); return; } }
       const b = this.buf.join('');
       let best = null, alive = false;
       for (let i = 0; i < b.length && !best; i++) if (table.has(b.slice(i))) best = b.slice(i);
@@ -597,6 +609,7 @@
         if (o.spell) this.cast(o.spell);
         this.emit('formed', o.ch || o.spell || (foes[0] && foes[0].t));
       } else { this.scatter(this.pend.splice(0)); if (final && this.tried >= 2) this.emit('toast', { s: '不成字', k: 'dim' }); }
+      if (this.fork) { this.scatter([this.fork.pe]); this.fork = null; }
       this.buf = []; this.pend = []; this.bufT = 0; this.tried = 0; this.emit('buf');
     }
     // 正字：寫出敵身上的字，那個字就飛過去把它寫正（不耗墨）
