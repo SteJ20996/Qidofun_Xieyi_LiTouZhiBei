@@ -317,11 +317,11 @@
   // ---------- 事件 ----------
   game.on('page', (info) => {
     const start = info.wave === 0 && (info.dim === 2 ? game.wave < 0 : info.dim === 1 ? game.line.wave < 0 : game.space.wave < 0);
+    show('reward', false);   // 先收三選一：下面那張關卡說明卡一跳就 return，原本收不到，三選一蓋在說明卡上面、按鍵都像沒用（v0.13.5）
     if (start && info.dim >= 1) { const lk = info.loop + '.' + info.dim + '.' + info.page; if (!ui.lessonSeen[lk]) { ui.lessonSeen[lk] = true; ui.lessonDue = true; } }   // v0.13.4 這一關的筆順教程：等說明卡關了再跳
     if (start && !ui.cardSeen['L' + info.dim + '.' + info.page]) { ui.cardSeen['L' + info.dim + '.' + info.page] = true; if (showLevelCard(info.dim, info.page)) return; }
     if (start) showBanner(where(info.loop, info.dim, info.page), loreOf(info), 1700, info.dim === 1);
     else if (info.dim !== 2 && info.wave > 0) toast(T('第' + cn(info.wave + 1) + '陣', 'Wave ' + (info.wave + 1), '第' + cn(info.wave + 1) + '陣', 'Đợt ' + (info.wave + 1)), 'dim');
-    show('reward', false);
     ui.lastSig = ''; ui.statSig = ''; renderCopybook();
   });
   game.on('toast', (o) => toast(o.s, o.k));
@@ -357,7 +357,7 @@
     cell: ['換一個胞', '在四維裡轉九十度：下一個胞翻到你所在的地方。', 'Next Cell', 'A 90-degree turn in 4D: the next cell rolls to where you stand.', '次の胞へ', '四次元で九十度回る：次の胞があなたの立つ場所へめくれてくる。', 'Sang ô khác', 'Xoay chín mươi độ trong bốn chiều: ô tiếp theo lật tới chỗ bạn đang đứng.'],
   };
   game.on('shift', (sh) => {
-    show('ascend', false);
+    show('ascend', false); show('reward', false);   // 選好了就收起三選一，讓人看見轉場（v0.13.5）
     const st = SHIFT_TEXT[sh.kind], e = EN.ja ? 4 : EN.vi ? 6 : EN.on ? 2 : 0;
     const tx = sh.kind === 'dim' ? [T('升維 · ', 'Ascend · ', '次元を上げる · ', 'Thăng chiều · ') + dimName(sh.to), TOUCH.on && LORE_TOUCH[sh.to] ? T(...LORE_TOUCH[sh.to]) : T(R.DIMS[sh.to].lore, R.DIMS[sh.to].loreEn, R.DIMS[sh.to].loreJa, R.DIMS[sh.to].loreVi)] : [st[e] + (sh.kind === 'cell' || sh.kind === 'tess' ? ' · ' + levelName(3, sh.page) : sh.kind === 'arc' ? ' · ' + levelName(1, sh.page) : sh.kind === 'seg' ? ' · ' + levelName(4, sh.page) : ''), st[e + 1]];
     showBanner(tx[0], tx[1], Math.max(2400, sh.T * 1000), false);
@@ -956,6 +956,7 @@
   const setP = (el, v) => { const s = String(U.clamp(v, 0, 1).toFixed(4)); if (el._p !== s) { el._p = s; el.style.setProperty('--p', s); } };
   const setT = (el, s) => { if (el._t !== s) { el._t = s; el.textContent = s; } };
   function hud() {
+    if (game.state !== 'reward' && !$('reward').classList.contains('hidden')) show('reward', false);   // 不在三選一就不留著三選一（v0.13.5：它曾蓋住下一關的說明卡）
     const p = game.p; if (!p || game.state === 'start') return;
     setP($('hp-fill'), p.hp / p.hpMax); setT($('hp-num'), game.god() ? T('無敵', 'god', '無敵', 'bất tử') : Math.ceil(p.hp) + '／' + p.hpMax);   // 無敵格：命不會動，只寫「無敵」（數字擺不下）
     $('ink-bar').classList.toggle('hidden', game.dim <= 1);
