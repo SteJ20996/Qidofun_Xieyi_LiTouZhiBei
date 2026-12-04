@@ -1528,7 +1528,7 @@ ok('phone width: the mark sits above the title inside the panel', await page.eva
 ok('phone width: the logo shrinks to fit the start panel', await page.evaluate(() => { const r = document.querySelector('#start h1.logo').getBoundingClientRect(), p = document.querySelector('#start .panel').getBoundingClientRect(); return parseFloat(getComputedStyle(document.querySelector('#start h1.logo')).fontSize) <= 52 && r.right <= p.right; }));
 
 // ============ v0.13.4 這一關寫得出的字：每一關開頭的筆順教程、右上「字表」 ============
-await page.evaluate(() => { sessionStorage.setItem('smoke.lesson', '1'); localStorage.setItem('xieyi.zhan.lesson', 'on'); });
+await page.evaluate(() => { sessionStorage.setItem('smoke.lesson', '1'); localStorage.setItem('xieyi.zhan.lesson', 'on'); localStorage.removeItem('xieyi.zhan.taught'); });   // v0.13.7：只有新字才跳，前面的測試已把字記成教過
 await page.goto(base + '?autostart=1&dim=2&diff=normal'); await page.waitForTimeout(900);
 await page.evaluate(() => { if (!document.getElementById('dimcard').classList.contains('hidden')) ZHAN.ui.closePanel(); });
 await page.waitForTimeout(500);
@@ -1547,6 +1547,74 @@ ok('…which plays every character’s strokes in order', await page.evaluate(()
 await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 await page.evaluate(() => { document.getElementById('lesson-off').checked = true; document.getElementById('lesson-off').dispatchEvent(new Event('change')); });
 ok('v0.13.4 ticking “don’t show this at each level” is remembered', await page.evaluate(() => localStorage.getItem('xieyi.zhan.lesson') === 'off'));
+
+// ============ v0.13.7 教學流程（使用者照《墨畫蒼生》的引路要的甲乙丙丁）============
+// 甲：說明卡帶著這一關的字，只停一次；沒有說明卡的關，新字三個以上才跳，一兩個只浮小紙籤；都教過就不跳
+await page.setViewportSize({ width: 1280, height: 720 });   // 這一段照電腦版量（前面窄螢幕那幾項把視窗改成手機寬度）；結尾換回去
+await page.evaluate(() => { localStorage.setItem('xieyi.zhan.lesson', 'on'); localStorage.removeItem('xieyi.zhan.taught'); localStorage.removeItem('xieyi.zhan.tips'); });
+await page.goto(base + '?autostart=1&card=1&dim=2&diff=normal'); await page.waitForTimeout(1200);
+ok('v0.13.7 甲: the chapter card carries this level’s characters (stroke order drawing, new ones tagged), so the level opens with one stop', await page.evaluate(() => {
+  const g = ZHAN.game, cards = document.querySelectorAll('#dimcard .cardchars .lcard');
+  return ZHAN.ui.state.panel === 'dimcard' && cards.length === g.levelChars().length && document.querySelectorAll('#dimcard .cardchars .lcard.new').length === cards.length && document.querySelectorAll('#dimcard .cardchars mask path.drawn').length > 0 && g.paused;
+}));
+ok('…and at 1280×720 the card’s Start button stays on screen', await page.evaluate(() => { const b = document.getElementById('dimcard-go').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }));
+await page.keyboard.press('Enter'); await page.waitForTimeout(900);
+ok('…closing it starts the fight: no second frame with the same characters', await page.evaluate(() => ZHAN.ui.state.panel === null && !ZHAN.game.paused && document.getElementById('lesson').classList.contains('hidden')));
+await page.goto(base + '?autostart=1&dim=2&diff=normal'); await page.waitForTimeout(1500);
+ok('v0.13.7 甲: a level whose characters were all shown before opens straight into the fight', await page.evaluate(() => ZHAN.ui.state.panel === null && ZHAN.ui.newChars().length === 0));
+await page.evaluate(() => { const a = ['二', '十', '卜', '人']; localStorage.setItem('xieyi.zhan.taught', JSON.stringify(a)); });
+await page.goto(base + '?autostart=1&dim=1&page=1&diff=normal'); await page.waitForTimeout(2400);
+ok('v0.13.7 甲: only one or two new characters (八 入): no popup, a slip by the 字表 button names them', await page.evaluate(() => {
+  const s = document.querySelector('#slips .slip[data-tip="newchars"]'), b = document.getElementById('btn-chars').getBoundingClientRect(), r = s && s.getBoundingClientRect();
+  const apart = r.left >= b.right || r.right <= b.left || r.top >= b.bottom || r.bottom <= b.top, near = Math.max(r.left - b.right, b.left - r.right, r.top - b.bottom, b.top - r.bottom) < 30;
+  return ZHAN.ui.state.panel === null && !!s && /八/.test(s.textContent) && /入/.test(s.textContent) && apart && near && getComputedStyle(s).pointerEvents === 'none';
+}), await page.evaluate(() => { const s = document.querySelector('#slips .slip[data-tip="newchars"]'); return { panel: ZHAN.ui.state.panel, nw: ZHAN.ui.newChars(), lv: ZHAN.game.levelChars(), slips: [...document.querySelectorAll('#slips .slip')].map(x => x.dataset.tip), r: s && s.getBoundingClientRect().top, b: document.getElementById('btn-chars').getBoundingClientRect().bottom, dim: ZHAN.game.dim, page: ZHAN.game.run && ZHAN.game.run.page, tut: !!ZHAN.game.tutor, lang: localStorage.getItem('xieyi.lang') }; }));
+await page.evaluate(() => localStorage.removeItem('xieyi.zhan.taught'));
+await page.goto(base + '?autostart=1&dim=1&page=2&diff=normal'); await page.waitForTimeout(2400);
+ok('…three or more new characters still pop the stroke-order lesson, new ones tagged', await page.evaluate(() => ZHAN.ui.state.panel === 'lesson' && document.querySelectorAll('#lesson .lcard.new').length >= 3));
+await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+// 丁＋乙：一維暫停面板「再看一次教學」：教程在線上再走一遍，框指著它講的那一處，教完敵原樣放回
+await page.evaluate(() => { const g = ZHAN.game; g.line.introT = 0.01; });
+await page.waitForTimeout(2500);
+await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+const lineBefore = await page.evaluate(() => ({ ids: ZHAN.game.foes.map(e => e.id).sort().join(','), killed: ZHAN.game.line.killed, wave: ZHAN.game.line.wave }));   // 停著才記（不然記下以後又出一個敵）
+ok('v0.13.7 丁: the pause panel offers “Teach me again” on the Line', await page.evaluate(() => !document.getElementById('pause-teach').classList.contains('hidden')));
+await page.click('#pause-teach'); await page.waitForTimeout(500);
+ok('…it walks the tutorial again on the Line (key steps included), the enemies set aside', await page.evaluate(() => { const g = ZHAN.game; return !!g.tutor && g.tutor.step.id === 'you' && g.tutor.steps.length === ZHAN.TUTOR_N && !g.foes.length && !document.getElementById('coach').classList.contains('hidden'); }), await page.evaluate(() => ZHAN.game.tutor && ZHAN.game.tutor.steps.length));
+const aimYou = await page.evaluate(() => { const svg = document.getElementById('aim'), ring = svg.querySelector('.aim-ring'), cv = document.getElementById('world').getBoundingClientRect(), y = ZHAN.render.you;
+  const x = +ring.getAttribute('x'), yy = +ring.getAttribute('y'), w = +ring.getAttribute('width'), h = +ring.getAttribute('height');
+  return { shown: !svg.classList.contains('hidden'), around: y && cv.left + y[0] > x && cv.left + y[0] < x + w && cv.top + y[1] > yy && cv.top + y[1] < yy + h, line: (svg.querySelector('.aim-line').getAttribute('d') || '').length > 0 }; });
+ok('v0.13.7 乙: “this is you”: a dashed red ring around 人 and an ink line from the box to it', aimYou.shown && aimYou.around && aimYou.line, aimYou);
+ok('…the box does not cover 人', await page.evaluate(() => { const b = document.getElementById('coach').getBoundingClientRect(), cv = document.getElementById('world').getBoundingClientRect(), y = ZHAN.render.you; const x = cv.left + y[0], yy = cv.top + y[1]; return !(x > b.left && x < b.right && yy > b.top && yy < b.bottom); }));
+await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+ok('…“the bar at the top”: the ring goes round the stroke bar', await page.evaluate(() => { const ring = document.querySelector('#aim .aim-ring'), r = document.getElementById('strokebar').getBoundingClientRect(); return !document.getElementById('aim').classList.contains('hidden') && Math.abs(+ring.getAttribute('x') - (r.left - 5)) < 2 && Math.abs(+ring.getAttribute('width') - (r.width + 10)) < 2; }));
+await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+ok('…“press 1”: the ring is on key 1', await page.evaluate(() => { const ring = document.querySelector('#aim .aim-ring'), r = document.querySelector('#strokebar [data-code="H"]').getBoundingClientRect(); return Math.abs(+ring.getAttribute('x') - (r.left - 5)) < 2 && Math.abs(+ring.getAttribute('y') - (r.top - 5)) < 2; }));
+await page.click('#coach-skip'); await page.waitForTimeout(300);
+ok('…skipping it puts the same enemies back and the stretch’s progress where it was', await page.evaluate((b) => { const g = ZHAN.game; return !g.tutor && g.foes.map(e => e.id).sort().join(',') === b.ids && g.line.killed === b.killed && g.line.wave === b.wave && document.getElementById("aim").classList.contains("hidden"); }, lineBefore));
+// 丙：第一次筆散掉、第一次墨不夠，從那一處浮起小紙籤，只說一次
+await page.goto(base + '?autostart=1&dim=2&diff=normal'); await page.waitForTimeout(1200);
+await page.evaluate(HELPERS);
+await page.evaluate(() => { localStorage.removeItem('xieyi.zhan.tips'); T.quiet(0); ZHAN.game.p.strokeCd = 0; });
+await page.keyboard.press('Digit6'); await page.waitForTimeout(2600);
+ok('v0.13.7 丙: the first time strokes scatter, a slip rises by 人 saying why (once, remembered)', await page.evaluate(() => { const s = document.querySelector('#slips .slip[data-tip="scatter"]'), y = ZHAN.render.you, cv = document.getElementById('world').getBoundingClientRect(); if (!s || !y) return false; const r = s.getBoundingClientRect(); return /散/.test(s.textContent) && r.bottom <= cv.top + y[1] && Math.abs((r.left + r.right) / 2 - (cv.left + y[0])) < 200 && JSON.parse(localStorage.getItem('xieyi.zhan.tips')).scatter === 1; }));
+await page.evaluate(() => { document.getElementById('slips').innerHTML = ''; ZHAN.game.p.strokeCd = 0; }); await page.keyboard.press('Digit6'); await page.waitForTimeout(2600);
+ok('…the second time it stays quiet', await page.evaluate(() => !document.querySelector('#slips .slip[data-tip="scatter"]')));
+await page.evaluate(() => { const g = ZHAN.game; g.p.ink = 0; g.emit('toast', { s: '墨不足，「大」寫不成', k: 'red' }); });
+await page.waitForTimeout(200);
+ok('…first time ink runs short: the slip sits right by the ink bar without covering it', await page.evaluate(() => { const s = document.querySelector('#slips .slip[data-tip="ink"]'), b = document.getElementById('ink-bar').getBoundingClientRect(); if (!s) return false; const r = s.getBoundingClientRect(); const apart = r.left >= b.right || r.right <= b.left || r.top >= b.bottom || r.bottom <= b.top; return apart && Math.max(r.left - b.right, b.left - r.right, r.top - b.bottom, b.top - r.bottom) < 30 && /墨/.test(s.textContent); }), await page.evaluate(() => ({ tips: localStorage.getItem('xieyi.zhan.tips'), slips: [...document.querySelectorAll('#slips .slip')].map(x => x.dataset.tip + ':' + x.style.left + ',' + x.style.top), ink: document.getElementById('ink-bar').getBoundingClientRect().right, panel: ZHAN.ui.state.panel })));
+await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+await page.click('#pause-teach'); await page.waitForTimeout(500);
+ok('v0.13.7 丁: from 2D on, “Teach me again” reopens this level’s card with its characters, and the game waits', await page.evaluate(() => ZHAN.ui.state.panel === 'dimcard' && document.querySelectorAll('#dimcard .cardchars .lcard').length === ZHAN.game.levelChars().length && ZHAN.game.paused));
+await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+// 乙：序章的框指著亮著的那一鍵
+await page.goto(base + '?autostart=1&pro=1'); await page.waitForTimeout(900);
+for (let i = 0; i < 3 && await page.evaluate(() => { const g = ZHAN.game; return g.pro && g.pro.steps[g.pro.i].wait === 'next'; }); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(250); }
+ok('v0.13.7 乙: in the prologue the ring is on the lit key and an ink line joins it to the panel; no “teach me again” there', await page.evaluate(() => { const k = ZHAN.ui.state.proNext, el = k && document.querySelector('#strokebar [data-code="' + k + '"]'), ring = document.querySelector('#aim .aim-ring'); if (!el) return false; const r = el.getBoundingClientRect(); return !document.getElementById('aim').classList.contains('hidden') && Math.abs(+ring.getAttribute('x') - (r.left - 5)) < 2 && (document.querySelector('#aim .aim-line').getAttribute('d') || '').length > 0; }), await page.evaluate(() => ({ pro: !!ZHAN.game.pro, step: ZHAN.game.pro && ZHAN.game.pro.i, next: ZHAN.ui.state.proNext, panel: ZHAN.ui.state.panel, pause: ZHAN.ui.state.pauseOpen, aimHidden: document.getElementById('aim').classList.contains('hidden'), proHidden: document.getElementById('prologue').classList.contains('hidden'), state: ZHAN.game.state })));
+await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+ok('…and no “teach me again” in the prologue (it is the lesson)', await page.evaluate(() => document.getElementById('pause-teach').classList.contains('hidden')));
+await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+await page.setViewportSize({ width: 390, height: 844 });
 await page.evaluate(() => { sessionStorage.removeItem('smoke.lesson'); localStorage.setItem('xieyi.zhan.lesson', 'off'); });
 
 // ============ R. 觸控（v0.13，src/touch.js）：橫拿左手搖桿、右手撥號式筆盤；v0.13.3 起直拿只蓋一面「把手機橫過來」 ============

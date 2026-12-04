@@ -78,6 +78,7 @@
     ui.pauseOpen = on && (game.state === 'play' || game.state === 'ascend');
     if (!ui.pauseOpen) { ui.look = false; render.orbit = null; }   // 繼續：繞開的鏡頭轉回選定的視角
     show('lookbar', ui.look); show('pause', ui.pauseOpen && !ui.look); $('pause-look').classList.toggle('hidden', !canOrbit()); syncPause();
+    $('pause-teach').classList.toggle('hidden', !(ui.pauseOpen && game.state === 'play' && game.dim >= 1 && !game.tutor && game.run));   // 再看一次教學（v0.13.7）：序章本身就是教學、教程跑著時不給
     ui.diffPick = null; if (ui.pauseOpen) renderPauseDiff();
   }
   // ---------- 繞著看（v0.9.5，使用者同意的折衷：打仗時 V 換三種視角；要自由看就暫停後繞著看，或打仗時按住拖曳偷看、放開彈回） ----------
@@ -245,7 +246,7 @@
     setPause(false); closePanel();
     if (game.state === 'play') game.saveRun(game.homeSave());
     game.state = 'start'; game.tutor = null;
-    ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue'].forEach(id => show(id, false)); holdLogo(); show('start', true);
+    ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue', 'aim'].forEach(id => show(id, false)); $('slips').innerHTML = ''; holdLogo(); show('start', true);
     renderStart(); MARK.play();   // 回到主頁，標誌再寫一次（標題等它起筆一起砸）
   }
   // opts：{ prologue: 從序章開始, tutorial: 一維教程, dim: 直接從第幾章開始（四維樣板鈕） }
@@ -329,12 +330,19 @@
     const start = info.wave === 0 && (info.dim === 2 ? game.wave < 0 : info.dim === 1 ? game.line.wave < 0 : game.space.wave < 0);
     show('reward', false);   // 先收三選一：下面那張關卡說明卡一跳就 return，原本收不到，三選一蓋在說明卡上面、按鍵都像沒用（v0.13.5）
     if (start && info.dim >= 1) { const lk = info.loop + '.' + info.dim + '.' + info.page; if (!ui.lessonSeen[lk]) { ui.lessonSeen[lk] = true; ui.lessonDue = true; } }   // v0.13.4 這一關的筆順教程：等說明卡關了再跳
-    if (start && !ui.cardSeen['L' + info.dim + '.' + info.page]) { ui.cardSeen['L' + info.dim + '.' + info.page] = true; if (showLevelCard(info.dim, info.page)) return; }
+    if (start && !ui.cardSeen['L' + info.dim + '.' + info.page]) { ui.cardSeen['L' + info.dim + '.' + info.page] = true; if (showLevelCard(info.dim, info.page)) { mergeLesson(); return; } }   // 有說明卡的關：字併在卡裡，只停一次（v0.13.7）
     if (start) showBanner(where(info.loop, info.dim, info.page), loreOf(info), 1700, info.dim === 1);
     else if (info.dim !== 2 && info.wave > 0) toast(T('第' + cn(info.wave + 1) + '陣', 'Wave ' + (info.wave + 1), '第' + cn(info.wave + 1) + '陣', 'Đợt ' + (info.wave + 1)), 'dim');
     ui.lastSig = ''; ui.statSig = ''; renderCopybook();
   });
-  game.on('toast', (o) => toast(o.s, o.k));
+  game.on('toast', (o) => {
+    toast(o.s, o.k);
+    // 小紙籤（v0.13.7）：第一次墨不夠、第一次招字用完，指著那一條、那一列多說一句為什麼、怎麼辦
+    if (/^墨不足，/.test(o.s)) tip('ink', T('墨不夠：招字要耗墨。墨會慢慢回來；正一個錯字不耗墨。', 'Not enough ink: spells cost ink. It refills over time, and correcting an enemy costs none.', '墨が足りない：技は墨を使う。墨は少しずつ戻る。誤字を正すのに墨はいらない。', 'Không đủ mực: chiêu tốn mực. Mực sẽ hồi dần; sửa đúng chữ địch thì không tốn mực.'), $('ink-bar'));
+    else if (/」用盡了/.test(o.s)) tip('spent', T('這個招字用完了：隨時間會回來，斃敵也回。先寫別的字。', 'That spell is used up: it comes back over time and with each kill. Write another for now.', 'その技は使い切った：時間がたつと、敵を倒しても戻る。いまは別の字を。', 'Chiêu này đã dùng hết: sẽ hồi theo thời gian và mỗi khi hạ địch. Tạm viết chữ khác.'), $('copybook'));
+  });
+  game.on('scatter', () => { if (game.dim >= 2) tip('scatter', T('筆散了：寫不成這一關的字，筆就散掉。照筆順寫成字，筆才落實。', 'Your strokes scattered: they only land when they make one of this level’s characters. Write one in stroke order.', '画が散った：この関の字にならない画は散る。筆順どおり字に書き上げると、画が実になる。', 'Nét bút tan mất: nét chỉ thành thật khi viết thành một chữ của màn này. Hãy viết đúng thứ tự nét.'), 'you'); });
+  game.on('solid', () => { if (game.dim >= 2) tip('solid', T('成字了：寫過的筆落實、打出去。字的筆越多，打得越重。', 'A character! Its strokes land for real and strike. The more strokes, the harder they hit.', '字になった：書いた画が実になって打ち出される。画が多い字ほど強い。', 'Thành chữ! Các nét đã viết thành thật và đánh ra. Chữ càng nhiều nét, đánh càng mạnh.'), 'you'); });
   game.on('buf', () => renderBrush());
   game.on('stroke', (c) => flashKey(c, 'hit'));
   game.on('locked', (c) => flashKey(c, 'deny'));
@@ -379,7 +387,7 @@
     renderKeys(d);
     show('prologue', d === 0 && !!game.pro);
     $('btn-chars').classList.toggle('hidden', !(d >= 1));   // 字表（v0.13.4）：序章沒有
-    if (d >= 2 && !ui.cardSeen[d]) { ui.cardSeen[d] = true; ui.cardSeen['L' + d + '.0'] = true; showDimCard(d); }
+    if (d >= 2 && !ui.cardSeen[d]) { ui.cardSeen[d] = true; ui.cardSeen['L' + d + '.0'] = true; showDimCard(d); mergeLesson(true); }   // 章卡也帶著這一關的字（v0.13.7）
   });
   game.on('dead', (s) => {
     $('dead-text').textContent = T('「人」散成一撇一捺，落在紙上。寫到' + where(s.loop, s.dim, s.page) + '（' + s.diff + '），正字 ' + s.zheng + ' 個，斃敵 ' + s.kills + '，成字 ' + s.casts + ' 回，識字 ' + s.learned + ' 個，歷時 ' + s.time + ' 息。',
@@ -406,6 +414,17 @@
     setTimeout(() => { if (game.state === 'demoend') show('demoend', true); }, 1200);
   });
   $('demoend-home').addEventListener('click', () => goHome());
+  // ---------- 再看一次教學（v0.13.7，使用者照《墨畫蒼生》暫停面板的「引路」要的「丁」）----------
+  // 一維：在線上把教程（連按鍵那幾步）再走一遍，場上的敵先收起來、教完原樣放回（tutor.js 的 replay）；
+  // 二維起：再開這一關的說明卡（沒有說明卡的關開這一章的章卡），這一關的字併在卡裡
+  function replayTeach() {
+    if (game.state !== 'play' || game.dim < 1 || !game.run || game.tutor) return;
+    if (game.dim === 1) { TUTOR.replay(game); return; }
+    ui.lessonDue = false;
+    if (!showLevelCard(game.dim, game.run.page)) showDimCard(game.dim);
+    mergeLesson(true);
+  }
+  $('pause-teach').addEventListener('click', () => { setPause(false); replayTeach(); });
 
   // summary 的難度是中文名（故事／入門／通透／爐火純青）：英文版換回英文
   const diffEn = (name) => { for (const k in R.DIFF) if (R.DIFF[k].name === name) return EN.ja ? R.DIFF[k].ja : EN.vi ? R.DIFF[k].vi : R.DIFF[k].en; return name; };
@@ -742,6 +761,7 @@
     const canNext = st.wait === 'next' || v.ok;
     $('pro-row').classList.toggle('hidden', !canNext);
     const nx = !v.ok && (st.wait === 'key' ? st.code : st.wait === 'write' ? R.SEQ[st.ch][v.k] : null);
+    ui.proNext = nx || null;   // 引路的指線指著這一鍵（v0.13.7）
     $('pro-hint').textContent = st.wait === 'next' ? (TOUCH.on ? '' : 'Enter') : nx ? T('按亮著的那一鍵 · press the lit key: ', 'press the lit key: ', '光っているキーを押す：', 'nhấn phím đang sáng: ') + R.STROKES[nx].key : '';
     ui.barSig = '';
   }
@@ -763,7 +783,49 @@
   const LESSON_KEY = 'xieyi.zhan.lesson';
   const lessonAuto = () => { try { return localStorage.getItem(LESSON_KEY) !== 'off'; } catch (e) { return true; } };
   const LESSON_STROKE = 0.42, LESSON_GAP = 0.12;   // 一筆描多久、筆與筆之間停多久（秒）
-  function lessonCard(ch, play, k) {
+  // ---- 每關開頭只停一次（v0.13.7，使用者照《墨畫蒼生》的引路要的「甲」）----
+  // 原本每一關開頭都跳筆順教程（一卷十七次），有說明卡的關（章卡、背面、莫比烏斯環、八胞）還先跳說明卡、再跳教程，連關兩個框。
+  // 改成：有說明卡的關，這一關的字直接併在說明卡裡（mergeLesson）；沒有的關，新字有三個以上才跳筆順教程，一兩個新字只在「字表」旁浮一張小紙籤。
+  // 教過的字記在 xieyi.zhan.taught（跟著人，不跟著局）；序章教過五個單筆、一維教程教過十人二卜，算教過
+  const TAUGHT_KEY = 'xieyi.zhan.taught', NEW_MODAL = 3;
+  function taught() {
+    let a = []; try { a = JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]'); } catch (e) { /* 壞了當沒教過 */ }
+    const t = new Set(Array.isArray(a) ? a : []);
+    if (Game.hasAch('由點及線') || Game.tutorialDone()) for (const c of '一丨丿丶乀') t.add(c);
+    if (Game.tutorialDone()) for (const c of '十人二卜') t.add(c);
+    return t;
+  }
+  function teach(chars) {
+    if (!chars || !chars.length) return;
+    let a = []; try { a = JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]'); } catch (e) { /* 重寫 */ }
+    if (!Array.isArray(a)) a = [];
+    let add = false; for (const c of chars) if (a.indexOf(c) < 0) { a.push(c); add = true; }
+    if (add) try { localStorage.setItem(TAUGHT_KEY, JSON.stringify(a)); } catch (e) { /* 存不了：下次照樣教 */ }
+  }
+  function newChars() { const t = taught(); return game.levelChars().filter(c => !t.has(c)); }
+  // 沒有說明卡的關：新字三個以上才跳筆順教程；一兩個（或勾了不自動跳出）只浮一張小紙籤指著「字表」
+  function levelLesson() {
+    const nw = newChars(); if (!nw.length) return;
+    if (nw.length >= NEW_MODAL && lessonAuto()) { openLesson('auto'); return; }
+    teach(nw);
+    slip(T('這一關的新字：' + nw.join(' ') + '。右上「字表」看筆順。', 'New this level: ' + nw.join(' ') + '. See their stroke order under Chars, top right.', 'この関の新しい字：' + nw.join(' ') + '。右上の「字表」で筆順を。', 'Chữ mới ở màn này: ' + nw.join(' ') + '. Xem thứ tự nét ở «Bảng chữ» trên bên phải.'), $('btn-chars'), 'newchars');
+  }
+  // 說明卡開著時，這一關的字併進卡裡（一開就描筆順）；force：暫停面板「再看一次教學」叫的
+  function mergeLesson(force) {
+    if ((!force && !ui.lessonDue) || ui.panel !== 'dimcard' || game.dim < 1 || !game.run) return;
+    ui.lessonDue = false;
+    const chars = game.levelChars(); if (!chars.length) return;
+    const nw = new Set(newChars()), play = !reduceMotion(), old = $('dimcard-body').querySelector('.cardchars');
+    if (old) old.remove();
+    const box = document.createElement('div'); box.className = 'cardchars';
+    box.innerHTML = '<h3>' + T('這一關寫得出的字', 'Characters for this level', 'この関で書ける字', 'Chữ viết được ở màn này') + '<span class="dim small">' + T('寫成其中一個字，筆才落實', 'finish one and your strokes land', 'どれかを書き上げると画が実になる', 'viết xong một chữ thì nét mới thành thật') + '</span></h3>' +
+      '<div class="lgrid mini">' + chars.map((ch, k) => lessonCard(ch, play, k, nw.has(ch)).html).join('') + '</div>';
+    if (game.dim === 1) box.querySelector('h3 .dim').textContent = T('照面前那個敵的字寫', 'write the one in front of you', '目の前の敵の字を書く', 'viết chữ của địch trước mặt');
+    box.toggleAttribute('data-noconv', EN.on);
+    $('dimcard-body').appendChild(box);
+    teach(chars);
+  }
+  function lessonCard(ch, play, k, isNew) {
     const K = window.KAI && window.KAI[ch], seq = R.SEQ[ch] || '';
     let h = '<svg class="pg lg" viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" class="grid"/><path class="grid" d="M2 2 L98 98 M98 2 L2 98 M50 2 L50 98 M2 50 L98 50"/>', end = 0;
     if (K) {
@@ -773,13 +835,13 @@
     } else h += '<text x="50" y="72" text-anchor="middle" font-size="64" class="done" fill="currentColor">' + ch + '</text>';
     h += '</svg>';
     const spell = game.dim === 2 && game.run && game.run.learned.indexOf(ch) >= 0;
-    return { end, html: '<div class="lcard' + (spell ? ' spell' : '') + '" data-ch="' + ch + '">' + h + '<div class="lc"><b>' + ch + '</b>' + (spell ? '<i class="ltag" data-noconv>' + T('招 · 耗墨 ' + R.cost(seq, game.boon('心正')), 'spell · ink ' + R.cost(seq, game.boon('心正')), '技 · 墨 ' + R.cost(seq, game.boon('心正')), 'chiêu · mực ' + R.cost(seq, game.boon('心正'))) + '</i>' : '') + '</div>' + meanHtml(ch, 'mean tiny') + seqHtml(seq, 0) + '</div>' };
+    return { end, html: '<div class="lcard' + (spell ? ' spell' : '') + (isNew ? ' new' : '') + '" data-ch="' + ch + '">' + (isNew ? '<i class="lnew">' + T('新', 'new', '新', 'mới') + '</i>' : '') + h + '<div class="lc"><b>' + ch + '</b>' + (spell ? '<i class="ltag" data-noconv>' + T('招 · 耗墨 ' + R.cost(seq, game.boon('心正')), 'spell · ink ' + R.cost(seq, game.boon('心正')), '技 · 墨 ' + R.cost(seq, game.boon('心正')), 'chiêu · mực ' + R.cost(seq, game.boon('心正'))) + '</i>' : '') + '</div>' + meanHtml(ch, 'mean tiny') + seqHtml(seq, 0) + '</div>' };
   }
   let lessonMode = 'auto', lessonEndT = 0;
   function renderLesson(play) {
-    const chars = game.levelChars(), grid = $('lesson-grid');
+    const chars = game.levelChars(), grid = $('lesson-grid'), nw = new Set(newChars());
     let end = 0;
-    grid.innerHTML = chars.map((ch, k) => { const c = lessonCard(ch, play, k); end = Math.max(end, c.end); return c.html; }).join('');
+    grid.innerHTML = chars.map((ch, k) => { const c = lessonCard(ch, play, k, nw.has(ch)); end = Math.max(end, c.end); return c.html; }).join('');
     $('lesson-title').textContent = T('這一關寫得出的字', 'Characters for this level', 'この関で書ける字', 'Chữ viết được ở màn này');
     $('lesson-sub').textContent = game.run ? where(game.run.loop, game.dim, game.run.page) : '';
     $('lesson-lead').textContent = game.dim === 1
@@ -798,7 +860,7 @@
   const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function openLesson(mode) {
     if (!game.run || game.dim < 1) return;
-    lessonMode = mode; renderLesson(mode === 'auto'); openPanel('lesson');
+    lessonMode = mode; renderLesson(mode === 'auto'); openPanel('lesson'); teach(game.levelChars());
     $('lesson-off').closest('label').classList.toggle('hidden', mode === 'list');
   }
   $('lesson-go').addEventListener('click', () => closePanel());
@@ -1019,6 +1081,104 @@
     syncViewBtn();
     renderCopybook();
     renderBrush();
+    syncAim();
+    if (game.state === 'play' && game.dim >= 1 && p.hp < 0.35 * p.hpMax && !game.god() && !game.tutor) tip('hp', game.dim === 1
+      ? T('命不多了：別讓敵貼著你，先寫正最前面那一個。寫完這一段會回一些命。', 'HP is low: don’t let enemies reach you. Correct the one in front first. Clearing this stretch restores some HP.', 'HP が少ない：敵に張りつかれないよう、いちばん前の字から正す。この区間を書き終えると HP が少し戻る。', 'Máu đã thấp: đừng để địch áp sát, hãy sửa đúng con đứng đầu trước. Viết xong đoạn này sẽ hồi một ít máu.')
+      : T('命不多了。有墨時，傷的六成由墨扛；寫完這一關會回一些命。', 'HP is low. While you have ink, it takes 60% of the damage; clearing this level restores some HP.', 'HP が少ない。墨があるうちは、ダメージの六割を墨が受ける。この関を書き終えると HP が少し戻る。', 'Máu đã thấp. Khi còn mực, mực gánh 60% sát thương; viết xong màn này sẽ hồi một ít máu.'), $('bars').querySelector('.hbar.hp'));
+  }
+
+  // ---------- 引路（v0.13.7，使用者照《墨畫蒼生》的引路要的「乙」）----------
+  // 序章框、一維教程框、十三筆教學講到畫面上的某一處時，框畫一條墨線連過去，那一處圈一道朱色虛線；框若蓋到「人」就挪開。
+  // 指哪裡：序章是亮著的那一鍵（ui.proNext）；教程照每一步的 aim（tutor.js）
+  const keyEl = (c) => $('strokebar').querySelector('[data-code="' + c + '"]');
+  function aimSpec() {
+    if (ui.panel || ui.pauseOpen || game.state !== 'play') return null;
+    if (game.pro && !$('prologue').classList.contains('hidden')) return ui.proNext && keyEl(ui.proNext) ? { box: $('prologue'), el: keyEl(ui.proNext) } : null;
+    const tu = game.tutor, box = $('coach');
+    if (!tu || !tu.step || !tu.step.aim || box.classList.contains('hidden')) return null;
+    const a = tu.step.aim, cv = $('world').getBoundingClientRect(), at = (q) => q ? { box, pt: [cv.left + q[0], cv.top + q[1], q[2]] } : null;
+    if (a === 'player') return at(render.you);
+    if (a === 'bar') return { box, el: $('strokebar') };
+    if (a === 'wei') return { box, el: $('wei-bar') };
+    if (a === 'extra') return { box, els: R.STROKE_EXTRA.map(keyEl).filter(Boolean) };
+    if (a === 'front') { const f = game.line && LINE.front(game, game.line.face); return f && f.scr ? at(f.scr) : null; }
+    if (a.key) return keyEl(a.key) ? { box, el: keyEl(a.key) } : null;
+    if (a.foe) { const f = game.foes.find(e => e.live && e.t === a.foe && e.scr); return f ? at(a.up ? [f.scr[0], f.scr[1] - 1.05 * render.T, f.scr[2] * 0.9] : f.scr) : null; }
+    if (a.cb) { const el = [...document.querySelectorAll('#copybook .cb')].find(x => { const c = x.querySelector('.c'); return c && c.textContent === a.cb; }); return el ? { box, el } : null; }
+    return null;
+  }
+  // 框蓋到人就挪：先放回原位再量，蓋到了照人的上下哪一邊放得下擺過去
+  function avoidYou(box) {
+    if (!box || box.classList.contains('hidden')) return;
+    if (box.dataset.av) { box.style.top = box.dataset.av0 || ''; delete box.dataset.av; delete box.dataset.av0; }
+    if (!render.you) return;
+    const cv = $('world').getBoundingClientRect(), x = cv.left + render.you[0], y = cv.top + render.you[1], r = render.you[2] + 14, b = box.getBoundingClientRect();
+    if (x + r < b.left || x - r > b.right || y + r < b.top || y - r > b.bottom) return;
+    const below = y + r + 10, above = y - r - 10 - b.height;
+    box.dataset.av0 = box.style.top; box.dataset.av = '1';
+    box.style.top = Math.round(below + b.height <= innerHeight - 8 ? below : Math.max(8, above)) + 'px';
+  }
+  function syncAim() {
+    for (const id of ['coach', 'prologue']) avoidYou($(id));
+    for (const d of $('slips').children) if (d._anchor && d._anchor !== 'you') placeSlip(d);
+    const svg = $('aim'), sp = aimSpec();
+    if (!sp) { if (!svg.classList.contains('hidden')) svg.classList.add('hidden'); return; }
+    // 目標的框：介面元素照它的外框（I O P 三鍵合起來），畫布上的點照半徑
+    let t;
+    if (sp.pt) { const [x, y, r] = sp.pt, rr = Math.max(16, r + 8); t = { l: x - rr, t: y - rr, r: x + rr, b: y + rr, round: rr }; }
+    else { const rs = (sp.els || [sp.el]).map(e => e.getBoundingClientRect()).filter(q => q.width > 0); if (!rs.length) { svg.classList.add('hidden'); return; }
+      t = { l: Math.min(...rs.map(q => q.left)) - 5, t: Math.min(...rs.map(q => q.top)) - 5, r: Math.max(...rs.map(q => q.right)) + 5, b: Math.max(...rs.map(q => q.bottom)) + 5, round: 7 }; }
+    const bx = sp.box.getBoundingClientRect(), cx = (t.l + t.r) / 2, cy = (t.t + t.b) / 2;
+    // 線從框上離目標最近的那一點起，到圈上離那一點最近的地方
+    const sx = U.clamp(cx, bx.left + 10, bx.right - 10), sy = U.clamp(cy, bx.top, bx.bottom);
+    const ex = U.clamp(sx, t.l, t.r), ey = U.clamp(sy, t.t, t.b);
+    let dx = ex - sx, dy = ey - sy, len = Math.hypot(dx, dy);
+    const ring = svg.querySelector('.aim-ring'), line = svg.querySelector('.aim-line'), dot = svg.querySelector('.aim-dot');
+    ring.setAttribute('x', t.l.toFixed(1)); ring.setAttribute('y', t.t.toFixed(1)); ring.setAttribute('width', (t.r - t.l).toFixed(1)); ring.setAttribute('height', (t.b - t.t).toFixed(1));
+    ring.setAttribute('rx', t.round.toFixed(1)); ring.setAttribute('ry', t.round.toFixed(1));
+    if (len < 14 || (sx >= t.l && sx <= t.r && sy >= t.t && sy <= t.b)) { line.setAttribute('d', ''); dot.setAttribute('r', '0'); }
+    else {   // 微微彎一點的墨線（往順時鐘那一側鼓），末端一個墨點
+      const k = Math.min(28, len * 0.14), mx = (sx + ex) / 2 - dy / len * k, my = (sy + ey) / 2 + dx / len * k;
+      line.setAttribute('d', 'M' + sx.toFixed(1) + ' ' + sy.toFixed(1) + ' Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + ex.toFixed(1) + ' ' + ey.toFixed(1));
+      dot.setAttribute('cx', ex.toFixed(1)); dot.setAttribute('cy', ey.toFixed(1)); dot.setAttribute('r', '3.2');
+    }
+    svg.classList.remove('hidden');
+  }
+
+  // ---------- 小紙籤（v0.13.7，使用者照《墨畫蒼生》的小紙籤要的「丙」）----------
+  // 一件事第一次發生時，從那一處浮起一張小紙籤說一句（筆散了、成字落實、墨不夠、招字用完、命不多），同一件事只說一次（xieyi.zhan.tips，跟著人）。
+  // 不擋遊戲、點不到（pointer-events: none），幾息後自己淡掉；開著面板時被面板蓋住
+  const TIPS_KEY = 'xieyi.zhan.tips';
+  const tipsGet = () => { try { const o = JSON.parse(localStorage.getItem(TIPS_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  function tip(id, text, anchor) {
+    const o = tipsGet(); if (o[id]) return;
+    o[id] = 1; try { localStorage.setItem(TIPS_KEY, JSON.stringify(o)); } catch (e) { /* 存不了：這一次照樣說 */ }
+    slip(text, anchor, id);
+  }
+  // 擺在 anchor 旁邊放得下的那一側；指著介面元素的每一幀跟著它重擺（剛開局時右上那排鈕還會往下挪），指著「人」的擺好就不動
+  function placeSlip(d) {
+    const anchor = d._anchor, el = anchor && anchor !== 'you' ? anchor : null;
+    const w = d.offsetWidth, h = d.offsetHeight, W = innerWidth, H = innerHeight;
+    let r;
+    if (!el) { const cv = $('world').getBoundingClientRect(), y = render.you || [cv.width / 2, cv.height / 2, 20]; r = { left: cv.left + y[0] - y[2], right: cv.left + y[0] + y[2], top: cv.top + y[1] - y[2], bottom: cv.top + y[1] + y[2] }; }
+    else r = el.getBoundingClientRect();
+    const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+    let x, y;
+    if (el && r.right < W * 0.35) { x = r.right + 12; y = cy - h / 2; }                 // 左邊的命條、墨條：擺在右邊
+    else if (el && r.bottom < H * 0.3) { x = Math.min(r.right, W) - w; y = r.bottom + 10; }   // 頂上的鈕：擺在底下
+    else { x = cx - w / 2; y = r.top - h - 14; if (y < 8) y = r.bottom + 14; }
+    const L = Math.round(U.clamp(x, 8, W - w - 8)) + 'px', T0 = Math.round(U.clamp(y, 8, H - h - 8)) + 'px';
+    if (d.style.left !== L) d.style.left = L; if (d.style.top !== T0) d.style.top = T0;
+  }
+  // anchor：介面元素、'you'（畫布上的「人」）
+  function slip(text, anchor, id) {
+    const box = $('slips'); if (!box) return;
+    const old = id && box.querySelector('[data-tip="' + id + '"]'); if (old) old.remove();
+    const d = document.createElement('div'); d.className = 'slip'; if (id) d.dataset.tip = id; d.textContent = text; d.toggleAttribute('data-noconv', EN.on);
+    box.appendChild(d);
+    d._anchor = anchor || 'you'; placeSlip(d);
+    const life = Math.max(4200, 2200 + text.length * (EN.on ? 45 : 110));
+    setTimeout(() => d.classList.add('out'), life); setTimeout(() => d.remove(), life + 600);
   }
 
   // ---------- 按鍵 ----------
@@ -1165,7 +1325,7 @@
       const demo = ATTRACT.frame(dt, game.state === 'start' && !$('start').classList.contains('hidden'));
       TOUCH.frame();   // 觸控：橫直、章、十三筆變了就重排，量紙能放多大
       // v0.13.4 這一關開頭的筆順教程：說明卡、教程框以外沒有別的面板時才跳（勾了「不自動跳出」就只記下、不跳）
-      if (ui.lessonDue && !ui.panel && !ui.pauseOpen && game.state === 'play' && game.dim >= 1 && game.run) { ui.lessonDue = false; if (lessonAuto()) openLesson('auto'); }
+      if (ui.lessonDue && !ui.panel && !ui.pauseOpen && !game.tutor && game.state === 'play' && game.dim >= 1 && game.run) { ui.lessonDue = false; levelLesson(); }   // v0.13.7：教程（一維、十三筆）跑著時先不跳；只有新字才跳
       if (!demo) render.draw(game);
       hud();
     }
@@ -1237,5 +1397,5 @@
   if (params.get('autostart') === '1') begin(false, { prologue: params.get('pro') === '1', tutorial: params.get('tut') === '1' });
   requestAnimationFrame(frame);
 
-  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, goHome, begin, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice } };
+  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, goHome, begin, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, state: ui }, TUTOR_N: TUTOR.STEPS.length };
 })();

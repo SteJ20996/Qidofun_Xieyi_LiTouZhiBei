@@ -24,6 +24,9 @@
     { id: 'go', zh: '學會了。寫滿這一條線，維就滿了，按空白鍵升維：到二維，十種筆畫全開。', en: 'Done. Clear the Line to fill 維, then press Space to ascend to 2D, where all ten strokes open.', vis: { glyph: '維' }, wait: 'next' },
   ];
 
+  // 引路（v0.13.7，使用者照《墨畫蒼生》的引路要的「乙」）：這一步講的是畫面上哪一處，教程框畫一條墨線連過去、朱色虛線圈住那一處（ui.js 的 aimSpec()／syncAim()）。
+  // 'player' 人；'bar' 上面的筆列；{ key } 那一鍵（有 vis.keys 的步自己認）；{ foe: 字, up } 線上那一個敵（up：指它頭上的筆順）；'wei' 維那一條；'extra' I O P 三鍵；{ cb: 字 } 底下字帖列的那個字
+  const AIM = { you: 'player', bar: 'bar', shi: { foe: '十' }, ren: { foe: '人' }, rule: 'front', both: { foe: '卜', up: true }, go: 'wei', x0: 'extra', xch: { cb: '元' } };
   // 日文版（v0.7）：每一步一句日文
   const JA = {
     you: 'この字は「人」：あなた自身です。', bar: '画面の上に十種の画：キーボードの 1 から 0、一つのキーが一つの画。線では前の五つだけが開く。',
@@ -54,6 +57,7 @@
     { id: 'xgo', zh: '其餘照舊。這一關開打。', en: 'Everything else is as before. The level begins.', ja: 'ほかはこれまでどおり。この関が始まる。', vi: 'Mọi thứ khác vẫn như cũ. Màn này bắt đầu.', vis: { extra: true }, wait: 'next' },
   ];
   for (const s of X_STEPS) if (!s.zh || !s.en || !s.ja || !s.vi) throw new Error('十三筆的教程缺四語：' + s.id);
+  for (const s of STEPS.concat(X_STEPS)) { if (AIM[s.id]) s.aim = AIM[s.id]; else if (s.vis && s.vis.keys) s.aim = { key: s.vis.keys }; }
 
   // 觸控（v0.13）：講到鍵盤的幾步，觸控時換這一份（src/touch.js 開著時 ui.js 的 renderCoach 用 s.touch）
   const TOUCH_TXT = {
@@ -72,6 +76,15 @@
       g.on('zheng', (c) => TUTOR.event(g, 'zheng', c));
     },
     start(g) { const steps = Game.hasAch('由點及線') ? STEPS.filter(s => !s.basics) : STEPS; g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps }; TUTOR.next(g); },
+    // 暫停面板「再看一次教學」（v0.13.7，使用者要的「丁」）：一維打到一半再走一遍，連按鍵那幾步也教。
+    // 場上的敵與筆先收起來（線在教的時候本來就不出陣、不倒數），教完或跳過原樣放回；不像開局那樣清場、跳下一陣
+    replay(g) {
+      if (g.dim !== 1 || !g.line || g.tutor) return false;
+      const stash = { foes: g.foes, buf: g.buf, pend: g.pend, killed: g.line.killed };
+      g.foes = []; g.buf = []; g.pend = []; g.line.k = 0; g.line.target = null;
+      g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps: STEPS, replay: stash }; TUTOR.next(g);
+      return true;
+    },
     startX(g) { g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps: X_STEPS, kind: 'x13' }; TUTOR.next(g); },
     next(g) {
       const T = g.tutor; if (!T) return;
@@ -96,6 +109,12 @@
       if ((T.wait === 'zheng' || T.wait === 'zheng2') && !g.foes.length && T.step.setup) T.step.setup(g);
     },
     finish(g) {
+      const rp = g.tutor && g.tutor.replay;
+      if (rp) {   // 再看一次：教完原樣放回（不改「教過了」、不清場、不重排這一陣）
+        g.tutor = null; if (g.scatter && g.pend) g.scatter(g.pend);
+        g.foes = rp.foes; g.buf = rp.buf || []; g.pend = rp.pend || []; if (g.line) { g.line.k = 0; g.line.target = null; g.line.killed = rp.killed; }   // 教的時候正的字不算這一段的進度
+        g.emit('buf'); g.emit('tutor', null); return;
+      }
       const x13 = g.tutor && g.tutor.kind === 'x13';
       if (x13) Game.setX13Done(); else Game.setTutorialDone();
       g.tutor = null; g.foes = []; if (g.scatter && g.pend) g.scatter(g.pend); g.buf = []; g.pend = [];

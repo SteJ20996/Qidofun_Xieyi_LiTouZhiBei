@@ -128,6 +128,7 @@
     // ---------- 一幀 ----------
     draw(g) {
       const ctx = this.ctx, now = performance.now() / 1000;
+      this.you = null;   // 這一幀「人」畫在畫布的哪裡（v0.13.7：引路的指線、小紙籤、教學框避開人；一維的敵另記在 e.scr）
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       if (!this.pattern) this.pattern = ctx.createPattern(this.paper, 'repeat');
       ctx.fillStyle = this.pattern; ctx.fillRect(0, 0, this.w, this.h);
@@ -209,6 +210,7 @@
     // ---------- 零維：一個點 ----------
     drawPoint(ctx, g, now) {
       const T = this.T, cx = this.sx(R.W / 2), cy = this.sy(PROLOGUE.Y);
+      this.you = [cx, cy, 0.5 * T];
       ctx.save(); ctx.globalAlpha = 0.22; this.sheet(ctx); ctx.restore();
       this.inkMarks(ctx, g);
       const r = (0.32 + 0.05 * Math.sin(now * 3)) * T;
@@ -264,6 +266,7 @@
       const fl = LINE.front(g, -1), fr = LINE.front(g, 1);
       for (const e of g.foes) {
         const [x, y] = this.lineAt(e.x), form = e.spawnT > 0 ? 1 - Math.min(1, e.spawnT / R.LINE.form) : 1;
+        e.scr = [x, y - 0.05 * T, 0.65 * T];   // 引路指著它用（v0.13.7）
         const front = e === fl || e === fr, facing = front && Math.sign(e.x - p.x) === L.face;
         const al = (e.flash > 0 ? 0.5 : 0.95) * form;
         if (e.seq.length === 1) this.strokeAt(ctx, e.seq, x, y - 0.05 * T, 1.0 * T, 0.3 * T, FOE, al, e.id * 7 + 1);
@@ -282,6 +285,7 @@
       const halo = ctx.createRadialGradient(x, y, 0, x, y, 0.8 * T);
       halo.addColorStop(0, 'rgba(255,250,238,0.9)'); halo.addColorStop(1, 'rgba(255,250,238,0)'); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, 0.8 * T, 0, 7); ctx.fill();
       this.glyph(ctx, '人', x, y - 0.05 * T, 1.3 * T, 'rgba(' + (p.hurtT > 0 ? RED : INK) + ',1)');
+      this.you = [x, y - 0.05 * T, 0.65 * T];
       const tx = Math.cos(phi) * L.face, ty = -Math.sin(phi) * L.face, nx = -Math.sin(phi), ny = -Math.cos(phi), ax = x + tx * 0.78 * T, ay = y + ty * 0.78 * T;
       ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.beginPath(); ctx.moveTo(ax + tx * 9, ay + ty * 9); ctx.lineTo(ax + nx * 6, ay + ny * 6); ctx.lineTo(ax - nx * 6, ay - ny * 6); ctx.closePath(); ctx.fill();
       if (L.stall > 0) this.glyph(ctx, EN.word('滯'), x, y - 1.05 * T, 0.5 * T, 'rgba(' + RED + ',0.8)');
@@ -962,6 +966,7 @@
     playerDraw(ctx, g, now) {
       const p = g.p, T = this.T;
       let x = this.sx(p.x), y = this.sy(p.y), hop = 0;
+      this.you = [x, y, 0.65 * T];
       if (p.leap) hop = Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.T)) * 1.1 * T;
       const up = hop;
       // 影子：躍起來才看得出

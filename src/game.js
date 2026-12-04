@@ -514,8 +514,10 @@
     }
     // 成字：這幾筆落實；寫不成字的筆散掉（往下掉、淡掉，不傷敵）
     solidify(list) { const k = 1 + (this.D().solid || R.SOLID.per) * list.length;   // 威力乘 1 + per × 筆數（入門 0.6、故事 0.3，其餘 0.25）
-      for (const pe of list) { if (this.dim >= 3) SPACE.solid(this, pe, k); else this.solid2D(pe, k); } }
-    scatter(list) { for (const pe of list) if (pe && pe.mark && pe.mark.ghost) { pe.mark.ghost = false; pe.mark.fall = true; pe.mark.t = 0; pe.mark.life = 0.5; } }
+      for (const pe of list) { if (this.dim >= 3) SPACE.solid(this, pe, k); else this.solid2D(pe, k); }
+      if (list.length && this.state === 'play') this.emit('solid', list.length); }   // 第一次落實時跳小紙籤（v0.13.7，ui.js 的 tip）
+    scatter(list) { let n = 0; for (const pe of list) if (pe && pe.mark && pe.mark.ghost) { pe.mark.ghost = false; pe.mark.fall = true; pe.mark.t = 0; pe.mark.life = 0.5; n++; }
+      if (n && this.state === 'play' && !this.tutor) this.emit('scatter', n); }   // 第一次筆散掉時跳小紙籤（v0.13.7）
     // 這一關寫得出的字（v0.13.4）：關頭的筆順教程、「字表」、成字都照這一份。一維是這一段的字；二維是學過的招加上整章的十一個錯字（使用者：「該章節允許的漢字」）；
     // 三維、四維是這一關挑好的那一組（space.js 的 start）
     levelChars() {

@@ -640,6 +640,7 @@
     drawPlayer(r, g, cam) {
       const p = g.p, al = p.iframe > 0 && p.dashT <= 0 ? 0.55 : 1, col = p.hurtT > 0 ? RED : INK;
       const f = SPACE.slab(r, cam, '人', p.x, p.y, p.z, 1.3, col, al, 0.3, SPACE.mirrored(g));
+      if (f) r.you = [f[0], f[1], 0.65 * f[2]];   // 引路、小紙籤用（v0.13.7）
       if (f) {
         const q = cam.proj(p.x + p.fx * 0.62, p.y + p.fy * 0.62, p.z) || f;   // 朝向的紅點（身後看跟以前一樣是 f 加 0.62 格）
         r.ctx.fillStyle = 'rgba(' + RED + ',0.85)'; r.ctx.beginPath(); r.ctx.arc(q[0], q[1], Math.max(2.5, 0.08 * f[2]), 0, 7); r.ctx.fill();
