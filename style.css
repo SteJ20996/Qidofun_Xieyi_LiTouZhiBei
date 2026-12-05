@@ -94,7 +94,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 
 /* 面板 */
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(239,229,207,.55); backdrop-filter: blur(3px); z-index: 10; }
-#help, #book, #practice { z-index: 12; }   /* 從起始頁或暫停面板打開時要蓋在上面（原本被起始頁壓在底下） */
+#help, #book, #practice, #savepanel { z-index: 12; }   /* 從起始頁或暫停面板打開時要蓋在上面（原本被起始頁壓在底下） */
 .panel { background: var(--paper); border: 8px solid var(--ink); border-image: var(--frame) 8; box-shadow: 8px 8px 0 rgba(28,26,23,.12), 0 20px 50px rgba(0,0,0,.2); padding: 20px 28px; max-width: 860px; width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; position: relative; }
 .panel h1 { margin: 0; font: 84px/1 var(--font); letter-spacing: .1em; display: flex; gap: .15em; }
 .panel h1 span:first-child { color: var(--red); }
@@ -151,11 +151,27 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .slot.empty .save-body { color: var(--dim); }
 .slot.god .save-no { color: var(--gold); }
 .slot .save-no { font-size: 18px; }
+.slot .save-no small { display: block; font: 13px/1.3 var(--ui); }   /* 無敵格的「不扣血 · 不算成就」另起一行（v0.13.12） */
 .slot .save-body { font-size: 13px; line-height: 1.4; }
 .slot-btns { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }   /* v0.13.9 多了「匯出」：三顆擠一行（英文最寬），真擠不下才折行 */
-.slot-sum { display: none; }   /* 手機橫拿才用（v0.13.8，見檔尾觸控那一段） */
 .panel .slot-btns button { font-size: 13px; padding: 2px 6px; min-width: 0; }
 @media (max-width: 720px) { .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 存檔那一面（v0.13.12：四格從起始頁收進這裡）：標題旁寫幾格有存檔；手機橫拿把說明收起、「回去」挪到標題右邊，四格一屏 */
+#savepanel .coach-top { display: flex; align-items: baseline; gap: 14px; }
+#savepanel .coach-top h2 { margin: 0; }
+#savepanel .slots { max-width: none; margin-top: 10px; }
+#savepanel .slot { min-height: 96px; }
+@media (max-height: 560px) {
+  #savepanel .panel { padding: 8px 12px 10px; max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); }
+  #savepanel .panel > p.dim { display: none; }
+  #savepanel .coach-top { padding-right: 96px; }
+  #savepanel .coach-top h2 { font-size: 24px; }
+  #savepanel .panel > .row { position: absolute; top: 6px; right: 10px; margin: 0; }
+  #savepanel .panel > .row button { padding: 4px 14px; font-size: 15px; }
+  #savepanel .khint { display: none; }
+  #savepanel .slots { margin: 6px 0 0; }
+  #savepanel .slot { min-height: 0; }
+}
 @media (max-width: 720px) {
   .panel { padding: 14px 12px; } .panel .cols { grid-template-columns: 1fr; } .panel h1 { font-size: 52px; letter-spacing: .04em; gap: .1em; }
   #keys { display: none; } #copybook { max-width: 96vw; } #bars { left: 88px; } .hbar .track { width: 36vw; } #status { font-size: 13px; } #status b { font-size: 15px; }
@@ -238,22 +254,33 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .tag.red { color: var(--red-2); }
 .tag.gold { color: #8a6414; }
 .tag.dim { color: var(--ink-2); }
-.tag.ev { font-size: 21px; padding: 0 3px; text-shadow: 0 0 2px rgba(255,250,238,1), 0 0 5px rgba(255,250,238,.95), 0 0 10px rgba(255,250,238,.85); }
+/* v0.13.12 照示意圖 E2：題字是一張紙條，前面一方小朱印（正、文、抹、降、成）、尖角指著事發處、那一處畫一圈朱色虛線；
+   貼條左邊一道朱、小紙籤左邊一道灰；貼條說的那一條（墨條、字帖那一格）跟著閃紅框 */
+.tag.ev { display: flex; align-items: center; gap: 7px; font-size: 18px; padding: 3px 11px 3px 4px; background: rgba(255,250,238,.96); border: 1px solid rgba(28,26,23,.45); border-radius: 2px; box-shadow: 2px 2px 0 rgba(28,26,23,.12); }
+.tag.ev.gold { color: var(--ink); }
+.tag.ev .tseal { display: grid; place-items: center; flex: none; width: 24px; height: 24px; font: 17px/1 var(--font); font-style: normal; color: #f7efe0; background: var(--red); border-radius: 3px 2px 4px 2px; box-shadow: inset 0 0 0 1.5px var(--red), inset 0 0 0 2.5px rgba(247,239,224,.75); transform: rotate(-4deg); }
+.tag.ev::before { content: ""; position: absolute; left: calc(var(--rx, -9999px) - var(--rr, 18px)); top: calc(var(--ry, -9999px) - var(--rr, 18px)); width: calc(2 * var(--rr, 18px)); height: calc(2 * var(--rr, 18px)); box-sizing: border-box; border: 2px dashed var(--red); border-radius: 50%; animation: tag-ring .45s ease-out both; }
+@keyframes tag-ring { from { opacity: 0; transform: scale(1.6); } to { opacity: .9; transform: none; } }
+.tag.bar { border-left: 3px solid var(--red); }
+.tag.you { border-left: 3px solid rgba(28,26,23,.45); }
+.tflash { outline: 2px solid var(--red); outline-offset: 2px; animation: tflash .5s ease-in-out 4 alternate; }
+@keyframes tflash { from { outline-color: rgba(180,57,42,1); } to { outline-color: rgba(180,57,42,.12); } }
+@media (prefers-reduced-motion: reduce) { .tflash { animation: none; } .tag.ev::before { animation: none; } }
 .tag.ev.on { animation-name: tag-stamp; }
 .tag.meet.first { white-space: normal; max-width: min(290px, calc(100vw - 24px)); font: 14px/1.5 var(--ui); padding: 5px 11px 6px; border: 1.5px solid var(--ink); border-left: 4px solid var(--red); }
 .tag.meet.first b { font: 16px/1.3 var(--font); color: var(--red-2); margin-right: 6px; }
 /* 小尖角：照擺在錨點的哪一側（data-side），對著 --ax／--ay（錨點中心離框左上多遠） */
-.tag.meet::after, .tag.bar::after { content: ""; position: absolute; width: 8px; height: 8px; background: rgba(255,250,238,.96); border: 0 solid; border-color: inherit; transform: rotate(45deg); }
-.tag.meet[data-side="up"]::after, .tag.bar[data-side="up"]::after { left: calc(var(--ax, 50%) - 5px); bottom: -5px; border-width: 0 1px 1px 0; }
-.tag.meet[data-side="down"]::after, .tag.bar[data-side="down"]::after { left: calc(var(--ax, 50%) - 5px); top: -5px; border-width: 1px 0 0 1px; }
-.tag.meet[data-side="right"]::after, .tag.bar[data-side="right"]::after { top: calc(var(--ay, 50%) - 5px); left: -5px; border-width: 0 0 1px 1px; }
-.tag.meet[data-side="left"]::after, .tag.bar[data-side="left"]::after { top: calc(var(--ay, 50%) - 5px); right: -5px; border-width: 1px 1px 0 0; }
+.tag.meet::after, .tag.bar::after, .tag.ev::after { content: ""; position: absolute; width: 8px; height: 8px; background: rgba(255,250,238,.96); border: 0 solid; border-color: inherit; transform: rotate(45deg); }
+.tag.meet[data-side="up"]::after, .tag.bar[data-side="up"]::after, .tag.ev[data-side="up"]::after { left: calc(var(--ax, 50%) - 5px); bottom: -5px; border-width: 0 1px 1px 0; }
+.tag.meet[data-side="down"]::after, .tag.bar[data-side="down"]::after, .tag.ev[data-side="down"]::after { left: calc(var(--ax, 50%) - 5px); top: -5px; border-width: 1px 0 0 1px; }
+.tag.meet[data-side="right"]::after, .tag.bar[data-side="right"]::after, .tag.ev[data-side="right"]::after { top: calc(var(--ay, 50%) - 5px); left: -5px; border-width: 0 0 1px 1px; }
+.tag.meet[data-side="left"]::after, .tag.bar[data-side="left"]::after, .tag.ev[data-side="left"]::after { top: calc(var(--ay, 50%) - 5px); right: -5px; border-width: 1px 1px 0 0; }
 .tag.meet.first::after { border-color: var(--ink); }
 @keyframes tag-fade { 0% { opacity: 0; } 8% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes tag-rise { 0% { opacity: 0; transform: translateY(8px) rotate(-1.5deg); } 10% { opacity: 1; transform: rotate(-1deg); } 82% { opacity: 1; transform: translateY(-2px) rotate(-1deg); } 100% { opacity: 0; transform: translateY(-9px) rotate(-1deg); } }
 @keyframes tag-stamp { 0% { opacity: 0; transform: scale(1.5) rotate(-5deg); } 9% { opacity: 1; transform: scale(.94) rotate(0); } 15% { transform: none; } 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) { .tag.on, .tag.you.on, .tag.ev.on { animation-name: tag-fade; } }
-html.touch-land .tag { font-size: 14px; } html.touch-land .tag.ev { font-size: 18px; } html.touch-land .tag.meet.first { font-size: 13px; max-width: min(250px, calc(100vw - 24px)); } html.touch-land .tag.meet.first b { font-size: 15px; }   /* 手機橫拿：字小一點（仍不小於 13 點） */
+html.touch-land .tag { font-size: 14px; } html.touch-land .tag.ev { font-size: 15px; padding: 2px 9px 2px 3px; gap: 6px; } html.touch-land .tag.ev .tseal { width: 20px; height: 20px; font-size: 15px; } html.touch-land .tag.meet.first { font-size: 13px; max-width: min(250px, calc(100vw - 24px)); } html.touch-land .tag.meet.first b { font-size: 15px; }   /* 手機橫拿：字小一點（仍不小於 13 點） */
 #book-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; margin: 10px 0; }
 .bk { display: grid; grid-template-columns: 54px 1fr; gap: 2px 10px; align-items: center; border: 1px solid rgba(28,26,23,.3); padding: 6px 10px; background: rgba(255,250,238,.7); }
 .bk .c { grid-row: span 2; font: 46px/1 var(--font); text-align: center; }
@@ -437,15 +464,154 @@ html.touch .seq i b { display: none; }   /* v0.13.8 觸控：筆順提示只畫�
 .achlist .ach:not(.on) .abody p { color: var(--dim); }
 .achlist .abody small { font-size: 13px; color: var(--dim); }
 .achlist .ach.on .abody small { color: var(--red-2); }
-/* 起始頁（v0.10 精簡）：落筆、續卷一行；序章、習字、筆陣圖、成就、四維樣板收成一行小字；文字的四顆縮小 */
-.panel .mainrow { margin-top: 16px; }
-.panel .subrow { gap: 0; margin: 4px 0 10px; }
 .panel button.link { font: 17px var(--font); padding: 2px 14px; border: 0; background: transparent; color: var(--ink-2); border-radius: 0; }
 .panel button.link:first-child { padding-left: 0; }
 .panel button.link + button.link { border-left: 1px solid rgba(28,26,23,.25); }
 .panel button.link:hover { background: transparent; color: var(--red); transform: none; text-decoration: underline; text-underline-offset: 5px; }
 .panel button.link .dim { font-size: 14px; }
 .langrow.small button { font-size: 14px; padding: 2px 12px; min-width: 0; border-width: 1.5px; }
+/* ============ v0.13.12 起始頁照《墨畫蒼生》v0.9.190（使用者：「你再看一下 墨畫蒼生已經是這個介面了」）============
+   它是海上那張水墨鋪滿、左邊鋪一層紙寫字；這裡鋪滿的是三份實機示範（#attract），左邊一層紙（#st-paper）。
+   紙上：左上標題與標誌、兩句副題、故事、一直排的選單（滑過或選著，字前一道朱色短筆）；右邊「新的一局」那張卡（難度直排頁籤＋說明、開局提醒、落筆），
+   點「新的一局」才攤開（選著的格子沒有存檔時一開就攤著）；最下一行文字、聲音；回饋擱在右上角。
+   照 1920×1080 設計，整面縮放 --stz（ui.js 的 fitStart()：高 ÷ 1080 與寬 ÷ 1920 取小的，夾在 0.8–1.8；裝不下再縮到 13 ÷ 17）；
+   設計裡最小的字 17 點，縮到最小還有 13 點。窄的視窗（html.st-narrow）一欄可以捲；手機橫拿的矮螢幕（html.st-phone）左右兩欄、不縮放 */
+#start { --stz: 1; display: block; overflow: hidden; background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; }
+#st-paper { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(242,233,214,.97) 0, rgba(242,233,214,.95) calc(720px * var(--stz)), rgba(242,233,214,.6) calc(920px * var(--stz)), rgba(242,233,214,0) calc(1200px * var(--stz))); }
+#st-cover { position: absolute; left: 0; top: 0; bottom: 0; width: calc(780px * var(--stz)); }   /* 紙不透的那一塊：示範照它算露出來的地方（src/attract.js 的 cover()） */
+#start > .panel.title { position: absolute; inset: 0; z-index: 1; zoom: var(--stz); width: auto; max-width: none; height: auto; max-height: none; margin: 0; padding: 64px 72px 30px 108px; overflow: auto; overscroll-behavior: contain;
+  background: none; border: 0; border-image: none; border-radius: 0; box-shadow: none;
+  display: grid; grid-template-columns: 660px minmax(0, 1fr); column-gap: 70px; grid-template-rows: auto auto auto auto minmax(max-content, 1fr) auto;
+  grid-template-areas: "head card" "subs card" "intro card" "menu card" ". card" "foot foot"; align-items: start; }   /* 第五列 minmax(max-content, 1fr)：卡片比左欄高時把最下一行往下推 */
+#start .title-head { grid-area: head; display: flex; align-items: center; justify-content: flex-start; gap: 0 24px; }
+#start .title-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+#start .title-text .series { margin: 0; font-size: 17px; }
+#start .entitle { font-size: 18px; }
+#start .mark { position: relative; flex: none; height: 136px; aspect-ratio: 760 / 514; pointer-events: none; }
+#start .title-subs { grid-area: subs; display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; gap: 0 1.6em; margin: 2px 0 0; }
+#start .title-subs .sub { margin: 0; font-size: 20px; }
+#start .intro { grid-area: intro; display: block; margin: 16px 0 0; }
+#start .intro p { max-width: 640px; margin: 0; font: 19px/1.8 var(--font); font-style: normal; color: var(--ink-2); }
+#start .intro .lore-more { display: none; }   /* 故事只留開頭那一段（全文在筆陣圖與序章裡） */
+#start .intro .demo-note { display: inline-block; margin-top: 8px; font-size: 17px; }
+/* 選單：一直排的字，滑過或選著時字前一道朱色短筆（照《墨畫蒼生》） */
+#start .st-menu { grid-area: menu; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 22px 0 0; }
+#start .st-pair { display: flex; align-items: baseline; gap: 6px; }
+#start .panel .st-item { position: relative; display: inline-flex; align-items: baseline; gap: 14px; width: auto; min-width: 0; margin: 0; padding: 6px 12px 6px 36px; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none;
+  font: 27px/1.3 var(--font); letter-spacing: .1em; color: var(--ink); text-align: left; white-space: nowrap; cursor: pointer; }
+#start .panel .st-item.st-big { font-size: 37px; letter-spacing: .12em; }
+#start .panel .st-item::before { content: ''; position: absolute; left: 8px; top: 50%; width: 12px; height: 1.05em; margin-top: -.52em; background: var(--red); border-radius: 3px 9px 4px 10px;
+  transform: skewY(-10deg) rotate(4deg) scaleY(.15); transform-origin: 50% 100%; opacity: 0; transition: transform .16s ease-out, opacity .16s; }
+#start .panel .st-item:is(:focus-visible, .on)::before { opacity: 1; transform: skewY(-10deg) rotate(4deg); }
+#start .panel .st-item:is(:focus-visible, .on) { color: var(--red-2); background: none; transform: none; outline: none; }
+@media (hover: hover) {   /* 觸控點過以後 :hover 會黏著，只給滑鼠 */
+  #start .panel .st-item:hover::before { opacity: 1; transform: skewY(-10deg) rotate(4deg); }
+  #start .panel .st-item:hover { color: var(--red-2); background: none; transform: none; }
+}
+#start .panel .st-item small { font: 17px/1.3 var(--ui); letter-spacing: 0; color: var(--dim); }
+html:is(.lang-en, .lang-vi) #start .panel .st-item { letter-spacing: .02em; }
+@media (prefers-reduced-motion: reduce) { #start .panel .st-item::before { transition: none; } }
+/* 續卷：選著的格子有存檔時才有；旁邊「匯出」，底下一行寫到哪裡（點了也是續） */
+#start .st-live { display: grid; grid-template-columns: auto auto 1fr; grid-template-areas: "go out ." "body body body"; align-items: baseline; gap: 0 6px; margin: 0 0 4px; }
+#start #btn-cont { grid-area: go; }
+#start .panel .st-out { grid-area: out; min-width: 0; padding: 2px 6px; border: 0; background: none; font: 17px var(--ui); color: var(--dim); text-decoration: underline; text-decoration-color: rgba(111,101,83,.45); text-underline-offset: 4px; transform: none; }
+#start .panel .st-out:hover { color: var(--red-2); background: none; transform: none; }
+#start .st-live-body { grid-area: body; max-width: 620px; margin: 0; padding: 0 0 2px 36px; font-size: 17px; line-height: 1.55; color: var(--dim); cursor: pointer; }
+#start .st-live-body:hover { color: var(--red-2); }
+#start #best { margin: 10px 0 0 36px; font-size: 17px; color: var(--dim); }
+#start #best:empty { display: none; }
+/* 新的一局那張卡（照《墨畫蒼生》#sd-card） */
+#start .st-card { grid-area: card; display: none; align-self: start; justify-self: start; width: 100%; max-width: 640px; margin: 36px 0 0; padding: 26px 32px 28px; background: #f6efdf; border: 12px solid #c8cdbd; border-radius: 1px;
+  box-shadow: inset 0 0 0 1px rgba(28,26,23,.55), 0 18px 48px rgba(20,16,10,.32); }
+#start .st-card.open { display: block; animation: st-card-in .22s ease-out; }
+@keyframes st-card-in { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #start .st-card.open { animation: none; } }
+#start .panel .st-cardh { margin: 0 0 14px; font: 33px/1.2 var(--font); letter-spacing: .15em; color: var(--ink); }
+html:is(.lang-en, .lang-vi) #start .panel .st-cardh { letter-spacing: .02em; }
+#start .st-card .diffbox { display: block; margin: 0; }
+#start .st-card .diffbox > .lab { display: block; margin: 0 0 8px; padding: 0; font-size: 17px; }
+#start .st-card .difftabs { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr auto; column-gap: 22px; row-gap: 3px; }
+#start .st-card .row.difftabrow { display: contents; }   /* 四個頁籤排在左欄、說明在右欄、開局的提醒橫過兩欄 */
+#start .panel .st-card .difftabrow button.tab { grid-column: 1; display: flex; align-items: center; justify-content: space-between; gap: 18px; min-width: 0; margin: 0; padding: 9px 14px 9px 16px; border: 0; border-radius: 3px; background: none; box-shadow: none; transform: none; outline: 0;
+  font: 25px/1.2 var(--font); color: var(--ink-2); cursor: pointer; }
+#start .panel .st-card .difftabrow button.tab b { font-weight: normal; }
+#start .panel .st-card .difftabrow button.tab:hover { background: rgba(28,26,23,.05); color: var(--ink); transform: none; }
+#start .panel .st-card .difftabrow button.tab.on { background: rgba(180,57,42,.09); box-shadow: inset 4px 0 0 var(--red); color: var(--red-2); }
+#start .drops { display: inline-block; flex: none; height: 8px; color: rgba(28, 26, 23, .55); }
+#start .tab.on .drops { color: var(--red); }
+#start .drops[data-n="0"] { width: 8px; background: radial-gradient(circle, transparent 2.1px, currentColor 2.5px 3.3px, transparent 3.7px) 0 0 / 8px 8px; }
+#start .drops[data-n="1"] { width: 8px; background: radial-gradient(circle, currentColor 3.1px, transparent 3.6px) 0 0 / 8px 8px repeat-x; }
+#start .drops[data-n="2"] { width: 17px; background: radial-gradient(circle, currentColor 3.1px, transparent 3.6px) 0 0 / 9px 8px repeat-x; }
+#start .drops[data-n="3"] { width: 26px; background: radial-gradient(circle, currentColor 3.1px, transparent 3.6px) 0 0 / 9px 8px repeat-x; }
+#start .st-card .diffpane { grid-column: 2; grid-row: 1 / 6; border: 0; border-left: 1px solid rgba(28,26,23,.2); border-radius: 0; background: none; padding: 4px 0 4px 22px; }
+#start .st-card #diff-desc { margin: 0; font-size: 18px; line-height: 1.7; color: var(--ink); }
+#start .st-card #diff-desc .dname { display: block; margin: 0 0 6px; font: 26px/1.3 var(--font); color: var(--red-2); }
+#start .st-card #diff-desc .tnote { font-size: 17px; }
+#start .st-card .diff-hint { grid-column: 1 / -1; grid-row: 6; max-width: none; margin: 10px 0 0; padding: 0; font-size: 17px; line-height: 1.5; color: var(--dim); text-wrap: pretty; transition: color .2s; }
+#start .st-card .diff-hint.hard { color: #8a6a1f; }   /* 選爐火純青時提醒亮一點 */
+#start .st-card .actrow { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin: 18px 0 0; padding-top: 18px; border-top: 1px solid rgba(28,26,23,.18); }
+#start .st-card .new-hint { flex: 1 1 12em; font-size: 17px; line-height: 1.5; color: var(--dim); }
+#start .st-card .new-hint .over { color: var(--red-2); }
+/* 落筆是一道毛筆刷痕（v0.13.12 照《墨畫蒼生》） */
+#start .panel button.brush { border: 0; border-radius: 0; padding: 13px 56px 15px 50px; font: 31px/1.1 var(--font); letter-spacing: .5em; color: var(--paper); background: var(--ink); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 64' preserveAspectRatio='none'%3E%3Cpath d='M9,33 C7,19 17,11 33,10 C70,8 112,13 150,9 C178,6 203,6 221,11 C230,13 233,18 228,21 L237,23 C225,27 214,28 205,29 L233,33 C221,37 208,38 196,38 L228,44 C212,49 186,51 160,51 C120,53 72,56 38,55 C19,55 10,46 9,33 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 64' preserveAspectRatio='none'%3E%3Cpath d='M9,33 C7,19 17,11 33,10 C70,8 112,13 150,9 C178,6 203,6 221,11 C230,13 233,18 228,21 L237,23 C225,27 214,28 205,29 L233,33 C221,37 208,38 196,38 L228,44 C212,49 186,51 160,51 C120,53 72,56 38,55 C19,55 10,46 9,33 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; transition: transform .1s, background .15s; }
+#start .panel button.brush:hover { background: var(--red-2); border: 0; transform: translateY(-2px); }
+html:is(.lang-en, .lang-vi) #start .panel button.brush { letter-spacing: .14em; padding-left: 46px; }
+html.lang-ja #start .panel button.brush { letter-spacing: .12em; padding-left: 40px; padding-right: 46px; }
+/* 最下一行：文字、聲音（藥丸形的切換）；橫過整頁，左邊一層紙接著 */
+#start .footrow { grid-area: foot; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 12px 30px; margin: 24px -72px 0 -108px; padding: 14px 72px 10px 108px; font-size: 17px;
+  border-top: 1px solid transparent; border-image: linear-gradient(90deg, rgba(28,26,23,0) 0 6%, rgba(28,26,23,.16) 6% 55%, rgba(28,26,23,0) 72%) 1;
+  background: linear-gradient(90deg, rgba(242,233,214,.95) 0, rgba(242,233,214,.93) 62%, rgba(242,233,214,.75) 76%, rgba(242,233,214,0) 92%); }
+#start .footrow .langrow, #start .footrow .soundrow { display: inline-flex; align-items: center; gap: 10px; margin: 0; }
+#start .footrow .lab { font-size: 17px; color: var(--ink-2); }
+#start .seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid rgba(28,26,23,.5); border-radius: 999px; background: rgba(251,246,234,.6); }
+#start .panel .seg button { min-width: 0; padding: 1px 12px; font: 17px/1.5 var(--font); color: var(--ink); background: transparent; border: 0; border-radius: 999px; outline: 0; transform: none; }
+#start .panel .seg button.on { background: var(--ink); color: var(--paper); }
+#start .panel .seg button:not(.on):hover { background: rgba(180,57,42,.12); color: var(--red-2); }
+/* 回饋：對話泡泡，擱在右上角（照《墨畫蒼生》吐槽那一顆） */
+#start .panel button.bubble { position: absolute; right: 56px; top: 30px; z-index: 2; display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; padding: 4px 16px 5px; color: var(--ink); background: #fbf4e3; border: 2px solid var(--ink); border-radius: 18px; transform: rotate(-2deg); }
+#start .panel button.bubble b { font: 18px/1.2 var(--font); letter-spacing: .1em; }
+#start .panel button.bubble small { font: 17px/1.2 var(--ui); color: var(--dim); white-space: nowrap; }
+#start .panel button.bubble::before { content: ''; position: absolute; right: 18px; bottom: -10px; border-style: solid; border-width: 10px 0 0 10px; border-color: var(--ink) transparent transparent transparent; }
+#start .panel button.bubble::after { content: ''; position: absolute; right: 20px; bottom: -5px; border-style: solid; border-width: 6px 0 0 6px; border-color: #fbf4e3 transparent transparent transparent; }
+#start .panel button.bubble:hover { background: #fbf4e3; color: var(--red-2); border-color: var(--red-2); transform: rotate(0deg) translateY(-2px); }
+#start .panel button.bubble:hover small { color: var(--red-2); }
+#start .panel button.bubble:hover::before { border-top-color: var(--red-2); }
+html:is(.lang-en, .lang-vi) #start .panel button.bubble b { letter-spacing: .02em; }
+@media (prefers-reduced-motion: no-preference) { #start .panel button.bubble:hover { animation: say-wiggle .5s ease-in-out; } }
+@keyframes say-wiggle { 0% { transform: rotate(-2deg); } 30% { transform: rotate(3deg) translateY(-2px); } 60% { transform: rotate(-1deg) translateY(-2px); } 100% { transform: rotate(0deg) translateY(-2px); } }
+/* 縮到最小（13 ÷ 17）還裝不下（矮的視窗、外文長、多了續卷那幾行）：ui.js 的 fitStart() 一層一層收 */
+#start.dfit1 .title-subs, #start.dfit1 #best { display: none; }
+#start.dfit2 .intro p { display: none; }
+/* 窄的電腦畫面（900–1199 寬）：左右收一點，卡片那一欄才不會太窄 */
+@media (min-width: 900px) and (max-width: 1199px) { #start > .panel.title { padding-left: 56px; padding-right: 40px; grid-template-columns: 600px minmax(0, 1fr); column-gap: 44px; } #start .footrow { margin-left: -56px; padding-left: 56px; margin-right: -40px; padding-right: 40px; } }
+/* 窄的視窗（html.st-narrow：電腦上拉窄、直的平板）：一欄、可以捲；卡片接在選單底下、回饋排在最後 */
+html.st-narrow #st-paper { background: rgba(242,233,214,.93); }
+html.st-narrow #st-cover { width: 100%; }
+html.st-narrow #start > .panel.title { zoom: 1; padding: 16px 16px 14px; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start; grid-template-areas: "head" "subs" "intro" "menu" "card" "foot" "say"; }
+html.st-narrow #start .title-head { flex-wrap: wrap; gap: 4px 16px; }
+html.st-narrow #start h1.logo { font-size: 56px; }
+@media (max-width: 480px) { html.st-narrow #start h1.logo { font-size: 48px; } }
+html.st-narrow #start .mark { height: 84px; }
+html.st-narrow #start .title-subs .sub { font-size: 16px; }
+html.st-narrow #start .intro { margin-top: 8px; } html.st-narrow #start .intro p { font-size: 15px; line-height: 1.6; }
+html.st-narrow #start .st-menu { margin-top: 10px; }
+html.st-narrow #start .panel .st-item { font-size: 20px; padding: 4px 10px 4px 28px; }
+html.st-narrow #start .panel .st-item.st-big { font-size: 24px; }
+html.st-narrow #start .panel .st-item::before { left: 6px; width: 10px; }
+html.st-narrow #start .st-live-body, html.st-narrow #start #best { padding-left: 28px; font-size: 14px; } html.st-narrow #start #best { margin-left: 28px; padding-left: 0; }
+html.st-narrow #start .panel .st-item small, html.st-narrow #start .panel .st-out { font-size: 14px; }
+html.st-narrow #start .st-card { margin: 12px 0 0; max-width: none; padding: 14px 16px 16px; border-width: 8px; }
+html.st-narrow #start .panel .st-cardh { font-size: 22px; margin-bottom: 10px; }
+html.st-narrow #start .panel .st-card .difftabrow button.tab { font-size: 18px; padding: 6px 10px; }
+html.st-narrow #start .st-card #diff-desc { font-size: 14px; } html.st-narrow #start .st-card #diff-desc .dname { font-size: 18px; }
+html.st-narrow #start .st-card .diff-hint, html.st-narrow #start .st-card .new-hint, html.st-narrow #start .st-card #diff-desc .tnote { font-size: 14px; }
+html.st-narrow #start .panel button.brush { font-size: 22px; padding: 9px 40px 11px 36px; }
+html.st-narrow #start .footrow { margin: 12px 0 0; padding: 10px 0 0; gap: 8px 16px; font-size: 14px; background: none; border-image: none; border-top-color: rgba(28,26,23,.16); }
+html.st-narrow #start .footrow .lab { font-size: 14px; }
+html.st-narrow #start .panel .seg button { font-size: 14px; padding: 1px 9px; }
+html.st-narrow #start .panel button.bubble { grid-area: say; position: static; justify-self: start; margin: 12px 0 4px; }
+html.st-narrow #start .panel button.bubble b { font-size: 16px; } html.st-narrow #start .panel button.bubble small { font-size: 14px; }
 .panel .entitle { font-size: 18px; letter-spacing: .2em; margin: 4px 0 0; }
 .diffrow button small { font: 12px var(--ui); opacity: .7; margin-left: 4px; }
 @media (prefers-reduced-motion: reduce) { .pv path.drawn, .pg path.drawn { animation: none; stroke-dashoffset: 0; } .bigdot { animation: none; } #achpop { animation: none; } }
@@ -548,18 +714,8 @@ html.lang-en #start h1.logo, html.lang-ja #start h1.logo, html.lang-vi #start h1
 #start .title-text.hold, #start .title-text.hold *, #start .title-text.hold *::before, #start .title-text.hold *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { #start h1.logo, #start h1.logo > span, #start h1.logo > span::after, #start h1.logo > span::before, #start h1.logo .sweep, #start h1.logo .splat > * { animation: none; } }
 
-/* 起始頁的標題那一塊（v0.11.2 照《墨畫蒼生》，使用者：參考它的主頁樣式）：標題與標誌排成一列、整塊在面板裡置中（左右留白一樣），
-   兩句副題並排一行擺在下面、窄了自己換行；故事、存檔格、按鈕照舊靠左。原本標誌釘在右上角、蓋著標題那幾行的右半邊，
-   故事只能擠在左邊六百點寬裡，720p 要往下捲才看得到落筆 */
-#start .title-head { display: flex; align-items: center; justify-content: center; gap: 6px 26px; }
-#start .title-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-#start .title-text .series { margin: 0; }
-#start .title-subs { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 2.2em; margin: 4px 0 10px; text-align: center; }
-#start .title-subs .sub { margin: 0; }   /* 並排的兩句邊距歸零（標語原本有 −6 的上邊距），照基線對齊 */
-#start .panel.title .lore, html.lang-en #start p.en:not(.entitle) { max-width: none; }
 /* 標誌（v0.8.2）：紙捲成莫比烏斯環，也是一個「力」；v0.8.3 起照力的筆順在畫布上寫出來（src/mark.js），最後「人」落在帶子翹起的地方。
-   v0.11.2 起照高度定大小（跟標題那一欄差不多高），擺在標題右邊；窄螢幕擺在標題上面 */
-#start .mark { position: relative; flex: none; height: 158px; aspect-ratio: 760 / 514; pointer-events: none; }
+   v0.11.2 起照高度定大小（跟標題那一欄差不多高），擺在標題右邊；窄螢幕擺在標題上面（v0.13.12 起大小在起始頁那一段） */
 #start .mark > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* 「人」：兩筆寫完才落下（src/mark.js 加 .land）；畫不了動畫時直接站著（.still） */
 #start .mark .ren { transform-origin: 31.6% 67%; opacity: 0; }
@@ -580,83 +736,6 @@ html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal, html.lang-vi #
 @keyframes seal-stamp { from { opacity: 0; transform: scale(1.6) rotate(-8deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
 @media (max-width: 720px) { #start .title-text { margin-right: 0; } #start .xieyi-seal { --seal-h: 26px; left: calc(100% + 6px); bottom: 10px; } }
 @media (prefers-reduced-motion: reduce) { #start .xieyi-seal, #start .title-text { animation: none; } }
-/* 存檔格（v0.11.2 照《墨畫蒼生》）：四格撐滿一列，滑過去浮起一點；空格寫怎麼用，無敵格寫它的規矩 */
-#start .slots { max-width: none; margin: 10px 0 4px; }
-#start .slot { transition: transform .1s; }
-#start .slot:hover { transform: translateY(-2px); }
-#start .slot .save-tip { display: block; color: var(--dim); }
-#start .slot .save-no small { font: 13px var(--ui); color: var(--dim); margin-left: 6px; }
-#start .diff-hint { max-width: none; }
-/* 難度頁籤（v0.11.10，照《墨畫蒼生》v0.9.65 的難度頁籤；使用者：學習墨畫蒼生的難度選擇 UI）：左邊「難度」，右邊一排頁籤，
-   名字旁的墨點是多難（故事空心一圈、入門一點、深造兩點、爐火純青三點）；選著的那一頁跟底下的說明框連成一塊。
-   說明框先寫難度名（朱色）再寫說明，開局的提醒（會得哪個成就、暫停時可以換）接在下面——《墨畫蒼生》把暗示擠在頁籤右邊，
-   這裡的提醒長（英文更長），擠不下，放進框裡 */
-#start .diffbox { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; margin: 10px 0 2px; }
-#start .diffbox .lab { padding-top: 9px; font-size: 15px; }
-#start .row.difftabrow { margin: 0; gap: 4px; align-items: flex-end; flex-wrap: nowrap; }   /* .row.：壓過矮螢幕那段 #start .row 的上下邊距，頁籤才貼得上說明框 */
-#start .panel .difftabrow button.tab { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 5px 16px 6px; font: 19px var(--font); background: transparent; color: var(--ink-2); border: 2px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; outline: 0; min-width: 0; box-shadow: none; transform: none; cursor: pointer; }
-#start .panel .difftabrow button.tab:hover { background: rgba(255, 248, 234, .55); color: var(--red-2); transform: none; }
-#start .panel .difftabrow button.tab.on { background: #fbf4e3; color: var(--ink); border-color: var(--ink); margin-bottom: -2px; padding-bottom: 8px; z-index: 1; }
-#start .panel .difftabrow button.tab.on b { color: var(--red-2); }
-#start .panel .difftabrow button.tab b { font-weight: normal; }
-#start .drops { display: inline-block; height: 8px; color: rgba(28, 26, 23, .55); }
-#start .tab.on .drops { color: var(--red); }
-#start .drops[data-n="0"] { width: 8px; background: radial-gradient(circle, transparent 2.1px, currentColor 2.5px 3.3px, transparent 3.7px) 0 0 / 8px 8px; }
-#start .drops[data-n="1"] { width: 8px; background: radial-gradient(circle, currentColor 3.1px, transparent 3.6px) 0 0 / 8px 8px repeat-x; }
-#start .drops[data-n="2"] { width: 17px; background: radial-gradient(circle, currentColor 3.1px, transparent 3.6px) 0 0 / 9px 8px repeat-x; }
-#start .drops[data-n="3"] { width: 26px; background: radial-gradient(circle, currentColor 3.1px, transparent 3.6px) 0 0 / 9px 8px repeat-x; }
-#start .diffpane { position: relative; border: 2px solid var(--ink); background: #fbf4e3; padding: 7px 14px 6px; border-radius: 0 7px 7px 7px; }
-#start #diff-desc { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--ink); }
-#start #diff-desc .dname { font: 18px var(--font); color: var(--red-2); margin-right: 10px; }
-#start .diffpane .diff-hint { margin: 2px 0 0; font-size: 13px; line-height: 1.55; color: var(--dim); transition: color .2s; }
-#start .diffpane .diff-hint.hard { color: #8a6a1f; }   /* 選爐火純青時提醒亮一點（照《墨畫蒼生》） */
-@media (max-width: 720px) {
-  #start .diffbox { grid-template-columns: minmax(0, 1fr); }
-  #start .diffbox .lab { padding-top: 0; }
-  #start .row.difftabrow { flex-wrap: wrap; }
-  #start .panel .difftabrow button.tab { font-size: 16px; padding: 4px 10px 5px; gap: 6px; }
-}
-@media (prefers-reduced-motion: reduce) { #start .slot:hover { transform: none; } }
-/* 矮螢幕（v0.11.2 照《墨畫蒼生》v0.9.43）：1100 以下稍收（1080p），900 以下收緊（720p、768、800），760 以下收起按鍵一覽（筆陣圖裡有）。
-   只管寬過 720 的；手機照上面窄螢幕那一套。冒煙測試在 1280×720、四格都有存檔、三種文字下量過不用捲 */
-@media (max-height: 1100px) and (min-width: 721px) {
-  #start .panel.title { padding: 16px 26px; }
-  #start .mark { height: 140px; }
-  #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo, html.lang-vi #start h1.logo { font-size: 78px; padding: 8px 0 12px; }
-  #start .title-text, #start .xieyi-seal { --seal-h: 37px; }
-  #start .xieyi-seal { bottom: 13px; }
-}
-@media (max-height: 900px) and (min-width: 721px) {
-  #start .panel.title { padding: 8px 22px; }
-  #start .mark { height: 112px; }
-  #start h1.logo, html.lang-en #start h1.logo, html.lang-ja #start h1.logo, html.lang-vi #start h1.logo { font-size: 62px; padding: 4px 0 8px; }
-  #start .title-text, #start .xieyi-seal { --seal-h: 30px; }
-  #start .xieyi-seal { bottom: 9px; }
-  #start .series { font-size: 13px; }
-  #start .entitle { font-size: 15px; margin: 0; }
-  #start .title-subs { margin: 2px 0 6px; }
-  #start .title-subs .sub { font-size: 16px; }
-  #start .panel.title .lore, html.lang-en #start p.en:not(.entitle) { font-size: 13.5px; line-height: 1.55; margin: 4px 0 0; }
-  #start .slots { margin: 6px 0 2px; }
-  #start .slot { min-height: 0; padding: 4px 9px; }
-  #start .slot .save-no { font-size: 16px; }
-  #start .slot .save-body { font-size: 13px; line-height: 1.25; }   /* v0.13.8 字從 12 放到 13 點：行高、上下的空收一點，720p 越南文試玩四格（三行）才放得下 */
-  #start .row { margin: 5px 0; }
-  #start .diffbox { margin: 4px 0 0; }
-  #start .diffbox .lab { padding-top: 5px; font-size: 13px; }
-  #start .panel .difftabrow button.tab { font-size: 15.5px; padding: 2px 12px 3px; }
-  #start .panel .difftabrow button.tab.on { padding-bottom: 5px; }
-  #start .diffpane { padding: 3px 12px 3px; }
-  #start #diff-desc { font-size: 13px; line-height: 1.45; }
-  #start #diff-desc .dname { font-size: 16px; }
-  #start .diffpane .diff-hint { margin: 0; font-size: 13px; line-height: 1.4; }
-  #start .mainrow { margin-top: 8px; }
-  #start .mainrow button { font-size: 18px; padding: 4px 24px; }
-  #start .subrow { margin: 0 0 4px; }
-  #start .langrow { margin: 4px 0 0; }
-}
-@media (max-height: 760px) and (min-width: 721px) { #start .keys { display: none; } }
-
 /* 暫停後看四周（v0.9.5）：面板收起來，底下一條說明與兩顆鈕 */
 #lookbar { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 11; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 16px; background: rgba(255,250,238,.95); border: 2px solid var(--ink); box-shadow: 6px 6px 0 rgba(28,26,23,.12); font-size: 15px; }
 #lookbar button { font: 15px var(--font); padding: 4px 14px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 3px; cursor: pointer; }
@@ -667,10 +746,8 @@ html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal, html.lang-vi #
    遊戲自己在面板後面跑三份（src/attract.js）。#attract 是三份的戰鬥畫面，整張只留 0.26 的濃淡（要調多淡就調這裡）；#attract-ink 是切割線、濺墨與每份的字，照它自己的濃淡畫。
    示範局在跑的時候，起始頁的底改成實的紙色（不再透出底下的主畫面）；出現、收起時整張淡入淡出 */
 #attract, #attract-ink { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .9s ease; filter: saturate(.6); }
-#attract.on { opacity: .26; }
+#attract.on { opacity: .5; }   /* v0.13.12 起示範只露在右邊（左邊一層紙），濃一點 */
 #attract-ink.on { opacity: 1; }
-#start.attract { background: var(--paper); backdrop-filter: none; }
-#start > .panel { z-index: 1; }
 @media (max-width: 720px), (prefers-reduced-motion: reduce) { #attract, #attract-ink { display: none; } }
 
 /* 存檔匯出、匯入（v0.13.9，src/xfer.js）：蓋在起始頁、暫停面板、試玩寫完那一張上面；字不小於 13 點 */
@@ -686,8 +763,76 @@ html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal, html.lang-vi #
 #xfer-btns button:disabled { opacity: .55; cursor: default; transform: none; }
 #xfer-note { min-height: 1.4em; margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--red-2); overflow-wrap: anywhere; }
 #xfer-note.ok { color: var(--ink); }
-#pause .saverow { margin-top: 4px; gap: 6px 12px; }
-#pause .saverow button { font-size: 15px; padding: 3px 12px; }
+/* v0.13.12 暫停面板照《墨畫蒼生》v0.9.190 的「中卡分頁」：左欄（暫停、繼續、設定／難度／存檔三頁、看看四周、筆陣圖、再看一次教學、回到主頁），
+   右邊放選中的那一頁（ui.js 的 pausePage()），頁首寫「Esc 回到遊戲」；那一頁裝不下就自己捲 */
+#pause > .panel.title { display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); width: min(840px, calc(100vw - 40px)); max-width: none; height: min(540px, calc(100vh - 40px)); max-height: none; padding: 0; overflow: hidden;
+  border: 12px solid #c8cdbd; border-image: none; border-radius: 1px; background: #f7f1e3; box-shadow: inset 0 0 0 1px rgba(28,26,23,.5), 0 24px 60px rgba(20,16,10,.32); }
+#prail { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 16px 10px 12px 14px; background: rgba(230,217,189,.4); border-right: 1px solid rgba(28,26,23,.12); }
+#prail > h1 { margin: 2px 0 0 4px; font: 26px/1.1 var(--font); letter-spacing: .16em; gap: .1em; }
+html:is(.lang-en, .lang-vi) #prail > h1 { letter-spacing: .02em; }
+#prail .prail-acts { display: flex; flex-direction: column; gap: 2px; margin: 14px 0 0; }
+#prail .prail-acts > button, #pnav > button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; min-height: 36px; padding: 4px 8px 4px 14px; border: 0; border-radius: 2px;
+  background: none; color: var(--ink); font: 17px/1.2 var(--font); letter-spacing: .08em; text-align: left; transform: none; box-shadow: none; white-space: normal; }
+html:is(.lang-en, .lang-vi) #prail .prail-acts > button, html:is(.lang-en, .lang-vi) #pnav > button { letter-spacing: .01em; }
+#prail .prail-acts > button:hover, #prail .prail-acts > button:focus-visible, #pnav > button:hover, #pnav > button:focus-visible { background: rgba(180,57,42,.07); color: var(--red-2); transform: none; outline: none; }
+#prail #pause-resume { color: var(--red-2); }
+#pnav { display: flex; flex-direction: column; gap: 2px; }
+#pnav > button.on { background: rgba(180,57,42,.1); color: var(--red-2); box-shadow: inset 3px 0 0 var(--red); }
+#pnav small { font: 13.5px var(--ui); color: var(--dim); letter-spacing: 0; white-space: nowrap; }
+html:is(.lang-en, .lang-vi) #pnav small { display: none; }   /* 外文的「Difficulty」後面再接難度名擠不下 */
+#prail .psep { display: block; border-top: 1px dashed rgba(28,26,23,.22); margin: 7px 4px; }
+#pause .ppage { display: none; }
+#pause .ppage.on { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 14px 22px 12px; }
+#pause .ppage.on > *, #prail > * { flex-shrink: 0; }
+#pause .ph { display: flex; align-items: baseline; gap: 14px; padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid rgba(28,26,23,.14); }
+#pause .ph h2 { margin: 0; font: 20px/1.2 var(--font); letter-spacing: .14em; color: var(--ink); }
+html:is(.lang-en, .lang-vi) #pause .ph h2 { letter-spacing: .02em; }
+#pause .ph .esc { margin-left: auto; font: 13.5px var(--ui); color: var(--dim); white-space: nowrap; }
+/* 設定：一行一行，左邊列名、右邊開關 */
+#pause .prow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 40px; padding: 4px 0; border-bottom: 1px dashed rgba(28,26,23,.12); }
+#pause .plab { flex: none; width: 4.6em; font: 15px/1.3 var(--font); color: var(--ink-2); letter-spacing: .08em; }
+html:is(.lang-en, .lang-vi) #pause .plab { width: 6.6em; letter-spacing: 0; }
+#pause .pctl { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: 6px 10px; align-items: center; min-width: 0; }
+#pause .pctl > button, #pause .saverow > button, #pause .diffpick button { min-width: 0; font: 15px/1.5 var(--font); padding: 2px 12px; border: 1px solid rgba(28,26,23,.55); border-radius: 2px; background: #fbf6ea; color: var(--ink); transform: none; outline: 0; }
+#pause .pctl > button:hover, #pause .saverow > button:hover, #pause .diffpick button:hover { background: rgba(180,57,42,.1); color: var(--red-2); border-color: var(--red); transform: none; }
+#pause .pctl > button.on { border: 2px solid var(--red); color: var(--red-2); padding: 1px 11px; }
+#pause .seg { flex: none; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid rgba(28,26,23,.55); border-radius: 999px; background: #fbf6ea; }
+#pause .seg button { min-width: 0; padding: 1px 14px; font: 15px/1.5 var(--font); color: var(--ink); background: transparent; border: 0; border-radius: 999px; outline: 0; transform: none; white-space: nowrap; }
+#pause .seg button.on { background: var(--ink); color: var(--paper); }
+#pause .seg button:not(.on):hover { background: rgba(180,57,42,.12); color: var(--red-2); }
+#pause .pnote, #pause .soundrow .khint { margin: 0; font-size: 13.5px; color: var(--dim); line-height: 1.5; }
+#pause .pnote .dim, #pause .pnote.small { font-size: 13.5px; }
+#pause .pnote.warn { color: var(--red); }
+/* 難度 */
+#pause #pause-diffrow > .row { margin: 0; }
+#pause .diffrow { margin: 10px 0 6px; gap: 10px; flex-wrap: wrap; }
+#pause .diffrow button { min-width: 84px; padding: 5px 10px; font: 17px/1.4 var(--font); letter-spacing: .08em; border: 1px solid rgba(28,26,23,.55); background: #fbf6ea; color: var(--ink); transform: none; outline: 0; }
+html:is(.lang-en, .lang-vi) #pause .diffrow button { letter-spacing: 0; }
+#pause .diffrow button:hover { background: rgba(180,57,42,.1); color: var(--red-2); border-color: var(--red); transform: none; }
+#pause .diffrow button.on { border: 2px solid var(--red); color: var(--red-2); padding: 4px 9px; }
+#pause .diffrow button.arm { background: var(--red); border-color: var(--red); color: var(--paper); }
+#pause .diffrow button.next { border-style: dashed; border-color: var(--red); }
+#pause .diffpick { margin: 4px 0 6px; gap: 8px; }
+#pause .diff-hint { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); max-width: none; }
+/* 存檔 */
+#pause .saverow { margin: 10px 0 8px; gap: 10px; }
+#pause .saverow > button { font-size: 17px; padding: 4px 16px; }
+#pause .pause-foot { margin: 4px 0 0; }
+/* 矮的畫面（手機橫拿、直拿轉橫）：左欄的鈕矮一點、字小一號，頁照舊自己捲；外框細一點 */
+@media (max-height: 560px) {
+  #pause > .panel.title { width: calc(100vw - 20px); height: calc(100vh - 14px); height: calc(100dvh - 14px); border-width: 6px; }
+  #prail { padding: 8px 6px 6px 8px; } #prail > h1 { font-size: 18px; margin-top: 0; } #prail .prail-acts { margin-top: 6px; gap: 0; } #prail .psep { margin: 4px; }
+  #prail .prail-acts > button, #pnav > button { min-height: 30px; padding-top: 2px; padding-bottom: 2px; font-size: 15.5px; letter-spacing: .03em; }
+  #pause .ppage.on { padding: 8px 14px 6px; }
+  #pause .ph { padding-bottom: 4px; margin-bottom: 2px; }
+  #pause .prow { min-height: 34px; padding: 2px 0; }
+  #pause .diffrow { margin: 6px 0 4px; gap: 6px; } #pause .diffrow button { min-width: 0; font-size: 15px; padding: 3px 8px; } #pause .diffrow button.on { padding: 2px 7px; }
+  #pause .diff-hint { font-size: 13px; line-height: 1.45; }
+  #pause .saverow { margin: 6px 0; } #pause .saverow > button { font-size: 15px; padding: 2px 12px; }
+  #pause .pnote, #pause .pnote .dim, #pause .pnote.small { font-size: 13px; line-height: 1.4; }
+}
+@media (max-width: 720px) { #pause > .panel.title { grid-template-columns: 150px minmax(0, 1fr); } #pause .seg button { padding-left: 9px; padding-right: 9px; } #pause .plab { width: auto; flex-basis: 100%; } }
+html.touch #pause .ph .esc { display: none; }   /* 觸控沒有 Esc */
 
 /* ============ 觸控（v0.13，src/touch.js）：橫拿左手走、右手寫；v0.13.3 起只做橫拿，直拿時蓋上「把手機橫過來」 ============
    只在 html.touch（觸控螢幕，或網址 ?touch=1）時生效；筆盤就是原本的 #strokebar 換排法。--tl／--tr／--tt 是 touch.js 量好、紙放進去的那一塊的邊 */
@@ -785,64 +930,66 @@ html.touch #dimcard-body p:has(kbd) { display: none; } html.touch #dimcard-body 
 .touch-help { display: none; } html.touch .touch-help { display: block; margin: 0 0 10px; padding: 8px 12px; border: 1.5px solid rgba(180,57,42,.45); border-radius: 4px; background: rgba(255,250,238,.9); font: 15px/1.6 var(--font); }
 #diff-desc .tnote { display: block; margin-top: 4px; color: var(--red-2); }   /* v0.13.1：手機上選入門時，建議手慢先玩故事 */
 
-/* ---- 手機橫拿的矮螢幕（v0.13.3，使用者：「這個遊戲也是默認橫屏，不考慮縱屏」）：起始頁左右兩欄、序章與習字一屏放得下 ----
-   .scol 平常是 display: contents（版面照舊）；觸控橫拿、高不到 560 時起始頁拆成左右兩欄：左邊標題與故事，右邊存檔、難度、落筆 */
-.scol { display: contents; }
+/* ---- 手機橫拿的矮螢幕的起始頁（v0.13.3 起左右兩欄；v0.13.12 照《墨畫蒼生》v0.9.190 重排）：html.st-phone 由 ui.js 的 fitStart() 照畫面的高加上（直拿轉橫也算）。
+   不縮放（縮了字會小於 13 點）；左欄標題、故事、選單（小的那幾條並排），右欄「新的一局」那張卡一直攤著、底下最下一行；回饋擱在左欄最底下。
+   還裝不下就一層一層收（#start 加 fit1…fit3）：1 收起難度的開局提醒、2 收起兩句副題與最遠、3 收起故事 */
+html.st-phone #st-paper { background: rgba(242,233,214,.95); }
+html.st-phone #st-cover { width: 100%; }
+html.st-phone #start > .panel.title { zoom: 1; padding: 6px 12px 4px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); column-gap: 18px; grid-template-rows: auto auto auto auto 1fr auto;
+  grid-template-areas: "head card" "subs card" "intro card" "menu card" ". card" "say foot"; }   /* 選單那一列照內容高：擠不下時量得到（面板要捲），fitStart() 才一層一層收 */
+html.lang-vi.st-phone #start > .panel.title { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+html.st-phone #start .title-head { flex-direction: row; flex-wrap: nowrap; justify-content: flex-start; gap: 2px 10px; }
+html.st-phone #start .title-text { align-items: flex-start; max-width: calc(100% - 24px); margin-right: calc(var(--seal-h) * .68 + 8px); }   /* 右邊留給寫意印 */
+html.st-phone #start h1.logo, html.lang-en.st-phone #start h1.logo, html.lang-ja.st-phone #start h1.logo, html.lang-vi.st-phone #start h1.logo { font-size: 40px; padding: 2px 0 6px; }
+html.st-phone #start .title-text, html.st-phone #start .xieyi-seal { --seal-h: 22px; }
+html.st-phone #start .xieyi-seal { bottom: 7px; }
+html.st-phone #start .mark { order: 0; height: 56px; width: auto; margin: 0; }
+html.st-phone #start .title-text .series, html.st-phone #start .entitle { font-size: 13px; }
+html.st-phone #start .title-subs { gap: 0 1em; margin: 0; } html.st-phone #start .title-subs .sub { font-size: 13px; }
+html.st-phone #start .intro { margin: 2px 0 0; } html.st-phone #start .intro p { font-size: 13px; line-height: 1.45; }
+html.st-phone #start .intro .demo-note { margin-top: 2px; font-size: 13px; }
+/* 選單：續卷、新的一局各一行，其餘幾條並排 */
+html.st-phone #start .st-menu { flex-direction: row; flex-wrap: wrap; align-items: baseline; align-content: flex-start; gap: 0 2px; margin: 4px 0 0; }
+html.st-phone #start .st-live, html.st-phone #start #st-new, html.st-phone #start #best { flex: 1 1 100%; }
+html.st-phone #start #st-new { flex: none; margin-right: 100%; }   /* 自己一行，但寬只照字 */
+html.st-phone #start .st-pair { gap: 0; }
+html.st-phone #start .panel .st-item { font-size: 16px; padding: 3px 6px 3px 20px; letter-spacing: .04em; }
+html.st-phone #start .panel .st-item.st-big { font-size: 20px; letter-spacing: .08em; }
+html.st-phone #start .panel .st-item::before { left: 5px; width: 8px; }
+html.st-phone #start .panel .st-item small, html.st-phone #start .panel .st-out { font-size: 13px; }
+html.st-phone #start .st-item { gap: 6px; }
+html.st-phone #start .st-live { margin: 0; }
+html.st-phone #start .st-live-body { padding-left: 20px; font-size: 13px; line-height: 1.35; }
+html.st-phone #start #best { margin: 2px 0 0 20px; font-size: 13px; }
+/* 新的一局那張卡 */
+html.st-phone #start .st-card { margin: 4px 0 0; max-width: none; padding: 6px 10px 8px; border-width: 6px; box-shadow: inset 0 0 0 1px rgba(28,26,23,.55), 0 6px 16px rgba(20,16,10,.22); animation: none; }
+html.st-phone #start .panel .st-cardh { font-size: 17px; margin: 0 0 4px; }
+html.st-phone #start .st-card .diffbox > .lab { display: none; }
+html.st-phone #start .st-card .difftabs { column-gap: 10px; row-gap: 1px; }
+html.st-phone #start .panel .st-card .difftabrow button.tab { font-size: 15px; padding: 3px 8px; gap: 8px; }
+html.lang-vi.st-phone #start .drops { display: none; }   /* 越南文的難度名長（Lô hỏa thuần thanh） */
+html.st-phone #start .st-card .diffpane { padding: 0 0 0 10px; }
+html.st-phone #start .st-card #diff-desc { font-size: 13px; line-height: 1.4; } html.st-phone #start .st-card #diff-desc .dname { font-size: 15px; margin: 0 0 1px; }
+html.st-phone #start .st-card #diff-desc .tnote, html.st-phone #start .st-card .diff-hint, html.st-phone #start .st-card .new-hint { font-size: 13px; line-height: 1.35; }
+html.st-phone #start .st-card .diff-hint { margin-top: 4px; }
+html.st-phone #start .hint-more { display: none; }   /* 開局提醒只留會得哪個成就；「暫停時可以換」在暫停面板裡看得到 */
+html.st-phone #start .st-card .actrow { margin: 6px 0 0; padding-top: 6px; gap: 4px 10px; }
+html.st-phone #start .panel button.brush { font-size: 19px; padding: 5px 26px 7px 22px; letter-spacing: .2em; }
+html:is(.lang-en, .lang-ja, .lang-vi).st-phone #start .panel button.brush { letter-spacing: .02em; padding-left: 18px; }
+/* 最下一行與回饋 */
+html.st-phone #start .footrow { align-self: end; margin: 4px 0 0; padding: 4px 0 2px; gap: 4px 10px; font-size: 13px; background: none; border-image: none; border-top: 1px solid rgba(28,26,23,.16); }
+html.st-phone #start .footrow .lab { display: none; }
+html.st-phone #start .panel .seg button { font-size: 13px; padding: 0 7px; }
+html.st-phone #start .panel button.bubble { grid-area: say; position: static; align-self: end; justify-self: start; margin: 4px 0 10px; padding: 1px 10px 2px; }
+html.st-phone #start .panel button.bubble b { font-size: 14px; } html.st-phone #start .panel button.bubble small { display: none; }
+html.st-phone #start .panel button.bubble::before { bottom: -8px; border-width: 8px 0 0 8px; } html.st-phone #start .panel button.bubble::after { bottom: -4px; border-width: 5px 0 0 5px; }
+/* 還裝不下（Pixel 9、iPhone mini 這種更矮更窄的） */
+html.st-phone #start.fit1 #diff-hint { display: none; }
+html.st-phone #start.fit2 .title-subs, html.st-phone #start.fit2 #best { display: none; }
+html.st-phone #start.fit3 .intro p { display: none; }
+html.st-phone #start.fit4 .title-text .series, html.st-phone #start.fit4 .entitle { display: none; }
+html.st-phone #start.fit5 .st-live-body { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-height: 560px) {
-  html.touch-land #start .panel.title { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); column-gap: 20px; align-items: start; padding: 4px 10px 2px; width: calc(100vw - 20px); max-width: none; max-height: calc(100vh - 14px); max-height: calc(100dvh - 14px); }
-  html.touch-land #start .scol { display: block; min-width: 0; }
-  html.touch-land #start .title-head { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 4px 10px; }
-  html.touch-land #start .title-text { align-items: flex-start; max-width: calc(100% - 24px); }   /* 右邊留給寫意印，不伸出左欄 */
-  html.touch-land #start h1.logo, html.lang-en.touch-land #start h1.logo, html.lang-ja.touch-land #start h1.logo, html.lang-vi.touch-land #start h1.logo { font-size: 42px; padding: 2px 0 6px; }
-  html.touch-land #start .title-text, html.touch-land #start .xieyi-seal { --seal-h: 22px; }
-  html.touch-land #start .xieyi-seal { bottom: 7px; }
-  html.touch-land #start .mark { order: 0; height: 62px; width: auto; margin: 0; }   /* 窄於 720 那一段把標誌放在標題上面（order: -1、寬 64%）；手機並排時放回右邊，放不下就換行，不壓到右欄（v0.13.7 以前會） */
-  html.touch-land #start .series { font-size: 13px; }
-  html.touch-land #start .entitle { font-size: 13px; }
-  html.touch-land #start .title-subs { justify-content: flex-start; text-align: left; gap: 0 1em; margin: 0 0 4px; }
-  html.touch-land #start .title-subs .sub { font-size: 13px; }
-  html.touch-land #start .panel.title .lore, html.lang-en.touch-land #start p.en:not(.entitle) { font-size: 13px; line-height: 1.45; margin: 2px 0 0; }
-  /* v0.13.8 字放大到 13 點，手機起始頁原本就要捲（v0.13.7 也是）：四格縮成一排小格（一、二、三、無敵），選著那一格寫到哪裡、續、清排在底下一行（ui.js 的 .slot-sum） */
-  html.touch-land #start .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0 0 2px; }
-  html.touch-land #start .slot { min-height: 0; padding: 1px 6px; flex-direction: row; justify-content: center; }
-  html.touch-land #start .slot .save-body, html.touch-land #start .slot .slot-btns, html.touch-land #start .slot .save-no small { display: none; }
-  html.touch-land #start .slot .save-no { font-size: 17px; line-height: 1.3; }
-  html.touch-land #start .slot.empty { border-style: dashed; } html.touch-land #start .slot.empty .save-no { color: var(--dim); }
-  /* v0.13.9 多了「匯出」：右欄窄（iPhone SE）時三顆鈕會把摘要擠成一字一行，摘要分不到 12em 就讓鈕換到下一行、靠右 */
-  html.touch-land #start .slot-sum { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 30px; padding: 0 2px; }
-  html.touch-land #start .slot-sum .save-body { flex: 1 1 12em; min-width: 0; font-size: 13px; line-height: 1.3; }
-  html.touch-land #start .slot-sum .save-tip { margin-left: .6em; color: var(--dim); }
-  html.touch-land #start .slot-sum .god-rule { display: block; font: 13px/1.3 var(--ui); color: var(--dim); }
-  html.touch-land #start .sum-btns { display: flex; gap: 4px; flex: none; margin-left: auto; }
-  html.touch-land #start .sum-btns button { font-size: 13px; padding: 4px 12px; min-width: 0; }
-  /* 越南文的難度名長（Lô hỏa thuần thanh），右欄放寬一點、墨點收起，四個頁籤才排得成一行 */
-  html.lang-vi.touch-land #start .panel.title { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
-  html.lang-vi.touch-land #start .drops { display: none; }
-  html.touch-land #start .lore-more { display: none; }   /* 故事只留開頭那一段（英文、日文、越南文；中文放得下全文） */
-  html.touch-land #start .row { margin: 4px 0; }
-  html.touch-land #start .diffbox { margin: 2px 0 0; grid-template-columns: minmax(0, 1fr); }
-  html.touch-land #start .diffbox .lab { display: none; }
-  html.touch-land #start .panel .difftabrow button.tab { font-size: 13px; padding: 2px 4px 3px; }
-  html.touch-land #start .diffpane { padding: 2px 10px 3px; }
-  html.touch-land #start #diff-desc, html.touch-land #start #diff-hint { font-size: 13px; line-height: 1.35; }
-  html.touch-land #start .hint-more { display: none; }   /* 開局提醒只留會得哪個成就；「暫停時可以換」在暫停面板裡看得到 */
-  html.touch-land #start .mainrow { margin: 4px 0 2px; }
-  html.touch-land #start .mainrow button { font-size: 18px; padding: 4px 20px; }
-  html.touch-land #start .subrow { margin: 2px 0 4px; }
-  html.touch-land #start .subrow button.link { font-size: 13px; padding: 2px 6px; } html.touch-land #start .subrow button.link .dim { font-size: 13px; }
-  /* 語言列挪到左欄最底下（ui.js 的 placeRows()），跟右欄的底對齊；右欄少一行才放得下英文、越南文 */
-  html.touch-land #start .scol.sl { display: flex; flex-direction: column; align-self: stretch; }
-  html.touch-land #start .scol.sl > .langrow { margin: auto 0 0; padding-top: 4px; }
-  /* 還裝不下（Pixel 9、iPhone mini 這種更矮更窄的）：ui.js 的 fitStart() 一層一層收 */
-  html.touch-land #start.fit1 #diff-hint { display: none; }
-  html.touch-land #start.fit1 .diffpane { padding-bottom: 4px; }
-  html.touch-land #start.fit2 .title-subs { display: none; }
-  html.touch-land #start.fit3 .scol.sl .lore, html.touch-land #start.fit3 .scol.sl p.en:not(.entitle) { display: none; }
-  html.touch-land #start .scol.sl > .subrow { margin: auto 0 0; padding-top: 4px; }
-  html.touch-land #start .scol.sl > .subrow + .langrow { margin-top: 2px; padding-top: 0; }
-  html.touch-land #start .langrow { margin: 2px 0 0; gap: 4px; }
-  html.touch-land #start .langrow > .dim { display: none; }
-  html.touch-land #start .langrow.small button { font-size: 13px; padding: 1px 6px; }
   /* 序章：原本 1099 以下把面板釘在下面（bottom: 118px），手機橫拿只剩一百多點高；改照 top 往下長，裡面的圖縮小 */
   html.touch-land #prologue { bottom: auto; padding: 8px 14px; }
   html.touch-land #pro-vis { min-height: 0; gap: 8px 12px; margin: 2px 0; }

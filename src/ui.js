@@ -83,11 +83,19 @@
     if (!ui.pauseOpen) { ui.look = false; render.orbit = null; }   // 繼續：繞開的鏡頭轉回選定的視角
     show('lookbar', ui.look); show('pause', ui.pauseOpen && !ui.look); $('pause-look').classList.toggle('hidden', !canOrbit()); syncPause();
     $('pause-teach').classList.toggle('hidden', !(ui.pauseOpen && game.state === 'play' && game.dim >= 1 && !game.tutor && game.run));   // 再看一次教學（v0.13.7）：序章本身就是教學、教程跑著時不給
-    ui.diffPick = null; if (ui.pauseOpen) { renderPauseDiff(); syncSound(); }
+    ui.diffPick = null; if (ui.pauseOpen) { renderPauseDiff(); syncSound(); $('pause-in-warn').classList.add('hidden'); pausePage(ui.ppage); }
+  }
+  // v0.13.12 暫停面板照《墨畫蒼生》v0.9.190 的「中卡分頁」：左欄選一頁（設定、難度、存檔），右邊只放那一頁。
+  // 打開停在上次那一頁（只記在這一回開著的頁面裡，不寫存檔），第一次是設定
+  function pausePage(k) {
+    k = ['set', 'diff', 'save'].indexOf(k) >= 0 ? k : 'set'; ui.ppage = k;
+    document.querySelectorAll('#pnav [data-pg]').forEach(b => { const on = b.dataset.pg === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    document.querySelectorAll('#pause .ppage').forEach(p => p.classList.toggle('on', p.dataset.pg === k));
   }
   // 聲音 開／關（v0.13.8）：亮著的是現在的狀態；N 鍵與這兩顆共用 SFX.set()，都記在 xieyi.zhan.mute
-  function syncSound() { document.querySelectorAll('#pause-sound [data-sound]').forEach(b => b.classList.toggle('on', (b.dataset.sound === 'off') === SFX.muted)); }
-  document.querySelectorAll('#pause-sound [data-sound]').forEach(b => b.addEventListener('click', () => { SFX.set(b.dataset.sound === 'off'); syncSound(); }));
+  // v0.13.12 起始頁右上角也有一個（照《墨畫蒼生》v0.9.137），同一個設定
+  function syncSound() { const sg = document.querySelector('#start-sound .seg'); if (sg) sg.setAttribute('aria-label', T('聲音', 'Sound', '音', 'Âm thanh')); document.querySelectorAll('#pause-sound [data-sound], #start-sound [data-sound]').forEach(b => { const on = (b.dataset.sound === 'off') === SFX.muted; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
+  document.querySelectorAll('#pause-sound [data-sound], #start-sound [data-sound]').forEach(b => b.addEventListener('click', () => { SFX.set(b.dataset.sound === 'off'); syncSound(); b.blur(); }));
   // ---------- 繞著看（v0.9.5，使用者同意的折衷：打仗時 V 換三種視角；要自由看就暫停後繞著看，或打仗時按住拖曳偷看、放開彈回） ----------
   const canOrbit = () => game.dim >= 3 && !!game.p && !!game.space && (game.state === 'play' || game.state === 'ascend');
   // 暫停時收起面板看四周（遊戲照樣停著）：拖曳畫面或方向鍵轉，V 換視角，Esc 或「繼續」接著打，「回暫停」回到面板
@@ -108,79 +116,112 @@
   function saveText(s) {
     return where(s.loop, s.dim, s.page) + rewardTag(s, true) + demoTag(s) + ' · ' + diffName(s.diff) + T(' · 識字 ' + s.learned.length + ' · 命 ' + Math.round(s.hp) + ' · 斃敵 ' + s.kills, ' · ' + s.learned.length + ' characters · HP ' + Math.round(s.hp) + ' · ' + s.kills + ' defeated', ' · 識字 ' + s.learned.length + ' · HP ' + Math.round(s.hp) + ' · 撃破 ' + s.kills, ' · ' + s.learned.length + ' chữ · máu ' + Math.round(s.hp) + ' · hạ ' + s.kills + ' địch');
   }
-  // 存檔四格：點一格選它；有存檔的格子多「續」「清」兩顆鈕。第四格是無敵格，空了就自動補一個無敵的新局
+  // 存檔四格：點一格選它；有存檔的格子多「續」「匯出」「清」，空格「匯入」。第四格是無敵格，空了就自動補一個無敵的新局。
+  // v0.13.12 照《墨畫蒼生》v0.9.190：四格收進「存檔」那一面（#savepanel），起始頁的選單只寫選著哪一格；那一格有存檔時選單頂上多一條「續卷」
+  const slotName = (n) => n === Game.GOD_SLOT ? T('無敵格', 'the God slot', '無敵枠', 'ô Bất tử') : T('第' + cn(n) + '格', 'slot ' + n, cn(n) + '番目の枠', 'ô ' + n);
   function renderSlots() {
     Game.ensureGodSlot(game.diff);
     const box = $('slots'); box.innerHTML = '';
-    let sum = null;
+    let used = 0;
     for (let n = 1; n <= Game.SLOTS; n++) {
       const s = Game.savedRun(n), god = n === Game.GOD_SLOT;
+      if (s && !(god && Game.godFresh(s))) used++;
       const d = document.createElement('div');
       d.className = 'slot save-card' + (n === game.slot ? ' on' : '') + (god ? ' god' : '') + (s ? '' : ' empty');
       d.dataset.slot = n;
       if (s) d.title = saveText(s) + (s.god ? T('（不扣血）', ' (no HP loss)', '（HP が減らない）', ' (không mất máu)') : '');   // 細節（識字、命、斃敵）放在滑過去的提示裡，格子上只寫到哪裡
-      // v0.11.2 照《墨畫蒼生》：起始頁上面那行說明拿掉，怎麼用寫進格子——空格「選這一格，落筆開新卷」，無敵格標它的規矩
+      // v0.11.2 照《墨畫蒼生》：怎麼用寫進格子——空格「選這一格，落筆開新卷」，無敵格標它的規矩
       const rule = T('不扣血 · 不算成就', 'no HP lost · no achievements', 'HP 減らず · 実績なし', 'không mất máu · không tính thành tựu');
       const body = '<div class="save-body">' + (s ? where(s.loop, s.dim, s.page) + rewardTag(s) + demoTag(s) + ' · ' + diffName(s.diff) : T('空格', 'Empty', '空き', 'Ô trống') + '<span class="save-tip">' + T('選這一格，落筆開新卷。', 'Pick it; Begin starts a new scroll here.', '選んで「筆を下ろす」で新しい巻。', 'Chọn ô này; «Hạ bút» để mở quyển mới ở đây.') + '</span>') + '</div>';
       // v0.13.9 存檔匯出、匯入（src/xfer.js）：有存檔的多「匯出」；空格有「匯入」。無敵格不會空：還沒寫過的那一局當空格，有「匯入」（只收無敵格的局）
       const inBtn = '<button class="ghost small slot-in" title="' + T('讀進一份匯出的存檔', 'Load an exported save', '書き出したセーブを読み込む', 'Đọc một bản lưu đã xuất') + '">' + T('匯入', 'Import', '取り込む', 'Nhập') + '</button>';
       const outBtn = god && Game.godFresh(s) ? inBtn   // 無敵格還沒寫過：匯出沒東西帶，換成匯入（只收無敵格的局）
         : '<button class="ghost small slot-out" title="' + T('把這一格存成檔案', 'Save this slot as a file', 'この枠をファイルに保存', 'Lưu ô này thành tệp') + '">' + T('匯出', 'Export', '書き出す', 'Xuất') + '</button>';
-      const btns = (cls) => s ? '<div class="' + cls + '">' + (contOk(n) ? '<button class="ghost small slot-go">' + T('續', 'Resume', '続き', 'Tiếp') + '</button>' : '') + outBtn + '<button class="ghost small slot-del">' + T('清', 'Clear', '消す', 'Xóa') + '</button></div>'
-        : '<div class="' + cls + '">' + inBtn + '</div>';
-      d.innerHTML = '<div class="save-no">' + (god ? T('無敵', 'God', '無敵', 'Bất tử') + '<small>' + rule + '</small>' : T(cn(n), String(n), cn(n), String(n))) + '</div>' + body + btns('slot-btns');
+      const btns = s ? '<div class="slot-btns">' + (contOk(n) ? '<button class="ghost small slot-go">' + T('續', 'Resume', '続き', 'Tiếp') + '</button>' : '') + outBtn + '<button class="ghost small slot-del">' + T('清', 'Clear', '消す', 'Xóa') + '</button></div>'
+        : '<div class="slot-btns">' + inBtn + '</div>';
+      d.innerHTML = '<div class="save-no">' + (god ? T('無敵', 'God', '無敵', 'Bất tử') + '<small>' + rule + '</small>' : T(cn(n), String(n), cn(n), String(n))) + '</div>' + body + btns;
       box.appendChild(d);
-      // v0.13.8 手機橫拿：四格縮成一排小格，選著那一格寫到哪裡、續、清，排在底下這一行（電腦不顯示）
-      if (n === game.slot) { sum = document.createElement('div'); sum.className = 'slot-sum'; sum.dataset.slot = n; sum.innerHTML = body.replace('</div>', (god ? '<small class="god-rule">' + rule + '</small>' : '') + '</div>') + btns('sum-btns'); }
     }
-    if (sum) box.appendChild(sum);
     box.toggleAttribute('data-noconv', EN.on);   // 外語的格子不給簡體轉換碰
-    show('btn-cont', contOk(game.slot));
+    $('saves-count').textContent = T(used + '／' + Game.SLOTS + ' 格有存檔', used + ' of ' + Game.SLOTS + ' slots in use', Game.SLOTS + ' 枠中 ' + used + ' 枠を使用中', used + '/' + Game.SLOTS + ' ô đã có bản lưu');
+    // 選單：存檔那一條後面寫選著哪一格；那一格接得上就在頂上多一條「續卷」，底下一行寫到哪裡（點那一行也是續）
+    const sv = Game.savedRun(game.slot), live = contOk(game.slot), god = game.slot === Game.GOD_SLOT;
+    $('saves-n').textContent = slotName(game.slot);
+    show('st-live', live);
+    if (live) { const lb = $('st-live-body'); lb.textContent = slotName(game.slot) + ' · ' + saveText(sv) + (sv.god ? T('（不扣血）', ' (no HP loss)', '（HP が減らない）', ' (không mất máu)') : ''); lb.toggleAttribute('data-noconv', EN.on); }
+    // 落筆旁邊一句：寫在第幾格；那一格已經有一局，落筆會蓋掉（照《墨畫蒼生》卡片底下那一句）
+    const nh = $('new-hint'), over = !!sv && !(god && Game.godFresh(sv));
+    nh.innerHTML = esc(T('落筆寫在' + slotName(game.slot) + '。', 'Begin writes in ' + slotName(game.slot) + '.', '「筆を下ろす」は' + slotName(game.slot) + 'に書く。', '«Hạ bút» sẽ ghi vào ' + slotName(game.slot) + '.')) +
+      (god ? ' ' + esc(T('無敵格不扣血、不算成就。', 'It loses no HP and earns no achievements.', '無敵枠は HP が減らず、実績も数えない。', 'Ô Bất tử không mất máu, không tính thành tựu.')) : '') +
+      (over ? ' <span class="over">' + esc(T('那一格的存檔會被蓋掉。', 'The save in it will be overwritten.', 'その枠のセーブは上書きされる。', 'Bản lưu trong ô đó sẽ bị ghi đè.')) + '</span>' : '');
+    nh.toggleAttribute('data-noconv', EN.on);
+    syncCard();
   }
+  // 「新的一局」那張卡（照《墨畫蒼生》#sd-card）：選著的格子有存檔時收著、點「新的一局」才攤開；沒有存檔時一開就攤著；手機橫拿一直攤著。
+  // ui.card：null 照存檔自己定，true／false 是玩家點過的（換格、回到主頁就照存檔重來）
+  const cardAuto = () => !contOk(game.slot) || phoneStart();
+  function syncCard() {
+    const on = phoneStart() || (ui.card == null ? cardAuto() : ui.card);
+    $('st-card').classList.toggle('open', on); $('st-new').classList.toggle('on', on); $('st-new').setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  function openCard(on) { ui.card = on == null ? !$('st-card').classList.contains('open') : !!on; syncCard(); fitStart(); }
   function renderStart() {
     renderSlots();
-    // 試玩（v0.13.6）：落筆旁一枚小籤寫試玩到哪裡；四維樣板鈕收起來
+    // 試玩（v0.13.6）：故事底下一枚小籤寫試玩到哪裡；四維樣板收起來
     const demo = Game.demo();
     show('demo-note', demo); show('btn-4d', !demo);
     if (demo) { $('demo-note').textContent = T('試玩版 · 序章到第二章的正面', 'Demo · prologue to the front of chapter 2', '体験版 · 序章から第二章の表まで', 'Bản chơi thử · mở đầu đến mặt trước chương 2'); $('demo-note').toggleAttribute('data-noconv', EN.on); }
-    $('best').textContent = bestText(Game.best());
-    // 難度頁籤（v0.11.10 照《墨畫蒼生》）：名字＋墨點（幾點＝多難）；說明框先寫難度名再寫說明，開局的提醒接在下面。指數不給玩家看（使用者定）
+    $('best').textContent = bestText(Game.best()); $('best').toggleAttribute('data-noconv', EN.on);
+    document.querySelector('#start .st-menu').setAttribute('aria-label', T('主選單', 'Main menu', 'メインメニュー', 'Menu chính'));
+    $('st-card').setAttribute('aria-label', T('新的一局', 'New game', '新しく始める', 'Ván mới'));
+    // 難度頁籤（v0.11.10 照《墨畫蒼生》；v0.13.12 照它 v0.9.190 直排在卡片左欄）：名字＋墨點（幾點＝多難）；說明先寫難度名再寫說明，開局的提醒橫過兩欄。指數不給玩家看（使用者定）
     const DROPS = { story: 0, easy: 1, normal: 2, hard: 3 };
     document.querySelectorAll('#start [data-diff]').forEach(x => { const on = x.dataset.diff === game.diff; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); x.innerHTML = '<b>' + diffName(x.dataset.diff) + '</b><i class="drops" data-n="' + DROPS[x.dataset.diff] + '"></i>'; x.toggleAttribute('data-noconv', EN.on); });
     const dd = $('diff-desc'), d = R.DIFF[game.diff]; dd.innerHTML = '<b class="dname">' + esc(diffName(game.diff)) + '</b>' + esc(T(d.desc, d.descEn, d.descJa, d.descVi)) +
       // v0.13.1（使用者照我的建議定）：手機上一隻拇指寫得慢，入門在新手手速這一帶很陡（§10 第 13 輪）；數值不動，只在觸控時提醒手慢先玩故事
       (TOUCH.on && game.diff === 'easy' ? '<span class="tnote">' + esc(T('在手機上寫得比較慢的話，建議先玩「' + diffName('story') + '」。', 'If you write slowly on a phone, start with ' + diffName('story') + '.', 'スマホでゆっくり書くなら、まず「' + diffName('story') + '」から。', 'Nếu viết chậm trên điện thoại, nên bắt đầu với «' + diffName('story') + '».')) + '</span>' : ''); dd.toggleAttribute('data-noconv', EN.on);
     const dh = $('diff-hint'); dh.innerHTML = startDiffHint(game.diff); dh.toggleAttribute('data-noconv', EN.on); dh.classList.toggle('hard', game.diff === 'hard');
-    renderAchRow();
+    renderAchRow(); syncSound();
     fitStart();
   }
-  // v0.13.8 手機橫拿的矮螢幕（style.css 那一段同一個條件）：語言列挪到左欄最底下（右欄少一行）；
-  // 還裝不下就一層一層收（#start 加 fit1…fit3，照墨畫蒼生「裝不下就收」）：1 收起難度的開局提醒、2 收起兩句副題、
-  // 3 收起故事、序章那一排小字也挪到左欄。換語言、轉向、換格、換難度、字型到了都重量（renderStart 與主迴圈的 ui.startSig）
-  const FIT_STEPS = ['fit1', 'fit2', 'fit3'];
+  // v0.13.12 起始頁照《墨畫蒼生》v0.9.190（src/look.js 的 fitStart）：照 1920×1080 設計，整面照視窗縮放（#start 的 --stz：
+  // 高 ÷ 1080 與寬 ÷ 1920 取小的，夾在 0.8–1.8）；設計裡最小的字 17 點，縮到 0.8 還有 13.6。裝不下（多了續卷那幾行、外文長）
+  // 再往下縮，最小 13 ÷ 17；再不行就讓那一面捲。手機橫拿的矮螢幕不縮放（縮了字會小於 13），左右兩欄，裝不下就一層一層收（fit1…fit5）
+  const FIT_STEPS = ['fit1', 'fit2', 'fit3', 'fit4', 'fit5'];   // 手機：1 開局提醒、2 副題與最遠、3 故事、4 系列名與外文標題、5 續卷那一行只留一行
+  const DFIT_STEPS = ['dfit1', 'dfit2'];   // 電腦縮到最小還裝不下：1 副題與最遠、2 故事
   const phoneStart = () => document.documentElement.classList.contains('touch-land') && VH() <= 560;   // 手機橫拿的矮螢幕（v0.13.11 起照畫面的高，直拿轉橫也算）
-  function placeRows() {
-    const st = $('start'), lang = st.querySelector('.langrow'), sub = st.querySelector('.subrow'), main = st.querySelector('.mainrow'), sl = st.querySelector('.scol.sl');
-    if (!lang || !sub || !main || !sl) return;
-    const left = phoneStart(), subLeft = left && st.classList.contains('fit3');
-    if (subLeft) { if (sub.parentNode !== sl || sub.nextElementSibling !== (lang.parentNode === sl ? lang : null)) sl.insertBefore(sub, lang.parentNode === sl ? lang : null); }
-    else if (sub.previousElementSibling !== main) main.after(sub);
-    if (left) { if (lang.parentNode !== sl || lang.nextElementSibling) sl.appendChild(lang); }
-    else if (lang.previousElementSibling !== sub) sub.after(lang);
-  }
+  const narrowStart = () => !phoneStart() && (VW() < 900 || VH() < 540);   // 窄的視窗（電腦上拉窄、直的平板）：一欄、可以捲
+  const overflows = (pn) => pn.scrollHeight > pn.clientHeight + 1;
   function fitStart() {
-    const st = $('start'), pn = st.querySelector('.panel.title'), head = st.querySelector('.title-head'), mk = st.querySelector('.title-head .mark');
-    st.classList.remove(...FIT_STEPS); placeRows();
+    const st = $('start'), pn = st.querySelector('.panel.title'), html = document.documentElement, mk = st.querySelector('.title-head .mark');
+    st.classList.remove(...FIT_STEPS, ...DFIT_STEPS);
     if (mk) { mk.style.height = ''; mk.style.display = ''; }
-    if (!phoneStart() || !pn || !pn.getClientRects().length) return;
-    // 標誌照左欄剩下的寬縮（標題四個字＋寫意印以外的地方，最高 62 點）；窄到不足 34 點高（第一代 iPhone SE）就收起，標題一行放得下
-    const sp = head ? head.querySelectorAll('h1.logo span') : [];
-    if (mk && sp.length) {
-      const logoW = sp[sp.length - 1].offsetLeft + sp[sp.length - 1].offsetWidth - sp[0].offsetLeft;   // 用版面的位置（砸下的動畫有 transform）
-      const h = Math.floor(Math.min(62, (head.clientWidth - logoW - 10 - 24) * 514 / 760));
-      if (h < 34) mk.style.display = 'none'; else if (h < 62) mk.style.height = h + 'px';
+    const phone = phoneStart(), narrow = narrowStart();
+    html.classList.toggle('st-phone', phone); html.classList.toggle('st-narrow', narrow);
+    syncCard();
+    if (!pn || !pn.getClientRects().length) return;
+    if (phone || narrow) {
+      st.style.setProperty('--stz', 1);
+      if (!phone) return;
+      // 手機：標誌照左欄剩下的寬縮（標題、寫意印以外的地方，最高 56 點）；窄到不足 30 點高就收起，不換到下一行
+      const head = st.querySelector('.title-head'), tt = st.querySelector('.title-text');
+      if (mk && head && tt) {
+        const ts = getComputedStyle(tt), used = tt.offsetWidth + (parseFloat(ts.marginRight) || 0) + 10;
+        const h = Math.floor(Math.min(56, (head.clientWidth - used) * 514 / 760));
+        if (h < 30) mk.style.display = 'none'; else if (h < 56) mk.style.height = h + 'px';
+      }
+      for (const c of FIT_STEPS) { if (!overflows(pn)) break; st.classList.add(c); }
+      return;
     }
-    for (const c of FIT_STEPS) { if (pn.scrollHeight <= pn.clientHeight + 1) break; st.classList.add(c); placeRows(); }
+    let z = U.clamp(Math.min(VH() / 1080, VW() / 1920), 0.8, 1.8);
+    st.style.setProperty('--stz', z);
+    const kmin = 13 / 17;
+    // 量了再縮：捲得動的高 ÷ 看得到的高（兩個都是縮放前的設計點數），一次算到位，再量一次補零頭
+    for (let i = 0; i < 3 && overflows(pn) && z > kmin; i++) {
+      z = Math.max(kmin, z * pn.clientHeight / pn.scrollHeight - 0.002);
+      st.style.setProperty('--stz', z);
+    }
+    for (const c of DFIT_STEPS) { if (!overflows(pn)) break; st.classList.add(c); }
   }
   // 成就（v0.10 使用者：收成一顆鈕，點開才是清單）：起始頁只有「成就 n／15」，清單在 #achpanel。
   // 每一條一方小印（四個字照印章讀法右起直下，得了是朱印、沒得是虛線框）、怎麼得、什麼時候在哪個難度得的
@@ -220,7 +261,7 @@
   const dN = (k) => T(R.DIFF[k].name, R.DIFF[k].en, R.DIFF[k].ja, R.DIFF[k].vi);
   function renderPauseDiff() {
     const r = game.run, box = $('pause-diff'), hint = $('pause-diff-hint'), pick = $('pause-diff-pick'); if (!r) return;
-    box.innerHTML = '<span class="dim">' + T('難度', 'Difficulty', '難易度', 'Độ khó') + '</span>';
+    box.innerHTML = '';   // v0.13.12 列名在左邊那一欄（.plab）
     for (const k of ['story', 'easy', 'normal', 'hard']) {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.pdiff = k;
       b.className = 'ghost' + (k === r.diff ? ' on' : '') + (k === r.diffNext ? ' next' : '') + (ui.diffPick === k ? ' arm' : '');
@@ -241,6 +282,7 @@
     }
     pick.classList.toggle('hidden', !k);
     hint.innerHTML = pauseDiffHint(r, k); hint.toggleAttribute('data-noconv', EN.on);
+    const pn = $('pnav-diff'); pn.textContent = dN(r.diff) + (r.diffNext && r.diffNext !== r.diff ? ' → ' + dN(r.diffNext) : ''); pn.toggleAttribute('data-noconv', EN.on);   // 左欄「難度」後面寫現在是哪一級（排定了下一關換就寫箭頭）
     hint.classList.toggle('warn', !!(k && lostBy(r, k).length));   // 紅的只有 .lose 那一句（會丟掉的成就），選項的說明照常
   }
   // 換成 k 會丟掉哪幾個（無敵格、跳關開的局本來就不算）
@@ -292,7 +334,7 @@
   function goHome() {
     setPause(false); closePanel();
     if (game.state === 'play') game.saveRun(game.homeSave());
-    game.state = 'start'; game.tutor = null;
+    game.state = 'start'; game.tutor = null; ui.card = null;
     ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue', 'aim'].forEach(id => show(id, false)); $('slips').innerHTML = ''; tagClear(); holdLogo(); show('start', true);
     renderStart(); MARK.play();   // 回到主頁，標誌再寫一次（標題等它起筆一起砸）
   }
@@ -393,7 +435,7 @@
   game.on('buf', () => renderBrush());
   game.on('stroke', (c) => flashKey(c, 'hit'));
   game.on('locked', (c) => flashKey(c, 'deny'));
-  game.on('cast', (ch) => { tagToast(T('成字 · ' + ch, 'Cast ' + EN.chEn(ch), '成字 · ' + EN.chEn(ch), 'Thành chữ ' + EN.chEn(ch)), 'gold', game.p ? { ev: [game.p.x, game.p.y, game.p.z] } : null); renderBrush(); });   // 題字：在人寫下這個字的地方（v0.13.10）
+  game.on('cast', (ch) => { tagToast(T('成字 · ' + ch, 'Cast ' + EN.chEn(ch), '成字 · ' + EN.chEn(ch), 'Thành chữ ' + EN.chEn(ch)), 'gold', game.p ? { ev: [game.p.x, game.p.y, game.p.z] } : null, { seal: '成' }); renderBrush(); });   // 題字：在人寫下這個字的地方（v0.13.10）
   game.on('reward', (offers) => renderReward(offers));
   game.on('tutor', (v) => renderCoach(v));
   game.on('prologue', (v) => renderPrologue(v));
@@ -1423,7 +1465,7 @@
     return ['up', 'down', 'right', 'left'];
   }
   function tagPlace(t, A, obs, now) {
-    const order = tagOrder(t), you = obs.you;
+    const order = tagOrder(t), you = obs.you, A0 = A;
     if (t.kind !== 'you' && you && overlap(A, you) > 0) A = { l: Math.min(A.l, you.l), t: Math.min(A.t, you.t), r: Math.max(A.r, you.r), b: Math.max(A.b, you.b) };   // 事發處就在人身上（成字、抹掉墨、貼身正了的字）：從人外面擺起
     let best = null;
     for (let i = 0; i < order.length; i++) { const b = tagSpot(t, A, order[i], obs), s = tagScore(t, b, A, obs) + i * 40; if (!best || s < best.s) best = { side: order[i], b, s }; }
@@ -1436,7 +1478,13 @@
     const d = t.d, L = Math.round(best.b.l) + 'px', T0 = Math.round(best.b.t) + 'px';
     if (d.style.left !== L) d.style.left = L;
     if (d.style.top !== T0) d.style.top = T0;
-    if (t.kind === 'meet' || t.kind === 'bar') {   // 小尖角對著錨點
+    if (t.kind === 'ev') {   // v0.13.12 題字：事發處畫一圈朱色虛線（照錨點，不是照擴到人身上以後的那一塊）
+      const rx = Math.round((A0.l + A0.r) / 2 - best.b.l) + 'px', ry = Math.round((A0.t + A0.b) / 2 - best.b.t) + 'px', rr = Math.round(Math.max(16, (A0.r - A0.l) * 0.9)) + 'px';
+      if (d.style.getPropertyValue('--rx') !== rx) d.style.setProperty('--rx', rx);
+      if (d.style.getPropertyValue('--ry') !== ry) d.style.setProperty('--ry', ry);
+      if (d.style.getPropertyValue('--rr') !== rr) d.style.setProperty('--rr', rr);
+    }
+    if (t.kind === 'meet' || t.kind === 'bar' || t.kind === 'ev') {   // 小尖角對著錨點
       const ax = Math.round(U.clamp((A.l + A.r) / 2 - best.b.l, 10, t.w - 10)) + 'px', ay = Math.round(U.clamp((A.t + A.b) / 2 - best.b.t, 8, t.h - 8)) + 'px';
       if (d.style.getPropertyValue('--ax') !== ax) d.style.setProperty('--ax', ax);
       if (d.style.getPropertyValue('--ay') !== ay) d.style.setProperty('--ay', ay);
@@ -1470,7 +1518,9 @@
     if (kind === 'ev') { const evs = tagList.filter(o => o.kind === 'ev'); while (evs.length >= TAG_EV_MAX) tagDrop(evs.shift()); }
     const d = document.createElement('div');
     d.className = 'tag ' + kind + (k ? ' ' + k : '') + (opt.cls ? ' ' + opt.cls : '') + ' wait';
+    const seal = kind === 'ev' ? (opt.seal || (/抹掉/.test(s) ? '抹' : /^\p{Script=Han}/u.test(s) ? s[0] : '')) : '';   // v0.13.12 題字照示意圖 E2：前面一方小朱印（正、文、抹、降、成），印永遠是漢字
     if (opt.head) { const b = document.createElement('b'); b.textContent = opt.head; d.appendChild(b); d.appendChild(document.createTextNode(s)); }
+    else if (seal) { const i = document.createElement('i'); i.className = 'tseal'; i.setAttribute('aria-hidden', 'true'); i.textContent = seal; d.appendChild(i); d.appendChild(document.createTextNode(EN.msg(s))); }
     else d.textContent = EN.msg(s);
     d.toggleAttribute('data-noconv', EN.on);
     const life = opt.life || TAG_LIFE[kind];
@@ -1480,6 +1530,10 @@
     tagList.push(t);
     const cv = bcr($('world'));
     tagStep(t, t.t0, cv, tagObstacles(cv));   // 拿得到錨點就馬上擺好
+    if (kind === 'bar' && t.shown) {   // v0.13.12 貼條說的那一條跟著閃紅框（照示意圖 E2）
+      const el = at.bar === 'ink' ? $('ink-bar').querySelector('.track') : cbCell(at.ch) || $('copybook');
+      if (el) { el.classList.remove('tflash'); void el.offsetWidth; el.classList.add('tflash'); clearTimeout(el._tflash); el._tflash = setTimeout(() => el.classList.remove('tflash'), life); }
+    }
     return t;
   }
   // 初見（v0.13.10）：第一次遇到的敵種，頭上掛一張名籤說它會做什麼、怎麼對付；每種只說一次（跟著人，記在 xieyi.zhan.tips 的 meet:種類）。
@@ -1540,6 +1594,7 @@
     if (e.target && e.target.tagName === 'INPUT') return;
     SFX.init();
     if (ui.panel === 'achpanel') { if (c === 'Escape' || c === 'Enter') closePanel(); return; }   // 成就清單：Esc／Enter 回去
+    if (ui.panel === 'savepanel') { if (c === 'Escape' || c === 'Enter') { closePanel(); renderStart(); } return; }   // 存檔四格（v0.13.12）
     if (ui.panel === 'practice') {   // 習字：數字鍵寫筆、← → 換字、Enter 再寫、Esc 回去
       if (c === 'Escape') { closePanel(); return; }
       const code = ZHAN_INPUT.strokeFromKey(c);
@@ -1552,7 +1607,8 @@
     }
     if (!$('start').classList.contains('hidden')) {
       if (c === 'Enter') { if (contOk(game.slot) || !Game.savedRun(game.slot)) begin(contOk(game.slot)); }   // 試玩：完整版的存檔不接、也不蓋掉（要開新局按落筆）
-      else if (c === 'KeyH') { renderHelp(); openPanel('help'); } else if (c === 'Escape') closePanel();
+      else if (c === 'KeyH') { renderHelp(); openPanel('help'); }
+      else if (c === 'Escape') { if (ui.panel) closePanel(); else if (contOk(game.slot) && !phoneStart() && $('st-card').classList.contains('open')) openCard(false); }   // v0.13.12：有存檔時 Esc 收起「新的一局」那張卡（照《墨畫蒼生》）
       return;
     }
     if (ui.panel === 'dimcard') { if (!e.repeat) cardKey(c); return; }   // 說明卡：翻頁、開始、略過（v0.13.8）
@@ -1605,14 +1661,22 @@
   $('btn-new').addEventListener('click', () => begin(false));
   $('btn-cont').addEventListener('click', () => begin(true));
   $('slots').addEventListener('click', (e) => {
-    const card = e.target.closest('.slot, .slot-sum'); if (!card) return;
-    const n = parseInt(card.dataset.slot, 10); game.setSlot(n);
-    if (e.target.closest('.slot-go')) { begin(true); return; }
+    const card = e.target.closest('.slot'); if (!card) return;
+    const n = parseInt(card.dataset.slot, 10); if (n !== game.slot) ui.card = null;   // 換了格：卡片照那一格有沒有存檔重來
+    game.setSlot(n);
+    if (e.target.closest('.slot-go')) { closePanel(); begin(true); return; }
     if (e.target.closest('.slot-out')) { renderStart(); XFER.openExport(n); return; }   // v0.13.9
     if (e.target.closest('.slot-in')) { renderStart(); XFER.openImport(n); return; }
-    if (e.target.closest('.slot-del')) { game.clearRun(); }   // 無敵格清掉會由 renderSlots 補一個新的
+    if (e.target.closest('.slot-del')) { game.clearRun(); ui.card = null; }   // 無敵格清掉會由 renderSlots 補一個新的
     renderStart();
   });
+  // v0.13.12 起始頁的選單（照《墨畫蒼生》v0.9.190）：新的一局攤開／收起卡片；存檔四格在 #savepanel；續卷那一條旁邊的匯出、底下那一行
+  $('st-new').addEventListener('click', () => openCard());
+  const openSaves = () => { renderSlots(); openPanel('savepanel'); };
+  $('btn-saves').addEventListener('click', openSaves);
+  $('saves-close').addEventListener('click', () => { closePanel(); renderStart(); });
+  $('st-live-out').addEventListener('click', () => XFER.openExport(game.slot));
+  $('st-live-body').addEventListener('click', () => begin(true));
   $('btn-pro').addEventListener('click', () => begin(false, { prologue: true }));
   $('btn-4d').addEventListener('click', () => begin(false, { prologue: false, dim: 4 }));
   $('pro-skip').addEventListener('click', () => PROLOGUE.skip(game));
@@ -1637,6 +1701,7 @@
   $('btn-pause').addEventListener('click', () => setPause(true));
   $('btn-view').addEventListener('click', (e) => { cycleView(); e.currentTarget.blur(); });   // blur：免得之後按空白鍵（向前）又按到這顆鈕
   $('pause-resume').addEventListener('click', () => setPause(false));
+  $('pnav').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (b) pausePage(b.dataset.pg); });
   $('pause-look').addEventListener('click', () => lookAround(true));
   $('look-back').addEventListener('click', () => lookAround(false));
   $('look-go').addEventListener('click', () => setPause(false));
@@ -1644,6 +1709,13 @@
   $('pause-home').addEventListener('click', goHome);
   // v0.13.9 存檔匯出、匯入（src/xfer.js）。暫停時匯出的是現在回到主頁會留下的那一份（game.homeRun()），只算不寫
   $('pause-out').addEventListener('click', () => XFER.openExport(game.slot, game.homeRun()));
+  // v0.13.12 照示意圖，暫停面板也能匯入：讀進還空著的一般格（不動這一局、不換格）；三格都滿了就說要先回主頁清一格
+  const freeSlot = () => { for (let n = 1; n <= Game.SLOTS; n++) if (n !== Game.GOD_SLOT && n !== game.slot && !Game.savedRun(n)) return n; return 0; };
+  $('pause-in').addEventListener('click', () => {
+    const n = freeSlot();
+    if (n) { XFER.openImport(n); return; }
+    const w = $('pause-in-warn'); w.classList.remove('hidden'); w.textContent = T('一般的三格都有存檔了：回到主頁清掉一格，再匯入。', 'All three ordinary slots hold saves: go home and clear one, then import.', 'ふつうの三枠はどれもセーブがある。ホームで一つ消してから取り込もう。', 'Cả ba ô thường đều đã có bản lưu: về trang chính xóa một ô rồi hãy nhập.'); w.toggleAttribute('data-noconv', EN.on);
+  });
   // v0.13.11 回饋（提案第 11 項）：起始頁、暫停面板、試玩寫完那一張各一顆
   $('btn-say').addEventListener('click', () => { renderStart(); XFER.openSay($('btn-say')); });
   $('pause-say').addEventListener('click', () => XFER.openSay($('pause-say')));
@@ -1658,8 +1730,8 @@
   XFER.init({
     sayCtx,
     saveText,
-    imported(n) { game.setSlot(n); renderStart(); },
-    canResume: contOk,
+    imported(n) { if (game.state !== 'start') return; game.setSlot(n); renderStart(); },   // 暫停時匯入：這一局照舊打、照舊存在原來那一格
+    canResume: (n) => game.state === 'start' && contOk(n),
     resume(n) { game.setSlot(n); begin(true); },
   });
   $('dead-again').addEventListener('click', () => begin(false, { prologue: false, tutorial: false }));
@@ -1772,5 +1844,5 @@
   if (params.get('autostart') === '1') begin(false, { prologue: params.get('pro') === '1', tutorial: params.get('tut') === '1' });
   requestAnimationFrame(frame);
 
-  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, goHome, begin, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
+  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, pausePage, openCard, openSaves, goHome, begin, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
 })();

@@ -11,8 +11,19 @@ const base = (process.argv[2] || 'http://127.0.0.1:8123/index.html').replace(/\?
 const out = process.argv[3] || 'shots';
 fs.mkdirSync(out, { recursive: true });
 
+// v0.13.12 起始頁的「新的一局」平常收成一張卡、存檔四格在「存檔」那一面、暫停面板分頁：測試要點的東西若收著，先把那一塊打開再點
+// （只是讓它露出來，測的東西不變；收合本身另有專門的測試）
+const REACH = (sel) => {
+  const el = typeof sel === 'string' && document.querySelector(sel); if (!el || !window.ZHAN || !ZHAN.ui.openCard) return;
+  const ui = ZHAN.ui, sp = document.getElementById('savepanel');
+  if (el.closest('#savepanel')) { if (sp.classList.contains('hidden')) ui.openSaves(); return; }
+  if (el.closest('#start') && ui.state.panel === 'savepanel') ui.closePanel();
+  if (el.closest('#st-card') && !document.getElementById('st-card').classList.contains('open')) ui.openCard(true);
+  const pg = el.closest('#pause .ppage'); if (pg && !pg.classList.contains('on')) ui.pausePage(pg.id.replace('ppg-', ''));
+};
+const reach = (p) => { const c = p.click.bind(p); p.click = async (sel, o) => { await p.evaluate(REACH, sel).catch(() => {}); return c(sel, o); }; return p; };
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const page = reach(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
 await page.addInitScript(() => { try { if (!sessionStorage.getItem('smoke.lesson')) localStorage.setItem('xieyi.zhan.lesson', 'off'); } catch (e) {} });   // v0.13.4 每一關開頭的筆順教程：測試裡先關掉（專門測它的那一段再打開）
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -68,7 +79,7 @@ merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const R = ZHAN.R, I = ZHAN_INPUT, TS = SPACE.TESS;
   ok('start page: 力透紙背 / Through the Page, series, no rare 矟, an English line', [...document.querySelectorAll('#start h1 > span')].map(s => s.firstChild.nodeValue).join('') === '力透紙背' && /Through the Page/.test(document.querySelector('#start .entitle').textContent) && /寫意.*第二部/.test(document.querySelector('#start .series').textContent) && !/矟/.test(document.getElementById('start').textContent) && /You are 人/.test(document.querySelector('#start p.en:not(.entitle)').textContent));
-  ok('no saved run on a clean slate: continue hidden', document.getElementById('btn-cont').classList.contains('hidden'));
+  ok('no saved run on a clean slate: continue hidden (v0.13.12: the whole 續卷 line in the menu)', document.getElementById('st-live').classList.contains('hidden'));
   ok('fourteen achievements (v0.10.1: 筆走龍蛇 shelved in archive/), all still locked', document.querySelectorAll('#achrow .ach').length === 14 && R.ACH_ORDER.join() === '由點及線,由線及面,一字不差,力透紙背,表裡如一,由面及體,毫髮無傷,眼觀六路,耳聽八方,心領神會,登堂入室,入木三分,周而復始,臨池學書' && !document.querySelector('#achrow .ach.on'));
   ok('the old 八胞歸一 is read as 耳聽八方', R.ACH_OLD['八胞歸一'] === '耳聽八方');
   ok('v0.11.12: chapter 4 says what you see is your own 3D slice (not a projection), in all three languages', R.DIMS[4].lore.includes('三維切面') && /3D slice/.test(R.DIMS[4].loreEn) && R.DIMS[4].loreJa.includes('三次元の切り口') && !/投影/.test(R.DIMS[4].lore));
@@ -911,7 +922,7 @@ ok('dragging sideways on the paper writes nothing (v0.7.1)', await page.evaluate
 const before = await page.evaluate(() => ({ dim: ZHAN.game.dim, page: ZHAN.game.run.page, learned: ZHAN.game.run.learned.join('') }));
 await page.goto(base, { waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN, null, { timeout: 15000 });
-ok('after a reload the start page offers 續卷 on the back of the page (slot 1)', await page.evaluate(() => { const c = document.querySelector('#slots .slot[data-slot="1"] .save-body'); return !document.getElementById('btn-cont').classList.contains('hidden') && /第二章/.test(c.textContent) && /背面/.test(c.textContent); }));
+ok('after a reload the start page offers 續卷 on the back of the page (slot 1): the 續卷 line in the menu says where, and so does slot 1 in the 存檔 panel', await page.evaluate(() => { const c = document.querySelector('#slots .slot[data-slot="1"] .save-body'), l = document.getElementById('st-live'), b = document.getElementById('st-live-body').textContent; return !l.classList.contains('hidden') && getComputedStyle(l).display !== 'none' && /第一格/.test(b) && /第二章/.test(b) && /背面/.test(b) && /第二章/.test(c.textContent) && /背面/.test(c.textContent); }));
 ok('earned achievements: the start page shows only a count on the 成就 button; the list (red seals) is in its panel', await page.evaluate(() => document.querySelectorAll('#achrow .ach.on').length >= 4 && new RegExp('^' + document.querySelectorAll('#achrow .ach.on').length + '／14$').test(document.getElementById('ach-n').textContent) && !document.querySelector('#start #achrow')));
 await page.click('#btn-cont');
 await page.waitForTimeout(300);
@@ -1259,6 +1270,16 @@ ok('a new run on 爐火純青 starts with both flags set', await page.evaluate((
 await page.evaluate(() => { const g = ZHAN.game; g.tutor = null; ZHAN.ui.closePanel(); if (g.pro) g.enterDim(1, { tutorial: false }); g.state = 'play'; });
 await page.click('#btn-pause'); await page.waitForTimeout(150);
 ok('pause panel: a row of four difficulty buttons, 爐火純青 marked, a hint that this scroll is still all 爐火純青 and that difficulty never changes halfway through a level', await page.evaluate(() => { const b = [...document.querySelectorAll('#pause-diff button')], h = document.getElementById('pause-diff-hint').textContent; return b.length === 4 && b.filter(x => x.classList.contains('on')).map(x => x.dataset.pdiff).join() === 'hard' && /入木三分/.test(h) && /不會在一關打到一半時生效/.test(h) && document.getElementById('pause-diff-pick').classList.contains('hidden'); }));
+ok('v0.13.12 pause panel (after 《墨畫蒼生》’s middle card with pages): a left rail — 暫停, 繼續, the pages 設定 難度 存檔, then 筆陣圖 再看一次教學 回到主頁 — and the picked page on the right; 難度 names the difficulty in the rail; 設定 holds 文字 聲音 回饋 rows; 匯出 and 匯入 side by side on 存檔; Esc 回到遊戲 in the page header', await page.evaluate(() => {
+  const rail = document.getElementById('prail'), ra = rail.getBoundingClientRect(), nav = [...document.querySelectorAll('#pnav [data-pg]')].map(b => b.dataset.pg).join();
+  const order = [...rail.querySelectorAll('button')].filter(b => b.offsetParent).map(b => b.id || b.dataset.pg).join();
+  const pg = (k) => { ZHAN.ui.pausePage(k); const on = [...document.querySelectorAll('#pause .ppage')].filter(e => e.classList.contains('on')); return on.length === 1 && on[0].id === 'ppg-' + k && document.querySelector('#pnav [data-pg="' + k + '"]').classList.contains('on') && on[0].getBoundingClientRect().left >= ra.right - 1; };
+  const a = pg('set'), labs = [...document.querySelectorAll('#ppg-set .prow .plab')].map(e => e.textContent).join(), esc = /Esc/.test(document.querySelector('#ppg-set .ph').textContent);
+  const b = pg('diff') && document.querySelectorAll('#pause-diff button').length === 4 && /通透|爐火純青|入門|故事/.test(document.getElementById('pnav-diff').textContent);
+  const c = pg('save'), o = document.getElementById('pause-out').getBoundingClientRect(), n = document.getElementById('pause-in').getBoundingClientRect();
+  ZHAN.ui.pausePage('diff');
+  return nav === 'set,diff,save' && /^pause-resume,set,diff,save,.*pause-help,pause-teach,pause-home$/.test(order) && a && labs === '文字,聲音,回饋' && esc && b && c && Math.abs(o.top - n.top) < 3 && n.left > o.right;
+}));
 await page.click('#pause-diff button[data-pdiff="normal"]'); await page.waitForTimeout(80);
 await shot('26-pause-diff');
 ok('clicking 通透 offers two ways (from the next level / switch now and replay this level) and a red warning that 入木三分 is lost; nothing changed yet', await page.evaluate(() => { const b = document.querySelector('#pause-diff button[data-pdiff="normal"]'), h = document.getElementById('pause-diff-hint'); return b.classList.contains('arm') && !document.getElementById('pause-diff-pick').classList.contains('hidden') && /下一關起換成通透/.test(document.getElementById('pdiff-next').textContent) && /重打這一關/.test(document.getElementById('pdiff-restart').textContent) && !!document.getElementById('pdiff-cancel') && h.classList.contains('warn') && /入木三分/.test(h.querySelector('.lose').textContent) && getComputedStyle(h).color !== getComputedStyle(h.querySelector('.lose')).color && !/登堂入室了/.test(h.textContent) && ZHAN.game.run.diff === 'hard'; }));
@@ -1345,7 +1366,51 @@ await shot('27-achlist');
 ok('the 成就 button opens the list: fourteen entries, each a little seal, a name, how to earn it, and when/at what difficulty if earned', await page.evaluate(() => { const items = [...document.querySelectorAll('#achpanel #achrow .ach')], on = items.filter(x => x.classList.contains('on')); return !document.getElementById('achpanel').classList.contains('hidden') && items.length === 14 && on.length >= 7 && items.every(x => x.querySelector('.aseal').children.length === 4 && x.querySelector('.abody b') && x.querySelector('.abody p').textContent.length > 4) && on.every(x => /得於/.test(x.querySelector('small').textContent)) && /得了 \d+／14/.test(document.getElementById('ach-count').textContent); }));
 await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 ok('…Esc closes it, back on the start page', await page.evaluate(() => document.getElementById('achpanel').classList.contains('hidden') && ZHAN.game.state === 'start'));
-ok('start page (v0.10, tidied): 落筆 and 續卷 on one row; 序章, 習字, 筆陣圖, 成就, 回饋 (v0.13.11), 四維樣板 as one row of plain links', await page.evaluate(() => { const m = [...document.querySelectorAll('#start .mainrow button')].map(b => b.id).join(), sub = [...document.querySelectorAll('#start .subrow button')]; return m === 'btn-new,btn-cont' && sub.map(b => b.id).join() === 'btn-pro,btn-practice,btn-help,btn-ach,btn-say,btn-4d' && sub.every(b => b.classList.contains('link')); }));
+// v0.13.12 起始頁照《墨畫蒼生》v0.9.190：左邊一張紙（字標、故事、一直排的選單），右邊露出三相戰鬥示範；
+// 「新的一局」攤開一張卡（難度頁籤直排、說明、落筆）；最下一行文字與聲音；回饋泡泡在右上
+ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the left holds the logo, the story and one vertical menu — 續卷 (only with a save), 新的一局, 存檔, 序章 習字, 筆陣圖, 成就 四維樣板 — the picked item marked by a short red bar; 新的一局 opens a card with the four difficulties as vertical tabs and 落筆 a brush stroke; 文字 and 聲音 on the bottom row; 回饋 a bubble at the top right; the battle demo shows on the right', await page.evaluate(() => {
+  const items = [...document.querySelectorAll('#start .st-menu .st-item')], ids = items.map(b => b.id).join();
+  const cover = document.getElementById('st-cover').getBoundingClientRect(), menu = document.querySelector('#start .st-menu').getBoundingClientRect(), logo = document.querySelector('#start h1.logo').getBoundingClientRect();
+  ZHAN.ui.openCard(true);
+  const card = document.getElementById('st-card').getBoundingClientRect(), tabs = [...document.querySelectorAll('#st-card .difftabrow .tab')].map(b => b.getBoundingClientRect());
+  const cs = getComputedStyle(document.getElementById('btn-new')), mask = cs.maskImage || cs.webkitMaskImage || 'none';
+  const nw = document.getElementById('st-new'), bar = getComputedStyle(nw, '::before'), red = bar.backgroundColor.match(/\d+/g).map(Number);
+  const say = document.getElementById('btn-say'), sr = say.getBoundingClientRect(), foot = document.querySelector('#start .footrow');
+  const at = document.getElementById('attract'), A = window.ATTRACT;
+  return ids === 'btn-cont,st-new,btn-saves,btn-pro,btn-practice,btn-help,btn-ach,btn-4d'
+    && cover.left <= 1 && menu.right <= cover.right + 1 && logo.right <= cover.right && logo.top < menu.top
+    && card.left >= cover.right - 40 && tabs.length === 4 && tabs.every((r, i) => !i || (r.top >= tabs[i - 1].bottom - 1 && Math.abs(r.left - tabs[0].left) < 2))
+    && /url/.test(mask) && nw.classList.contains('on') && nw.getAttribute('aria-expanded') === 'true' && +bar.opacity > .9 && red[0] > red[1] + 80
+    && say.classList.contains('bubble') && sr.top < 80 && innerWidth - sr.right < 100 && !!foot.querySelector('.langseg.seg') && !!foot.querySelector('#start-sound .seg')
+    && at.classList.contains('on') && !!A && A.on;
+}));
+ok('v0.13.12 新的一局 folds: with a save in the picked slot the card starts folded (續卷 is the way in); 新的一局 opens it, again closes it, Esc closes it; with the picked slot empty it starts open', await page.evaluate(() => {
+  const cardOpen = () => document.getElementById('st-card').classList.contains('open') && getComputedStyle(document.getElementById('st-card')).display !== 'none';
+  const k = (c) => document.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c, bubbles: true }));
+  const sv = localStorage.getItem('xieyi.zhan.run' + (ZHAN.game.slot === 1 ? '' : ZHAN.game.slot));
+  if (!sv) localStorage.setItem('xieyi.zhan.run', JSON.stringify(Object.assign({}, JSON.parse(localStorage.getItem('xieyi.zhan.run4')), { god: false, dim: 2, page: 0 })));
+  ZHAN.game.setSlot(sv ? ZHAN.game.slot : 1); ZHAN.ui.goHome();
+  const a = !cardOpen() && !document.getElementById('st-live').classList.contains('hidden');
+  document.getElementById('st-new').click(); const b = cardOpen();
+  document.getElementById('st-new').click(); const c = !cardOpen();
+  document.getElementById('st-new').click(); k('Escape'); const d = !cardOpen() && ZHAN.game.state === 'start';
+  const freeN = [1, 2, 3].find(n => !Game.savedRun(n)); let e = true;
+  if (freeN) { ZHAN.game.setSlot(freeN); ZHAN.ui.goHome(); e = cardOpen() && document.getElementById('st-live').classList.contains('hidden'); ZHAN.game.setSlot(sv ? ZHAN.game.slot : 1); }
+  if (!sv) localStorage.removeItem('xieyi.zhan.run');
+  ZHAN.ui.goHome();
+  return a && b && c && d && e;
+}));
+ok('v0.13.12 存檔 opens the four slots in a panel of their own (n／4 used); the menu item names the picked slot; Esc closes it back to the start page', await page.evaluate(() => {
+  document.getElementById('btn-saves').click();
+  const sp = document.getElementById('savepanel'), a = !sp.classList.contains('hidden') && sp.querySelectorAll('#slots .slot').length === 4 && /\d／4/.test(document.getElementById('saves-count').textContent) && /第.格|無敵格/.test(document.getElementById('saves-n').textContent);
+  document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+  return a && sp.classList.contains('hidden') && ZHAN.game.state === 'start';
+}));
+ok('v0.13.12 start page sound switch (bottom row): 關 mutes (the same setting as the pause row and N), 開 turns it back on', await page.evaluate(() => {
+  const off = document.querySelector('#start-sound [data-sound="off"]'), on = document.querySelector('#start-sound [data-sound="on"]');
+  off.click(); const a = SFX.muted && off.classList.contains('on') && !on.classList.contains('on') && localStorage.getItem('xieyi.zhan.mute') === '1';
+  on.click(); return a && !SFX.muted && on.classList.contains('on');
+}));
 ok('Chinese start page shows no English: the English intro and the English title are hidden, no English in the button tooltips', await page.evaluate(() => [...document.querySelectorAll('#start p.en, #start .entitle')].every(e => getComputedStyle(e).display === 'none') && ![...document.querySelectorAll('#start [title]')].some(e => /[A-Za-z]{4,}/.test(e.title)) && ![...document.querySelectorAll('#start button')].filter(b => !b.closest('.langrow')).some(b => /[A-Za-z]{3,}/.test(b.textContent))));
 
 // ============ Q. 標題（v0.8.1） ============
@@ -1491,8 +1556,8 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
 ok('Tiếng Việt → 繁體: back to Traditional Chinese', await page.evaluate(() => !EN.on && !I18N.hans && document.getElementById('btn-new').textContent === '落筆' && localStorage.getItem('xieyi.lang') === 'hant'));
 
-// 起始頁的版面（v0.11.2 照《墨畫蒼生》）：標題那一塊置中、兩句副題並排一行、存檔格撐滿一列；
-// 1280×720、四格都有存檔（續卷也在）時，三種文字都不用捲，落筆、續卷、那一排小字、文字列都在畫面裡
+// 起始頁的版面（v0.13.12 照《墨畫蒼生》v0.9.190）：左欄由上而下字標、兩句副題、故事、選單，「新的一局」的卡在右邊；
+// 1280×720、四格都有存檔（續卷也在）時，四種文字不管卡收著還是攤開都不用捲，續卷、選單每一項、落筆、最下一行、回饋都在畫面裡
 await page.evaluate(() => {
   const god = JSON.parse(localStorage.getItem('xieyi.zhan.run4'));
   ['xieyi.zhan.run', 'xieyi.zhan.run2', 'xieyi.zhan.run3'].forEach((k) => localStorage.setItem(k, JSON.stringify(Object.assign({}, god, { god: false, dim: 2, page: 1, diff: 'hard' }))));
@@ -1501,15 +1566,22 @@ await page.evaluate(() => {
 for (const lang of ['en', 'ja', 'vi', 'hant']) {   // v0.12 加越南文
   await page.click(lang === 'hant' ? '[data-lang="hant"]' : '[data-enlang="' + lang + '"]'); await page.waitForTimeout(250);
   if (lang === 'hant') await shot('28-start-720');
-  ok('start page (' + lang + ', 1280×720, four saves): nothing to scroll; 落筆, 續卷, the links and the language row all on screen', await page.evaluate(() => {
-    const pn = document.querySelector('#start .panel'), inView = (e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
-    return pn.scrollHeight <= pn.clientHeight + 1 && document.querySelectorAll('#slots .slot-btns').length === 4 && ['btn-new', 'btn-cont'].every(id => inView(document.getElementById(id))) && inView(document.querySelector('#start .subrow')) && inView(document.querySelector('#start .langrow'));
-  }), await page.evaluate(() => { const pn = document.querySelector('#start .panel'); return [pn.scrollHeight, pn.clientHeight]; }));
+  const fit = () => page.evaluate(() => {
+    const pn = document.querySelector('#start .panel'), inView = (e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; };
+    return [pn.scrollHeight <= pn.clientHeight + 1, ['st-live', 'btn-say'].every(id => inView(document.getElementById(id))) && [...document.querySelectorAll('#start .st-menu .st-item')].every(inView) && inView(document.querySelector('#start .footrow')),
+      document.getElementById('st-card').classList.contains('open') ? inView(document.getElementById('btn-new')) && inView(document.getElementById('diff-hint')) : true, pn.scrollHeight, pn.clientHeight];
+  });
+  const shut = await fit(); await page.evaluate(() => ZHAN.ui.openCard(true)); await page.waitForTimeout(120);
+  if (lang === 'hant') await shot('28-start-720-card');
+  const open = await fit(); await page.evaluate(() => ZHAN.ui.openCard(false));
+  ok('start page (' + lang + ', 1280×720, four saves): nothing to scroll with 新的一局 folded or open; 續卷, every menu item, 落筆, the bottom row and 回饋 all on screen', shut.slice(0, 3).every(Boolean) && open.slice(0, 3).every(Boolean), { shut, open });
 }
-ok('start page layout: the title block (title + mark) is centred in the panel, the two taglines share one row under it, the four slots fill the row', await page.evaluate(() => {
-  const pn = document.querySelector('#start .panel').getBoundingClientRect(), t = document.querySelector('#start .title-text').getBoundingClientRect(), m = document.querySelector('#start .mark').getBoundingClientRect();
-  const subs = [...document.querySelectorAll('#start .title-subs .sub')].map(e => e.getBoundingClientRect()), slots = [...document.querySelectorAll('#slots .slot')].map(e => e.getBoundingClientRect()), lore = document.querySelector('#start .lore.zh-only').getBoundingClientRect();
-  return Math.abs((t.left - pn.left) - (pn.right - m.right)) < 14 && m.left > t.right && subs.length === 2 && Math.abs(subs[0].top - subs[1].top) < 4 && subs[0].top >= m.bottom - 2 && slots.length === 4 && Math.abs(slots[3].right - lore.right) < 2 && Math.abs(slots[0].left - lore.left) < 2;
+ok('start page layout: down the left column the title (with the mark beside it), the two taglines on one row, the story, the menu; the 新的一局 card to the right of that column', await page.evaluate(() => {
+  ZHAN.ui.openCard(true);
+  const t = document.querySelector('#start .title-text').getBoundingClientRect(), m = document.querySelector('#start .mark').getBoundingClientRect();
+  const subs = [...document.querySelectorAll('#start .title-subs .sub')].map(e => e.getBoundingClientRect()), lore = document.querySelector('#start .lore.zh-only').getBoundingClientRect(), menu = document.querySelector('#start .st-menu').getBoundingClientRect(), card = document.getElementById('st-card').getBoundingClientRect();
+  const r = m.left > t.right - 1 && Math.abs((m.top + m.bottom) / 2 - (t.top + t.bottom) / 2) < 60 && subs.length === 2 && Math.abs(subs[0].top - subs[1].top) < 4 && subs[0].top >= Math.max(t.bottom, m.bottom) - 4 && lore.top >= subs[0].bottom - 1 && menu.top >= lore.bottom - 1 && card.left > Math.max(lore.right, menu.right);
+  ZHAN.ui.openCard(false); return r;
 }));
 ok('save slots say how to use them: an empty one says pick it and Begin; the invincible one says no HP lost, no achievements (the line above the slots is gone)', await page.evaluate(() => {
   localStorage.removeItem('xieyi.zhan.run2'); ZHAN.ui.goHome();
@@ -1622,7 +1694,7 @@ ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no D
 {
   const devs = pw.devices;
   async function touchPage(dev, q, lang) {
-    const ctx = await browser.newContext({ ...devs[dev], locale: 'zh-TW' }), p = await ctx.newPage(), errs = [];
+    const ctx = await browser.newContext({ ...devs[dev], locale: 'zh-TW' }), p = reach(await ctx.newPage()), errs = [];
     p.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
     if (lang) await p.addInitScript((l) => localStorage.setItem('xieyi.lang', l), lang);
     await p.addInitScript(() => localStorage.setItem('xieyi.zhan.lesson', 'off'));
@@ -1721,9 +1793,9 @@ ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no D
   // ---- 手機橫拿、矮螢幕（v0.13.3）：起始頁兩欄、落筆不用捲；習字的米字格與鍵同一屏；序章不用捲 ----
   t = await touchPage('iPhone 13 landscape', '');
   await t.p.waitForTimeout(400);
-  ok('v0.13.3 phone landscape start page: two columns (title and story left, slots and Begin right); Begin is on screen without scrolling', await t.p.evaluate(() => {
-    const sl = document.querySelector('#start .scol.sl').getBoundingClientRect(), sr = document.querySelector('#start .scol.sr').getBoundingClientRect(), b = document.getElementById('btn-new').getBoundingClientRect();
-    return sl.right <= sr.left + 1 && Math.abs(sl.top - sr.top) < 4 && b.top >= 0 && b.bottom <= innerHeight && b.height > 0;
+  ok('v0.13.3 phone landscape start page: two columns (v0.13.12: title, story and menu left; the 新的一局 card, always open, right); Begin is on screen without scrolling', await t.p.evaluate(() => {
+    const h = document.querySelector('#start .title-head').getBoundingClientRect(), mn = document.querySelector('#start .st-menu').getBoundingClientRect(), cd = document.getElementById('st-card'), sr = cd.getBoundingClientRect(), b = document.getElementById('btn-new').getBoundingClientRect();
+    return document.documentElement.classList.contains('st-phone') && cd.classList.contains('open') && Math.max(h.right, mn.right) <= sr.left + 1 && Math.abs(h.top - sr.top) < 30 && b.top >= 0 && b.bottom <= innerHeight && b.height > 0;
   }));
   await t.p.evaluate(() => ZHAN.ui.openPractice()); await t.p.waitForTimeout(300);
   ok('v0.13.3 phone landscape practice: the list sits left; the grid and every key are on screen at once', await t.p.evaluate(() => {
@@ -1760,7 +1832,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   const INIT8 = (l) => { try { localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tips', JSON.stringify({ scatter: 1, solid: 1, ink: 1, spent: 1, hp: 1 })); } catch (e) {} };
   const SAVES8 = (god) => { const s = { v: 3, diff: 'hard', loop: 0, dim: 2, page: 1, learned: ['大', '口', '寸'], boons: {}, kills: 3, casts: 1, zheng: 2, time: 100, hp: 100, seen: [], uses: {} }; for (const k of ['xieyi.zhan.run', 'xieyi.zhan.run2', 'xieyi.zhan.run3']) localStorage.setItem(k, JSON.stringify(s)); if (god) localStorage.setItem('xieyi.zhan.run4', JSON.stringify(Object.assign({}, s, { god: true }))); };
   async function page8(opts, lang, q) {
-    const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, opts)), p = await ctx.newPage(), errs = [];
+    const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, opts)), p = reach(await ctx.newPage()), errs = [];
     p.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
     await p.addInitScript(INIT8, lang);
     await p.goto(base + (q || ''), { waitUntil: 'load' }); await p.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 });
@@ -1948,32 +2020,48 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     await t.ctx.close();
   }
   ok('v0.13.8 panels wear the ink frame (border-image); the copybook row keeps clear of the key list at lower left (1280 and 1100 wide)', cbHit.length === 0, cbHit);
-  // ---- 手機橫拿的起始頁：四格都有存檔，五種文字都不用捲（裝不下就一層一層收）；選著那一格的續、清在底下一行 ----
+  // ---- 手機橫拿的起始頁：四格都有存檔，五種文字都不用捲（裝不下就一層一層收）；v0.13.12 左欄字標與選單、右欄「新的一局」的卡一直攤開 ----
   const fit = [];
   for (const dev of ['iPhone 13 landscape', 'Pixel 9 landscape', 'iPhone 13 Mini landscape']) for (const lang of ['hant', 'hans', 'en', 'ja', 'vi']) {
     const t = await page8(devs8[dev], lang); await t.p.evaluate(SAVES8, true); await t.p.reload({ waitUntil: 'load' }); await t.p.waitForFunction(() => window.ZHAN && window.ZHAN.game); await t.p.waitForTimeout(1600);
     const r = await t.p.evaluate(() => {
       const pn = document.querySelector('#start .panel'), inView = (e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1; };
-      const sl = document.querySelector('#start .scol.sl').getBoundingClientRect(), mk = document.querySelector('#start .title-head .mark'), tt = document.querySelector('#start .title-text').getBoundingClientRect();
-      const sum = document.querySelector('#start .slot-sum');
-      return { scroll: pn.scrollHeight - pn.clientHeight, keys: ['btn-new', 'btn-cont'].every(id => inView(document.getElementById(id))) && inView(document.querySelector('#start .subrow')) && inView(document.querySelector('#start .langrow')),
-        title: tt.right <= sl.right + 1 && (getComputedStyle(mk).display === 'none' || mk.getBoundingClientRect().right <= sl.right + 1), sum: !!sum && inView(sum) && !!sum.querySelector('.slot-go') && !!sum.querySelector('.slot-del'),
+      const card = document.getElementById('st-card').getBoundingClientRect(), mk = document.querySelector('#start .title-head .mark'), tt = document.querySelector('#start .title-text').getBoundingClientRect();
+      return { scroll: pn.scrollHeight - pn.clientHeight, keys: ['btn-new', 'st-live', 'btn-say'].every(id => inView(document.getElementById(id))) && [...document.querySelectorAll('#start .st-menu .st-item')].every(inView) && inView(document.querySelector('#start .langseg')) && inView(document.querySelector('#start-sound')),
+        title: tt.right <= card.left + 1 && (getComputedStyle(mk).display === 'none' || mk.getBoundingClientRect().right <= card.left + 1), live: /1|一/.test(document.getElementById('st-live-body').textContent),
         fit: [...document.getElementById('start').classList].filter(c => /^fit/.test(c)).join('+') };
     });
-    if (r.scroll > 1 || !r.keys || !r.title || !r.sum) fit.push(dev + ' ' + lang + ' ' + JSON.stringify(r));
+    if (r.scroll > 1 || !r.keys || !r.title || !r.live) fit.push(dev + ' ' + lang + ' ' + JSON.stringify(r));
     await t.ctx.close();
   }
-  ok('v0.13.8 phone landscape start page (four saves): fits without scrolling in 繁 简 English 日本語 Tiếng Việt on iPhone 13, Pixel 9 (756×308) and iPhone 13 mini; Begin, Continue, the small links and the languages are on screen; the title stays in its column', fit.length === 0, fit);
+  ok('v0.13.8 phone landscape start page (four saves): fits without scrolling in 繁 简 English 日本語 Tiếng Việt on iPhone 13, Pixel 9 (756×308) and iPhone 13 mini; Begin, 續卷 with where slot 1 is up to, every menu item, the languages, the sound switch and 回饋 are on screen; the title stays left of the card (v0.13.12)', fit.length === 0, fit);
+  // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
+  const pz = [];
+  for (const dev of ['iPhone 13 landscape', 'iPhone 13 Mini landscape', 'Pixel 9 landscape']) for (const lang of ['hant', 'en', 'ja', 'vi']) {
+    const t = await page8(devs8[dev], lang, '?autostart=1&dim=2&page=0&diff=normal'); await t.p.waitForTimeout(900);
+    await t.p.evaluate(() => { ZHAN.ui.closePanel(); ZHAN.ui.setPause(true); }); await t.p.waitForTimeout(250);
+    for (const pg of ['set', 'diff', 'save']) {
+      const r = await t.p.evaluate((pg) => {
+        ZHAN.ui.pausePage(pg);
+        const rail = document.getElementById('prail'), on = document.querySelector('#pause .ppage.on'), a = rail.getBoundingClientRect(), b = on.getBoundingClientRect();
+        return { pg: on.id, rail: rail.scrollHeight - rail.clientHeight, page: on.scrollHeight - on.clientHeight, cols: a.right <= b.left + 1 && Math.abs(a.top - b.top) < 4, inView: b.bottom <= innerHeight + 1 && a.bottom <= innerHeight + 1 };
+      }, pg);
+      if (r.pg !== 'ppg-' + pg || r.rail > 1 || r.page > 1 || !r.cols || !r.inView) pz.push(dev + ' ' + lang + ' ' + JSON.stringify(r));
+    }
+    await t.ctx.close();
+  }
+  ok('v0.13.12 phone landscape pause panel (after 《墨畫蒼生》: a left rail and the picked page on the right): 設定, 難度 and 存檔 each fit without scrolling in 繁 English 日本語 Tiếng Việt on iPhone 13, iPhone 13 mini and Pixel 9', pz.length === 0, pz);
   {
     const t = await page8(devs8['iPhone 13 landscape'], 'en'); await t.p.evaluate(SAVES8, false); await t.p.reload({ waitUntil: 'load' }); await t.p.waitForFunction(() => window.ZHAN && window.ZHAN.game); await t.p.waitForTimeout(900);
-    const rowOk = await t.p.evaluate(() => { const s = [...document.querySelectorAll('#slots .slot')]; return s.length === 4 && s.every(e => getComputedStyle(e.querySelector('.save-body')).display === 'none') && /Scroll/.test(document.querySelector('#start .slot-sum').textContent); });
-    await t.p.click('#start .slot[data-slot="2"]'); await t.p.waitForTimeout(150);
-    const picked = await t.p.evaluate(() => ZHAN.game.slot === 2 && document.querySelector('#start .slot-sum').dataset.slot === '2');
-    await t.p.click('#start .slot-sum .slot-del'); await t.p.waitForTimeout(150);
-    const cleared = await t.p.evaluate(() => !localStorage.getItem('xieyi.zhan.run2') && !document.querySelector('#start .slot-sum .slot-go'));
-    await t.p.click('#start .slot[data-slot="1"]'); await t.p.waitForTimeout(150); await t.p.click('#start .slot-sum .slot-go'); await t.p.waitForTimeout(600);
-    const resumed = await t.p.evaluate(() => ZHAN.game.slot === 1 && ZHAN.game.state !== 'start' && ZHAN.game.dim === 2);
-    ok('v0.13.8 phone start page: the four slots are one row of small cells; the picked one shows where it is up to with Resume and Clear underneath — tapping a cell picks it, Clear clears it, Resume plays it', rowOk && picked && cleared && resumed, { rowOk, picked, cleared, resumed });
+    await t.p.click('#btn-saves'); await t.p.waitForTimeout(200);
+    const rowOk = await t.p.evaluate(() => { const pn = document.querySelector('#savepanel .panel'), s = [...document.querySelectorAll('#slots .slot')].map(e => e.getBoundingClientRect()), top = document.elementFromPoint(s[1].left + s[1].width / 2, s[1].top + 8); return s.length === 4 && s.every(r => Math.abs(r.top - s[0].top) < 2 && r.bottom <= innerHeight) && pn.scrollHeight <= pn.clientHeight + 1 && !!top && !!top.closest('#savepanel'); });
+    await t.p.click('#slots .slot[data-slot="2"]'); await t.p.waitForTimeout(150);
+    const picked = await t.p.evaluate(() => ZHAN.game.slot === 2 && document.querySelector('#slots .slot[data-slot="2"]').classList.contains('on') && /slot 2/.test(document.getElementById('st-live-body').textContent) && /slot 2/.test(document.getElementById('saves-n').textContent));
+    await t.p.click('#slots .slot[data-slot="2"] .slot-del'); await t.p.waitForTimeout(150);
+    const cleared = await t.p.evaluate(() => !localStorage.getItem('xieyi.zhan.run2') && !document.querySelector('#slots .slot[data-slot="2"] .slot-go') && document.getElementById('st-live').classList.contains('hidden'));
+    await t.p.click('#slots .slot[data-slot="1"]'); await t.p.waitForTimeout(150); await t.p.click('#slots .slot[data-slot="1"] .slot-go'); await t.p.waitForTimeout(600);
+    const resumed = await t.p.evaluate(() => ZHAN.game.slot === 1 && ZHAN.game.state !== 'start' && ZHAN.game.dim === 2 && document.getElementById('savepanel').classList.contains('hidden'));
+    ok('v0.13.12 phone start page: 存檔 opens the four slots in one row over the start page, nothing to scroll; tapping a cell picks it (the menu’s 續卷 line and the 存檔 item follow), Clear clears it, Resume plays it', rowOk && picked && cleared && resumed, { rowOk, picked, cleared, resumed });
     ok('phone start page: no page errors', t.errs.length === 0, t.errs.slice(0, 3));
     await t.ctx.close();
   }
@@ -2002,7 +2090,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
 
 // ============ S. 試玩版（v0.13.6；使用者：放到網頁上，到二維第一關結束）：src/demo.js、build-single.py --demo ============
 {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW' }), d = await ctx.newPage(), derr = [];
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW' }), d = reach(await ctx.newPage()), derr = [];
   d.on('pageerror', e => derr.push(e.message)); d.on('console', m => { if (m.type() === 'error') derr.push(m.text()); });
   await d.addInitScript(() => { try { localStorage.setItem('xieyi.zhan.lesson', 'off'); } catch (e) {} });
   await d.goto(base + '?demo=1&dim=3', { waitUntil: 'load' });
@@ -2018,13 +2106,13 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   await d.keyboard.press('Digit1'); await d.waitForTimeout(150);
   ok('…keys 1–3 do nothing there (no 三選一 behind it)', await d.evaluate(() => ZHAN.game.state === 'demoend' && ZHAN.game.run.page === 0));
   await d.keyboard.press('Enter'); await d.waitForTimeout(400);
-  ok('…Enter goes home; the slot says the demo is done and can still be resumed', await d.evaluate(() => !document.getElementById('start').classList.contains('hidden') && /試玩寫完/.test(document.querySelector('#slots .slot[data-slot="1"]').textContent) && !document.getElementById('btn-cont').classList.contains('hidden')));
+  ok('…Enter goes home; the slot says the demo is done and can still be resumed', await d.evaluate(() => !document.getElementById('start').classList.contains('hidden') && /試玩寫完/.test(document.querySelector('#slots .slot[data-slot="1"]').textContent) && !document.getElementById('st-live').classList.contains('hidden')));
   await d.click('#btn-cont'); await d.waitForTimeout(400);
   ok('…resuming that save lands on the 待續 card again, not the 三選一', await d.evaluate(() => ZHAN.game.state === 'demoend' && document.getElementById('reward').classList.contains('hidden')));
   await d.waitForTimeout(1300); await d.keyboard.press('Enter'); await d.waitForTimeout(300);
   await d.evaluate(() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); localStorage.setItem('xieyi.zhan.run2', JSON.stringify(Object.assign({}, s, { dim: 3, page: 2, reward: false }))); ZHAN.game.setSlot(2); ZHAN.ui.goHome(); });
   await d.keyboard.press('Enter'); await d.waitForTimeout(300);
-  ok('demo: a full-game save that went further cannot be resumed (no 續, Enter does nothing, the save stays)', await d.evaluate(() => { const c = document.querySelector('#slots .slot[data-slot="2"]'); return !c.querySelector('.slot-go') && /試玩接不上/.test(c.textContent) && document.getElementById('btn-cont').classList.contains('hidden') && !document.getElementById('start').classList.contains('hidden') && JSON.parse(localStorage.getItem('xieyi.zhan.run2')).dim === 3; }));
+  ok('demo: a full-game save that went further cannot be resumed (no 續, Enter does nothing, the save stays)', await d.evaluate(() => { const c = document.querySelector('#slots .slot[data-slot="2"]'); return !c.querySelector('.slot-go') && /試玩接不上/.test(c.textContent) && document.getElementById('st-live').classList.contains('hidden') && !document.getElementById('start').classList.contains('hidden') && JSON.parse(localStorage.getItem('xieyi.zhan.run2')).dim === 3; }));
   // 1280×720、四格都有存檔時四種文字都不用捲（多了試玩那枚小籤）
   await d.evaluate(() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); ['xieyi.zhan.run2', 'xieyi.zhan.run3'].forEach(k => localStorage.setItem(k, JSON.stringify(Object.assign({}, s, { dim: 1, page: 2, reward: false })))); ZHAN.game.setSlot(1); ZHAN.ui.goHome(); });
   const dfit = [];
@@ -2052,7 +2140,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   const CLAUDE = () => { window.__dl = 'ok'; window.claude = { use: async (n) => (n !== 'downloads' || window.__dlNull ? null : { save: async (o) => { if (window.__dl !== 'ok') { const e = new Error(window.__dl); e.code = window.__dl; throw e; } window.__saved = o; return { status: 'saved' }; } }) }; };
   async function xpage(lang, q, o) {
     o = o || {};
-    const ctx = await xb.newContext(Object.assign({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW', acceptDownloads: true }, o.ctx || {})), p = await ctx.newPage();
+    const ctx = await xb.newContext(Object.assign({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW', acceptDownloads: true }, o.ctx || {})), p = reach(await ctx.newPage());
     p.on('pageerror', (e) => xerr.push(lang + ' pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') xerr.push(lang + ' console: ' + m.text()); });
     await p.addInitScript(([l, run, seed]) => { try { if (sessionStorage.getItem('x.init')) return; sessionStorage.setItem('x.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off');
       if (seed) { localStorage.setItem('xieyi.zhan.run', JSON.stringify(run)); localStorage.setItem('xieyi.zhan.ach', JSON.stringify({ '由點及線': { t: 1, diff: 'hard' } })); localStorage.setItem('xieyi.zhan.taught', JSON.stringify(['大'])); localStorage.setItem('xieyi.zhan.copy', JSON.stringify({ '大': 2 })); } } catch (e) {} }, [lang, RUN, o.seed !== false]);
@@ -2161,6 +2249,17 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   ok('pause: 匯出存檔 opens over the pause panel; the file is what going home would keep (this level’s start, the HP now) and nothing is written to the save', x.open && onTop && x.title === '匯出存檔 · 第一格' && f2.save && f2.save.hp === 61.25 && f2.save.dim === 2 && f2.save.page === 1 && await p.evaluate(() => localStorage.getItem('xieyi.zhan.run')) === before, [x.title, onTop, f2.save && [f2.save.hp, f2.save.dim, f2.save.page]]);
   await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   ok('…Esc closes only the export panel; the game stays paused with the pause panel up', await p.evaluate(() => !XFER.isOpen() && ZHAN.ui.state.pauseOpen && !document.getElementById('pause').classList.contains('hidden') && ZHAN.game.state === 'play'));
+  {   // v0.13.12 暫停面板的「匯入存檔」：讀進第一個空著的一般格（不是這一局那格、不是無敵格）；都滿了就在原地說
+    const freeN = await p.evaluate(() => { for (let n = 1; n <= Game.SLOTS; n++) if (n !== Game.GOD_SLOT && n !== ZHAN.game.slot && !Game.savedRun(n)) return n; return 0; });
+    await p.click('#pause-in'); await p.waitForTimeout(200);
+    const xi = await xstate(p), warn = await p.evaluate(() => { const w = document.getElementById('pause-in-warn'); return !w.classList.contains('hidden') && /三格都有存檔/.test(w.textContent); });
+    ok('v0.13.12 pause: 匯入存檔 opens the import panel for the first empty ordinary slot (not this game\'s, not the God slot); with none free it says so in place', freeN ? xi.open && xi.title === '匯入存檔 · 讀進第' + '一二三'[freeN - 1] + '格' : warn && !xi.open, [freeN, xi.title, warn]);
+    if (xi.open) { await p.keyboard.press('Escape'); await p.waitForTimeout(120); }
+    await p.evaluate(() => { for (let n = 2; n <= 3; n++) if (n !== ZHAN.game.slot && !localStorage.getItem('xieyi.zhan.run' + n)) localStorage.setItem('xieyi.zhan.run' + n, localStorage.getItem('xieyi.zhan.run')); });
+    await p.click('#pause-in'); await p.waitForTimeout(200);
+    const full = await p.evaluate(() => { const w = document.getElementById('pause-in-warn'); return !XFER.isOpen() && !w.classList.contains('hidden') && /三格都有存檔/.test(w.textContent) && ZHAN.ui.state.pauseOpen; });
+    ok('…with all three ordinary slots taken it says so beside the button, nothing opens, the pause panel stays', full);
+  }
   await ctx.close();
 
   // ---- 在 claude.ai 的框裡：經 downloads 能力存（模擬）；使用者沒存、這個 App 存不了、能力沒有 → 給一段文字複製 ----
@@ -2274,7 +2373,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     return { cv, vis, top, gap, near, inter, you, foe, around, at, el, clear, frames, fonts, note, tips };
   })();`;
   async function tpage(dev, lang) {
-    const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, dev === 'phone' ? pw.devices['iPhone 13 landscape'] : { viewport: { width: 1280, height: 720 } })), p = await ctx.newPage();
+    const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, dev === 'phone' ? pw.devices['iPhone 13 landscape'] : { viewport: { width: 1280, height: 720 } })), p = reach(await ctx.newPage());
     p.on('pageerror', (e) => terr.push(dev + '/' + lang + ' pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') terr.push(dev + '/' + lang + ' console: ' + m.text()); });
     await p.addInitScript((l) => { try { if (sessionStorage.getItem('t.init')) return; sessionStorage.setItem('t.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); } catch (e) {} }, lang);
     await p.goto(base + '?autostart=1&dim=2&diff=normal' + (dev === 'phone' ? '&touch=1' : ''), { waitUntil: 'load' });
@@ -2451,7 +2550,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   const yerr = [];
   const dev = pw.devices;
   async function ypage(device, q, lang, init) {
-    const ctx = await browser.newContext({ ...device, locale: 'zh-TW' }), p = await ctx.newPage();
+    const ctx = await browser.newContext({ ...device, locale: 'zh-TW' }), p = reach(await ctx.newPage());
     p.on('pageerror', (e) => yerr.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') yerr.push('console: ' + m.text()); });
     await p.addInitScript((l) => { localStorage.setItem('xieyi.zhan.lesson', 'off'); if (l) localStorage.setItem('xieyi.lang', l); }, lang || '');
     if (init) await p.addInitScript(init);
@@ -2469,9 +2568,9 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     return h.classList.contains('rot') && h.classList.contains('touch-land') && !h.classList.contains('touch-port') && getComputedStyle(document.getElementById('trotate')).display === 'none' &&
       w === innerHeight && hh === innerWidth && m === 'matrix(0, 1, -1, 0, ' + innerWidth + ', 0)';
   }));
-  ok('…the start page lays out like a phone held sideways: two columns, Begin on screen without scrolling', await t.p.evaluate(() => {
-    const sl = ROT.rect(document.querySelector('#start .scol.sl')), sr = ROT.rect(document.querySelector('#start .scol.sr')), b = document.getElementById('btn-new').getBoundingClientRect();
-    return sl.right <= sr.left + 2 && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight;
+  ok('…the start page lays out like a phone held sideways: two columns (v0.13.12: the menu left of the 新的一局 card), Begin on screen without scrolling', await t.p.evaluate(() => {
+    const sl = ROT.rect(document.querySelector('#start .st-menu')), sr = ROT.rect(document.getElementById('st-card')), b = document.getElementById('btn-new').getBoundingClientRect();
+    return document.documentElement.classList.contains('st-phone') && sl.right <= sr.left + 2 && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight;
   }));
   ok('…the style sheets turned with it: width and height swapped in media queries, vw and vh swapped, safe-area edges follow the turn', await t.p.evaluate(() => {
     const all = []; for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) if (r.media) all.push(r.media.mediaText); } catch (e) { /* 跨網域 */ } }

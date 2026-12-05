@@ -73,9 +73,11 @@
   }
   // 量版面：畫面中心、面板佔的那一塊、畫布大小
   function layout() {
-    const W = ROT.W(), H = ROT.H(), pn = document.querySelector('#start .panel');
+    const W = ROT.W(), H = ROT.H(), pn = cover();
     const b = pn ? ROT.rect(pn) : { left: W / 2, right: W / 2, top: H / 2, bottom: H / 2 };
-    A.W = W; A.H = H; A.cx = W / 2; A.cy = H / 2; A.k = Math.min(1, Math.sqrt(PIX / (W * H)));
+    // v0.13.12 起始頁照《墨畫蒼生》：左邊一層紙寫字（#st-cover 是紙不透的那一塊），示範只露在右邊；漩渦的中心挪到露出來那一塊的正中
+    const side = pn && b.left <= 1 && b.right < W - 40;
+    A.W = W; A.H = H; A.cx = side ? (b.right + W) / 2 : W / 2; A.cy = H / 2; A.k = Math.min(1, Math.sqrt(PIX / (W * H)));
     A.pn = { l: b.left, t: b.top, r: b.right, b: b.bottom };
     for (const cv of [A.cv, A.ink]) { cv.width = Math.round(W * A.k); cv.height = Math.round(H * A.k); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
     A.lanes.forEach(L => { L.fx = undefined; if (L.r) L.r.resize(); });
@@ -320,8 +322,10 @@
     } catch (e) { if (A.errs++ < 3) console.error(e); }
     return A.on;
   };
+  // 示範蓋不到的那一塊：v0.13.12 起是左邊那層紙（#st-cover）；舊版面（沒有它）照舊是置中的面板
+  const cover = () => document.getElementById('st-cover') || document.querySelector('#start .panel');
   function panelMoved() {
-    const pn = document.querySelector('#start .panel'), P = A.pn; if (!pn || !P) return false;
+    const pn = cover(), P = A.pn; if (!pn || !P) return false;
     const r = ROT.rect(pn);
     return Math.abs(r.left - P.l) > 2 || Math.abs(r.right - P.r) > 2 || Math.abs(r.top - P.t) > 2 || Math.abs(r.bottom - P.b) > 2;
   }

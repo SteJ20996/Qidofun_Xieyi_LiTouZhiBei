@@ -122,6 +122,15 @@
   </div>
 </div>
 
+<!-- v0.13.12 存檔四格（照《墨畫蒼生》起始頁的「存檔」那一面）：起始頁選單的「存檔」點開才看得到；點一格選它，落筆就寫在那一格 -->
+<div id="savepanel" class="overlay hidden">
+  <div class="panel savepanel">
+    <div class="coach-top"><h2 data-en="Saves" data-ja="セーブ" data-vi="Ô lưu">存檔</h2><span id="saves-count" class="dim small"></span></div>
+    <p class="dim small" data-en="Pick a slot and Begin writes there. A slot with a save can be resumed, exported or cleared; an empty slot can import one. The fourth is the invincible slot: no HP lost, no achievements." data-ja="枠を選ぶと「筆を下ろす」はそこに書く。セーブのある枠は続ける・書き出す・消すができ、空き枠には取り込める。四つ目は無敵の枠：HP が減らず、実績もない。" data-vi="Chọn một ô, «Hạ bút» sẽ viết vào đó. Ô có bản lưu thì chơi tiếp, xuất hoặc xóa được; ô trống thì nhập được. Ô thứ tư là ô bất tử: không mất máu, không tính thành tựu.">點一格選它，落筆就寫在那一格；有存檔的格子可以續、匯出、清，空格可以匯入。第四格是無敵格：不扣血、不算成就。</p>
+    <div id="slots" class="slots"></div>
+    <div class="row"><button id="saves-close" data-en="Back" data-ja="戻る" data-vi="Quay lại">回去</button><span class="dim small khint"><kbd>Esc</kbd></span></div>
+  </div>
+</div>
 <div id="practice" class="overlay hidden">
   <div class="panel pracpanel">
     <div class="coach-top"><h2 data-en="Practice" data-ja="習字" data-vi="Luyện chữ">習字</h2><span id="prac-count" class="dim small"></span></div>
@@ -303,19 +312,36 @@
 </div>
 
 <div id="pause" class="overlay hidden">
+  <!-- v0.13.12 照《墨畫蒼生》v0.9.190 的暫停面板「中卡分頁」（使用者：「你再看一下 墨畫蒼生已經是這個介面了」）：左欄是暫停、繼續、
+       設定／難度／存檔三頁、看看四周（三四維）、筆陣圖、再看一次教學、回到主頁；右邊放選中的那一頁（ui.js 的 pausePage()，打開停在上次那一頁，第一次是設定）。
+       原本的鈕一個不少：語言四鈕 v0.12.2、聲音 v0.13.8（xieyi.zhan.mute，N 鍵同一個）、難度兩條路 v0.10.1、匯出 v0.13.9、回饋 v0.13.11 -->
   <div class="panel title">
-    <h1 data-en="&lt;span&gt;Paused&lt;/span&gt;" data-ja="&lt;span&gt;一時&lt;/span&gt;&lt;span&gt;停止&lt;/span&gt;" data-vi="&lt;span&gt;Tạm dừng&lt;/span&gt;"><span>暫</span><span>停</span></h1>
-    <p class="dim small" data-en="Everything on the page has stopped. Press &lt;kbd&gt;Esc&lt;/kbd&gt; or Resume to go back." data-ja="紙の上のすべてが止まった。&lt;kbd&gt;Esc&lt;/kbd&gt; か「続ける」で戻る。" data-vi="Mọi thứ trên trang giấy đã dừng lại. Nhấn &lt;kbd&gt;Esc&lt;/kbd&gt; hoặc «Tiếp tục» để quay lại.">紙上的一切都停了。按 <kbd>Esc</kbd> 或點「繼續」回去。</p>
-    <div class="row"><button id="pause-resume" data-en="Resume" data-ja="続ける" data-vi="Tiếp tục">繼續</button><button id="pause-look" class="ghost hidden" title="收起這一面，停著繞著看（拖曳畫面或方向鍵）" data-en-title="Hide this panel and look around while paused (drag the page or use the arrow keys)" data-ja-title="この画面を閉じ、止まったまま見回す（画面をドラッグか矢印キー）" data-vi-title="Ẩn bảng này để nhìn quanh khi đang dừng (kéo màn hình hoặc dùng phím mũi tên)" data-en="Look around" data-ja="見回す" data-vi="Nhìn quanh">看看四周</button><button id="pause-help" class="ghost" data-en="How to play" data-ja="遊び方" data-vi="Cách chơi">筆陣圖</button><button id="pause-teach" class="ghost hidden" title="照這一章再看一次教學：一維重走教程（場上的敵先收起來，教完放回），二維起再看這一關的說明與字" data-en-title="See this chapter’s teaching again: on the Line, walk the tutorial again (the enemies wait and come back after); from 2D on, this level’s card and characters" data-ja-title="この章の手ほどきをもう一度：線ではチュートリアルをやり直す（敵はいったん下げ、終われば戻る）。二次元からはこの関の説明と字" data-vi-title="Xem lại hướng dẫn của chương này: trên Đường, đi lại phần hướng dẫn (địch tạm lui, xong thì trở lại); từ 2 chiều trở đi, thẻ giới thiệu và chữ của màn này" data-en="Teach me again" data-ja="もう一度教わる" data-vi="Học lại">再看一次教學</button><button id="pause-say" class="ghost" type="button" title="卡在哪裡、哪裡好玩、哪裡看不懂，說給開發的人聽" data-en-title="Where you got stuck, what was fun, what was confusing: tell the developer" data-ja-title="詰まったところ、面白かったところ、わかりにくかったところを開発者に伝える" data-vi-title="Chỗ bị kẹt, chỗ vui, chỗ khó hiểu: kể cho người làm game" data-en="Feedback" data-ja="ご意見" data-vi="Góp ý">回饋</button><button id="pause-home" class="ghost" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button></div>
-    <!-- v0.12.2：語言鈕自成一排（多了 Tiếng Việt 以後跟動作鈕擠在一排會折行、第二行只剩一顆） -->
-    <div class="row pause-langs"><button id="pause-lang" class="ghost" data-noconv title="切換繁體／簡體">简体中文</button><button id="pause-en" class="ghost" data-noconv title="English / 中文">English</button><button id="pause-ja" class="ghost" data-noconv title="日本語 / 中文">日本語</button><button id="pause-vi" class="ghost" data-noconv title="Tiếng Việt / 中文" lang="vi">Tiếng Việt</button></div>
-    <!-- v0.13.8 聲音開關（照《墨畫蒼生》暫停面板那一排）：記在 xieyi.zhan.mute，遊戲裡按 N 也能開關 -->
-    <div class="row soundrow" id="pause-sound"><span class="dim" data-en="Sound" data-ja="音" data-vi="Âm thanh">聲音</span><button type="button" class="ghost" data-sound="on" data-en="On" data-ja="オン" data-vi="Bật">開</button><button type="button" class="ghost" data-sound="off" data-en="Off" data-ja="オフ" data-vi="Tắt">關</button><span class="dim small khint" data-en="or press &lt;kbd&gt;N&lt;/kbd&gt; while playing" data-ja="プレイ中は &lt;kbd&gt;N&lt;/kbd&gt; でも切り替え" data-vi="hoặc nhấn &lt;kbd&gt;N&lt;/kbd&gt; khi đang chơi">遊戲裡按 <kbd>N</kbd> 也能開關</span></div>
-    <div class="row diffrow" id="pause-diff"></div>
-    <div class="row diffpick hidden" id="pause-diff-pick"></div>
-    <p class="small diff-hint" id="pause-diff-hint"></p>
-    <!-- v0.13.9 匯出存檔（src/xfer.js）：匯出的是現在回到主頁會留下的那一份 -->
-    <div class="row saverow"><span class="dim small" data-en="Going home saves the start of this level; Continue restarts it from there." data-ja="ホームへ戻ると、この面の始めが記録される。次の「続き」はそこから。" data-vi="Về trang chính sẽ lưu lại đầu màn này; lần sau «Viết tiếp» sẽ bắt đầu lại từ đó.">回到主頁會記下這一關的開頭，下次「續卷」從那裡重寫。</span><button id="pause-out" type="button" class="ghost small" title="把這一格存成檔案：換電腦、換瀏覽器也接得上" data-en-title="Save this slot as a file, to carry on on another computer or browser" data-ja-title="この枠をファイルに保存：別のパソコンやブラウザでも続けられる" data-vi-title="Lưu ô này thành tệp, để chơi tiếp trên máy hay trình duyệt khác" data-en="Export save" data-ja="セーブを書き出す" data-vi="Xuất dữ liệu lưu">匯出存檔</button></div>
+    <div id="prail">
+      <h1 data-en="&lt;span&gt;Paused&lt;/span&gt;" data-ja="&lt;span&gt;一時&lt;/span&gt;&lt;span&gt;停止&lt;/span&gt;" data-vi="&lt;span&gt;Tạm dừng&lt;/span&gt;"><span>暫</span><span>停</span></h1>
+      <div class="prail-acts">
+        <button id="pause-resume" data-en="Resume" data-ja="続ける" data-vi="Tiếp tục">繼續</button>
+        <div id="pnav" role="tablist"><button type="button" class="ghost" data-pg="set" role="tab"><span data-en="Settings" data-ja="設定" data-vi="Cài đặt">設定</span></button><button type="button" class="ghost" data-pg="diff" role="tab"><span data-en="Difficulty" data-ja="難易度" data-vi="Độ khó">難度</span><small id="pnav-diff"></small></button><button type="button" class="ghost" data-pg="save" role="tab"><span data-en="Saves" data-ja="セーブ" data-vi="Lưu">存檔</span></button></div>
+        <i class="psep" aria-hidden="true"></i>
+        <button id="pause-look" class="ghost hidden" title="收起這一面，停著繞著看（拖曳畫面或方向鍵）" data-en-title="Hide this panel and look around while paused (drag the page or use the arrow keys)" data-ja-title="この画面を閉じ、止まったまま見回す（画面をドラッグか矢印キー）" data-vi-title="Ẩn bảng này để nhìn quanh khi đang dừng (kéo màn hình hoặc dùng phím mũi tên)" data-en="Look around" data-ja="見回す" data-vi="Nhìn quanh">看看四周</button><button id="pause-help" class="ghost" data-en="How to play" data-ja="遊び方" data-vi="Cách chơi">筆陣圖</button><button id="pause-teach" class="ghost hidden" title="照這一章再看一次教學：一維重走教程（場上的敵先收起來，教完放回），二維起再看這一關的說明與字" data-en-title="See this chapter’s teaching again: on the Line, walk the tutorial again (the enemies wait and come back after); from 2D on, this level’s card and characters" data-ja-title="この章の手ほどきをもう一度：線ではチュートリアルをやり直す（敵はいったん下げ、終われば戻る）。二次元からはこの関の説明と字" data-vi-title="Xem lại hướng dẫn của chương này: trên Đường, đi lại phần hướng dẫn (địch tạm lui, xong thì trở lại); từ 2 chiều trở đi, thẻ giới thiệu và chữ của màn này" data-en="Teach me again" data-ja="もう一度教わる" data-vi="Học lại">再看一次教學</button><button id="pause-home" class="ghost" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button>
+      </div>
+    </div>
+    <section class="ppage" data-pg="set" id="ppg-set" role="tabpanel">
+      <div class="ph"><h2 data-en="Settings" data-ja="設定" data-vi="Cài đặt">設定</h2><span class="esc khint" data-en="&lt;kbd&gt;Esc&lt;/kbd&gt; back to the game" data-ja="&lt;kbd&gt;Esc&lt;/kbd&gt; でゲームに戻る" data-vi="&lt;kbd&gt;Esc&lt;/kbd&gt; quay lại trò chơi"><kbd>Esc</kbd> 回到遊戲</span></div>
+      <div class="prow" id="pause-langrow"><span class="plab" data-en="Language" data-ja="言語" data-vi="Ngôn ngữ">文字</span><div class="pctl pause-langs"><button id="pause-lang" class="ghost" data-noconv title="切換繁體／簡體">简体中文</button><button id="pause-en" class="ghost" data-noconv title="English / 中文">English</button><button id="pause-ja" class="ghost" data-noconv title="日本語 / 中文">日本語</button><button id="pause-vi" class="ghost" data-noconv title="Tiếng Việt / 中文" lang="vi">Tiếng Việt</button></div></div>
+      <div class="prow soundrow" id="pause-sound"><span class="plab" data-en="Sound" data-ja="音" data-vi="Âm thanh">聲音</span><div class="pctl"><span class="seg"><button type="button" class="ghost" data-sound="on" data-en="On" data-ja="オン" data-vi="Bật">開</button><button type="button" class="ghost" data-sound="off" data-en="Off" data-ja="オフ" data-vi="Tắt">關</button></span><span class="dim small khint" data-en="or press &lt;kbd&gt;N&lt;/kbd&gt; while playing" data-ja="プレイ中は &lt;kbd&gt;N&lt;/kbd&gt; でも切り替え" data-vi="hoặc nhấn &lt;kbd&gt;N&lt;/kbd&gt; khi đang chơi">遊戲裡按 <kbd>N</kbd> 也能開關</span></div></div>
+      <div class="prow" id="pause-sayrow"><span class="plab" data-en="Feedback" data-ja="ご意見" data-vi="Góp ý">回饋</span><div class="pctl"><button id="pause-say" class="ghost" type="button" title="卡在哪裡、哪裡好玩、哪裡看不懂，說給開發的人聽" data-en-title="Where you got stuck, what was fun, what was confusing: tell the developer" data-ja-title="詰まったところ、面白かったところ、わかりにくかったところを開発者に伝える" data-vi-title="Chỗ bị kẹt, chỗ vui, chỗ khó hiểu: kể cho người làm game" data-en="Tell us where you got stuck" data-ja="詰まったところを伝える" data-vi="Kể chỗ bạn bị kẹt">說說哪裡卡住了</button><span class="dim small pnote" data-en="Your chapter, level, difficulty and language go along with it." data-ja="何章の何面か、難易度、言語が自動で添えられる。" data-vi="Tự kèm theo chương, màn, độ khó và ngôn ngữ.">自動附上第幾章第幾關、難度、語言。</span></div></div>
+    </section>
+    <section class="ppage" data-pg="diff" id="ppg-diff" role="tabpanel">
+      <div class="ph"><h2 data-en="Difficulty" data-ja="難易度" data-vi="Độ khó">難度</h2><span class="esc khint" data-en="&lt;kbd&gt;Esc&lt;/kbd&gt; back to the game" data-ja="&lt;kbd&gt;Esc&lt;/kbd&gt; でゲームに戻る" data-vi="&lt;kbd&gt;Esc&lt;/kbd&gt; quay lại trò chơi"><kbd>Esc</kbd> 回到遊戲</span></div>
+      <div id="pause-diffrow"><div class="row diffrow" id="pause-diff"></div><div class="row diffpick hidden" id="pause-diff-pick"></div><p class="small diff-hint" id="pause-diff-hint"></p></div>
+    </section>
+    <section class="ppage" data-pg="save" id="ppg-save" role="tabpanel">
+      <div class="ph"><h2 data-en="Saves" data-ja="セーブ" data-vi="Lưu">存檔</h2><span class="esc khint" data-en="&lt;kbd&gt;Esc&lt;/kbd&gt; back to the game" data-ja="&lt;kbd&gt;Esc&lt;/kbd&gt; でゲームに戻る" data-vi="&lt;kbd&gt;Esc&lt;/kbd&gt; quay lại trò chơi"><kbd>Esc</kbd> 回到遊戲</span></div>
+      <p class="pnote pause-foot"><span class="dim small" data-en="Going home saves the start of this level; Continue restarts it from there." data-ja="ホームへ戻ると、この面の始めが記録される。次の「続き」はそこから。" data-vi="Về trang chính sẽ lưu lại đầu màn này; lần sau «Viết tiếp» sẽ bắt đầu lại từ đó.">回到主頁會記下這一關的開頭，下次「續卷」從那裡重寫。</span></p>
+      <div class="row saverow" id="pause-saverow"><button id="pause-out" type="button" class="ghost" title="把這一格存成檔案：換電腦、換瀏覽器也接得上" data-en-title="Save this slot as a file, to carry on on another computer or browser" data-ja-title="この枠をファイルに保存：別のパソコンやブラウザでも続けられる" data-vi-title="Lưu ô này thành tệp, để chơi tiếp trên máy hay trình duyệt khác" data-en="Export save" data-ja="セーブを書き出す" data-vi="Xuất dữ liệu lưu">匯出存檔</button><button id="pause-in" type="button" class="ghost" title="讀進一份匯出的存檔，放進還空著的一格（這一局照舊打）" data-en-title="Load an exported save into an empty slot (this game carries on)" data-ja-title="書き出したセーブを空き枠に読み込む（この局はそのまま続く）" data-vi-title="Đọc một bản lưu đã xuất vào ô còn trống (ván này vẫn chơi tiếp)" data-en="Import save" data-ja="セーブを取り込む" data-vi="Nhập dữ liệu lưu">匯入存檔</button></div>
+      <p class="pnote"><span class="dim small pnote" id="pause-save-note" data-en="Saves live in this browser only; use these to change computers or carry the demo into the full game." data-ja="セーブはこのブラウザの中だけ。パソコンを替える時や、体験版から製品版へ続ける時に使う。" data-vi="Bản lưu chỉ nằm trong trình duyệt này; dùng khi đổi máy hoặc chơi tiếp từ bản thử sang bản đầy đủ.">存檔只在這個瀏覽器；換電腦、試玩接正式版用得到。</span></p>
+      <p class="small pnote warn hidden" id="pause-in-warn" role="status"></p>
+    </section>
   </div>
 </div>
 
@@ -365,15 +391,15 @@
 </div>
 
 <div id="start" class="overlay">
-  <!-- v0.11.3 主頁背景：遊戲自己在面板後面淡淡地跑（src/attract.js）；v0.11.4 由中心切三個 120° 的扇形慢慢轉，墨線另畫一張 -->
+  <!-- v0.11.3 主頁背景：遊戲自己在後面跑三份（src/attract.js）；v0.11.4 由中心切三個 120° 的扇形慢慢轉，墨線另畫一張。
+       v0.13.12 照《墨畫蒼生》v0.9.190 的起始頁（使用者：「你再看一下 墨畫蒼生已經是這個介面了」）：它是海上那張水墨鋪滿、左邊鋪一層紙寫字；
+       這裡鋪滿的是三份實機示範，左邊一層紙（#st-paper；#st-cover 是紙不透的那一塊，示範照它算露出來的地方） -->
   <canvas id="attract" aria-hidden="true"></canvas>
   <canvas id="attract-ink" aria-hidden="true"></canvas>
+  <div id="st-paper" aria-hidden="true"><i id="st-cover"></i></div>
   <div class="panel title">
-    <!-- v0.11.2 照《墨畫蒼生》的起始頁（使用者：參考它的主頁樣式）：標題與標誌合成一塊、在面板裡置中，兩句副題並排一行擺在下面；
-         故事、存檔格、按鈕照舊靠左。標誌（v0.8.2，使用者挑的）：一張紙捲成莫比烏斯環，也是一個「力」；
-         v0.8.3 起照力的筆順寫出來（src/mark.js），「人」最後落在帶子翹起的地方。窄螢幕標誌在標題上面 -->
-    <!-- v0.13.3 手機只做橫拿：矮螢幕（觸控橫拿）時這兩塊左右並排（左邊標題與故事、右邊存檔與落筆）；平常 display: contents，版面照舊 -->
-    <div class="scol sl">
+    <!-- 標題與標誌（v0.8.2 使用者挑的：一張紙捲成莫比烏斯環，也是一個「力」；v0.8.3 起照力的筆順寫出來，src/mark.js；「人」最後落在帶子翹起的地方）；
+         v0.13.12 擱在左上角，跟底下的故事、選單齊左 -->
     <div class="title-head">
       <div class="title-text">
         <p class="series" data-en="The &lt;i&gt;Xieyi&lt;/i&gt; series · Part 2" data-ja="「写意」シリーズ · 第二部" data-vi="Loạt trò chơi «Tả ý» · Phần 2">「寫意」系列 · 第二部</p>
@@ -390,40 +416,47 @@
       <p class="sub" data-en="Paper is the battlefield · the brush the soldier · ink the armor" data-ja="紙は陣 · 筆は兵 · 墨は甲" data-vi="Giấy là trận · bút là binh · mực là giáp">紙為陣 · 筆為兵 · 墨為甲</p>
       <p class="sub motto" data-en="From point to line · line to plane · plane to solid" data-ja="点から線へ · 線から面へ · 面から立体へ" data-vi="Từ điểm thành đường · từ đường thành mặt · từ mặt thành khối">由點及線 · 由線及面 · 由面及體</p>
     </div>
-    <p class="lore zh-only">字本是平的。塗來了：一團不成字的墨，所過之處，字被抹回散亂的筆畫與墨點。你是紙上剩下的一個「人」。<br>從一個點學會十種筆畫，寫下「一」；線寫到後來首尾相接成圈，圈圍出紙；寫穿紙背、繞過莫比烏斯環，紙摺成正方體；走過超正方體的八個胞，八胞合一，你走進它的裡面。九九歸一。</p>
+    <div class="intro">
+    <p class="lore zh-only">字本是平的。塗來了：一團不成字的墨，所過之處，字被抹回散亂的筆畫與墨點。你是紙上剩下的一個「人」。<span class="lore-more"><br>從一個點學會十種筆畫，寫下「一」；線寫到後來首尾相接成圈，圈圍出紙；寫穿紙背、繞過莫比烏斯環，紙摺成正方體；走過超正方體的八個胞，八胞合一，你走進它的裡面。九九歸一。</span></p>
     <p class="en en-only" data-noconv>You are 人, the character for "person". Write Chinese strokes with keys 1–0: first a point, then a line, a page (front, back, and a Möbius strip), the eight cubic cells of a tesseract, and finally its inside, a fourth direction (a prototype).<span class="lore-more"> The prologue teaches every stroke, lighting only the key to press, and can be skipped.</span></p>
     <p class="lore ja-only" data-noconv>字はもともと平らだった。塗が来た：字にならない墨の塊。通ったあとの字は、ばらばらの画と墨の点に戻される。あなたは紙に残った一つの「人」。<span class="lore-more"><br>一つの点から十種の画を覚え、「一」を書く。線は書くうちに端と端がつながって輪になり、輪が紙を囲む。紙背を書き抜け、メビウスの帯を回り、紙は立方体に折れる。超立方体の八つの胞を歩き、八胞が一つに合わさって、その内側へ。九九帰一。<br><span class="dim small">キー 1–0 が十種の画。筆順は中国語（台湾の教育部標準）のもの。日本と違うのは王・玉・主の三字だけで、序章で説明する。</span></span></p>
     <p class="lore vi-only" data-noconv lang="vi">Chữ vốn phẳng. Rồi 塗 kéo đến — một đám mực chẳng thành chữ — đi tới đâu, chữ ở đó tan thành nét rời và chấm mực. Bạn là chữ 人 (<i>nhân</i> – người) còn sót lại trên giấy.<span class="lore-more"><br>Từ một điểm học mười nét, viết chữ 一; đường thẳng khép thành vòng, vòng bao lấy trang giấy; viết xuyên mặt sau, qua dải Möbius, giấy gấp thành khối lập phương; qua tám ô của siêu lập phương, bạn bước vào bên trong. Cửu cửu quy nhất.<br><span class="dim small">Lực thấu chỉ bối (力透紙背): nét bút mạnh đến thấu mặt sau tờ giấy. Chữ nào cũng có âm Hán Việt: 大 đại, 文 văn, 中 trung…</span></span></p>
+      <span id="demo-note" class="demo-note hidden"></span>
     </div>
-    <div class="scol sr">
-    <!-- 存檔四格（v0.11.2 照《墨畫蒼生》：怎麼用寫在格子裡，上面那行說明拿掉） -->
-    <div id="slots" class="slots"></div>
-    <!-- v0.11.10 難度照《墨畫蒼生》的頁籤（使用者：學習墨畫蒼生的難度選擇 UI）：名字旁的墨點是多難（故事空心一圈，入門一點、通透兩點、爐火純青三點），
-         選著的那一頁跟底下的說明框連成一塊，說明框先寫難度名、再寫說明；開局的提醒（會得哪個成就、暫停時可以換）接在說明下面 -->
-    <div class="diffbox">
-      <span class="dim lab" data-en="Difficulty" data-ja="難易度" data-vi="Độ khó">難度</span>
-      <div class="difftabs">
-        <div class="row difftabrow" role="tablist"><button data-diff="story" class="tab" role="tab"><b>故事</b><i class="drops" data-n="0"></i></button><button data-diff="easy" class="tab" role="tab"><b>入門</b><i class="drops" data-n="1"></i></button><button data-diff="normal" class="tab on" role="tab"><b>通透</b><i class="drops" data-n="2"></i></button><button data-diff="hard" class="tab" role="tab"><b>爐火純青</b><i class="drops" data-n="3"></i></button></div>
-        <div class="diffpane" role="tabpanel"><p id="diff-desc"></p><p id="diff-hint" class="small diff-hint"></p></div>
+    <!-- 選單（v0.13.12 照《墨畫蒼生》v0.9.190）：先只給選單，點「新的一局」才攤開難度與落筆（還沒有存檔時直接攤開；手機橫拿一直攤著）。
+         續卷那一條只在選著的格子有存檔時出現，底下兩行是那一格寫到哪裡；存檔四格收進「存檔」那一面（#savepanel） -->
+    <nav class="st-menu" aria-label="主選單">
+      <div id="st-live" class="st-live hidden"><button id="btn-cont" class="st-item st-big" data-en="Continue" data-ja="続き" data-vi="Viết tiếp">續卷</button><button id="st-live-out" class="st-out" type="button" data-en="Export" data-ja="書き出す" data-vi="Xuất">匯出</button><p id="st-live-body" class="st-live-body"></p></div>
+      <button id="st-new" class="st-item st-big" type="button" aria-expanded="false" aria-controls="st-card" data-en="New game" data-ja="新しく始める" data-vi="Ván mới">新的一局</button>
+      <button id="btn-saves" class="st-item" type="button" title="四格存檔：選一格、續、匯出、匯入、清" data-en-title="Four save slots: pick one, resume, export, import, clear" data-ja-title="四つのセーブ枠：選ぶ、続ける、書き出す、取り込む、消す" data-vi-title="Bốn ô lưu: chọn, chơi tiếp, xuất, nhập, xóa"><span data-en="Saves" data-ja="セーブ" data-vi="Ô lưu">存檔</span><small id="saves-n"></small></button>
+      <div class="st-pair"><button id="btn-pro" class="st-item" title="從序章（零維）開始一局" data-en-title="Start with the prologue (0D)" data-ja-title="序章（零次元）から始める" data-vi-title="Bắt đầu từ phần mở đầu (không chiều)"><span data-en="Prologue" data-ja="序章" data-vi="Mở đầu">序章</span></button><button id="btn-practice" class="st-item" title="習字：不打仗，挑一個字照筆順寫" data-en-title="Practice: pick a character and write it stroke by stroke, no enemies" data-ja-title="習字：敵なしで、字を選んで筆順どおりに書く" data-vi-title="Luyện chữ: chọn một chữ và viết từng nét, không có địch"><span data-en="Practice" data-ja="習字" data-vi="Luyện chữ">習字</span></button></div>
+      <button id="btn-help" class="st-item" title="筆陣圖：十筆、規則、各章怎麼打；遊戲裡按 H 也翻得開" data-en-title="How to play: the strokes, the rules, each chapter; press H in the game to open it too" data-ja-title="遊び方：画、決まり、各章の戦い方。ゲーム中は H でも開ける" data-vi-title="Cách chơi: các nét, luật, từng chương; trong game nhấn H cũng mở được"><span data-en="How to play" data-ja="遊び方" data-vi="Cách chơi">筆陣圖</span></button>
+      <div class="st-pair"><button id="btn-ach" class="st-item" title="成就清單：成就跟著人走，哪一格拿到的都算" data-en-title="All achievements: they belong to you, whichever slot you earned them in" data-ja-title="実績の一覧：実績は人についてくる。どの枠で取っても数える" data-vi-title="Tất cả thành tựu: thành tựu đi theo người chơi, đạt ở ô nào cũng tính"><span data-en="Achievements" data-ja="実績" data-vi="Thành tựu">成就</span><small id="ach-n"></small></button><button id="btn-4d" class="st-item" title="直接試第四章（四維）的樣板" data-en-title="Try the chapter 4 (4D) prototype" data-ja-title="第四章（四次元）の試作を試す" data-vi-title="Chơi thử bản thử chương 4 (bốn chiều)"><span data-en="4D prototype" data-ja="四次元の試作" data-vi="Bản thử 4 chiều">四維樣板</span></button></div>
+      <p id="best" class="dim small"></p>
+    </nav>
+    <!-- 新的一局（照《墨畫蒼生》那張卡）：難度頁籤直排在左、說明在右，開局的提醒橫過兩欄；底下落筆，旁邊一句寫在第幾格。
+         難度頁籤 v0.11.10 照《墨畫蒼生》：名字旁的墨點是多難（故事空心一圈，入門一點、通透兩點、爐火純青三點） -->
+    <section id="st-card" class="st-card" aria-label="新的一局">
+      <h2 class="st-cardh" data-en="New game" data-ja="新しく始める" data-vi="Ván mới">新的一局</h2>
+      <div class="diffbox">
+        <span class="dim lab" data-en="Difficulty" data-ja="難易度" data-vi="Độ khó">難度</span>
+        <div class="difftabs">
+          <div class="row difftabrow" role="tablist"><button data-diff="story" class="tab" role="tab"><b>故事</b><i class="drops" data-n="0"></i></button><button data-diff="easy" class="tab" role="tab"><b>入門</b><i class="drops" data-n="1"></i></button><button data-diff="normal" class="tab on" role="tab"><b>通透</b><i class="drops" data-n="2"></i></button><button data-diff="hard" class="tab" role="tab"><b>爐火純青</b><i class="drops" data-n="3"></i></button></div>
+          <div class="diffpane" role="tabpanel"><p id="diff-desc"></p></div>
+          <p id="diff-hint" class="small diff-hint"></p>
+        </div>
       </div>
+      <div class="row actrow">
+        <button id="btn-new" class="brush" data-en="Begin" data-ja="筆を下ろす" data-vi="Hạ bút">落筆</button>
+        <span id="new-hint" class="dim small new-hint"></span>
+      </div>
+    </section>
+    <!-- 最下一行（照《墨畫蒼生》）：文字、聲音；回饋擱在右上角 -->
+    <div class="row footrow">
+      <span class="langrow"><span class="dim lab" data-en="Language" data-ja="言語" data-vi="Ngôn ngữ">文字</span><span class="seg langseg" data-noconv><button data-lang="hant" class="on">繁體</button><button data-lang="hans">简体</button><button data-enlang="en">English</button><button data-enlang="ja">日本語</button><button data-enlang="vi" lang="vi">Tiếng Việt</button></span></span>
+      <span class="soundrow" id="start-sound"><span class="dim lab" data-en="Sound" data-ja="音" data-vi="Âm thanh">聲音</span><span class="seg" role="group" title="遊戲裡按 N 也能開關" data-en-title="Press N in the game to switch it too" data-ja-title="ゲーム中も N で切り替えられる" data-vi-title="Trong game nhấn N cũng bật tắt được"><button type="button" data-sound="on" data-en="On" data-ja="オン" data-vi="Bật">開</button><button type="button" data-sound="off" data-en="Off" data-ja="オフ" data-vi="Tắt">關</button></span></span>
     </div>
-    <!-- v0.10 起始頁精簡（使用者：按鈕太多太雜）：主要的兩顆（落筆、續卷）一行，其餘一行小字；成就收成一顆鈕，點開才是清單 -->
-    <div class="row mainrow">
-      <button id="btn-new" data-en="Begin" data-ja="筆を下ろす" data-vi="Hạ bút">落筆</button>
-      <button id="btn-cont" class="ghost hidden" data-en="Continue" data-ja="続き" data-vi="Viết tiếp">續卷</button>
-      <span id="demo-note" class="demo-note hidden"></span><span id="best" class="dim small"></span>
-    </div>
-    <div class="row subrow">
-      <button id="btn-pro" class="link" title="從序章（零維）開始一局" data-en-title="Start with the prologue (0D)" data-ja-title="序章（零次元）から始める" data-vi-title="Bắt đầu từ phần mở đầu (không chiều)" data-en="Prologue" data-ja="序章" data-vi="Mở đầu">序章</button>
-      <button id="btn-practice" class="link" title="習字：不打仗，挑一個字照筆順寫" data-en-title="Practice: pick a character and write it stroke by stroke, no enemies" data-ja-title="習字：敵なしで、字を選んで筆順どおりに書く" data-vi-title="Luyện chữ: chọn một chữ và viết từng nét, không có địch" data-en="Practice" data-ja="習字" data-vi="Luyện chữ">習字</button>
-      <button id="btn-help" class="link" data-en="How to play" data-ja="遊び方" data-vi="Cách chơi">筆陣圖</button>
-      <button id="btn-ach" class="link" title="成就清單" data-en-title="All achievements" data-ja-title="実績の一覧" data-vi-title="Tất cả thành tựu"><span data-en="Achievements" data-ja="実績" data-vi="Thành tựu">成就</span> <span id="ach-n" class="dim"></span></button>
-      <button id="btn-say" class="link" title="卡在哪裡、哪裡好玩、哪裡看不懂，說給開發的人聽" data-en-title="Where you got stuck, what was fun, what was confusing: tell the developer" data-ja-title="詰まったところ、面白かったところ、わかりにくかったところを開発者に伝える" data-vi-title="Chỗ bị kẹt, chỗ vui, chỗ khó hiểu: kể cho người làm game" data-en="Feedback" data-ja="ご意見" data-vi="Góp ý">回饋</button>
-      <button id="btn-4d" class="link" title="直接試第四章（四維）的樣板" data-en-title="Try the chapter 4 (4D) prototype" data-ja-title="第四章（四次元）の試作を試す" data-vi-title="Chơi thử bản thử chương 4 (bốn chiều)" data-en="4D prototype" data-ja="四次元の試作" data-vi="Bản thử 4 chiều">四維樣板</button>
-    </div>
-    <div class="row langrow small" data-noconv><span class="dim" data-en="Language" data-ja="言語" data-vi="Ngôn ngữ">文字</span><button data-lang="hant" class="ghost on">繁體</button><button data-lang="hans" class="ghost">简体</button><button data-enlang="en" class="ghost">English</button><button data-enlang="ja" class="ghost">日本語</button><button data-enlang="vi" class="ghost" lang="vi">Tiếng Việt</button></div>
-    <p class="dim small keys" data-en="1–0 write the ten strokes · strokes in order make a character · ←→ turn on the Line · WASD move on the Page · Space/B forward and back in 3D · Y/U along w in 4D · H how to play" data-ja="1–0 で十画 · 筆順どおりに字 · ←→ 線で向きを変える · WASD 面で動く · スペース／B 立体で前後 · Y／U 四次元で w · H 遊び方" data-vi="1–0 viết mười nét · đúng thứ tự nét thành chữ · ←→ quay đầu trên Đường · WASD đi trên Mặt · Space/B tiến lùi trong 3 chiều · Y/U đi theo w trong 4 chiều · H cách chơi">1–0 寫十種筆畫 · 照筆順成字 · ←→ 一維轉向 · WASD 二維走 · 空白／B 三維前後 · Y／U 四維走 w · H 筆陣圖</p>
-    </div>
+    <button id="btn-say" class="bubble" title="卡在哪裡、哪裡好玩、哪裡看不懂，說給開發的人聽" data-en-title="Where you got stuck, what was fun, what was confusing: tell the developer" data-ja-title="詰まったところ、面白かったところ、わかりにくかったところを開発者に伝える" data-vi-title="Chỗ bị kẹt, chỗ vui, chỗ khó hiểu: kể cho người làm game"><b data-en="Feedback" data-ja="ご意見" data-vi="Góp ý">回饋</b><small data-en="tell the developer" data-ja="開発者に伝える" data-vi="kể cho người làm game">說給開發的人聽</small></button>
   </div>
 </div>
 
