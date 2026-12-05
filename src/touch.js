@@ -8,9 +8,26 @@
 // 只在觸控螢幕（hover: none 且 pointer: coarse）開；網址 ?touch=1／?touch=0 強制開關（測試用）。鍵盤照舊能用。
 (function () {
   'use strict';
-  const DEAD = 0.28;   // 搖桿推不到半徑的這麼多成，算沒推
-  const AXIS = 0.38;   // 八方向：往右的成分過這個值才算往右（約 67.5° 一格，斜的兩軸都算）
+  // v0.13.8 搖桿照《墨畫蒼生》v0.9.182 改（使用者：「跟著你的建議走」；量法與前後的數在規格書 §2.40）。原本中心固定在圈的正中、拇指底下看不見，
+  // 按下去離中心過死區（0.28 × 鈕能走的半徑）就當場走；方向是兩軸各過 0.38 才算，邊界沒有緩衝，拇指順著弧推時直走斜走來回跳。改成：
+  //   ① 按下那一點當中心（浮動）：按下不走，從那一點拖過死區才走；拖到 FOLLOW 外，中心跟著拇指挪——往回扳一下就換向，拇指慢慢滑偏也不會亂走。
+  //   ② 方向照扇區：正四方各 54°、斜四方各 36°（CARD＝27°），換向要多過 HYST（6°）。
+  //   ③ 死區照點數算：起步要拖過 max(DZ_MIN, DEAD × 半徑)，停下要退回它的 DZ_OFF 倍以內；半徑是圈的半徑，不足 R_MIN 照 R_MIN。
+  //   拖紙面走（一維、二維）同一套，圈跟著中心挪。
+  const DEAD = 0.28, DZ_MIN = 10, DZ_OFF = 0.6, FOLLOW = 0.62, R_MIN = 40, CARD = Math.PI * 27 / 180, HYST = Math.PI * 6 / 180, TAU = Math.PI * 2;
   const DIRK = ['TLeft', 'TRight', 'TUp', 'TDown'];   // game.js 的 DIRS 認這四個
+  const SEC = [['TRight'], ['TRight', 'TDown'], ['TDown'], ['TLeft', 'TDown'], ['TLeft'], ['TLeft', 'TUp'], ['TUp'], ['TRight', 'TUp']];   // 扇區 0 東、1 東南、2 南……（畫面的 y 往下）
+  // 角度 → 扇區：正四方各佔 ±CARD，其餘是斜的
+  function sector8(a) {
+    const q = ((a % TAU) + TAU) % TAU, ci = Math.round(q / (Math.PI / 2)), c = ci % 4, off = q - ci * Math.PI / 2;
+    return Math.abs(off) <= CARD ? c * 2 : (c * 2 + (off > 0 ? 1 : -1) + 8) % 8;
+  }
+  // 推的方向 → 扇區；上一個扇區 prev 還沒出它的範圍多過 HYST 就照舊（《墨畫蒼生》的 U.dir8，死區另外算）
+  function dir8(x, y, prev) {
+    const a = Math.atan2(y, x);
+    if (prev !== null && prev !== undefined) { let d = Math.abs(a - prev * Math.PI / 4) % TAU; if (d > Math.PI) d = TAU - d; if (d < (prev % 2 ? Math.PI / 4 - CARD : CARD) + HYST) return prev; }
+    return sector8(a);
+  }
   const params = new URLSearchParams(location.search);
   const forced = params.get('touch');
   const mq = window.matchMedia ? matchMedia('(hover: none) and (pointer: coarse)') : null;
@@ -19,29 +36,30 @@
 
   const TOUCH = {
     on: false, land: false, api: null, sig: '', joy: null, float: null,
-    // 推往 (dx, dy)、半徑 rad：回這一下要按著哪幾個方向
-    dirs(dx, dy, rad) {
-      const l = Math.hypot(dx, dy); if (l < DEAD * rad) return [];
-      const c = dx / l, s = dy / l, out = [];
-      if (c > AXIS) out.push('TRight'); else if (c < -AXIS) out.push('TLeft');
-      if (s > AXIS) out.push('TDown'); else if (s < -AXIS) out.push('TUp');
-      return out;
+    K: { DEAD, DZ_MIN, DZ_OFF, FOLLOW, R_MIN, CARD, HYST }, sector8, dir8,
+    // 一根手指的一步（搖桿與拖紙面共用）：s = { ox, oy 中心, r 圈的半徑, sec 上一個扇區 }，手指在 (x, y)。
+    // 中心照 FOLLOW 跟著拇指，算出這一下的扇區記回 s.sec；回離中心多遠（鈕照這個擺，最遠到 FOLLOW）
+    step(s, x, y) {
+      const re = Math.max(R_MIN, s.r), fol = re * FOLLOW, on = Math.max(DZ_MIN, re * DEAD);
+      let dx = x - s.ox, dy = y - s.oy, len = Math.hypot(dx, dy);
+      if (len > fol) { const k = (len - fol) / len; s.ox += dx * k; s.oy += dy * k; dx = x - s.ox; dy = y - s.oy; len = fol; }
+      s.sec = len < (s.sec === null || s.sec === undefined ? on : on * DZ_OFF) ? null : dir8(dx, dy, s.sec);
+      return { dx, dy };
     },
+    // 扇區 → 要按著哪幾個方向
+    keysOf(sec) { return sec === null || sec === undefined ? [] : SEC[sec].slice(); },
     // 把搖桿的方向接到遊戲：要按的按下去、不要的放開（遊戲停著時 keyDown 不收，下一次推動再補）
     want(list) {
       const g = TOUCH.api && TOUCH.api.game; if (!g) return;
       TOUCH.cur = list;
       for (const k of DIRK) { const on = list.indexOf(k) >= 0, has = g.keys.has(k); if (on && !has) g.keyDown(k); else if (!on && has) g.keyUp(k); }
     },
-    // 搖桿的鈕跟著手指（夾在圈裡）
-    knob(el, dx, dy, rad) {
-      const l = Math.hypot(dx, dy), k = l > rad ? rad / l : 1;
-      el.style.transform = 'translate(' + (dx * k).toFixed(1) + 'px,' + (dy * k).toFixed(1) + 'px)';
-    },
+    // 搖桿的鈕：離中心多遠就擺多遠（step() 已經夾在 FOLLOW 裡）
+    knob(el, dx, dy) { el.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)'; },
     setOn(on) {
       TOUCH.on = !!on;
       root.classList.toggle('touch', TOUCH.on);
-      if (!TOUCH.on) { root.classList.remove('touch-land', 'touch-port'); TOUCH.release(); if (TOUCH.api) { TOUCH.api.render.inset = null; TOUCH.api.render.mini = null; TOUCH.api.render.layout(); } }
+      if (!TOUCH.on) { root.classList.remove('touch-land', 'touch-port', 'tstack'); if ($('status')) $('status').style.maxWidth = ''; TOUCH.release(); if (TOUCH.api) { TOUCH.api.render.inset = null; TOUCH.api.render.mini = null; TOUCH.api.render.layout(); } }
       TOUCH.sig = '';
       if (TOUCH.api && TOUCH.api.changed) TOUCH.api.changed();
     },
@@ -67,7 +85,7 @@
       // 直拿時蓋在最上面的那一面（v0.13.3）：一支手機從直的轉成橫的
       const rot = document.createElement('div'); rot.id = 'trotate'; rot.setAttribute('role', 'alert');
       rot.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 14a46 46 0 0 1 42 27" fill="none" stroke="rgba(180,57,42,.7)" stroke-width="3" stroke-linecap="round"/><path d="M98 32l5 10-11 1" fill="none" stroke="rgba(180,57,42,.7)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
-        '<g class="ph"><rect x="40" y="26" width="40" height="70" rx="7" fill="#fffaf0" stroke="currentColor" stroke-width="3"/><rect x="45" y="34" width="30" height="50" rx="2" fill="rgba(180,57,42,.14)"/><circle cx="60" cy="89" r="2.6" fill="currentColor"/></g></svg><b></b><span></span>';
+        '<g class="ph"><rect x="40" y="26" width="40" height="70" rx="7" fill="#fffaf0" stroke="currentColor" stroke-width="3"/><rect x="45" y="34" width="30" height="50" rx="2" fill="rgba(180,57,42,.14)"/><circle cx="60" cy="89" r="2.6" fill="currentColor"/></g></svg><b></b><span></span><small></small>';   // small：鎖了直向的話先解開（v0.13.8）
       document.body.appendChild(rot);
       TOUCH.label();
       // 按著才算的鈕（前、後、w−、w＋）與一按就走的「閃」
@@ -83,23 +101,24 @@
         b.addEventListener('contextmenu', (e) => e.preventDefault());
       };
       left.querySelectorAll('.tb').forEach(hold); hold(dash);
-      // 搖桿：按在圈上（圈外一點也算）就抓住這根手指，放開回中間
+      // 搖桿：按在圈上（圈外一點也算）就抓住這根手指，按下那一點當中心、按下不走（v0.13.8），放開回中間
       const joy = $('tjoy');
       joy.addEventListener('pointerdown', (e) => {
         e.preventDefault(); if (window.SFX) SFX.init();
-        const r = joy.getBoundingClientRect();
-        TOUCH.joy = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, rad: r.width * 0.36 };
+        const ring = joy.querySelector('.ring').getBoundingClientRect();
+        TOUCH.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, r: ring.width / 2, sec: null };
         try { joy.setPointerCapture(e.pointerId); } catch (err) { /* 舊瀏覽器 */ }
-        TOUCH.joyMove(e);
+        joy.querySelector('.knob').style.transform = ''; TOUCH.want([]);
       });
       joy.addEventListener('pointermove', (e) => TOUCH.joyMove(e));
       const joyUp = (e) => { if (!TOUCH.joy || e.pointerId !== TOUCH.joy.id) return; TOUCH.joy = null; joy.querySelector('.knob').style.transform = ''; TOUCH.want([]); };
       joy.addEventListener('pointerup', joyUp); joy.addEventListener('pointercancel', joyUp); joy.addEventListener('lostpointercapture', joyUp);
-      // 拖紙面：手指按下的地方就是搖桿的中心
+      // 拖紙面：手指按下的地方就是搖桿的中心；中心跟著拇指挪時圈也跟著挪
       window.addEventListener('pointermove', (e) => {
         const f = TOUCH.float; if (!f || e.pointerId !== f.id) return;
-        const dx = e.clientX - f.x, dy = e.clientY - f.y;
-        TOUCH.knob(fl.querySelector('.knob'), dx, dy, f.rad); TOUCH.want(TOUCH.dirs(dx, dy, f.rad));
+        const d = TOUCH.step(f, e.clientX, e.clientY);
+        fl.style.left = f.ox.toFixed(1) + 'px'; fl.style.top = f.oy.toFixed(1) + 'px';
+        TOUCH.knob(fl.querySelector('.knob'), d.dx, d.dy); TOUCH.want(TOUCH.keysOf(f.sec));
       });
       const flUp = (e) => { const f = TOUCH.float; if (!f || e.pointerId !== f.id) return; TOUCH.float = null; fl.classList.add('hidden'); TOUCH.want([]); };
       window.addEventListener('pointerup', flUp); window.addEventListener('pointercancel', flUp);
@@ -110,8 +129,8 @@
     },
     joyMove(e) {
       const j = TOUCH.joy; if (!j || e.pointerId !== j.id) return;
-      const dx = e.clientX - j.cx, dy = e.clientY - j.cy;
-      TOUCH.knob(document.querySelector('#tjoy .knob'), dx, dy, j.rad); TOUCH.want(TOUCH.dirs(dx, dy, j.rad));
+      const d = TOUCH.step(j, e.clientX, e.clientY);
+      TOUCH.knob(document.querySelector('#tjoy .knob'), d.dx, d.dy); TOUCH.want(TOUCH.keysOf(j.sec));
     },
     // 紙上按下去：一維、二維拿來走就接手，回 true；三維、四維照舊是偷看（ui.js 的 drag）
     canvasDown(e) {
@@ -119,9 +138,9 @@
       const api = TOUCH.api, g = api.game;
       if (g.state !== 'play' || api.blocked() || !g.p || g.dim === 0) return false;
       if (!TOUCH.land || api.canOrbit()) return false;
-      const rad = 46;
-      TOUCH.float = { id: e.pointerId, x: e.clientX, y: e.clientY, rad };
-      const fl = $('tfloat'); fl.style.left = e.clientX + 'px'; fl.style.top = e.clientY + 'px'; fl.querySelector('.knob').style.transform = ''; fl.classList.remove('hidden');
+      const fl = $('tfloat');
+      fl.style.left = e.clientX + 'px'; fl.style.top = e.clientY + 'px'; fl.querySelector('.knob').style.transform = ''; fl.classList.remove('hidden');
+      TOUCH.float = { id: e.pointerId, ox: e.clientX, oy: e.clientY, r: (fl.getBoundingClientRect().width || 112) / 2, sec: null };
       return true;
     },
     // 鈕上的字跟著語言（前、後、閃）
@@ -130,7 +149,7 @@
       document.querySelectorAll('#tleft .tz .tb').forEach((b, i) => { b.textContent = i ? T('後', 'Back', '後', 'Lùi') : T('前', 'Fwd', '前', 'Tiến'); b.toggleAttribute('data-noconv', EN.on); });
       const d = $('tdash'); d.textContent = T('閃', 'Dash', '回避', 'Né'); d.toggleAttribute('data-noconv', EN.on);
       const r = $('trotate');
-      if (r) { r.querySelector('b').textContent = T('把手機橫過來', 'Turn your phone sideways', 'スマホを横向きに', 'Hãy xoay ngang điện thoại'); r.querySelector('span').textContent = T('這個遊戲橫著玩：左手走，右手寫。', 'This game is played in landscape: left thumb walks, right thumb writes.', 'このゲームは横画面で遊ぶ：左手で歩き、右手で書く。', 'Trò chơi này chơi màn hình ngang: tay trái đi, tay phải viết.'); r.toggleAttribute('data-noconv', EN.on); }
+      if (r) { r.querySelector('b').textContent = T('把手機橫過來', 'Turn your phone sideways', 'スマホを横向きに', 'Hãy xoay ngang điện thoại'); r.querySelector('span').textContent = T('這個遊戲橫著玩：左手走，右手寫。', 'This game is played in landscape: left thumb walks, right thumb writes.', 'このゲームは横画面で遊ぶ：左手で歩き、右手で書く。', 'Trò chơi này chơi màn hình ngang: tay trái đi, tay phải viết.'); r.toggleAttribute('data-noconv', EN.on); r.querySelector('small').textContent = T('轉了沒反應的話，手機可能鎖了直向：先從控制中心（Android 是快速設定）解開。', 'Nothing happens? Your phone may be locked to portrait: unlock rotation in Control Center (Quick Settings on Android).', '回しても変わらないときは、画面の向きがロックされているかも：コントロールセンター（Android はクイック設定）で解除を。', 'Xoay mà không đổi? Có thể điện thoại đang khóa xoay dọc: hãy mở khóa xoay trong Trung tâm điều khiển (Android: Cài đặt nhanh).'); }
       TOUCH.sig = '';
     },
     // 每一幀看一次：橫直、章、十三筆、畫面大小變了，就重排、重量紙能放多大（直拿只蓋板子、不排）
@@ -147,7 +166,7 @@
       }
       root.classList.remove('touch-port');
       const hgt = (id) => { const e = $(id); return e ? Math.round(e.offsetHeight / 6) + ',' + Math.round(e.offsetWidth / 12) : ''; };   // 狀態框、筆跡欄一長大就重量
-      const sig = [w, h, land, g.dim, x13, g.state, EN.lang, hgt('bottom'), hgt('topright'), hgt('bars'), hgt('tleft')].join('|');
+      const sig = [w, h, land, g.dim, x13, g.state, EN.lang, hgt('bottom'), hgt('topright'), hgt('bars'), hgt('tleft'), hgt('strokebar')].join('|');
       if (sig === TOUCH.sig) return;
       TOUCH.sig = sig; TOUCH.land = land;
       root.classList.add('touch-land'); root.classList.toggle('tx13', x13);
@@ -156,15 +175,32 @@
       // 量：版面先照新的 class 排好，再讀各塊的位置
       const rect = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? el.getBoundingClientRect() : null;
       // 橫拿：右上那一排（鈕＋狀態框）不能伸到命墨條上，太長就讓狀態框折行
-      const br = rect($('bars')); $('topright').style.maxWidth = br ? Math.max(200, w - br.right - 16) + 'px' : '';
-      const top = Math.max(...['bars', 'topright'].map(id => { const q = rect($(id)); return q ? q.bottom : 0; }), 0) + 6;
+      const br = rect($('bars')), tr = $('topright'), st = $('status'), btns = tr.querySelector('.hudbtns');
+      tr.style.maxWidth = br ? Math.max(200, w - br.right - 16) + 'px' : '';
+      const L = rect($('tleft')), P = rect(bar);
+      const l = L ? L.right + 8 : 12, rr = P ? w - P.left + 8 : 12, b = Math.max(10, h - (rect(bot) ? rect(bot).top : h) + 6);
+      // 紙的上緣只看橫向疊在紙那一塊（l 到 w − rr）上的東西：狀態框整個在筆盤那一欄上面，就不必把紙往下推
+      const topOver = (x0, x1) => Math.max(0, ...[$('bars'), st, btns].map(rect).filter(q => q && q.right > x0 + 1 && q.left < x1 - 1).map(q => q.bottom)) + 6;
+      // v0.13.8：字放大到 13 點後，外文的狀態框擠在鈕旁邊會折成細長一條（越南文三維折到七行、壓到筆盤，紙縮成一格不到 10 點）。
+      // 三種排法各量一次，挑紙的上緣最高的，而且狀態框不壓到筆盤：
+      //   甲 狀態框在鈕旁邊（原本的）；乙 狀態框收窄到筆盤那一欄，整個在筆盤上面；丙 狀態框排到鈕底下、撐滿那一欄；丁 排到鈕底下、收窄到筆盤那一欄
+      let best = null;
+      if (st && btns) {
+        const col = Math.max(120, rr - 14) + 'px';
+        for (const [stack, sw] of [[false, ''], [false, col], [true, ''], [true, col]]) {
+          root.classList.toggle('tstack', stack); st.style.maxWidth = sw;
+          const q = rect(st), t = topOver(l, w - rr), ok = !q || !P || q.bottom + 4 <= P.top;
+          if (!best || (ok && (!best.ok || t < best.t - 1))) best = { stack, sw, t, ok };
+        }
+        root.classList.toggle('tstack', best.stack); st.style.maxWidth = best.sw;
+      }
+      const top = topOver(l, w - rr);
       {
-        const L = rect($('tleft')), P = rect(bar);
-        const l = L ? L.right + 8 : 12, rr = P ? w - P.left + 8 : 12, b = Math.max(10, h - (rect(bot) ? rect(bot).top : h) + 6);
         r.inset = { t: top, b, l, r: rr };
         // 角上的小圖放左上：命墨維底下、搖桿上面；四維左手多一排 w 鈕擺不下，就放進紙的左上角
-        const colH = (L ? L.top : h) - top - 6;
-        r.mini = colH >= 84 ? { x: 8, y: top, w: Math.max(96, l - 14), h: colH } : { x: l + 4, y: top + 4, w: 156, h: 104 };
+        // 80：三維俯視圖最小那一格（56）加上 13 點的標題（v0.13.8）
+        const mt = topOver(8, Math.max(9, l - 6)), colH = (L ? L.top : h) - mt - 6;
+        r.mini = colH >= 80 ? { x: 8, y: mt, w: Math.max(96, l - 14), h: colH } : { x: l + 4, y: top + 4, w: 156, h: 104 };
         root.style.setProperty('--tl', l + 'px'); root.style.setProperty('--tr', rr + 'px');
       }
       root.style.setProperty('--tt', top + 'px');

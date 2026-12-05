@@ -67,20 +67,25 @@
   const game = new Game();
   const render = new Renderer($('world'));
   TUTOR.attach(game);
-  const ui = { panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '' };
+  const ui = { panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '', fitSig: '', sbBottom: 0, startSig: '' };
 
   // ---------- 面板 ----------
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
   function syncPause() { game.paused = (game.state === 'play' || game.state === 'ascend') && (!!ui.panel || ui.pauseOpen); if (game.paused) game.keys.clear(); }
-  function openPanel(id) { if (ui.panel) show(ui.panel, false); ui.panel = id; show(id, true); syncPause(); }
+  function openPanel(id) { if (ui.panel) show(ui.panel, false); ui.panel = id; show(id, true); syncPause();
+    if (id === 'dimcard') { cardReset(); queueMicrotask(() => { if (ui.panel === 'dimcard') cardPages(); }); }   // 卡的內文（觸控那一段、這一關的字）接著才放進去：等這一輪做完再量（v0.13.8）
+  }
   function closePanel() { if (ui.panel) show(ui.panel, false); ui.panel = null; syncPause(); }
   function setPause(on) {
     ui.pauseOpen = on && (game.state === 'play' || game.state === 'ascend');
     if (!ui.pauseOpen) { ui.look = false; render.orbit = null; }   // 繼續：繞開的鏡頭轉回選定的視角
     show('lookbar', ui.look); show('pause', ui.pauseOpen && !ui.look); $('pause-look').classList.toggle('hidden', !canOrbit()); syncPause();
     $('pause-teach').classList.toggle('hidden', !(ui.pauseOpen && game.state === 'play' && game.dim >= 1 && !game.tutor && game.run));   // 再看一次教學（v0.13.7）：序章本身就是教學、教程跑著時不給
-    ui.diffPick = null; if (ui.pauseOpen) renderPauseDiff();
+    ui.diffPick = null; if (ui.pauseOpen) { renderPauseDiff(); syncSound(); }
   }
+  // 聲音 開／關（v0.13.8）：亮著的是現在的狀態；N 鍵與這兩顆共用 SFX.set()，都記在 xieyi.zhan.mute
+  function syncSound() { document.querySelectorAll('#pause-sound [data-sound]').forEach(b => b.classList.toggle('on', (b.dataset.sound === 'off') === SFX.muted)); }
+  document.querySelectorAll('#pause-sound [data-sound]').forEach(b => b.addEventListener('click', () => { SFX.set(b.dataset.sound === 'off'); syncSound(); }));
   // ---------- 繞著看（v0.9.5，使用者同意的折衷：打仗時 V 換三種視角；要自由看就暫停後繞著看，或打仗時按住拖曳偷看、放開彈回） ----------
   const canOrbit = () => game.dim >= 3 && !!game.p && !!game.space && (game.state === 'play' || game.state === 'ascend');
   // 暫停時收起面板看四周（遊戲照樣停著）：拖曳畫面或方向鍵轉，V 換視角，Esc 或「繼續」接著打，「回暫停」回到面板
@@ -105,6 +110,7 @@
   function renderSlots() {
     Game.ensureGodSlot(game.diff);
     const box = $('slots'); box.innerHTML = '';
+    let sum = null;
     for (let n = 1; n <= Game.SLOTS; n++) {
       const s = Game.savedRun(n), god = n === Game.GOD_SLOT;
       const d = document.createElement('div');
@@ -112,11 +118,15 @@
       d.dataset.slot = n;
       if (s) d.title = saveText(s) + (s.god ? T('（不扣血）', ' (no HP loss)', '（HP が減らない）', ' (không mất máu)') : '');   // 細節（識字、命、斃敵）放在滑過去的提示裡，格子上只寫到哪裡
       // v0.11.2 照《墨畫蒼生》：起始頁上面那行說明拿掉，怎麼用寫進格子——空格「選這一格，落筆開新卷」，無敵格標它的規矩
-      d.innerHTML = '<div class="save-no">' + (god ? T('無敵', 'God', '無敵', 'Bất tử') + '<small>' + T('不扣血 · 不算成就', 'no HP lost · no achievements', 'HP 減らず · 実績なし', 'không mất máu · không tính thành tựu') + '</small>' : T(cn(n), String(n), cn(n), String(n))) + '</div>' +
-        '<div class="save-body">' + (s ? where(s.loop, s.dim, s.page) + rewardTag(s) + demoTag(s) + ' · ' + diffName(s.diff) : T('空格', 'Empty', '空き', 'Ô trống') + '<span class="save-tip">' + T('選這一格，落筆開新卷。', 'Pick it; Begin starts a new scroll here.', '選んで「筆を下ろす」で新しい巻。', 'Chọn ô này; «Hạ bút» để mở quyển mới ở đây.') + '</span>') + '</div>' +
-        (s ? '<div class="slot-btns">' + (contOk(n) ? '<button class="ghost small slot-go">' + T('續', 'Resume', '続き', 'Tiếp') + '</button>' : '') + '<button class="ghost small slot-del">' + T('清', 'Clear', '消す', 'Xóa') + '</button></div>' : '');
+      const rule = T('不扣血 · 不算成就', 'no HP lost · no achievements', 'HP 減らず · 実績なし', 'không mất máu · không tính thành tựu');
+      const body = '<div class="save-body">' + (s ? where(s.loop, s.dim, s.page) + rewardTag(s) + demoTag(s) + ' · ' + diffName(s.diff) : T('空格', 'Empty', '空き', 'Ô trống') + '<span class="save-tip">' + T('選這一格，落筆開新卷。', 'Pick it; Begin starts a new scroll here.', '選んで「筆を下ろす」で新しい巻。', 'Chọn ô này; «Hạ bút» để mở quyển mới ở đây.') + '</span>') + '</div>';
+      const btns = (cls) => s ? '<div class="' + cls + '">' + (contOk(n) ? '<button class="ghost small slot-go">' + T('續', 'Resume', '続き', 'Tiếp') + '</button>' : '') + '<button class="ghost small slot-del">' + T('清', 'Clear', '消す', 'Xóa') + '</button></div>' : '';
+      d.innerHTML = '<div class="save-no">' + (god ? T('無敵', 'God', '無敵', 'Bất tử') + '<small>' + rule + '</small>' : T(cn(n), String(n), cn(n), String(n))) + '</div>' + body + btns('slot-btns');
       box.appendChild(d);
+      // v0.13.8 手機橫拿：四格縮成一排小格，選著那一格寫到哪裡、續、清，排在底下這一行（電腦不顯示）
+      if (n === game.slot) { sum = document.createElement('div'); sum.className = 'slot-sum'; sum.dataset.slot = n; sum.innerHTML = body.replace('</div>', (god ? '<small class="god-rule">' + rule + '</small>' : '') + '</div>') + btns('sum-btns'); }
     }
+    if (sum) box.appendChild(sum);
     box.toggleAttribute('data-noconv', EN.on);   // 外語的格子不給簡體轉換碰
     show('btn-cont', contOk(game.slot));
   }
@@ -135,6 +145,35 @@
       (TOUCH.on && game.diff === 'easy' ? '<span class="tnote">' + esc(T('在手機上寫得比較慢的話，建議先玩「' + diffName('story') + '」。', 'If you write slowly on a phone, start with ' + diffName('story') + '.', 'スマホでゆっくり書くなら、まず「' + diffName('story') + '」から。', 'Nếu viết chậm trên điện thoại, nên bắt đầu với «' + diffName('story') + '».')) + '</span>' : ''); dd.toggleAttribute('data-noconv', EN.on);
     const dh = $('diff-hint'); dh.innerHTML = startDiffHint(game.diff); dh.toggleAttribute('data-noconv', EN.on); dh.classList.toggle('hard', game.diff === 'hard');
     renderAchRow();
+    fitStart();
+  }
+  // v0.13.8 手機橫拿的矮螢幕（style.css 那一段同一個條件）：語言列挪到左欄最底下（右欄少一行）；
+  // 還裝不下就一層一層收（#start 加 fit1…fit3，照墨畫蒼生「裝不下就收」）：1 收起難度的開局提醒、2 收起兩句副題、
+  // 3 收起故事、序章那一排小字也挪到左欄。換語言、轉向、換格、換難度、字型到了都重量（renderStart 與主迴圈的 ui.startSig）
+  const LANG_MQ = matchMedia('(max-height: 560px)'), FIT_STEPS = ['fit1', 'fit2', 'fit3'];
+  const phoneStart = () => document.documentElement.classList.contains('touch-land') && LANG_MQ.matches;
+  function placeRows() {
+    const st = $('start'), lang = st.querySelector('.langrow'), sub = st.querySelector('.subrow'), main = st.querySelector('.mainrow'), sl = st.querySelector('.scol.sl');
+    if (!lang || !sub || !main || !sl) return;
+    const left = phoneStart(), subLeft = left && st.classList.contains('fit3');
+    if (subLeft) { if (sub.parentNode !== sl || sub.nextElementSibling !== (lang.parentNode === sl ? lang : null)) sl.insertBefore(sub, lang.parentNode === sl ? lang : null); }
+    else if (sub.previousElementSibling !== main) main.after(sub);
+    if (left) { if (lang.parentNode !== sl || lang.nextElementSibling) sl.appendChild(lang); }
+    else if (lang.previousElementSibling !== sub) sub.after(lang);
+  }
+  function fitStart() {
+    const st = $('start'), pn = st.querySelector('.panel.title'), head = st.querySelector('.title-head'), mk = st.querySelector('.title-head .mark');
+    st.classList.remove(...FIT_STEPS); placeRows();
+    if (mk) { mk.style.height = ''; mk.style.display = ''; }
+    if (!phoneStart() || !pn || !pn.getClientRects().length) return;
+    // 標誌照左欄剩下的寬縮（標題四個字＋寫意印以外的地方，最高 62 點）；窄到不足 34 點高（第一代 iPhone SE）就收起，標題一行放得下
+    const sp = head ? head.querySelectorAll('h1.logo span') : [];
+    if (mk && sp.length) {
+      const logoW = sp[sp.length - 1].offsetLeft + sp[sp.length - 1].offsetWidth - sp[0].offsetLeft;   // 用版面的位置（砸下的動畫有 transform）
+      const h = Math.floor(Math.min(62, (head.clientWidth - logoW - 10 - 24) * 514 / 760));
+      if (h < 34) mk.style.display = 'none'; else if (h < 62) mk.style.height = h + 'px';
+    }
+    for (const c of FIT_STEPS) { if (pn.scrollHeight <= pn.clientHeight + 1) break; st.classList.add(c); placeRows(); }
   }
   // 成就（v0.10 使用者：收成一顆鈕，點開才是清單）：起始頁只有「成就 n／15」，清單在 #achpanel。
   // 每一條一方小印（四個字照印章讀法右起直下，得了是朱印、沒得是虛線框）、怎麼得、什麼時候在哪個難度得的
@@ -156,17 +195,18 @@
   // ---------- 難度（v0.10，使用者定：像《墨畫蒼生》一樣隨時可換，開局與換之前都提醒；全程爐火純青另有成就） ----------
   const achName = (n) => EN.vi ? '“' + R.ACH[n].vi + '”' : EN.on && !EN.ja ? '“' + R.ACH[n].en + '”' : '「' + T(n, R.ACH[n].en, R.ACH[n].ja) + '」';
   // 起始頁：照選著的難度說一句（開局的提醒）
+  // v0.13.8：「暫停時可以換」包在 .hint-more 裡，手機橫拿的起始頁收起來（暫停面板自己會講）
   function startDiffHint(k) {
-    const top = achName('入木三分'), mid = achName('登堂入室');
-    if (k === 'hard') return T('全程爐火純青寫完一卷，得' + top + '，也得' + mid + '。難度在暫停時可以換，換了就不算全程。',
-      'Finish a whole scroll on Mastery and you earn ' + top + ', and ' + mid + ' with it. You can change the difficulty while paused, but then it is no longer the whole scroll.',
-      '巻を通して達人で書き終えると' + top + '、あわせて' + mid + '。難易度は一時停止で変えられるが、変えると「通して」ではなくなる。', 'Viết trọn một quyển ở mức Lô hỏa thuần thanh sẽ đạt ' + top + ', kèm luôn ' + mid + '. Có thể đổi độ khó khi tạm dừng, nhưng đổi rồi thì không còn là “trọn quyển”.');
-    if (k === 'normal') return T('只在通透與爐火純青之間換著寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。難度在暫停時可以換。',
-      'Finish a scroll switching only between Advanced and Mastery and you earn ' + mid + '; all of it on Mastery earns ' + top + ' too. You can change the difficulty while paused.',
-      '上級と達人だけで一巻を書き終えると' + mid + '。通して達人なら' + top + 'も。難易度は一時停止で変えられる。', 'Viết xong một quyển chỉ đổi qua lại giữa Thông thấu và Lô hỏa thuần thanh sẽ đạt ' + mid + '; trọn quyển ở Lô hỏa thuần thanh thì đạt thêm ' + top + '. Có thể đổi độ khó khi tạm dừng.');
-    return T('難度在暫停時可以換。只用通透、爐火純青寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。',
-      'You can change the difficulty while paused. Finish a scroll using only Advanced and Mastery to earn ' + mid + '; all of it on Mastery earns ' + top + ' too.',
-      '難易度は一時停止で変えられる。上級と達人だけで一巻を書き終えると' + mid + '、通して達人なら' + top + 'も。', 'Có thể đổi độ khó khi tạm dừng. Viết xong một quyển chỉ dùng Thông thấu và Lô hỏa thuần thanh sẽ đạt ' + mid + '; trọn quyển ở Lô hỏa thuần thanh thì đạt thêm ' + top + '.');
+    const top = achName('入木三分'), mid = achName('登堂入室'), M = (s) => '<span class="hint-more">' + s + '</span>';
+    if (k === 'hard') return T('全程爐火純青寫完一卷，得' + top + '，也得' + mid + '。' + M('難度在暫停時可以換，換了就不算全程。'),
+      'Finish a whole scroll on Mastery and you earn ' + top + ', and ' + mid + ' with it.' + M(' You can change the difficulty while paused, but then it is no longer the whole scroll.'),
+      '巻を通して達人で書き終えると' + top + '、あわせて' + mid + '。' + M('難易度は一時停止で変えられるが、変えると「通して」ではなくなる。'), 'Viết trọn một quyển ở mức Lô hỏa thuần thanh sẽ đạt ' + top + ', kèm luôn ' + mid + '.' + M(' Có thể đổi độ khó khi tạm dừng, nhưng đổi rồi thì không còn là “trọn quyển”.'));
+    if (k === 'normal') return T('只在通透與爐火純青之間換著寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。' + M('難度在暫停時可以換。'),
+      'Finish a scroll switching only between Advanced and Mastery and you earn ' + mid + '; all of it on Mastery earns ' + top + ' too.' + M(' You can change the difficulty while paused.'),
+      '上級と達人だけで一巻を書き終えると' + mid + '。通して達人なら' + top + 'も。' + M('難易度は一時停止で変えられる。'), 'Viết xong một quyển chỉ đổi qua lại giữa Thông thấu và Lô hỏa thuần thanh sẽ đạt ' + mid + '; trọn quyển ở Lô hỏa thuần thanh thì đạt thêm ' + top + '.' + M(' Có thể đổi độ khó khi tạm dừng.'));
+    return T(M('難度在暫停時可以換。') + '只用通透、爐火純青寫完一卷，得' + mid + '；全程爐火純青，另得' + top + '。',
+      M('You can change the difficulty while paused. ') + 'Finish a scroll using only Advanced and Mastery to earn ' + mid + '; all of it on Mastery earns ' + top + ' too.',
+      M('難易度は一時停止で変えられる。') + '上級と達人だけで一巻を書き終えると' + mid + '、通して達人なら' + top + 'も。', M('Có thể đổi độ khó khi tạm dừng. ') + 'Viết xong một quyển chỉ dùng Thông thấu và Lô hỏa thuần thanh sẽ đạt ' + mid + '; trọn quyển ở Lô hỏa thuần thanh thì đạt thêm ' + top + '.');
   }
   // 暫停面板（v0.10.1 使用者定：不在一關打到一半時換）：一排四鈕，點別的難度出兩條路——「下一關起換」（這一關照舊打完）、
   // 「現在換，重打這一關」；序章與一章寫完等升維時直接換。點回原本的難度＝取消排定的。會丟掉「全程」的那一下紅字說清楚
@@ -282,7 +322,7 @@
   }
   // 十筆列的筆名：中文是「橫」，英文版是短名（horiz.、L-fall……）
   function labelStrokebar() {
-    for (const b of $('strokebar').children) { const s = R.STROKES[b.dataset.code], n = b.querySelector('.n'); n.textContent = T(s.name, s.short, s.shortJa, s.shortVi); n.toggleAttribute('data-noconv', EN.on); }
+    for (const b of $('strokebar').children) { const s = R.STROKES[b.dataset.code], n = b.querySelector('.n'); n.textContent = T(s.name, s.short, s.shortJa, s.shortVi).replace(/\.(?=\S)/g, '.\u200b'); n.toggleAttribute('data-noconv', EN.on); }   // v0.13.8：縮寫的點後面可以折行（ng.gập 在 13 點放不下一行）
     ui.barSig = '';
   }
   // 鎖（一維只開 1–5）、下一筆提示（一維與教程）、剛寫的那一筆閃一下。
@@ -459,6 +499,71 @@
     3: ['紙沿著摺痕摺成一個正方體，你在裡面。按著「前」向前、「後」後退；「視角」換鏡頭（身後、高處、斜側）。它只是超正方體的八個胞之一。', 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Hold Fwd or Back to move; View changes the camera (behind, above, side).', '紙が折り目に沿って立方体に折れ、あなたはその中にいる。「前」「後」を押して前後へ。「視点」でカメラを変える（背後・俯瞰・斜め）。この立方体は超立方体の八つの胞の一つにすぎない。', 'Giấy gấp theo nếp thành khối lập phương, bạn ở bên trong. Giữ «Tiến», «Lùi» để tiến lùi; «Góc nhìn» đổi máy quay (phía sau, trên cao, chếch bên). Khối này chỉ là một trong tám ô của siêu lập phương.'],
     4: ['八個胞合成超正方體，你走進它的裡面。多了一個方向 w：「w−」往 w 小、「w＋」往 w 大，「前」「後」照舊。你看得清的，只是你所在那一層的三維切面；別的 w 上的東西，只剩影子。', 'The eight cells close into a tesseract and you step inside. w− and w+ move along w; Fwd and Back work as before. What you see clearly is only the 3D slice at your own w; anything at another w is only a ghost.', '八つの胞が超立方体に閉じ、あなたはその内側へ入る。方向がもう一つ増える w：「w−」で w の小さいほうへ、「w＋」で大きいほうへ。「前」「後」はそのまま。はっきり見えるのは、いま居る層の三次元の切り口だけ。別の w にあるものは、影しか残らない。', 'Tám ô khép thành siêu lập phương, bạn bước vào bên trong. Có thêm một hướng w: «w−» về phía w nhỏ, «w+» về phía w lớn; «Tiến», «Lùi» vẫn như cũ. Thứ bạn thấy rõ chỉ là lát cắt ba chiều ở tầng w của bạn; những gì ở w khác chỉ còn là bóng.'],
   };
+  // ---------- 說明卡裝不下就分頁（v0.13.8，照《墨畫蒼生》的 ASK_PG：字級不縮，照實際高度切頁；使用者：「跟著你的建議走」）----------
+  // 一段話與它介紹的例字列算一塊、這一關的字算一塊，照畫面的高度一頁一頁裝。前幾頁是「下一頁 ▸」、頁數與「略過」，最後一頁才是「開始」；
+  // 第二頁起不再重複章名與標題，留給內文。Enter／空白：下一頁，最後一頁是開始；← → 翻頁；Esc 略過。
+  // 翻到最後一頁 0.3 息內按開始不算（PAGE_GUARD），免得連按把最後一頁跳過去。
+  const PAGE_GUARD = 300;
+  const card = { pages: null, i: 0, at: 0 };
+  function cardReset() {
+    const pn = document.querySelector('#dimcard .dimpanel');
+    card.pages = null; card.i = 0; card.at = 0;
+    if (pn) pn.classList.remove('later');
+    for (const el of $('dimcard-body').children) el.classList.remove('pg-off');
+    syncCardRow();
+  }
+  function cardPages(keep) {
+    const pn = document.querySelector('#dimcard .dimpanel'), body = $('dimcard-body'); if (!pn) return;
+    const at = keep && card.pages ? card.i : 0;
+    cardReset(); pn.scrollTop = 0;
+    if (pn.scrollHeight <= pn.clientHeight + 1) return;   // 一頁裝得下：照舊（量的是面板捲不捲；上下的外距會疊在一起，各自加總會多算）
+    const blocks = [];
+    for (const el of body.children) {
+      if (!el.getClientRects().length) continue;   // 觸控藏起來的按鍵段落
+      const prev = blocks[blocks.length - 1];
+      if (prev && el.classList.contains('exrow') && prev.length === 1 && prev[0].tagName === 'P') prev.push(el);   // 例字列跟著介紹它的那一段
+      else blocks.push([el]);
+    }
+    if (blocks.length < 2) return;
+    // 一頁一頁擺上去量：再多放一塊就會捲，這一頁到此為止（第二頁起不重複章名與標題）。量的時候底下一行照中間頁的樣子（下一頁、頁數、略過）
+    show('dimcard-next', true); show('dimcard-go', false); show('dimcard-skip', true); show('dimcard-pg', true); $('dimcard-pgn').textContent = '8／8';
+    const fits = (i, j, later) => {
+      const on = new Set(blocks.slice(i, j + 1).flat());
+      for (const el of body.children) el.classList.toggle('pg-off', !on.has(el));
+      pn.classList.toggle('later', later);
+      return pn.scrollHeight <= pn.clientHeight + 1;
+    };
+    const pages = [];
+    for (let i = 0; i < blocks.length;) {
+      let j = i; while (j + 1 < blocks.length && fits(i, j + 1, pages.length > 0)) j++;
+      pages.push(blocks.slice(i, j + 1).flat()); i = j + 1;
+    }
+    if (pages.length < 2) { cardReset(); return; }
+    card.pages = pages; card.i = Math.min(at, pages.length - 1); cardShow();
+  }
+  function cardShow() {
+    const pn = document.querySelector('#dimcard .dimpanel'), on = new Set(card.pages[card.i]);
+    for (const el of $('dimcard-body').children) el.classList.toggle('pg-off', !on.has(el));
+    pn.classList.toggle('later', card.i > 0); pn.scrollTop = 0;
+    if (card.i === card.pages.length - 1) card.at = performance.now();
+    syncCardRow();
+  }
+  function syncCardRow() {
+    const P = card.pages, last = !P || card.i === P.length - 1;
+    show('dimcard-next', !last); show('dimcard-go', last); show('dimcard-skip', !last); show('dimcard-pg', !!P);
+    if (P) { $('dimcard-pgn').textContent = (card.i + 1) + '／' + P.length; $('dimcard-prev').disabled = card.i === 0; }
+  }
+  function cardFlip(d) { if (!card.pages) return; const i = Math.max(0, Math.min(card.pages.length - 1, card.i + d)); if (i !== card.i) { card.i = i; cardShow(); } }
+  function cardStart() { if (card.pages && performance.now() - card.at < PAGE_GUARD) return; closePanel(); }
+  function cardKey(c) {
+    if (c === 'Escape') { closePanel(); return; }   // 略過
+    if (c === 'ArrowLeft' || c === 'PageUp') { cardFlip(-1); return; }
+    if (c === 'ArrowRight' || c === 'PageDown') { cardFlip(1); return; }
+    if (c === 'Enter' || c === 'Space') { if (card.pages && card.i < card.pages.length - 1) cardFlip(1); else cardStart(); }
+  }
+  window.addEventListener('resize', () => { if (ui.panel === 'dimcard') cardPages(true); });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { if (ui.panel === 'dimcard') cardPages(true); });   // 字型晚到：照新的字寬重切
+
   // ---------- 升維時的說明卡 ----------
   // 觸控（v0.13）：講按鍵的那一段（有 <kbd> 的段落）觸控時藏起來（style.css），開頭換成這一段
   const CARD_TOUCH = {
@@ -1037,6 +1142,34 @@
     if (on) setT(b, TOUCH.on && TOUCH.land ? T('視角', 'View', '視点', 'Góc nhìn') : T('視角 · ', 'View · ', '視点 · ', 'Góc nhìn · ') + viewName(R.VIEWS[game.view] || R.VIEWS[0]));   // 觸控橫拿：上面一排擠，只寫「視角」
   }
 
+  // v0.13.8 頂上一排讓位：字放大到 13 點以後，長的語言（越南文、英文）右上的關名框會壓到頂上那排筆鍵、右上的鈕會壓到往下挪的筆鍵列。
+  // 量實際的框：筆鍵列在頂上一排時，關名框照筆鍵列右邊剩的寬折行（右上的鈕在關名框底下，碰不到）；筆鍵列往下挪了（命墨條底下是空的），
+  // 右上那一欄（關名框、鈕）有哪一塊伸進筆鍵列那一帶，筆鍵列整排往左讓；讓到左邊緣還不夠（窄的視窗），整排再往下挪到那一欄底下，紙也跟著往下讓（render.topMin）。
+  // 只管電腦（觸控的排法在 touch.js）；hud() 在關名、筆鍵列、視角鈕、語言、視窗大小變了才叫它，字型載完重量一次
+  function fitTop() {
+    const sb = $('strokebar'), st = $('status'), hb = document.querySelector('#topright .hudbtns');
+    if (!TOUCH.on) st.style.maxWidth = '';   // 觸控時狀態框多寬由 touch.js 定（三種排法挑紙最大的）
+    sb.style.removeProperty('--sbx'); sb.style.removeProperty('--sby'); ui.sbBottom = 0;
+    let topMin = 0;
+    if (!TOUCH.on && game.p && game.state !== 'start' && sb.getClientRects().length) {
+      const s = sb.getBoundingClientRect(), a = st.getBoundingClientRect(); ui.sbBottom = s.bottom;
+      if (s.top <= a.top + 4) { if (a.height && a.left < s.right + 7.5) st.style.maxWidth = Math.max(160, Math.floor(a.right - s.right - 8)) + 'px'; }
+      else {
+        const col = [a, hb && hb.getClientRects().length ? hb.getBoundingClientRect() : null].filter(r => r && r.height);
+        const xr = Math.min(Infinity, ...col.filter(r => r.top < s.bottom && r.bottom > s.top).map(r => r.left));
+        if (xr < s.right + 8) {
+          const dx = Math.floor(Math.max(16 - s.left, xr - 8 - s.right)); sb.style.setProperty('--sbx', dx + 'px');
+          if (xr < s.right + dx + 7.5) {   // 讓到左邊緣還壓著：往下挪到右上那一欄底下
+            const dy = Math.ceil(Math.max(...col.filter(r => r.left < s.right + dx + 8).map(r => r.bottom)) + 6 - s.top);
+            if (dy > 0) { sb.style.setProperty('--sby', dy + 'px'); ui.sbBottom = s.bottom + dy; topMin = Math.ceil(ui.sbBottom + 6); }
+          }
+        }
+      }
+    }
+    if ((render.topMin || 0) !== topMin) { render.topMin = topMin; render.layout(); }
+  }
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { ui.fitSig = ''; ui.startSig = ''; });
+
   // ---------- HUD（每幀；只改有變的） ----------
   const setP = (el, v) => { const s = String(U.clamp(v, 0, 1).toFixed(4)); if (el._p !== s) { el._p = s; el.style.setProperty('--p', s); } };
   const setT = (el, s) => { if (el._t !== s) { el._t = s; el.textContent = s; } };
@@ -1068,10 +1201,13 @@
       $('status').innerHTML = '<b>' + here + '</b><br>' + (game.dim === 0 ? '<span class="dim">' + (game.pro && game.pro.i < nPro ? T('第 ' + (game.pro.i + 1) + '／' + nPro + ' 步', 'step ' + (game.pro.i + 1) + ' of ' + nPro, '第 ' + (game.pro.i + 1) + '／' + nPro + ' 歩', 'bước ' + (game.pro.i + 1) + '/' + nPro) : T('序章寫完', 'prologue done', '序章を終えた', 'xong phần mở đầu')) + '</span>' : '<span class="waves">' + T('陣 ', 'wave ', '陣 ', 'đợt ') + dots + '</span>' + T(' · 敵 ', ' · enemies ', ' · 敵 ', ' · địch ') + foes + ' · ' + diffName(game.run.diff) + (game.run.diffNext ? T('（下一關 ', ' (next: ', '（次の面 ', ' (màn sau: ') + diffName(game.run.diffNext) + T('）', ')', '）', ')') : '') + (six >= 0 ? '<br><span class="dim small" title="' + T('上下左右前後六個方向，各在交手時走滿 ' + R.SIX.each + ' 格', 'Walk ' + R.SIX.each + ' cells in each of the six directions while fighting', '上下左右前後の六方向を、戦いながらそれぞれ ' + R.SIX.each + ' マス歩く', 'Đi đủ ' + R.SIX.each + ' ô theo mỗi hướng trong sáu hướng khi đang giao chiến') + '">' + T('眼觀六路 ', 'Eyes on Six Roads ', '六路を見る ', 'Nhãn quan lục lộ ') + six + '／6</span>' : ''));
       $('status').toggleAttribute('data-noconv', EN.on);
     }
+    const fsig = ui.statSig + '|' + ui.barSig + '|' + ($('btn-view')._t || '') + '|' + [...document.querySelectorAll('#topright .hudbtns > button')].map(x => x.classList.contains('hidden') ? 0 : 1).join('') + '|' + EN.lang + '|' + innerWidth + 'x' + innerHeight + '|' + TOUCH.on;
+    if (ui.fitSig !== fsig) { ui.fitSig = fsig; fitTop(); }
     const b = game.boss;
     show('bossbar', !!b);
     if (b) { setP($('boss-fill'), b.hp / b.hpMax); $('bossbar').querySelector('b').textContent = T('塗', '塗 tú', '塗（ト）', '塗 (đồ)') + (b.shields && b.shields.length ? T(' · 盾 ', ' · shields ', ' · 盾 ', ' · khiên ') + b.shields.length : ''); }
-    const bt = Math.round(render.oy + 8) + 'px', tt = Math.round(render.oy + (b ? 44 : 10)) + 'px';
+    const top0 = Math.max(render.oy, (ui.sbBottom || 0) - 2);   // v0.13.8：筆鍵列往下挪、紙沒跟著挪時（三維十三鍵 1280–1359 寬），塗的命條與提示排在筆鍵列底下
+    const bt = Math.round(top0 + 8) + 'px', tt = Math.round(top0 + (b ? 44 : 10)) + 'px';
     if ($('bossbar').style.top !== bt) $('bossbar').style.top = bt;
     if ($('toasts').style.top !== tt) $('toasts').style.top = tt;
     if (game.pro && $('prologue').classList.contains('hidden') === false && window.innerWidth >= 1100) { const pt = Math.round(render.sy(5.4)) + 'px'; if ($('prologue').style.top !== pt) $('prologue').style.top = pt; }
@@ -1167,7 +1303,10 @@
     if (el && r.right < W * 0.35) { x = r.right + 12; y = cy - h / 2; }                 // 左邊的命條、墨條：擺在右邊
     else if (el && r.bottom < H * 0.3) { x = Math.min(r.right, W) - w; y = r.bottom + 10; }   // 頂上的鈕：擺在底下
     else { x = cx - w / 2; y = r.top - h - 14; if (y < 8) y = r.bottom + 14; }
-    const L = Math.round(U.clamp(x, 8, W - w - 8)) + 'px', T0 = Math.round(U.clamp(y, 8, H - h - 8)) + 'px';
+    x = U.clamp(x, 8, W - w - 8);
+    const sb = $('strokebar');   // v0.13.8：別蓋在筆鍵列上（往下挪了的筆鍵列、觸控的筆盤）：先試它底下，放不下試它上面
+    if (game.state !== 'start' && sb.getClientRects().length) { const q = sb.getBoundingClientRect(); if (x < q.right && x + w > q.left && y < q.bottom && y + h > q.top) { if (q.bottom + 10 + h <= H - 8) y = q.bottom + 10; else if (q.top - 10 - h >= 8) y = q.top - 10 - h; } }
+    const L = Math.round(x) + 'px', T0 = Math.round(U.clamp(y, 8, H - h - 8)) + 'px';
     if (d.style.left !== L) d.style.left = L; if (d.style.top !== T0) d.style.top = T0;
   }
   // anchor：介面元素、'you'（畫布上的「人」）
@@ -1204,7 +1343,7 @@
       else if (c === 'KeyH') { renderHelp(); openPanel('help'); } else if (c === 'Escape') closePanel();
       return;
     }
-    if (ui.panel === 'dimcard') { if (c === 'Enter' || c === 'Space' || c === 'Escape') closePanel(); return; }
+    if (ui.panel === 'dimcard') { if (!e.repeat) cardKey(c); return; }   // 說明卡：翻頁、開始、略過（v0.13.8）
     if (ui.panel === 'lesson') { if (c === 'Enter' || c === 'Space' || c === 'Escape') closePanel(); return; }   // 這一關的字（v0.13.4）
     if (game.tutor && !ui.panel && !ui.pauseOpen && c === 'Enter') { TUTOR.advance(game); return; }
     if (game.state === 'reward' && !ui.panel) { if (/^Digit[1-3]$/.test(c)) game.choose(+c.slice(-1) - 1); else if (c === 'Tab') { renderBook(); openPanel('book'); } return; }
@@ -1214,7 +1353,7 @@
     if (c === 'Escape') { if (ui.panel) closePanel(); else setPause(!ui.pauseOpen); return; }
     if (c === 'KeyH') { if (ui.panel === 'help') closePanel(); else { renderHelp(); openPanel('help'); } return; }
     if (c === 'Tab') { if (ui.panel === 'book') closePanel(); else { renderBook(); openPanel('book'); } return; }
-    if (c === 'KeyN') { toast(SFX.toggle() ? T('靜音', 'Muted', '消音', 'Đã tắt tiếng') : T('有聲', 'Sound on', '音あり', 'Có tiếng'), 'dim'); return; }
+    if (c === 'KeyN') { toast(SFX.toggle() ? T('靜音', 'Muted', '消音', 'Đã tắt tiếng') : T('有聲', 'Sound on', '音あり', 'Có tiếng'), 'dim'); syncSound(); return; }
     if (c === 'KeyV') { if (!ui.panel && game.dim >= 3 && game.p) cycleView(); return; }   // 暫停時也能換，停下來繞著看
     if (ui.pauseOpen && !ui.panel && canOrbit() && /^Arrow/.test(c)) {   // 暫停時按方向鍵：收起面板、繞著看
       if (!ui.look) lookAround(true);
@@ -1254,7 +1393,7 @@
   $('btn-new').addEventListener('click', () => begin(false));
   $('btn-cont').addEventListener('click', () => begin(true));
   $('slots').addEventListener('click', (e) => {
-    const card = e.target.closest('.slot'); if (!card) return;
+    const card = e.target.closest('.slot, .slot-sum'); if (!card) return;
     const n = parseInt(card.dataset.slot, 10); game.setSlot(n);
     if (e.target.closest('.slot-go')) { begin(true); return; }
     if (e.target.closest('.slot-del')) { game.clearRun(); }   // 無敵格清掉會由 renderSlots 補一個新的
@@ -1278,7 +1417,8 @@
   function pracStroke(code) { if (PRACTICE.stroke(code) === 'done' && PRACTICE.all()) game.award('臨池學書', true); renderPractice(); }
   $('help-close').addEventListener('click', closePanel);
   $('book-close').addEventListener('click', closePanel);
-  $('dimcard-go').addEventListener('click', closePanel);
+  $('dimcard-go').addEventListener('click', cardStart);
+  $('dimcard-next').addEventListener('click', () => cardFlip(1)); $('dimcard-prev').addEventListener('click', () => cardFlip(-1)); $('dimcard-skip').addEventListener('click', closePanel);
   $('btn-book').addEventListener('click', () => { renderBook(); openPanel('book'); });
   $('btn-pause').addEventListener('click', () => setPause(true));
   $('btn-view').addEventListener('click', (e) => { cycleView(); e.currentTarget.blur(); });   // blur：免得之後按空白鍵（向前）又按到這顆鈕
@@ -1324,6 +1464,7 @@
       // v0.11.3：起始頁露著時，背後換成示範局（src/attract.js）；那時主畫面被蓋住，不畫
       const demo = ATTRACT.frame(dt, game.state === 'start' && !$('start').classList.contains('hidden'));
       TOUCH.frame();   // 觸控：橫直、章、十三筆變了就重排，量紙能放多大
+      if (game.state === 'start') { const sig = innerWidth + 'x' + innerHeight + '|' + document.documentElement.className + '|' + EN.lang; if (ui.startSig !== sig) { ui.startSig = sig; fitStart(); } }
       // v0.13.4 這一關開頭的筆順教程：說明卡、教程框以外沒有別的面板時才跳（勾了「不自動跳出」就只記下、不跳）
       if (ui.lessonDue && !ui.panel && !ui.pauseOpen && !game.tutor && game.state === 'play' && game.dim >= 1 && game.run) { ui.lessonDue = false; levelLesson(); }   // v0.13.7：教程（一維、十三筆）跑著時先不跳；只有新字才跳
       if (!demo) render.draw(game);

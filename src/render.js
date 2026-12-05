@@ -34,7 +34,7 @@
         this.ox = I.l + (W - R.W * this.T) / 2; this.oy = I.t + Math.max(0, (H - R.H * this.T) / 2);
         return;
       }
-      const top = this.w < 720 ? 214 : this.w < 1100 ? 150 : 96, bottom = this.w < 720 ? 150 : 138, side = 16;   // 十筆列在頂上一排擺不下時另起一排，紙往下挪
+      const top = Math.max(this.w < 720 ? 214 : this.w < 1280 ? 150 : 96, this.topMin || 0), bottom = this.w < 720 ? 150 : 138, side = 16;   // 十筆列在頂上一排擺不下時另起一排，紙往下挪（v0.13.8：1280 以下，跟 style.css 的斷點一起；窄的視窗筆鍵列再往下讓時，ui.js 的 fitTop() 給 topMin）
       this.T = Math.max(14, Math.min((this.w - side * 2) / R.W, (this.h - top - bottom) / R.H));
       this.ox = (this.w - R.W * this.T) / 2; this.oy = top + Math.max(0, (this.h - top - bottom - R.H * this.T) / 2);
     }
@@ -81,6 +81,8 @@
       ctx.font = Math.round(size) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = color; ctx.fillText(L(ch), x, y + size * 0.04);
     }
+    // 這幾個字用 glyph 畫出來多寬（v0.13.8：角上小圖的標題放大到 13 點，框照字寬撐開）
+    textW(ctx, ch, size) { ctx.font = Math.round(size) + 'px ' + FONT; return ctx.measureText(L(ch)).width; }
     // 鏡像的字：mx = −1 左右相反（紙背、澤），my = −1 上下顛倒（莫比烏斯環的另一份）
     glyphM(ctx, ch, x, y, size, color, mx, my) {
       if (mx === 1 && my === 1) { this.glyph(ctx, ch, x, y, size, color); return; }
@@ -113,15 +115,18 @@
       this.fillCached(ctx, 'm' + code + '|' + Math.round(s * 2), () => BRUSH.shape(code, st.path.map(([a, b]) => [a * s * 0.82, b * s * 0.82]), Math.max(2.4, s * 0.26), 1, 11).polys, cx, cy, rgb, alpha);
     }
     // 敵頭上的筆順提示：一排小筆，底下是鍵號；寫對的亮紅。bare：只畫筆、不寫鍵號（四維，v0.13.5 使用者：只顯示字和筆畫順序）
+    // v0.13.8：鍵號不小於 13 點（照《墨畫蒼生》的字級規矩）；觸控一律 bare——筆盤上就有筆形，提示裡的鍵號用不上
     hint(ctx, seq, x, y, s, k, alpha, bare) {
+      if (window.TOUCH && TOUCH.on) bare = true;
       const n = seq.length, gap = s * 0.28, w = n * s + (n - 1) * gap, x0 = x - w / 2, al = alpha === undefined ? 1 : alpha;
-      ctx.fillStyle = 'rgba(' + PAPER + ',' + 0.82 * al + ')'; ctx.fillRect(x0 - 4, y - s - 3, w + 8, bare ? s + 6 : s * 1.75 + 6);
+      const fs = Math.max(13, Math.round(s * 0.62));
+      ctx.fillStyle = 'rgba(' + PAPER + ',' + 0.82 * al + ')'; ctx.fillRect(x0 - 4, y - s - 3, w + 8, bare ? s + 6 : s + fs + 7);
       for (let i = 0; i < n; i++) {
         const cx = x0 + i * (s + gap) + s / 2, cy = y - s / 2, on = i < k;
         this.miniStroke(ctx, seq[i], cx, cy, s * 0.9, on ? RED : INK, (on ? 1 : 0.85) * al);
         if (bare) continue;
-        ctx.font = Math.round(s * 0.62) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = 'rgba(' + (on ? RED : INK) + ',' + 0.7 * al + ')'; ctx.fillText(R.STROKES[seq[i]].key, cx, y + s * 0.42);
+        ctx.font = fs + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(' + (on ? RED : INK) + ',' + 0.7 * al + ')'; ctx.fillText(R.STROKES[seq[i]].key, cx, y + 2 + fs / 2);
       }
     }
 
@@ -177,11 +182,12 @@
       return Math.min(6, Math.floor((g.run.page + f) * 2 + 1e-6));
     }
     netMini(ctx, g) {
-      const lit = this.netLit(g), s = 15, W = 4 * s + 26, H = 3 * s + 34, [x0, y0] = this.miniAt(W, H, this.w - W - 16, Math.max(this.oy + 120, this.h - H - 170));
+      const lit = this.netLit(g), s = 15, tl = EN.tr('展開圖 ' + lit + '／6', 'net ' + lit + '/6', '展開図 ' + lit + '／6', 'khai triển ' + lit + '/6');
+      const W = Math.max(4 * s + 26, Math.ceil(this.textW(ctx, tl, 13)) + 14), H = 3 * s + 37, [x0, y0] = this.miniAt(W, H, this.w - W - 16, Math.max(this.oy + 120, this.h - H - 170));
       ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
-      this.glyph(ctx, EN.tr('展開圖 ' + lit + '／6', 'net ' + lit + '/6', '展開図 ' + lit + '／6', 'khai triển ' + lit + '/6'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
-      const N = this.NET(), bx = x0 + 13, by = y0 + 22;
+      this.glyph(ctx, tl, x0 + W / 2, y0 + 12, 13, 'rgba(' + INK + ',0.6)');
+      const N = this.NET(), bx = x0 + (W - 4 * s) / 2, by = y0 + 25;
       NET_ORDER.forEach((k, i) => {
         const [qx, qy] = N.sq[k], x = bx + (qx - N.x0) / N.s * s, y = by + qy / N.s * s, on = i < lit;
         ctx.fillStyle = on ? 'rgba(' + GOLD + ',0.55)' : 'rgba(255,250,238,0.6)'; ctx.fillRect(x, y, s, s);
@@ -288,7 +294,7 @@
       this.you = [x, y - 0.05 * T, 0.65 * T];
       const tx = Math.cos(phi) * L.face, ty = -Math.sin(phi) * L.face, nx = -Math.sin(phi), ny = -Math.cos(phi), ax = x + tx * 0.78 * T, ay = y + ty * 0.78 * T;
       ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.beginPath(); ctx.moveTo(ax + tx * 9, ay + ty * 9); ctx.lineTo(ax + nx * 6, ay + ny * 6); ctx.lineTo(ax - nx * 6, ay - ny * 6); ctx.closePath(); ctx.fill();
-      if (L.stall > 0) this.glyph(ctx, EN.word('滯'), x, y - 1.05 * T, 0.5 * T, 'rgba(' + RED + ',0.8)');
+      if (L.stall > 0) this.glyph(ctx, EN.word('滯'), x, y - 1.05 * T, Math.max(13, 0.5 * T), 'rgba(' + RED + ',0.8)');
       this.fxDraw(ctx, g, (a, b) => { const q = this.lineAt(a); return [q[0], q[1] + (b - R.LINE.y) * T]; });
     }
 
@@ -694,7 +700,7 @@
       const W = 150, H = 96, [x0, y0] = this.miniAt(W, H, this.w - W - 16, Math.max(108, this.oy - 4));
       ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
-      this.glyph(ctx, EN.tr('莫比烏斯環', 'Möbius strip', 'メビウスの帯', 'Dải Möbius'), x0 + W / 2, y0 + 11, 11, 'rgba(' + INK + ',0.6)');
+      this.glyph(ctx, EN.tr('莫比烏斯環', 'Möbius strip', 'メビウスの帯', 'Dải Möbius'), x0 + W / 2, y0 + 12, 13, 'rgba(' + INK + ',0.6)');
       const dots = [];
       if (g.boss) dots.push({ x: g.boss.x, y: g.boss.y, col: FOE, r: 4 });
       dots.push({ x: g.p.x, y: g.p.y, col: RED, r: 3.5 });
@@ -713,7 +719,7 @@
       for (let k = Math.ceil((c0 - 1) / L); k * L < c0 + R.W + 1; k++) {
         const X = this.sx(k * L);
         ctx.strokeStyle = 'rgba(' + GOLD + ',0.5)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X, y0); ctx.lineTo(X, y0 + H); ctx.stroke(); ctx.setLineDash([]);
-        this.glyph(ctx, EN.tr('接', 'seam', '継ぎ目', 'mối nối'), X + 10, y0 + 12, 12, 'rgba(' + GOLD + ',0.8)');
+        this.glyph(ctx, EN.tr('接', 'seam', '継ぎ目', 'mối nối'), X + 10, y0 + 12, 13, 'rgba(' + GOLD + ',0.8)');
       }
       ctx.restore();
       // 上下兩條邊：顏色沿著環慢慢變，走一圈（L 格）上邊的顏色正好變成下邊的
@@ -940,8 +946,8 @@
           }
         }
         if (e.rootT > 0) { ctx.strokeStyle = 'rgba(70,90,50,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y + e.r * T * 0.8, e.r * T * 1.1, e.r * T * 0.35, 0, 0, 7); ctx.stroke(); }
-        if (e.fearT > 0) this.glyph(ctx, EN.word('懼'), x, y - (e.r + 0.45) * T, 0.45 * T, 'rgba(' + RED + ',0.7)');
-        if (e.stunT > 0.05) this.glyph(ctx, EN.word('暈'), x, y - (e.r + 0.45) * T, 0.45 * T, 'rgba(' + INK + ',0.6)');
+        if (e.fearT > 0) this.glyph(ctx, EN.word('懼'), x, y - (e.r + 0.45) * T, Math.max(13, 0.45 * T), 'rgba(' + RED + ',0.7)');
+        if (e.stunT > 0.05) this.glyph(ctx, EN.word('暈'), x, y - (e.r + 0.45) * T, Math.max(13, 0.45 * T), 'rgba(' + INK + ',0.6)');
         // 命：打過才顯示（塗的命在畫面上方另畫）
         if (d.dim >= 1 && d.dim < 3 && e.hp < e.hpMax) {
           const bw = Math.max(0.9, e.r * 2) * T, by = y + (e.r + 0.28) * T;
@@ -990,7 +996,7 @@
       ctx.fillStyle = 'rgba(' + RED + ',0.85)'; ctx.beginPath(); ctx.arc(x + p.fx * 0.62 * T, y + p.fy * 0.62 * T, Math.max(2.5, 0.08 * T), 0, 7); ctx.fill();
       if (p.noT > 0) {
         ctx.strokeStyle = 'rgba(' + INK + ',' + (0.5 + 0.2 * Math.sin(now * 12)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 0.95 * T, 0, 7); ctx.stroke();
-        this.glyph(ctx, '不', x, y - 1.15 * T, 0.5 * T, 'rgba(' + INK + ',0.8)');
+        this.glyph(ctx, '不', x, y - 1.15 * T, Math.max(13, 0.5 * T), 'rgba(' + INK + ',0.8)');
       }
       if (p.jade > 0) { ctx.strokeStyle = 'rgba(90,150,120,0.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 0.85 * T, 0, Math.PI * 2 * Math.min(1, p.jade / 40)); ctx.stroke(); }
     }
@@ -1018,7 +1024,7 @@
       for (const x of g.texts) {
         if (x.z !== undefined) continue;
         const k = x.t / x.life, col = x.k === 'gold' ? GOLD : x.k === 'red' ? RED : x.k === 'green' ? '60,120,80' : INK, q = M(x.x, x.y);
-        this.glyph(ctx, EN.word(x.s), q[0], q[1] - k * 0.8 * T, 0.55 * T, 'rgba(' + col + ',' + (1 - k) + ')');
+        this.glyph(ctx, EN.word(x.s), q[0], q[1] - k * 0.8 * T, Math.max(13, 0.55 * T), 'rgba(' + col + ',' + (1 - k) + ')');
       }
     }
   }

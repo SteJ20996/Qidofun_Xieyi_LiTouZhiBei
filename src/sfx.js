@@ -2,7 +2,9 @@
 // 十筆各有各的筆聲：橫平、豎沉、撇快而收、捺先輕後重、點短促、提上揚、鉤一挑、折一頓；成字是一聲磬，筆畫越多磬越低越長；正字清脆。
 (function () {
   'use strict';
-  const SFX = { ctx: null, out: null, muted: false, noiseBuf: null };
+  // v0.13.8 聲音開關記在 xieyi.zhan.mute（'1' 靜音）：暫停面板的「聲音 開／關」與 N 鍵共用，下次打開照舊
+  const MUTE = 'xieyi.zhan.mute';
+  const SFX = { ctx: null, out: null, muted: (() => { try { return localStorage.getItem(MUTE) === '1'; } catch (e) { return false; } })(), noiseBuf: null };
   SFX.init = function () {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
@@ -13,7 +15,8 @@
       this.noiseBuf = buf;
     } catch (e) { this.ctx = null; }
   };
-  SFX.toggle = function () { this.muted = !this.muted; return this.muted; };
+  SFX.set = function (m) { this.muted = !!m; try { localStorage.setItem(MUTE, m ? '1' : '0'); } catch (e) { /* 記不住也照樣開關 */ } return this.muted; };
+  SFX.toggle = function () { return this.set(!this.muted); };
   SFX.play = function (fn) {
     if (!this.ctx || this.muted) return;
     if (this.ctx.state === 'suspended') this.ctx.resume();

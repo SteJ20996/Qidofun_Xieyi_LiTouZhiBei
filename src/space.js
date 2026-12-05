@@ -82,7 +82,7 @@
       if (o.labels) for (let i = 0; i < S.CELLS.length; i++) {
         const c = S.CELLS[i], a = AX[c.cell[0]], q = proj(a === 3 && c.cell[1] > 0 ? [0, -1.15, 0, 1] : [0, 1, 2, 3].map(k => (k === a ? c.cell[1] : 0)));   // 外面那個胞的中心投影到正中，跟裡面的重疊：標在它的頂面
         const on = o.cur === i, dn = (o.done || []).indexOf(i) >= 0;
-        r.glyph(ctx, c.name, q[0], q[1], Math.max(10, size * (on ? 0.32 : 0.2)), 'rgba(' + (on ? RED : dn ? GOLD : INK) + ',' + (on ? 1 : 0.55 * rv) * al + ')');
+        r.glyph(ctx, c.name, q[0], q[1], Math.max(13, size * (on ? 0.32 : 0.2)), 'rgba(' + (on ? RED : dn ? GOLD : INK) + ',' + (on ? 1 : 0.55 * rv) * al + ')');
       }
     },
   };
@@ -548,7 +548,7 @@
       for (const m of g.marks) if (m.z !== undefined) items.push({ z: D(p.x, p.y, m.z) - 0.02, f: () => SPACE.drawMark(r, m, cam) });
       for (const fl of g.flies) if (fl.d3) { const k = Math.min(1, fl.t / fl.T); items.push({ z: D(U.lerp(fl.ax, fl.bx, k), U.lerp(fl.ay, fl.by, k), U.lerp(fl.az, fl.bz, k)), f: () => { const k = Math.min(1, fl.t / fl.T), q = P(U.lerp(fl.ax, fl.bx, k), U.lerp(fl.ay, fl.by, k), U.lerp(fl.az, fl.bz, k)); if (q) r.glyph(ctx, fl.ch, q[0], q[1], 1.3 * q[2], 'rgba(' + INK + ',0.9)'); } }); }
       for (const x of g.parts) if (x.z !== undefined) items.push({ z: D(x.x, x.y, x.z), f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = 1 - x.t / x.life; if (x.k === 'stroke') { ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(x.rot * x.t * 6); r.strokeAt(ctx, x.code, 0, 0, 0.8 * q[2] * k, 0.2 * q[2], FOE, 0.7 * k, 0); ctx.restore(); } else { ctx.fillStyle = 'rgba(' + INK + ',' + 0.7 * k + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(1, x.s * q[2] * k), 0, 7); ctx.fill(); } } });
-      for (const x of g.texts) if (x.z !== undefined) items.push({ z: D(x.x, x.y, x.z), f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = x.t / x.life; r.glyph(ctx, EN.word(x.s), q[0], q[1] - k * 0.8 * q[2], 0.55 * q[2], 'rgba(' + (x.k === 'gold' ? GOLD : x.k === 'red' ? RED : INK) + ',' + (1 - k) + ')'); } });
+      for (const x of g.texts) if (x.z !== undefined) items.push({ z: D(x.x, x.y, x.z), f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = x.t / x.life; r.glyph(ctx, EN.word(x.s), q[0], q[1] - k * 0.8 * q[2], Math.max(13, 0.55 * q[2]), 'rgba(' + (x.k === 'gold' ? GOLD : x.k === 'red' ? RED : INK) + ',' + (1 - k) + ')'); } });
       items.sort((a, b) => b.z - a.z);
       for (const it of items) it.f();
       // 雷：紅圈圈住的那一柱，落下時一道直貫前後的墨
@@ -619,7 +619,7 @@
       const size = (e.kind === 'boss' ? 3.6 : e.kind === 'shield' ? 1.5 : 1.8) * q[2];
       ctx.strokeStyle = 'rgba(' + col + ',' + al * 0.6 + ')'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q[0], q[1], size * 0.6, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       r.glyph(ctx, e.t, q[0], q[1], size, 'rgba(' + col + ',' + al + ')');
-      r.glyph(ctx, 'w' + (ew > 0 ? '+' : '−') + Math.abs(ew).toFixed(0), q[0] + size * 0.62, q[1] + size * 0.5, Math.max(10, 0.32 * q[2]), 'rgba(' + col + ',' + Math.min(1, al + 0.2) + ')');
+      r.glyph(ctx, 'w' + (ew > 0 ? '+' : '−') + Math.abs(ew).toFixed(0), q[0] + size * 0.62, q[1] + size * 0.5, Math.max(13, 0.32 * q[2]), 'rgba(' + col + ',' + Math.min(1, al + 0.2) + ')');
       if (e.seq && e.seq.length >= 2 && e.spawnT <= 0 && !e.doomed && e.z >= g.p.z - 1.5) r.hint(r.ctx, e.seq, q[0], q[1] - size * 0.62 - 4, Math.max(12, 0.4 * q[2]), g.hintK(e), 0.65, true);
     },
     // 四維的降維：一整個立體沿 w 壓過來；離你的 w 越近，紅得越濃；那個金色方盒子（x、y、z 都要對準）是唯一的洞
@@ -689,25 +689,26 @@
       ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x, y, 42, h);
       const gr = ctx.createLinearGradient(0, Wy(0), 0, Wy(N)); gr.addColorStop(0, 'rgba(' + RED + ',0.35)'); gr.addColorStop(1, 'rgba(' + WATER + ',0.35)');
       ctx.fillStyle = gr; ctx.fillRect(x + 18, Wy(N), 6, Wy(0) - Wy(N));
-      r.glyph(ctx, 'w', x + 21, y + 7, 12, 'rgba(' + INK + ',0.7)');
-      r.glyph(ctx, 'U', x + 6, y + 18, 10, 'rgba(' + WATER + ',0.85)'); r.glyph(ctx, 'Y', x + 6, y + h - 20, 10, 'rgba(' + RED + ',0.85)');   // 哪一鍵往哪一頭
+      r.glyph(ctx, 'w', x + 21, y + 7, 13, 'rgba(' + INK + ',0.7)');
+      if (!(window.TOUCH && TOUCH.on)) { r.glyph(ctx, 'U', x + 6, y + 19, 13, 'rgba(' + WATER + ',0.85)'); r.glyph(ctx, 'Y', x + 6, y + h - 21, 13, 'rgba(' + RED + ',0.85)'); }   // 哪一鍵往哪一頭（觸控是左手的 w−、w＋ 鈕，不寫鍵名）
       ctx.fillStyle = 'rgba(' + RED + ',0.35)'; ctx.fillRect(x + 4, Wy(p.w + R.HYPER.wSlice), 34, Math.max(3, Wy(p.w - R.HYPER.wSlice) - Wy(p.w + R.HYPER.wSlice)));
       if (sp) for (const s of sp.sheets) if (s.axis === 'w') { ctx.strokeStyle = 'rgba(' + GOLD + ',0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, Wy(s.w)); ctx.lineTo(x + 40, Wy(s.w)); ctx.stroke(); }
       for (const e of g.foes) if (e.live) { ctx.fillStyle = e.kind === 'boss' ? 'rgba(' + FOE + ',0.95)' : e.kind === 'shield' ? 'rgba(120,40,30,0.85)' : 'rgba(' + FOE + ',0.7)'; ctx.beginPath(); ctx.arc(x + (e.kind === 'boss' ? 12 : e.kind === 'dot' ? 32 : 28), Wy(e.w || 0), e.kind === 'boss' ? 4.5 : e.kind === 'dot' ? 1.8 : 2.8, 0, 7); ctx.fill(); }
       ctx.fillStyle = 'rgba(' + RED + ',1)'; ctx.beginPath(); ctx.moveTo(x + 2, Wy(p.w)); ctx.lineTo(x + 10, Wy(p.w) - 5); ctx.lineTo(x + 10, Wy(p.w) + 5); ctx.closePath(); ctx.fill();
-      r.glyph(ctx, p.w.toFixed(1), x + 21, y + h - 6, 11, 'rgba(' + INK + ',0.7)');
+      const wv = p.w.toFixed(1); r.glyph(ctx, EN.vi ? wv.replace('.', ',') : wv, x + 21, y + h - 7, 13, 'rgba(' + INK + ',0.7)');
     },
     minimap(r, g) {
-      const ctx = r.ctx, p = g.p, wr = hyper(g) ? 54 : 0;
+      const ctx = r.ctx, p = g.p, wr = hyper(g) ? 54 : 0, tl = EN.tr('俯視', 'top view', '俯瞰', 'nhìn từ trên'), tw = Math.ceil(r.textW(ctx, tl, 13)) + 10;
       let W = 92, H = 92, x0 = r.w - W - 18, y0 = Math.max(200, r.h - H - 170);
       if (r.mini) {   // 觸控（v0.13）：放到 touch.js 給的那一塊，四維連左邊的 w 尺一起算；地方小就縮
         W = H = Math.max(56, Math.min(92, r.mini.h - 28, r.mini.w - 8 - wr));
-        const m = r.miniAt(W + 8 + wr, H + 24, 0, 0); x0 = m[0] + 4 + wr; y0 = m[1] + 18;
+        const bw = Math.max(W + 8, tw), m = r.miniAt(bw + wr, H + 24, 0, 0); x0 = m[0] + wr + (bw - W) / 2; y0 = m[1] + 18;
       }
+      const bw = Math.max(W + 8, tw), bx = Math.min(x0 + W / 2 - bw / 2, r.w - bw - 4);   // 標題 13 點（v0.13.8），比圖寬就撐開框
       const XX = (x) => x0 + x / X * W, ZZ = (z) => y0 + H - z / Z * H, sp = g.space;
-      ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(x0 - 4, y0 - 18, W + 8, H + 24);
+      ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(bx, y0 - 18, bw, H + 24);
       ctx.strokeStyle = 'rgba(' + INK + ',0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
-      r.glyph(ctx, EN.tr('俯視', 'top view', '俯瞰', 'nhìn từ trên'), x0 + W / 2, y0 - 9, 11, 'rgba(' + INK + ',0.55)');
+      r.glyph(ctx, tl, bx + bw / 2, y0 - 9, 13, 'rgba(' + INK + ',0.55)');
       ctx.fillStyle = 'rgba(' + RED + ',0.25)'; ctx.fillRect(x0, ZZ(p.z + S.slice), W, Math.max(2, (2 * S.slice) / Z * H));
       if (sp) {
         for (const w of sp.def.walls || []) { ctx.strokeStyle = 'rgba(96,88,72,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, ZZ(w.z)); ctx.lineTo(XX(w.hole[0]), ZZ(w.z)); ctx.moveTo(XX(w.hole[2]), ZZ(w.z)); ctx.lineTo(x0 + W, ZZ(w.z)); ctx.stroke(); }
@@ -716,14 +717,16 @@
       }
       for (const e of g.foes) if (e.live && SPACE.seen(g, e)) { ctx.fillStyle = e.kind === 'boss' ? 'rgba(' + FOE + ',0.9)' : e.kind === 'shield' ? 'rgba(120,40,30,0.8)' : 'rgba(' + FOE + ',0.7)'; ctx.beginPath(); ctx.arc(XX(e.x), ZZ(e.z), e.kind === 'boss' ? 5 : e.kind === 'dot' ? 1.6 : 2.6, 0, 7); ctx.fill(); }
       ctx.fillStyle = 'rgba(' + RED + ',1)'; ctx.beginPath(); ctx.arc(XX(p.x), ZZ(p.z), 3.5, 0, 7); ctx.fill();
-      if (hyper(g)) { SPACE.wRuler(r, g, x0 - 54, y0 - 18, H + 24); return; }
+      if (hyper(g)) { SPACE.wRuler(r, g, bx - 50, y0 - 18, H + 24); return; }
       // 超正方體：寫過一個胞以後才出現；寫完的胞填上金色（觸控時上面擺不下就不畫，第幾胞右上的狀態框有寫）
       const i = sp ? sp.i : 0;
-      if (r.mini && y0 - 108 < r.mini.y) return;
+      if (r.mini && y0 - 112 < r.mini.y) return;
       if (i > 0 || (g.state === 'shift' && g.shift && g.shift.kind !== 'dim')) {
         const ty = y0 - 92, done = Array.from({ length: i }, (_, k) => k);
-        ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(x0 - 4, ty - 16, W + 8, 84);
-        r.glyph(ctx, EN.tr('超正方體 · 第' + (i + 1) + '胞', 'tesseract · cell ' + (i + 1), '超立方体 · 第' + (i + 1) + '胞', 'siêu lập phương · ô ' + (i + 1)), x0 + W / 2, ty - 6, 11, 'rgba(' + INK + ',0.55)');
+        const tt = EN.tr('超正方體 · 第' + (i + 1) + '胞', 'tesseract · cell ' + (i + 1), '超立方体 · 第' + (i + 1) + '胞', 'siêu lập phương · ô ' + (i + 1));
+        const tb = Math.max(W + 8, Math.ceil(r.textW(ctx, tt, 13)) + 10), tx = Math.min(x0 + W / 2 - tb / 2, r.w - tb - 4);
+        ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(tx, ty - 20, tb, 88);
+        r.glyph(ctx, tt, tx + tb / 2, ty - 8, 13, 'rgba(' + INK + ',0.55)');
         TESS.draw(r, ctx, x0 + W / 2, ty + 32, 19, g.tessM || TESS.orient(Math.min(i, S.CELLS.length - 1)), { cur: i, done, spin: performance.now() / 4000, fill: true });
       }
     },
