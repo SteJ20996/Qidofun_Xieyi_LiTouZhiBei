@@ -120,7 +120,12 @@
       // v0.11.2 照《墨畫蒼生》：起始頁上面那行說明拿掉，怎麼用寫進格子——空格「選這一格，落筆開新卷」，無敵格標它的規矩
       const rule = T('不扣血 · 不算成就', 'no HP lost · no achievements', 'HP 減らず · 実績なし', 'không mất máu · không tính thành tựu');
       const body = '<div class="save-body">' + (s ? where(s.loop, s.dim, s.page) + rewardTag(s) + demoTag(s) + ' · ' + diffName(s.diff) : T('空格', 'Empty', '空き', 'Ô trống') + '<span class="save-tip">' + T('選這一格，落筆開新卷。', 'Pick it; Begin starts a new scroll here.', '選んで「筆を下ろす」で新しい巻。', 'Chọn ô này; «Hạ bút» để mở quyển mới ở đây.') + '</span>') + '</div>';
-      const btns = (cls) => s ? '<div class="' + cls + '">' + (contOk(n) ? '<button class="ghost small slot-go">' + T('續', 'Resume', '続き', 'Tiếp') + '</button>' : '') + '<button class="ghost small slot-del">' + T('清', 'Clear', '消す', 'Xóa') + '</button></div>' : '';
+      // v0.13.9 存檔匯出、匯入（src/xfer.js）：有存檔的多「匯出」；空格有「匯入」。無敵格不會空：還沒寫過的那一局當空格，有「匯入」（只收無敵格的局）
+      const inBtn = '<button class="ghost small slot-in" title="' + T('讀進一份匯出的存檔', 'Load an exported save', '書き出したセーブを読み込む', 'Đọc một bản lưu đã xuất') + '">' + T('匯入', 'Import', '取り込む', 'Nhập') + '</button>';
+      const outBtn = god && Game.godFresh(s) ? inBtn   // 無敵格還沒寫過：匯出沒東西帶，換成匯入（只收無敵格的局）
+        : '<button class="ghost small slot-out" title="' + T('把這一格存成檔案', 'Save this slot as a file', 'この枠をファイルに保存', 'Lưu ô này thành tệp') + '">' + T('匯出', 'Export', '書き出す', 'Xuất') + '</button>';
+      const btns = (cls) => s ? '<div class="' + cls + '">' + (contOk(n) ? '<button class="ghost small slot-go">' + T('續', 'Resume', '続き', 'Tiếp') + '</button>' : '') + outBtn + '<button class="ghost small slot-del">' + T('清', 'Clear', '消す', 'Xóa') + '</button></div>'
+        : '<div class="' + cls + '">' + inBtn + '</div>';
       d.innerHTML = '<div class="save-no">' + (god ? T('無敵', 'God', '無敵', 'Bất tử') + '<small>' + rule + '</small>' : T(cn(n), String(n), cn(n), String(n))) + '</div>' + body + btns('slot-btns');
       box.appendChild(d);
       // v0.13.8 手機橫拿：四格縮成一排小格，選著那一格寫到哪裡、續、清，排在底下這一行（電腦不顯示）
@@ -454,6 +459,7 @@
     setTimeout(() => { if (game.state === 'demoend') show('demoend', true); }, 1200);
   });
   $('demoend-home').addEventListener('click', () => goHome());
+  $('demoend-out').addEventListener('click', () => XFER.openExport(game.slot));   // v0.13.9：試玩寫完先存成檔案，完整版讀得進去
   // ---------- 再看一次教學（v0.13.7，使用者照《墨畫蒼生》暫停面板的「引路」要的「丁」）----------
   // 一維：在線上把教程（連按鍵那幾步）再走一遍，場上的敵先收起來、教完原樣放回（tutor.js 的 replay）；
   // 二維起：再開這一關的說明卡（沒有說明卡的關開這一章的章卡），這一關的字併在卡裡
@@ -1324,6 +1330,7 @@
   const NO_REPEAT = /^(KeyJ|Digit[0-9]|Numpad[0-9]|KeyI|KeyO|KeyP|KeyK|ShiftLeft|ShiftRight)$/;
   window.addEventListener('keydown', (e) => {
     const c = e.code;
+    if (XFER.isOpen()) { if (c === 'Escape') { e.preventDefault(); XFER.close(); } return; }   // v0.13.9 存檔匯出、匯入：鍵都給面板（文字框照常打字）
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].indexOf(c) >= 0) e.preventDefault();
     if (e.target && e.target.tagName === 'INPUT') return;
     SFX.init();
@@ -1396,6 +1403,8 @@
     const card = e.target.closest('.slot, .slot-sum'); if (!card) return;
     const n = parseInt(card.dataset.slot, 10); game.setSlot(n);
     if (e.target.closest('.slot-go')) { begin(true); return; }
+    if (e.target.closest('.slot-out')) { renderStart(); XFER.openExport(n); return; }   // v0.13.9
+    if (e.target.closest('.slot-in')) { renderStart(); XFER.openImport(n); return; }
     if (e.target.closest('.slot-del')) { game.clearRun(); }   // 無敵格清掉會由 renderSlots 補一個新的
     renderStart();
   });
@@ -1428,6 +1437,14 @@
   $('look-go').addEventListener('click', () => setPause(false));
   $('pause-help').addEventListener('click', () => { renderHelp(); openPanel('help'); });
   $('pause-home').addEventListener('click', goHome);
+  // v0.13.9 存檔匯出、匯入（src/xfer.js）。暫停時匯出的是現在回到主頁會留下的那一份（game.homeRun()），只算不寫
+  $('pause-out').addEventListener('click', () => XFER.openExport(game.slot, game.homeRun()));
+  XFER.init({
+    saveText,
+    imported(n) { game.setSlot(n); renderStart(); },
+    canResume: contOk,
+    resume(n) { game.setSlot(n); begin(true); },
+  });
   $('dead-again').addEventListener('click', () => begin(false, { prologue: false, tutorial: false }));
   $('dead-home').addEventListener('click', goHome);
   $('win-next').addEventListener('click', () => { show('win', false); game.nextLoop(); });

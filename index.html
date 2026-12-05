@@ -311,7 +311,8 @@
     <div class="row diffrow" id="pause-diff"></div>
     <div class="row diffpick hidden" id="pause-diff-pick"></div>
     <p class="small diff-hint" id="pause-diff-hint"></p>
-    <p class="dim small" data-en="Going home saves the start of this level; Continue restarts it from there." data-ja="ホームへ戻ると、この面の始めが記録される。次の「続き」はそこから。" data-vi="Về trang chính sẽ lưu lại đầu màn này; lần sau «Viết tiếp» sẽ bắt đầu lại từ đó.">回到主頁會記下這一關的開頭，下次「續卷」從那裡重寫。</p>
+    <!-- v0.13.9 匯出存檔（src/xfer.js）：匯出的是現在回到主頁會留下的那一份 -->
+    <div class="row saverow"><span class="dim small" data-en="Going home saves the start of this level; Continue restarts it from there." data-ja="ホームへ戻ると、この面の始めが記録される。次の「続き」はそこから。" data-vi="Về trang chính sẽ lưu lại đầu màn này; lần sau «Viết tiếp» sẽ bắt đầu lại từ đó.">回到主頁會記下這一關的開頭，下次「續卷」從那裡重寫。</span><button id="pause-out" type="button" class="ghost small" title="把這一格存成檔案：換電腦、換瀏覽器也接得上" data-en-title="Save this slot as a file, to carry on on another computer or browser" data-ja-title="この枠をファイルに保存：別のパソコンやブラウザでも続けられる" data-vi-title="Lưu ô này thành tệp, để chơi tiếp trên máy hay trình duyệt khác" data-en="Export save" data-ja="セーブを書き出す" data-vi="Xuất dữ liệu lưu">匯出存檔</button></div>
   </div>
 </div>
 
@@ -342,8 +343,21 @@
   <div class="panel title">
     <h1 data-en="&lt;span&gt;To be&lt;/span&gt; &lt;span&gt;continued&lt;/span&gt;" data-ja="&lt;span&gt;つ&lt;/span&gt;&lt;span&gt;づく&lt;/span&gt;" data-vi="&lt;span&gt;Còn&lt;/span&gt; &lt;span&gt;tiếp&lt;/span&gt;"><span>待</span><span>續</span></h1>
     <p class="lore" id="demoend-text"></p>
-    <p class="lore demo-soon" data-en="The full game is coming soon." data-ja="製品版は近日公開。" data-vi="Bản đầy đủ sắp ra mắt.">完整版敬請期待。</p>
-    <div class="row"><button id="demoend-home" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button><a id="demoend-site" class="btnlink ghost" href="https://stejoy.com/litouzhibei/" target="_blank" rel="noopener" data-en="About the game ↗" data-ja="ゲームの紹介 ↗" data-vi="Giới thiệu trò chơi ↗">遊戲介紹 ↗</a><span class="dim small" data-en="or press Enter" data-ja="Enter でも" data-vi="hoặc nhấn Enter">回車亦可</span></div>
+    <p class="lore demo-soon" data-en="The full game is coming soon. Save this game as a file now, and load it into the full game to carry on." data-ja="製品版は近日公開。この一局をファイルに保存しておけば、製品版に取り込んで続けられる。" data-vi="Bản đầy đủ sắp ra mắt. Hãy lưu ván này thành tệp, rồi nhập vào bản đầy đủ để viết tiếp.">完整版敬請期待。這一局可以先存成檔案，到時讀進完整版接著寫。</p>
+    <div class="row"><button id="demoend-home" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button><button id="demoend-out" type="button" class="ghost" data-en="Export save" data-ja="セーブを書き出す" data-vi="Xuất dữ liệu lưu">匯出存檔</button><a id="demoend-site" class="btnlink ghost" href="https://stejoy.com/litouzhibei/" target="_blank" rel="noopener" data-en="About the game ↗" data-ja="ゲームの紹介 ↗" data-vi="Giới thiệu trò chơi ↗">遊戲介紹 ↗</a><span class="dim small" data-en="or press Enter" data-ja="Enter でも" data-vi="hoặc nhấn Enter">回車亦可</span></div>
+  </div>
+</div>
+
+<!-- v0.13.9 存檔匯出、匯入（src/xfer.js）：字由程式照語言寫進來；存檔的原文一律不給簡體轉換碰 -->
+<div id="xfer" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="xfer-title">
+  <div class="panel xferpanel">
+    <h2 id="xfer-title"></h2>
+    <p id="xfer-text"></p>
+    <p class="dim small" id="xfer-help"></p>
+    <textarea id="xfer-area" class="hidden" data-noconv spellcheck="false" autocomplete="off" autocapitalize="off" rows="5"></textarea>
+    <input type="file" id="xfer-file" accept=".json,.txt,application/json,text/plain" hidden>
+    <div class="row" id="xfer-btns"></div>
+    <p class="small" id="xfer-note" role="status" aria-live="polite"></p>
   </div>
 </div>
 
@@ -428,6 +442,7 @@
 <script src="src/mark-data.js"></script>
 <script src="src/mark.js"></script>
 <script src="src/touch.js"></script>
+<script src="src/xfer.js"></script>
 <script type="text/plain" id="arphicpl" data-src="ARPHICPL.TXT"></script>
 <script src="src/ui.js"></script>
 <script src="src/hans.js"></script>

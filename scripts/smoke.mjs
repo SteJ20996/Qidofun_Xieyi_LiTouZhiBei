@@ -1787,6 +1787,8 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     const rec = async (name) => { for (const s of await p.evaluate(SMALL)) bad.push(tag + '/' + lang + '/' + name + ': ' + s); };
     const go = async (q) => { await p.goto(base + q, { waitUntil: 'load' }); await p.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 }); };
     await p.evaluate(SAVES8, true); await go(''); await p.waitForTimeout(3400); await rec('start');
+    await p.evaluate(() => XFER.openExport(1)); await p.waitForTimeout(150); await rec('export');   // v0.13.9 匯出、匯入的面板
+    await p.evaluate(() => { XFER.close(); localStorage.removeItem('xieyi.zhan.run3'); XFER.openImport(3); }); await p.waitForTimeout(150); await rec('import'); await p.evaluate(() => XFER.close());
     await go('?autostart=1&dim=2&diff=normal'); await p.waitForTimeout(1300); await p.evaluate(() => { ZHAN.ui.closePanel(); ZHAN.game.introT = 0.01; }); await p.waitForTimeout(1600); await rec('hud2d');
     await p.evaluate(() => ZHAN.ui.setPause(true)); await p.waitForTimeout(300); await rec('pause'); await p.evaluate(() => ZHAN.ui.setPause(false)); await p.waitForTimeout(150);
     await p.evaluate(() => ZHAN.ui.replayTeach()); await p.waitForTimeout(500); await rec('card'); await p.evaluate(() => ZHAN.ui.closePanel());
@@ -1801,7 +1803,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   for (const lang of ['hant', 'hans', 'en', 'ja', 'vi']) { const r = await fontScreens({ viewport: { width: 1280, height: 720 } }, lang, 'desk', true); small.push(...r.bad); ferrs.push(...r.errs); }
   for (const lang of ['hant', 'en', 'vi']) { const r = await fontScreens(devs8['iPhone 13 landscape'], lang, 'phone', false); small.push(...r.bad); ferrs.push(...r.errs); }
   { const r = await fontScreens({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true }, 'hant', 'tablet', false); small.push(...r.bad); ferrs.push(...r.errs); }
-  ok('v0.13.8 type size: every piece of text on screen is 13 px or more as drawn (font size × the transforms and zoom above it): start page, 2D, pause, chapter card, help, 3D on a 1280×720 desktop in 繁 简 English 日本語 Tiếng Việt; start, 2D, pause, card on a phone (繁, en, vi) and a tablet', small.length === 0, small.slice(0, 8));
+  ok('v0.13.8 type size: every piece of text on screen is 13 px or more as drawn (font size × the transforms and zoom above it): start page, the export and import panels (v0.13.9), 2D, pause, chapter card, help, 3D on a 1280×720 desktop in 繁 简 English 日本語 Tiếng Việt; start, export, import, 2D, pause, card on a phone (繁, en, vi) and a tablet', small.length === 0, small.slice(0, 8));
   ok('v0.13.8 type size: no page errors while measuring', ferrs.length === 0, ferrs.slice(0, 3));
   // ---- 畫布上筆順提示的鍵號：電腦不小於 13 點；觸控不寫鍵號（只有筆形與筆順） ----
   ok('v0.13.8 canvas stroke-order hint: the key digits under the strokes are drawn at 13 px or more even for small hints on a desktop; with touch on, no digits at all', await page.evaluate(() => {
@@ -2039,6 +2041,213 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   ok('?lang=hans opens in 简体; without demo=1 it is the full game (4D prototype link back)', await d.evaluate(() => I18N.hans && !EN.on && !Game.demo() && !document.getElementById('btn-4d').classList.contains('hidden') && document.getElementById('demo-note').classList.contains('hidden')));
   ok('demo: no page errors', derr.length === 0, derr.slice(0, 5));
   await ctx.close();
+}
+
+// ============ W. 存檔匯出、匯入（v0.13.9，提案第 10 項：試玩在 stejoy.com、完整版在 claude.ai，兩邊的瀏覽器存檔互相看不到）：src/xfer.js、Game.packXfer／parseXfer／cleanRun／meIn ============
+{
+  // 中文檔名：LANG=C 時 Chromium 會把非 ASCII 的下載檔名改成 download（玩家的系統都是 UTF-8），這一段另開一個 UTF-8 的瀏覽器
+  const xb = await chromium.launch({ env: Object.assign({}, process.env, { LANG: 'C.UTF-8' }) }), xerr = [];
+  const RUN = { v: 3, diff: 'hard', loop: 0, dim: 2, page: 1, learned: ['大', '口', '寸'], boons: {}, kills: 3, casts: 1, zheng: 2, time: 100, hp: 87.5, seen: [], uses: {} };
+  // claude.ai 的 downloads 能力（模擬）：__dl 決定 save 怎麼回；__dlNull 時 use('downloads') 回 null
+  const CLAUDE = () => { window.__dl = 'ok'; window.claude = { use: async (n) => (n !== 'downloads' || window.__dlNull ? null : { save: async (o) => { if (window.__dl !== 'ok') { const e = new Error(window.__dl); e.code = window.__dl; throw e; } window.__saved = o; return { status: 'saved' }; } }) }; };
+  async function xpage(lang, q, o) {
+    o = o || {};
+    const ctx = await xb.newContext(Object.assign({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW', acceptDownloads: true }, o.ctx || {})), p = await ctx.newPage();
+    p.on('pageerror', (e) => xerr.push(lang + ' pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') xerr.push(lang + ' console: ' + m.text()); });
+    await p.addInitScript(([l, run, seed]) => { try { if (sessionStorage.getItem('x.init')) return; sessionStorage.setItem('x.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off');
+      if (seed) { localStorage.setItem('xieyi.zhan.run', JSON.stringify(run)); localStorage.setItem('xieyi.zhan.ach', JSON.stringify({ '由點及線': { t: 1, diff: 'hard' } })); localStorage.setItem('xieyi.zhan.taught', JSON.stringify(['大'])); localStorage.setItem('xieyi.zhan.copy', JSON.stringify({ '大': 2 })); } } catch (e) {} }, [lang, RUN, o.seed !== false]);
+    if (o.claude) await p.addInitScript(CLAUDE);
+    if (o.claudeNull) await p.addInitScript(() => { window.__dlNull = true; });
+    await p.goto(base + (q || ''), { waitUntil: 'load' }); await p.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 }); await p.waitForTimeout(400);
+    return { ctx, p };
+  }
+  const slotBtns = (p) => p.evaluate(() => [1, 2, 3, 4].map(n => [...document.querySelectorAll('#slots .slot[data-slot="' + n + '"] .slot-btns button')].map(b => b.textContent).join('|')));
+  const xstate = (p) => p.evaluate(() => ({ open: XFER.isOpen(), title: document.getElementById('xfer-title').textContent, text: document.getElementById('xfer-text').textContent, help: document.getElementById('xfer-help').textContent, note: document.getElementById('xfer-note').textContent,
+    btns: [...document.querySelectorAll('#xfer-btns button')].map(b => b.textContent).join('|'), area: document.getElementById('xfer-area').classList.contains('hidden') ? null : document.getElementById('xfer-area').value, ro: document.getElementById('xfer-area').readOnly, state: ZHAN.game.state }));
+  const xbtn = async (p, label) => { await p.evaluate((l) => { const b = [...document.querySelectorAll('#xfer-btns button')].find(x => x.textContent === l); if (!b) throw new Error('no button ' + l); b.click(); }, label); await p.waitForTimeout(150); };
+
+  // ---- 起始頁的鈕：有存檔「續 匯出 清」、空格「匯入」、無敵格還沒寫過「續 匯入 清」 ----
+  const { ctx, p } = await xpage('hant');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
+  ok('v0.13.9 save export/import: slots with a save have 續 匯出 清, empty slots have 匯入, the untouched God slot has 匯入 in place of 匯出', JSON.stringify(await slotBtns(p)) === JSON.stringify(['續|匯出|清', '匯入', '匯入', '續|匯入|清']), await slotBtns(p));
+  // ---- 匯出：面板、鍵盤不漏到遊戲、Enter 按的是「存成檔案」、下載的檔 ----
+  await p.click('#slots .slot[data-slot="1"] .slot-out'); await p.waitForTimeout(250);
+  let x = await xstate(p);
+  ok('…匯出 opens 「匯出存檔 · 第一格」 with what is in the slot and three buttons (存成檔案 first, focused)', x.open && x.title === '匯出存檔 · 第一格' && /^卷一 · 第二章/.test(x.text) && x.btns === '存成檔案|複製文字|關閉' && await p.evaluate(() => document.activeElement && document.activeElement.textContent === '存成檔案'), x);
+  await p.keyboard.press('Digit1'); await p.keyboard.press('KeyN'); await p.waitForTimeout(100);
+  ok('…keys do not reach the game while it is open (1 and N do nothing; still on the start page)', await p.evaluate(() => XFER.isOpen() && ZHAN.game.state === 'start' && !document.getElementById('start').classList.contains('hidden')));
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 6000 }).catch(() => null), p.keyboard.press('Enter')]);
+  const fname = dl ? dl.suggestedFilename() : '', ftext = dl ? fs.readFileSync(await dl.path(), 'utf8') : '{}', fobj = JSON.parse(ftext);
+  ok('…Enter saves the file (the focused button), not a new game: 力透紙背-第一格-日期-時分.json', !!dl && /^力透紙背-第一格-\d{8}-\d{4}\.json$/.test(fname) && await p.evaluate(() => ZHAN.game.state === 'start'), fname);
+  const ver = await p.evaluate(() => R.VERSION);
+  ok('…the file: kind xieyi-zhan-save, this version, slot 1, not the demo, the slot’s game as stored, and the person’s records (achievements, taught characters, practice counts)', fobj.kind === 'xieyi-zhan-save' && fobj.ver === ver && fobj.slot === 1 && fobj.demo === false && fobj.save && fobj.save.dim === 2 && fobj.save.page === 1 && fobj.save.hp === 87.5 && fobj.save.learned.join('') === '大口寸' && fobj.me && fobj.me.ach['由點及線'] && fobj.me.taught.join('') === '大' && fobj.me.copy['大'] === 2, Object.keys(fobj));
+  x = await xstate(p);
+  ok('…and the panel says it downloaded, by name', /^下載了：力透紙背-第一格-/.test(x.note), x.note);
+  await xbtn(p, '複製文字'); await p.waitForTimeout(150);
+  x = await xstate(p);
+  const clip = await p.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+  ok('…複製文字 shows the same text read-only (data-noconv, never turned into 简体) and puts it on the clipboard', x.area === ftext && x.ro && clip === ftext && /^已經複製了/.test(x.note) && await p.evaluate(() => document.getElementById('xfer-area').hasAttribute('data-noconv')), x.note);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  ok('…Esc closes it; the start page stays', await p.evaluate(() => !XFER.isOpen() && ZHAN.game.state === 'start' && !document.getElementById('start').classList.contains('hidden')));
+
+  // ---- 匯入：貼上文字（多一個成就、教過的字、習字次數、說過的紙籤，局走到三維第三個胞） ----
+  const pack2 = JSON.parse(ftext);
+  Object.assign(pack2.save, { dim: 3, page: 2 }); pack2.me.ach['一字不差'] = { t: 5, diff: 'hard' }; pack2.me.ach['由點及線'] = { t: 9, diff: 'easy' }; pack2.me.taught = ['大', '口']; pack2.me.copy = { '大': 1, '口': 4 }; pack2.me.tips = { scatter: 1 };
+  const text2 = JSON.stringify(pack2);
+  await p.click('#slots .slot[data-slot="2"] .slot-in'); await p.waitForTimeout(250);
+  x = await xstate(p);
+  ok('…匯入 on an empty slot opens 「匯入存檔 · 讀進第二格」 with a box to paste into (focused on a computer) and 選檔案 讀進第二格 關閉', x.open && x.title === '匯入存檔 · 讀進第二格' && x.area === '' && !x.ro && x.btns === '選檔案|讀進第二格|關閉' && await p.evaluate(() => document.activeElement && document.activeElement.id === 'xfer-area'), x);
+  await xbtn(p, '讀進第二格');
+  ok('…讀進 with nothing in the box asks for a file or text first', /^先選檔案/.test((await xstate(p)).note), (await xstate(p)).note);
+  await p.fill('#xfer-area', text2); await p.waitForTimeout(150);
+  x = await xstate(p);
+  ok('…pasting says what the save is before anything is written', /^這一份：卷一 · 第三章/.test(x.note) && /按「讀進第二格」/.test(x.note) && await p.evaluate(() => localStorage.getItem('xieyi.zhan.run2') === null), x.note);
+  await xbtn(p, '讀進第二格'); await p.waitForTimeout(150);
+  x = await xstate(p);
+  const st2 = await p.evaluate(() => ({ run: JSON.parse(localStorage.getItem('xieyi.zhan.run2')), ach: JSON.parse(localStorage.getItem('xieyi.zhan.ach')), taught: JSON.parse(localStorage.getItem('xieyi.zhan.taught')), copy: JSON.parse(localStorage.getItem('xieyi.zhan.copy')), tips: JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}'), prac: PRACTICE.count('口'), slot: ZHAN.game.slot }));
+  ok('…讀進第二格 writes the game into slot 2 and selects it; the panel says what came in, that 1 achievement was added, and offers 續卷', st2.run && st2.run.dim === 3 && st2.run.page === 2 && st2.run.hp === 87.5 && st2.slot === 2 && /^讀進第二格了：卷一 · 第三章/.test(x.text) && x.help === '另外補上 1 個這裡還沒有的成就。' && x.btns === '續卷|關閉', x);
+  ok('…the person’s records merge and never go down: the missing achievement added (the one already here keeps its date), taught characters joined, practice counts take the larger, the 小紙籤 said', st2.ach['一字不差'] && st2.ach['由點及線'].t === 1 && st2.taught.join('') === '大口' && st2.copy['大'] === 2 && st2.copy['口'] === 4 && st2.prac === 4 && st2.tips.scatter === 1, st2);
+  await xbtn(p, '續卷'); await p.waitForTimeout(900);
+  ok('…續卷 goes straight into the imported game (三維, the third cell)', await p.evaluate(() => !XFER.isOpen() && ZHAN.game.dim === 3 && ZHAN.game.run.page === 2 && ZHAN.game.slot === 2), await p.evaluate(() => [ZHAN.game.state, ZHAN.game.dim, ZHAN.game.run && ZHAN.game.run.page]));
+  await p.evaluate(() => { ZHAN.ui.closePanel(); if (ZHAN.game.tutor) TUTOR.skip(ZHAN.game); ZHAN.ui.goHome(); ZHAN.game.setSlot(1); ZHAN.ui.goHome(); }); await p.waitForTimeout(250);   // 先回主頁（存的是第二格）再選第一格
+
+  // ---- 匯入：選檔案；太大的檔 ----
+  await p.click('#slots .slot[data-slot="3"] .slot-in'); await p.waitForTimeout(200);
+  await p.setInputFiles('#xfer-file', { name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(ftext) }); await p.waitForTimeout(300);
+  x = await xstate(p);
+  ok('…選檔案 reads the file into the box and says what it is', x.area === ftext && /^這一份：卷一 · 第二章/.test(x.note), x.note);
+  await p.setInputFiles('#xfer-file', { name: 'big.json', mimeType: 'application/json', buffer: Buffer.alloc(1100000, 32) }); await p.waitForTimeout(200);
+  ok('…a file over 1 MB is turned away without reading it', /太大/.test((await xstate(p)).note), (await xstate(p)).note);
+  await xbtn(p, '讀進第三格'); await p.waitForTimeout(100);
+  ok('…and the file read before it still goes in', await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run3')); return !!s && s.dim === 2 && s.page === 1; }));
+  await xbtn(p, '關閉');
+
+  // ---- 讀不進的：不是 JSON、別的遊戲、比這一版新、欄位不合、塞字串、無敵格的局進一般格、一般的局進無敵格；舊版存檔照 Game.migrate 換新 ----
+  const bad = [];
+  const tryIn = async (n, text) => { await p.evaluate((n) => { XFER.close(); localStorage.removeItem(Game.runKey(n)); if (n === 4) Game.ensureGodSlot('normal'); XFER.openImport(n); }, n); await p.fill('#xfer-area', text); await p.waitForTimeout(60); const peek = (await xstate(p)).note; await xbtn(p, n === 4 ? '讀進無敵格' : '讀進第三格'); const r = await xstate(p); return { peek, note: r.note, help: r.help, stored: await p.evaluate((n) => JSON.parse(localStorage.getItem(Game.runKey(n))), n) }; };
+  const cases = [
+    ['not JSON', 3, 'hello 存檔', /^看不懂這段文字/],
+    ['a 墨畫蒼生 save', 3, JSON.stringify({ kind: 'xieyi-save', ver: 'v0.10.1', data: {} }), /^這不是《力透紙背》的存檔/],
+    ['a newer version (wrapped)', 3, JSON.stringify(Object.assign({}, fobj, { ver: '0.99.0' })), /新的版本（v0\.99\.0）/],
+    ['a newer save format (v: 4)', 3, JSON.stringify(Object.assign({}, RUN, { v: 4 })), /新的版本/],
+    ['markup in a field', 3, JSON.stringify(Object.assign({}, RUN, { loop: '<img src=x onerror="window.__x=1">' })), /^這份存檔讀不出來/],
+    ['a page past the chapter', 3, JSON.stringify(Object.assign({}, RUN, { page: 7 })), /^這份存檔讀不出來/],
+    ['characters the game does not have', 3, JSON.stringify(Object.assign({}, RUN, { learned: ['龍'] })), /^這份存檔讀不出來/],
+    ['a God-slot game into an ordinary slot', 3, JSON.stringify(Object.assign({}, RUN, { god: true })), /^這是無敵格的局/],
+    ['an ordinary game into the God slot', 4, JSON.stringify(RUN), /^這不是無敵格的局/],
+  ];
+  for (const [name, n, text, re] of cases) { const r = await tryIn(n, text); const kept = n === 4 ? !!r.stored && r.stored.god && r.stored.dim === 1 && !(r.stored.kills > 0) : r.stored === null; if (!(re.test(r.note) && kept)) bad.push(name + ': ' + r.note); }
+  ok('…turned away, with the reason, and nothing written: not JSON, a 墨畫蒼生 save, a newer version, the v: 4 format, markup in a field, a page past the chapter, unknown characters, a God-slot game into an ordinary slot, an ordinary game into the God slot', bad.length === 0, bad);
+  ok('…markup in a file never reaches the page', await p.evaluate(() => window.__x === undefined && !document.querySelector('#xfer img')));
+  let r = await tryIn(3, JSON.stringify(RUN));
+  ok('…a bare game (what localStorage holds, no wrapper) is read', !!r.stored && r.stored.dim === 2 && r.stored.page === 1 && r.help === '', r.note);
+  r = await tryIn(3, JSON.stringify({ v: 2, diff: 'normal', loop: 0, dim: 2, page: 3, learned: ['大', '口', '寸'], boons: {}, kills: 1, casts: 0, zheng: 0, time: 5, hp: 100, seen: [] }));
+  ok('…an old v2 save is updated the way Game.migrate does it (二維 page 3 → the Möbius page)', !!r.stored && r.stored.v === 3 && r.stored.page === 2 && r.stored.noEasy === true, r.stored);
+  r = await tryIn(4, JSON.stringify(Object.assign({}, RUN, { god: true, kills: 9 })));
+  ok('…a God-slot game goes into the untouched God slot; after that the God slot has 匯出 again', !!r.stored && r.stored.god && r.stored.kills === 9 && (await p.evaluate(() => { XFER.close(); ZHAN.ui.goHome(); return [...document.querySelectorAll('#slots .slot[data-slot="4"] .slot-btns button')].map(b => b.textContent).join('|'); })) === '續|匯出|清', r.note);
+  ok('…a slot that has a save has no 匯入 (XFER.openImport refuses; 「已經有存檔了。先清掉，再匯入」)', await p.evaluate(() => !XFER.openImport(1) && /^第一格已經有存檔了/.test(XFER.refuse({ v: 3 }, 1))));
+
+  // ---- 暫停面板的「匯出存檔」：匯出現在回到主頁會留下的那一份，不寫進存檔；Esc 只關它、暫停面板還在 ----
+  await p.evaluate(() => { XFER.close(); ZHAN.game.setSlot(1); ZHAN.ui.goHome(); }); await p.waitForTimeout(150);
+  await p.click('#btn-cont'); await p.waitForTimeout(900);
+  await p.evaluate(() => { ZHAN.ui.closePanel(); ZHAN.game.introT = 0.01; }); await p.waitForTimeout(400);
+  await p.evaluate(() => { ZHAN.game.p.hp = 61.25; ZHAN.ui.setPause(true); }); await p.waitForTimeout(200);
+  const before = await p.evaluate(() => localStorage.getItem('xieyi.zhan.run'));
+  await p.click('#pause-out'); await p.waitForTimeout(200);
+  x = await xstate(p);
+  const onTop = await p.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!e && !!e.closest('#xfer'); });
+  const [dl2] = await Promise.all([p.waitForEvent('download', { timeout: 6000 }).catch(() => null), xbtn(p, '存成檔案')]);
+  const f2 = dl2 ? JSON.parse(fs.readFileSync(await dl2.path(), 'utf8')) : {};
+  ok('pause: 匯出存檔 opens over the pause panel; the file is what going home would keep (this level’s start, the HP now) and nothing is written to the save', x.open && onTop && x.title === '匯出存檔 · 第一格' && f2.save && f2.save.hp === 61.25 && f2.save.dim === 2 && f2.save.page === 1 && await p.evaluate(() => localStorage.getItem('xieyi.zhan.run')) === before, [x.title, onTop, f2.save && [f2.save.hp, f2.save.dim, f2.save.page]]);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  ok('…Esc closes only the export panel; the game stays paused with the pause panel up', await p.evaluate(() => !XFER.isOpen() && ZHAN.ui.state.pauseOpen && !document.getElementById('pause').classList.contains('hidden') && ZHAN.game.state === 'play'));
+  await ctx.close();
+
+  // ---- 在 claude.ai 的框裡：經 downloads 能力存（模擬）；使用者沒存、這個 App 存不了、能力沒有 → 給一段文字複製 ----
+  {
+    const { ctx, p } = await xpage('hant', '', { claude: true });
+    await p.click('#slots .slot[data-slot="1"] .slot-out'); await p.waitForTimeout(250);
+    let fired = false; p.on('download', () => { fired = true; });
+    await xbtn(p, '存成檔案'); await p.waitForTimeout(150);
+    let x = await xstate(p); const saved = await p.evaluate(() => window.__saved && { name: window.__saved.filename, kind: JSON.parse(window.__saved.data).kind });
+    ok('in claude.ai (downloads capability, mocked): 存成檔案 goes through claude.use("downloads").save with the file name and the JSON; no download link of its own; 「存好了」', !fired && !!saved && /^力透紙背-第一格-/.test(saved.name) && saved.kind === 'xieyi-zhan-save' && /^存好了：力透紙背-第一格-/.test(x.note) && x.area === null, [x.note, saved]);
+    await p.evaluate(() => { window.__dl = 'declined'; }); await xbtn(p, '存成檔案'); await p.waitForTimeout(150); x = await xstate(p);
+    const dec = /^沒有存/.test(x.note) && x.area === null;
+    await p.evaluate(() => { window.__dl = 'rate_limited'; }); await xbtn(p, '存成檔案'); await p.waitForTimeout(150); x = await xstate(p);
+    const busy = /^前一個存檔的視窗還開著/.test(x.note);
+    await p.evaluate(() => { window.__dl = 'host_unavailable'; }); await xbtn(p, '存成檔案'); await p.waitForTimeout(150); x = await xstate(p);
+    const host = /App 存不了/.test(x.note) && !!x.area && JSON.parse(x.area).kind === 'xieyi-zhan-save';
+    ok('…declined says it did not save (ask again by pressing again); rate_limited says wait; host_unavailable shows the text to copy instead', dec && busy && host, x.note);
+    await ctx.close();
+  }
+  {
+    const { ctx, p } = await xpage('hant', '', { claude: true, claudeNull: true });
+    await p.click('#slots .slot[data-slot="1"] .slot-out'); await p.waitForTimeout(250);
+    await xbtn(p, '存成檔案'); await p.waitForTimeout(200);
+    const x = await xstate(p);
+    ok('…claude.use("downloads") returns null (not granted / not offered): the text is shown to copy, with what to do with it', /^這裡不能直接存成檔案/.test(x.note) && !!x.area && JSON.parse(x.area).save.dim === 2, x.note);
+    await ctx.close();
+  }
+
+  // ---- 四種外語：面板、檔名、格子上的鈕；英文越南文不漏中文、外語不給簡體轉換碰 ----
+  const langs = [];
+  for (const [lang, title, inBtn, name] of [['en', 'Export save · slot 1', 'Import', /^ThroughThePage-slot1-\d{8}-\d{4}\.json$/], ['ja', 'セーブを書き出す · 一の枠', '取り込む', /^力透紙背-一の枠-\d{8}-\d{4}\.json$/], ['vi', 'Xuất dữ liệu lưu · ô 1', 'Nhập', /^ThroughThePage-slot1-\d{8}-\d{4}\.json$/], ['hans', '汇出存档 · 第一格', '汇入', /^力透纸背-第一格-\d{8}-\d{4}\.json$/]]) {
+    const { ctx, p } = await xpage(lang);
+    const b2 = (await slotBtns(p))[1];
+    await p.click('#slots .slot[data-slot="1"] .slot-out'); await p.waitForTimeout(250);
+    const x = await xstate(p), fn = await p.evaluate(() => XFER.fileName(1)), nc = await p.evaluate(() => document.getElementById('xfer').hasAttribute('data-noconv'));
+    const all = [x.title, x.text, x.help, x.btns].join(' ');
+    await p.evaluate(() => { XFER.close(); XFER.openImport(2); }); await p.waitForTimeout(150);
+    const y = await xstate(p), allI = [y.title, y.text, y.help, y.btns].join(' ');
+    const fine = x.title === title && b2 === inBtn && name.test(fn) && nc === (lang !== 'hans') && ((lang !== 'en' && lang !== 'vi') || !/[㐀-鿿]/.test(all + allI));
+    if (!fine) langs.push({ lang, title: x.title, b2, fn, nc, leak: (all + allI).match(/[㐀-鿿]+/g) });
+    await ctx.close();
+  }
+  ok('…English, 日本語, Tiếng Việt and 简体: the panel, the file name and the slot buttons are in that language (no Chinese left in English or Vietnamese; foreign text marked data-noconv)', langs.length === 0, langs);
+
+  // ---- 試玩：寫完那一張「匯出存檔」→ 完整版讀進空格 → 續卷就是三選一；試玩讀不了完整版走得更遠的局 ----
+  {
+    const { ctx, p } = await xpage('hant', '?demo=1', { seed: false });
+    await p.click('#btn-new'); await p.waitForTimeout(400);
+    await p.evaluate(() => { const g = ZHAN.game; g.tutor = null; g.enterDim(2, { page: 0, tutorial: false }); ZHAN.ui.closePanel(); g.introT = 0.05; });
+    for (let i = 0; i < 80 && await p.evaluate(() => ZHAN.game.state === 'play'); i++) { await p.evaluate(() => { const g = ZHAN.game; ZHAN.ui.closePanel(); for (const e of g.foes.slice()) { e.spawnT = 0; g.hitFoe(e, 1e6, {}); } }); await p.waitForTimeout(120); }
+    await p.waitForTimeout(1400);
+    await p.click('#demoend-out'); await p.waitForTimeout(200);
+    const top = await p.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!e && !!e.closest('#xfer'); });
+    const [dl3] = await Promise.all([p.waitForEvent('download', { timeout: 6000 }).catch(() => null), xbtn(p, '存成檔案')]);
+    const dname = dl3 ? dl3.suggestedFilename() : '', dtext = dl3 ? fs.readFileSync(await dl3.path(), 'utf8') : '{}', dobj = JSON.parse(dtext);
+    ok('demo: the 待續 card has 匯出存檔; the file is named 力透紙背-試玩-… and is marked demo, with the front cleared and the 三選一 pending', top && /^力透紙背-試玩-第一格-/.test(dname) && dobj.demo === true && dobj.save.dim === 2 && dobj.save.page === 0 && dobj.save.reward === true, dname);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+    ok('…Esc closes it back to the 待續 card (Enter under it did not go home)', await p.evaluate(() => !XFER.isOpen() && ZHAN.game.state === 'demoend' && !document.getElementById('demoend').classList.contains('hidden')));
+    const far = JSON.stringify(Object.assign({}, RUN, { dim: 3, page: 2 }));
+    await p.evaluate(() => { ZHAN.ui.goHome(); XFER.openImport(2); }); await p.fill('#xfer-area', far); await p.waitForTimeout(80); await xbtn(p, '讀進第二格');
+    ok('…the demo turns away a full-game save that went past the demo', /^這是完整版走得更遠的進度/.test((await xstate(p)).note) && await p.evaluate(() => localStorage.getItem('xieyi.zhan.run2') === null), (await xstate(p)).note);
+    await ctx.close();
+    const f = await xpage('hant', '', { seed: false });
+    await f.p.click('#slots .slot[data-slot="1"] .slot-in'); await f.p.waitForTimeout(200);
+    await f.p.setInputFiles('#xfer-file', { name: dname || 'd.json', mimeType: 'application/json', buffer: Buffer.from(dtext) }); await f.p.waitForTimeout(300);
+    const peek = (await xstate(f.p)).note;
+    await xbtn(f.p, '讀進第一格'); await xbtn(f.p, '續卷'); await f.p.waitForTimeout(1400);
+    ok('…the full game reads it (「試玩存的」) and 續卷 lands on the 三選一 — the demo’s progress carries over', /^這一份：卷一 · 第二章 · 二維 · 面 · 正面（待識字）.*（試玩存的）/.test(peek) && await f.p.evaluate(() => ZHAN.game.state === 'reward' && !!ZHAN.game.offers && !document.getElementById('reward').classList.contains('hidden')), [peek, await f.p.evaluate(() => ZHAN.game.state)]);
+    await f.ctx.close();
+  }
+
+  // ---- 手機橫拿與矮的視窗：倒下、卷終、試玩待續三張卡放得下，鈕都在卡裡（v0.13.9 收緊；試玩卡多了一顆） ----
+  const cards = [];
+  for (const [dev, opts] of [['iPhone SE', pw.devices['iPhone SE landscape']], ['iPhone 13', pw.devices['iPhone 13 landscape']], ['1024×540', { viewport: { width: 1024, height: 540 } }]]) for (const lang of ['hant', 'en', 'vi']) for (const demo of [false, true]) {
+    const { ctx, p } = await xpage(lang, '?' + (demo ? 'demo=1&' : '') + 'autostart=1&dim=2&diff=normal', { seed: false, ctx: Object.assign({ locale: 'zh-TW' }, opts) });
+    await p.waitForTimeout(500);
+    for (const c of demo ? ['demoend'] : ['dead', 'win']) {
+      await p.evaluate((c) => { const g = ZHAN.game; ZHAN.ui.closePanel(); g.state = c; g.emit(c, g.summary()); }, c); await p.waitForTimeout(1400);
+      const m = await p.evaluate((c) => { const pn = document.querySelector('#' + c + ' .panel'), P = pn.getBoundingClientRect(); const out = [...pn.querySelectorAll('button, a.btnlink')].filter(b => { const q = b.getBoundingClientRect(); return !(q.top >= P.top - 1 && q.bottom <= P.bottom + 1 && q.bottom <= innerHeight + 1 && q.right <= innerWidth + 1); }).map(b => b.textContent); return { scroll: pn.scrollHeight - pn.clientHeight, out }; }, c);
+      if (m.scroll > 1 || m.out.length) cards.push(dev + '/' + lang + '/' + c + ' ' + JSON.stringify(m));
+      await p.evaluate((c) => document.getElementById(c).classList.add('hidden'), c);
+    }
+    await ctx.close();
+  }
+  ok('v0.13.9 the 降維, 卷終 and 待續 cards fit without scrolling and keep their buttons on screen on an iPhone SE and iPhone 13 held sideways and a 1024×540 window (繁, English, Tiếng Việt)', cards.length === 0, cards);
+  ok('v0.13.9 save export/import: no page errors', xerr.length === 0, xerr.slice(0, 5));
+  await xb.close();
 }
 
 } catch (e) { checks.push('FAIL harness stopped: ' + e.message.split('\n')[0]); }

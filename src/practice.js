@@ -20,6 +20,7 @@
   const PRACTICE = {
     KEY, ORDER, groups, extraOpen,
     count(ch) { return load()[ch] || 0; },
+    reload() { S.count = null; },   // 匯入存檔併進了習字次數（v0.13.9）：下次照存著的重讀
     all() { const c = load(); return ORDER.every(ch => c[ch] > 0); },   // 臨池學書：字庫每個字都寫過
     total() { const c = load(); return ORDER.filter(ch => c[ch] > 0).length; },
     open(ch) { if (ch) PRACTICE.pick(ch); else if (!S.ch) PRACTICE.pick(ORDER[0]); },   // 再開面板接著上次寫到的那一筆

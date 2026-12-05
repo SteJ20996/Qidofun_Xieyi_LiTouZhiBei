@@ -61,6 +61,8 @@
     // 無敵格的底：第一章起、通透難度、不扣血。格子空了（打輸、清掉、沒玩過）就補一個，隨時有得玩
     static godRun(diff) { return { v: 3, diff: diff || 'normal', loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [], god: true }; }
     static ensureGodSlot(diff) { const k = Game.runKey(GOD_SLOT); if (!store.get(k)) store.set(k, Game.godRun(diff)); }
+    // v0.13.9 無敵格永遠有存檔；還沒寫過（剛補上的新局：沒斃敵、沒走時間）就當空格，給「匯入」讀別處的無敵格局
+    static godFresh(s) { return !!s && s.god === true && s.loop === 0 && !(s.time > 0) && !(s.kills > 0); }
     god() { return !!(this.run && this.run.god); }
     on(ev, f) { (this.listeners[ev] = this.listeners[ev] || []).push(f); }
     emit(ev, a) { for (const f of this.listeners[ev] || []) { try { f(a); } catch (e) { console.error(e); } } }
@@ -125,6 +127,98 @@
       return { v: 3, diff: s.diff || 'normal', loop: s.loop || 0, dim: 2, page: 0, learned, boons: s.boons || {}, kills: s.kills || 0, casts: s.casts || 0, zheng: 0, time: s.time || 0, hp: s.hp || P.hp, seen: s.seen || [] };
     }
     static savedRun(slot) { return Game.migrate(store.get(Game.runKey(slot || 1))); }
+    // ---------- 存檔匯出、匯入（v0.13.9，提案第 10 項：試玩在 stejoy.com、完整版在 claude.ai，兩邊的瀏覽器存檔互相看不到） ----------
+    // 一份檔：這一格的局（save）＋跟著人的紀錄（me：成就、最遠、教過的字、說過的小紙籤、習字次數、教過十三筆）。介面在 src/xfer.js
+    static verNewer(v) {   // 存它的那一版比這一版新：新版的欄位、字、關這裡不認得，不讀
+      const a = String(v || '').split('.').map(n => parseInt(n, 10) || 0), b = R.VERSION.split('.').map(n => parseInt(n, 10) || 0);
+      for (let i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); }
+      return false;
+    }
+    // 讀進來的局：照舊格式換新（migrate），再一欄一欄查型別與範圍，只留認得的欄。不合就回 null（檔案是別人給的，不能讓它把字串塞進畫面）
+    static cleanRun(s) {
+      if (!s || typeof s !== 'object' || Array.isArray(s) || (typeof s.v === 'number' && s.v > 3)) return null;
+      let o = null; try { o = Game.migrate(JSON.parse(JSON.stringify(s))); } catch (e) { o = null; }
+      if (!o) return null;
+      const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, num = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
+      const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), has = (t, k) => Object.prototype.hasOwnProperty.call(t, k);
+      const pages = [1, R.LINE.arcs.length, R.PAGES.length, R.SPACE.CELLS.length, R.HYPER.levels.length];
+      if (!has(R.DIFF, o.diff) || !int(o.loop, 0, 999) || !int(o.dim, 0, 4) || !int(o.page, 0, pages[o.dim] - 1) || !num(o.hp, 0.0001, 1e4)) return null;
+      const learned = Array.isArray(o.learned) ? o.learned.filter((c, i, a) => typeof c === 'string' && has(R.CHARS, c) && a.indexOf(c) === i) : null;
+      if (!learned || !learned.length) return null;
+      const out = { v: 3, diff: o.diff, loop: o.loop, dim: o.dim, page: o.page, learned, boons: {}, uses: {}, seen: [], hp: U.r4(o.hp) };
+      for (const k of ['kills', 'casts', 'zheng', 'time', 'lineWrong']) out[k] = num(o[k], 0, 1e9) ? o[k] : 0;
+      if (obj(o.boons)) for (const k in o.boons) if (has(R.BOONS, k) && int(o.boons[k], 0, R.BOONS[k].max)) out.boons[k] = o.boons[k];
+      if (obj(o.uses)) for (const c of learned) if (num(o.uses[c], 0, R.USE.max)) out.uses[c] = o.uses[c];
+      if (Array.isArray(o.seen)) out.seen = o.seen.filter((c, i, a) => typeof c === 'string' && has(R.SEQ, c) && a.indexOf(c) === i);
+      if (Array.isArray(o.six) && o.six.length === 6 && o.six.every(v => num(v, 0, 1e6))) out.six = o.six.slice();
+      for (const k of ['god', 'hardOnly', 'noEasy', 'skip', 'reward']) if (o[k] === true || o[k] === false) out[k] = o[k];
+      if (has(R.DIFF, o.diffNext)) out.diffNext = o.diffNext;
+      if (out.reward && out.dim !== 2 && out.dim !== 3) out.reward = false;   // 三選一只在二維、三維
+      return out;
+    }
+    // 跟著人的紀錄：匯出時抄一份，匯入時只加不減（成就沒得過的補上、最遠取大、教過的字與小紙籤取聯集、習字次數取大）
+    static meOut() {
+      const g = (k) => store.get(k);
+      return { ach: g(ACH_KEY) || {}, best: g(BEST_KEY) || {}, tut: !!g(TUT_KEY), x13: !!g(X13_KEY), taught: g('xieyi.zhan.taught') || [], tips: g('xieyi.zhan.tips') || {}, copy: g('xieyi.zhan.copy') || {} };
+    }
+    static meIn(me) {   // 回：這一次多了幾個成就
+      const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), has = (t, k) => Object.prototype.hasOwnProperty.call(t, k);
+      if (!obj(me)) return 0;
+      let gain = 0;
+      if (obj(me.ach)) {
+        const a = Game.achs(); let add = false;
+        for (const k0 in me.ach) {
+          const k = has(R.ACH_OLD, k0) ? R.ACH_OLD[k0] : k0, v = me.ach[k0];
+          if (!has(R.ACH, k) || a[k] || !obj(v)) continue;
+          a[k] = { t: typeof v.t === 'number' && isFinite(v.t) ? v.t : Date.now(), diff: has(R.DIFF, v.diff) ? v.diff : 'normal' }; add = true; gain++;
+        }
+        if (add) store.set(ACH_KEY, a);
+      }
+      if (obj(me.best)) {
+        const b = Game.best(), int = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
+        for (const [k, hi] of [['reach', 99999], ['wins', 1e6], ['loop', 999]]) if (int(me.best[k], hi) && me.best[k] > (b[k] || 0)) b[k] = me.best[k];
+        store.set(BEST_KEY, b);
+      }
+      if (me.tut === true) store.set(TUT_KEY, 1);
+      if (me.x13 === true) store.set(X13_KEY, 1);
+      if (Array.isArray(me.taught)) {
+        const t = store.get('xieyi.zhan.taught'), a = Array.isArray(t) ? t : [];
+        for (const c of me.taught) if (typeof c === 'string' && /^[㐀-鿿]$/.test(c) && a.indexOf(c) < 0) a.push(c);
+        store.set('xieyi.zhan.taught', a);
+      }
+      if (obj(me.tips)) {
+        const t = store.get('xieyi.zhan.tips'), o = obj(t) ? t : {};
+        for (const k in me.tips) if (/^[a-z]{1,16}$/.test(k) && me.tips[k]) o[k] = 1;
+        store.set('xieyi.zhan.tips', o);
+      }
+      if (obj(me.copy)) {
+        const t = store.get('xieyi.zhan.copy'), o = obj(t) ? t : {};
+        for (const c in me.copy) if (has(R.SEQ, c) && Number.isInteger(me.copy[c]) && me.copy[c] > 0 && me.copy[c] <= 1e6 && me.copy[c] > (o[c] || 0)) o[c] = me.copy[c];
+        store.set('xieyi.zhan.copy', o);
+        if (window.PRACTICE && PRACTICE.reload) PRACTICE.reload();
+      }
+      return gain;
+    }
+    // 檔案的原文 → { save, me, ver, demo } 或 { why: 'json'|'other'|'newer'|'shape' }（說法在 xfer.js）
+    // 認兩種：匯出的檔（kind: xieyi-zhan-save），或直接從瀏覽器存檔抄出來的那一格（只有局）
+    static parseXfer(text) {
+      let o = null; try { o = JSON.parse(String(text || '').trim()); } catch (e) { return { why: 'json' }; }
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return { why: 'json' };
+      if (o.kind === 'xieyi-save') return { why: 'other' };   // 《墨畫蒼生》的存檔
+      const wrap = o.kind === 'xieyi-zhan-save', s = wrap ? o.save : o, ver = wrap && typeof o.ver === 'string' ? o.ver.slice(0, 20) : '';
+      if (wrap && Game.verNewer(ver)) return { why: 'newer', ver };
+      if (s && typeof s === 'object' && typeof s.v === 'number' && s.v > 3) return { why: 'newer', ver };
+      if (!wrap && o.kind !== undefined) return { why: 'other' };
+      const save = Game.cleanRun(s); if (!save) return { why: 'shape' };
+      return { save, me: wrap ? o.me : null, ver, demo: wrap && o.demo === true };
+    }
+    static packXfer(slot, save) {   // 匯出的檔（原文）
+      return JSON.stringify({ kind: 'xieyi-zhan-save', game: R.TITLE, ver: R.VERSION, demo: Game.demo(), slot, at: new Date().toISOString(), save, me: Game.meOut() });
+    }
+    static importRun(slot, save, me) {   // 寫進第 slot 格（ui 先查過是空格、不是無敵格）；回多了幾個成就，寫不進去回 -1
+      try { localStorage.setItem(Game.runKey(slot), JSON.stringify(save)); } catch (e) { return -1; }
+      return Game.meIn(me);
+    }
     static best() { return store.get(BEST_KEY) || { reach: 0, wins: 0, loop: 0 }; }
     static tutorialDone() { return !!store.get(TUT_KEY); }
     static setTutorialDone() { store.set(TUT_KEY, 1); }
@@ -172,6 +266,8 @@
     // 回到主頁、換難度時記下的位置：這一關的開頭（序章從頭）。v0.10 以前三維、四維記成第一個胞，是 v0.3 加胞時留下的漏洞
     homeSave() { return this.dim === 0 ? { page: 0 } : { reward: false }; }
     saveRun(over) { if (this.run) { this.run.hp = U.r4(this.p.hp); store.set(Game.runKey(this.slot), Object.assign({}, this.run, over || {})); } }
+    // 現在回到主頁會留在這一格的那一份（暫停面板的「匯出存檔」用，v0.13.9）：打著的時候照 goHome 的寫法，只算不寫；等升維時已經存好了
+    homeRun() { return this.state === 'play' && this.run && this.p ? Object.assign({}, this.run, { hp: U.r4(this.p.hp) }, this.homeSave()) : Game.savedRun(this.slot); }
     clearRun() { store.del(Game.runKey(this.slot)); }
     // 最遠：卷 × 100 ＋ 維 × 10 ＋ 關
     reachNo() { return this.run.loop * 100 + this.dim * 10 + (this.dim >= 2 ? this.run.page : 0); }
