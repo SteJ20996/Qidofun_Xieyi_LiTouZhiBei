@@ -539,6 +539,9 @@ await run('space', async () => {
   ok('Space moves forward (deeper)', p.z > 3.5, p.z);
   const z1 = p.z; g.keyDown('KeyB'); await sleep(400); g.keyUp('KeyB');
   ok('B moves back', p.z < z1 - 0.5, p.z);
+  { const z2 = p.z; g.keyDown('KeyQ'); await sleep(400); g.keyUp('KeyQ'); const z3 = p.z; g.keyDown('KeyE'); await sleep(400); g.keyUp('KeyE');
+    ok('v0.13.13 Q moves forward, E moves back (Space/B still work)', z3 > z2 + 0.5 && p.z < z3 - 0.5, { z2, z3, z: p.z }); }
+  { g.keyDown('KeyQ'); g.keyDown('KeyE'); ok('v0.13.13 Q and E together cancel out', g.inputDepth() === 0); g.keyUp('KeyQ'); g.keyUp('KeyE'); }
   const x0 = p.x, y0 = p.y; g.keyDown('KeyD'); g.keyDown('KeyW'); await sleep(300); g.keyUp('KeyD'); g.keyUp('KeyW');
   ok('WASD still move up/down/left/right on the page', p.x > x0 + 0.5 && p.y < y0 - 0.5);
   quietSpace(0);
@@ -1750,9 +1753,9 @@ ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no D
     const fw = box('#tleft .tz'), m = ZHAN.render.mini;
     return ks.length === 13 && I.right <= one.left && Math.abs(I.top - one.top) < 1 && Math.abs(P.top - seven.top) < 1 && getComputedStyle(document.querySelector('#tleft .tz')).display !== 'none' && fw.b <= box('#tjoy').t + 1 && !!m && m.y + m.h <= fw.t + 1;
   }, box.toString()));
-  const z0 = await t.p.evaluate(() => ZHAN.game.p.z), fwd = await t.at('#tleft .tz .tb[data-key="Space"]');
-  await t.touch('touchStart', [[fwd[0], fwd[1]]]); await t.p.waitForTimeout(450); const held = await t.p.evaluate(() => ({ z: ZHAN.game.p.z, sp: ZHAN.game.keys.has('Space') })); await t.touch('touchEnd', []); await t.p.waitForTimeout(80);
-  ok('touch 3D: holding Fwd moves forward, letting go stops', held.sp && held.z > z0 + 0.3 && await t.p.evaluate(() => !ZHAN.game.keys.has('Space')), { z0, held });
+  const z0 = await t.p.evaluate(() => ZHAN.game.p.z), fwd = await t.at('#tleft .tz .tb[data-key="KeyQ"]');
+  await t.touch('touchStart', [[fwd[0], fwd[1]]]); await t.p.waitForTimeout(450); const held = await t.p.evaluate(() => ({ z: ZHAN.game.p.z, sp: ZHAN.game.keys.has('KeyQ') })); await t.touch('touchEnd', []); await t.p.waitForTimeout(80);
+  ok('touch 3D: holding Fwd moves forward, letting go stops', held.sp && held.z > z0 + 0.3 && await t.p.evaluate(() => !ZHAN.game.keys.has('KeyQ')), { z0, held });
   const mid = await t.p.evaluate(() => [ZHAN.render.ox + 12 * ZHAN.render.T, ZHAN.render.oy + 5 * ZHAN.render.T]);
   await t.touch('touchStart', [[mid[0], mid[1]]]); await t.touch('touchMove', [[mid[0] + 70, mid[1]]]); const pk = await t.p.evaluate(() => ({ o: !!ZHAN.render.orbit, n: ZHAN.game.keys.size })); await t.touch('touchEnd', []);
   ok('touch landscape 3D: dragging the page peeks around (it does not walk)', pk.o && pk.n === 0, pk);

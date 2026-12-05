@@ -70,7 +70,7 @@
     reset() {
       this.p = null; this.run = null; this.dim = 1; this.shift = null; this.tutor = null;
       this.foes = []; this.hz = []; this.sp = []; this.marks = []; this.blooms = []; this.parts = []; this.drops = []; this.texts = []; this.flies = [];
-      this.buf = []; this.pend = []; this.fork = null; this.bufT = 0; this.queued = null; this.tried = 0;
+      this.buf = []; this.pend = []; this.fork = null; this.bufT = 0; this.queued = null; this.tried = 0; this.cool = {};
       this.t = 0; this.shake = 0; this.hitStop = 0; this.slowT = 0; this.slowK = 1;
       this.wave = -1; this.waveT = 0; this.pageT = 0; this.pageDone = false; this.introT = 0;
       this.mergeTick = 0; this.nextId = 1;
@@ -83,9 +83,8 @@
       opts = opts || {};
       this.diff = diff || this.diff; store.set(DIFF_KEY, this.diff);
       this.reset(); this.keys.clear();
-      this.run = { v: 3, diff: this.diff, loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [], uses: {} };
+      this.run = { v: 3, diff: this.diff, loop: 0, dim: 1, page: 0, learned: R.START_CHARS.slice(), boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: P.hp, seen: [] };
       Game.diffFlags(this.run);   // 全程爐火純青、沒用過故事與入門（v0.10）：開局照選的難度定，換難度時只會變假
-      this.useGain(0);   // 每個識得的字先給滿次數
       if (this.slot === GOD_SLOT) this.run.god = true;   // 無敵格裡開的新局也是無敵
       this.makePlayer();
       const pro = opts.prologue !== undefined ? opts.prologue : !Game.hasAch('由點及線');
@@ -97,7 +96,7 @@
       let s = store.get(Game.runKey(this.slot)); if (!s) return false;
       s = Game.migrate(s); if (!s) return false;
       this.diff = s.diff; this.reset();
-      this.run = s; if (!s.uses) s.uses = {}; this.useGain(0);   // v0.6 之前的存檔沒有次數：補滿
+      this.run = s; delete s.uses;   // v0.13.13 起沒有次數（換成每一格的進度條，不存檔）：舊存檔的 uses 丟掉
       this.makePlayer(); this.p.hp = Math.min(this.p.hpMax, s.hp);
       if (s.reward && s.dim >= 2) { this.dim = s.dim; this.p.ink = this.p.inkMax; if (s.dim >= 3) this.p.z = R.SPACE.startZ; this.showReward(); }
       else this.enterDim(s.dim, { page: s.page, tutorial: false });
@@ -145,10 +144,9 @@
       if (!has(R.DIFF, o.diff) || !int(o.loop, 0, 999) || !int(o.dim, 0, 4) || !int(o.page, 0, pages[o.dim] - 1) || !num(o.hp, 0.0001, 1e4)) return null;
       const learned = Array.isArray(o.learned) ? o.learned.filter((c, i, a) => typeof c === 'string' && has(R.CHARS, c) && a.indexOf(c) === i) : null;
       if (!learned || !learned.length) return null;
-      const out = { v: 3, diff: o.diff, loop: o.loop, dim: o.dim, page: o.page, learned, boons: {}, uses: {}, seen: [], hp: U.r4(o.hp) };
+      const out = { v: 3, diff: o.diff, loop: o.loop, dim: o.dim, page: o.page, learned, boons: {}, seen: [], hp: U.r4(o.hp) };
       for (const k of ['kills', 'casts', 'zheng', 'time', 'lineWrong']) out[k] = num(o[k], 0, 1e9) ? o[k] : 0;
       if (obj(o.boons)) for (const k in o.boons) if (has(R.BOONS, k) && int(o.boons[k], 0, R.BOONS[k].max)) out.boons[k] = o.boons[k];
-      if (obj(o.uses)) for (const c of learned) if (num(o.uses[c], 0, R.USE.max)) out.uses[c] = o.uses[c];
       if (Array.isArray(o.seen)) out.seen = o.seen.filter((c, i, a) => typeof c === 'string' && has(R.SEQ, c) && a.indexOf(c) === i);
       if (Array.isArray(o.six) && o.six.length === 6 && o.six.every(v => num(v, 0, 1e6))) out.six = o.six.slice();
       for (const k of ['god', 'hardOnly', 'noEasy', 'skip', 'reward']) if (o[k] === true || o[k] === false) out[k] = o[k];
@@ -279,9 +277,13 @@
       store.set(BEST_KEY, b); return b;
     }
     boon(n) { return (this.run && this.run.boons[n]) || 0; }
-    // 招字的次數（R.USE）：還沒記的字算滿；加 n（可以是 0：只補齊）、封頂 max
-    uses(ch) { const u = this.run && this.run.uses; return u && u[ch] !== undefined ? u[ch] : R.USE.max; }
-    useGain(n) { if (!this.run) return; const u = this.run.uses || (this.run.uses = {}); for (const c of this.run.learned) u[c] = Math.min(R.USE.max, this.uses(c) + n); }
+    // 寫過的字要等（v0.13.13，R.CD、R.DIFF 的 cd）：二維起寫成一個字，那個字的條從空跑到滿才能再寫。只記在這一關（換關、續卷都清空，不存檔）
+    cdFull() { return this.D().cd; }
+    cdLeft(ch) { return (this.cool && this.cool[ch]) || 0; }
+    cdStart(ch) { if (this.dim >= 2 && ch) this.cool[ch] = this.cdFull(); }
+    cdRun(dt) {   // 每一條往前跑 dt 息；跑完的那一格閃一下（ui 收 'ready'）
+      for (const ch in this.cool) { this.cool[ch] -= dt; if (this.cool[ch] <= 1e-9) { delete this.cool[ch]; this.emit('ready', ch); } }
+    }
     D() { return R.DIFF[this.run ? this.run.diff : this.diff]; }
     foeMul(kind) {
       const d = this.D(), L = this.run ? this.run.loop : 0;
@@ -305,7 +307,7 @@
     // 進一章：零維序章、一維一關、二維三關、三維八個胞
     enterDim(d, opts) {
       opts = opts || {};
-      this.keys.clear();   // 換一章，按著的鍵意思都變了（一維的左右是轉向，三維的空白是向前）
+      this.keys.clear();   // 換一章，按著的鍵意思都變了（一維的左右是轉向，三維的 Q、空白是向前）
       this.dim = d; this.run.dim = d;
       this.p.wei = 0;   // 新的一章從零算（寫完上一章時維是滿的，不歸零的話二維起會一直卡在 99%）
       this.pro = null; this.line = null; this.space = null;
@@ -317,7 +319,7 @@
     enterLevel(i, opts) {
       opts = opts || {};
       const d = this.dim;
-      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.pend = []; this.fork = null; this.bufT = 0; this.queued = null;
+      this.foes = []; this.hz = []; this.sp = []; this.drops = []; this.marks = []; this.flies = []; this.buf = []; this.pend = []; this.fork = null; this.bufT = 0; this.queued = null; this.cool = {};
       this.boss = null; this.shift = null; this.slowT = 0; this.lvHit = false;
       if (this.run.diffNext) this.applyDiff(this.run.diffNext);   // 排了「下一關起」換難度：這一關開頭套用
       if (d === 1 && i === 0) this.run.lineWrong = 0;   // 一字不差：從起那一段算起
@@ -501,7 +503,7 @@
     choose(i) {
       if (this.state !== 'reward' || !this.offers || !this.offers[i]) return;
       const o = this.offers[i], p = this.p;
-      if (o.kind === 'char') { this.run.learned.push(o.ch); this.run.uses[o.ch] = R.USE.max; }
+      if (o.kind === 'char') this.run.learned.push(o.ch);
       else {
         this.run.boons[o.name] = this.boon(o.name) + 1;
         if (o.name === '骨力') { p.hpMax += 20; p.hp = Math.min(p.hpMax, p.hp + 20); }
@@ -551,15 +553,16 @@
       for (const k of this.keys) { const d = DIRS[k]; if (d) { ix += d[0]; iy += d[1]; } }
       return [U.clamp(ix, -1, 1), U.clamp(iy, -1, 1)];
     }
-    // 三維：空白鍵向前、B 後退；四維另有一對鍵走 w：Y 往 w 小（紅影那邊）、U 往 w 大（藍影那邊），可以跟前後一起按
-    inputDepth() { return (this.keys.has('Space') ? 1 : 0) - (this.keys.has('KeyB') ? 1 : 0); }
+    // 三維：Q 向前、E 後退（v0.13.13 使用者建議：左手 WASD 旁邊就按得到；空白、B 照舊也行）；
+    // 四維另有一對鍵走 w：Y 往 w 小（紅影那邊）、U 往 w 大（藍影那邊），可以跟前後一起按
+    inputDepth() { const k = this.keys; return (k.has('KeyQ') || k.has('Space') ? 1 : 0) - (k.has('KeyE') || k.has('KeyB') ? 1 : 0); }
     inputW() { if (this.dim !== 4) return 0; return (this.keys.has('KeyU') ? 1 : 0) - (this.keys.has('KeyY') ? 1 : 0); }
     keyDown(code) {
       if (this.state === 'ascend' && (code === 'Space' || code === 'Enter' || code === 'KeyL')) { this.ascendGo(); return; }
       if (this.state !== 'play' || this.paused) return;
       if (this.dim === 0) { const k0 = strokeFromKey(code); if (k0) this.stroke(k0); else if (code === 'Enter' || code === 'Space') PROLOGUE.advance(this); return; }
       if (DIRS[code]) { this.keys.add(code); if (this.dim === 1) LINE.turn(this, DIRS[code][0]); return; }
-      if (this.dim >= 3 && (code === 'Space' || code === 'KeyB' || (this.dim === 4 && (code === 'KeyY' || code === 'KeyU')))) { this.keys.add(code); return; }
+      if (this.dim >= 3 && (code === 'KeyQ' || code === 'KeyE' || code === 'Space' || code === 'KeyB' || (this.dim === 4 && (code === 'KeyY' || code === 'KeyU')))) { this.keys.add(code); return; }
       const k = strokeFromKey(code);
       if (k) { this.stroke(k); return; }
       if (code === 'KeyJ') { const [ix, iy] = this.inputDir(); this.stroke(strokeFromDir(ix, iy)); }
@@ -704,7 +707,11 @@
       // 通透、爐火純青照舊停一下就成字（接著寫下一個字的人不用等）
       const ext = (this.D().extWait || 0) * P.gap;
       if (final && best && alive && ext > 0 && (this.bufWait || 0) < ext - 1e-6) { this.bufWait = (this.bufWait || 0) + P.gap; this.bufT = P.gap; return; }
-      if (best) {
+      const bo = best && table.get(best), bch = bo && (bo.spell || bo.ch || (bo.foes[0] && bo.foes[0].t));
+      if (best && this.cdLeft(bch) > 0) {   // v0.13.13 這個字的條還沒跑完：寫成的幾筆散掉，指著字帖那一格說
+        this.scatter(this.pend.splice(0));
+        this.emit('toast', { s: '「' + bch + '」還沒回來，等那一格的條跑完', k: 'red', at: { bar: 'cb', ch: bch } }); SFX.fizzle();
+      } else if (best) {
         const o = table.get(best), n = Math.min(best.length, this.pend.length);
         const used = this.pend.splice(this.pend.length - n, n);
         this.scatter(this.pend.splice(0));
@@ -714,6 +721,7 @@
         const tg = foes.find(e => e.live && !e.doomed);
         if (tg) this.zheng(tg);
         if (o.spell) this.cast(o.spell);
+        this.cdStart(bch);   // 落實、正字、出招都算完了才起跑：斃了眼前的敵也不會把剛寫的這一條推前
         this.emit('formed', o.ch || o.spell || (foes[0] && foes[0].t));
       } else { this.scatter(this.pend.splice(0)); if (final && this.tried >= 2) this.emit('toast', { s: '不成字', k: 'dim', at: 'you' }); }
       if (this.fork) { this.scatter([this.fork.pe]); this.fork = null; }
@@ -741,10 +749,8 @@
       const p = this.p, c = R.CHARS[ch], seq = R.SEQ[ch];
       const free = p.freeT > 0;
       const cost = free ? 0 : R.cost(seq, this.boon('心正'));
-      if (this.uses(ch) < 1) { this.emit('toast', { s: '「' + ch + '」用盡了，等它回來', k: 'red', at: { bar: 'cb', ch } }); SFX.fizzle(); return false; }   // 次數用完：不耗墨、不出招
       if (p.ink < cost) { this.emit('toast', { s: '墨不足，「' + ch + '」寫不成', k: 'red', at: { bar: 'ink' } }); SFX.fizzle(); return false; }
       p.ink -= cost; p.inkWait = Math.max(p.inkWait, P.inkDelay * 0.5);
-      this.run.uses[ch] = Math.max(0, this.uses(ch) - 1);
       if (free) p.freeT = 0;
       else if (this.boon('一氣呵成') && cost > 0) p.freeT = 3;
       this.run.casts++;
@@ -799,7 +805,7 @@
       if (e.merge) FOES.cancelMerge(this, e);
       if (!e.ally) {
         this.run.kills++;
-        if (this.dim === 2) this.useGain(R.USE.kill);   // 斃敵：招字的次數回一點
+        if (this.dim >= 2) this.cdRun(R.CD.kill * this.cdFull());   // 斃敵：每一條往前跑一截（R.CD.kill 條長）
         if (this.dim === 2) for (let n = e.d.ink; n > 0;) { const v = Math.min(3, n); n -= v; this.drops.push({ x: e.x + U.rand(-0.4, 0.4), y: e.y + U.rand(-0.4, 0.4), v, t: 0 }); }
       }
       if (this.dim === 2) FOES.shatter(this, e); else if (this.dim >= 3) SPACE.shatter(this, e);
@@ -859,7 +865,7 @@
       if (p.jadeT > 0) { p.jadeT -= dt; if (p.jadeT <= 0) p.jade = 0; }
       p.inkWait = Math.max(0, p.inkWait - dt);
       if (this.dim >= 2 && p.inkWait <= 0 && p.ink < p.inkMax) p.ink = Math.min(p.inkMax, p.ink + P.inkRegen * this.D().inkRegen * (1 + 0.3 * this.boon('研墨')) * dt);
-      if (this.dim === 2) this.useGain(dt / this.D().useRegen);   // 招字的次數隨時間回（難度越高越慢）
+      if (this.dim >= 2) this.cdRun(dt);   // 寫過的字：條跑多快看難度（R.DIFF 的 cd）
     }
     update2D(dt) {
       this.move2D(dt);

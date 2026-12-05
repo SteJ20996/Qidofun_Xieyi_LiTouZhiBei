@@ -77,7 +77,7 @@
       // 左手：搖桿＋前後＋w；右下的「閃」；拖紙面時浮出來的圈
       const left = document.createElement('div'); left.id = 'tleft'; left.setAttribute('aria-hidden', 'true');
       left.innerHTML = '<div class="trow tw"><button class="tb w0" data-key="KeyY" type="button">w−</button><button class="tb w1" data-key="KeyU" type="button">w＋</button></div>' +
-        '<div class="trow tz"><button class="tb" data-key="Space" type="button" data-zh="前"></button><button class="tb" data-key="KeyB" type="button" data-zh="後"></button></div>' +
+        '<div class="trow tz"><button class="tb" data-key="KeyQ" type="button" data-zh="前"></button><button class="tb" data-key="KeyE" type="button" data-zh="後"></button></div>' +
         '<div id="tjoy"><div class="ring"></div><div class="knob"></div></div>';
       hud.appendChild(left);
       const dash = document.createElement('button'); dash.id = 'tdash'; dash.type = 'button'; dash.dataset.key = 'KeyK'; dash.setAttribute('aria-hidden', 'true'); hud.appendChild(dash);

@@ -69,7 +69,7 @@
   const game = new Game();
   const render = new Renderer($('world'));
   TUTOR.attach(game);
-  const ui = { panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '', fitSig: '', sbBottom: 0, startSig: '' };
+  const ui = { panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '', fitSig: '', sbBottom: 0, startSig: '', readyAt: {} };
 
   // ---------- 面板 ----------
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -426,13 +426,14 @@
   });
   game.on('toast', (o) => {
     tagToast(o.s, o.k, o.at);   // v0.13.10：帶 at 的貼在發生的地方，沒帶的照舊正上方
-    // 小紙籤（v0.13.7）：第一次墨不夠、第一次招字用完，指著那一條、那一列多說一句為什麼、怎麼辦
+    // 小紙籤（v0.13.7）：第一次墨不夠、第一次寫了條還沒跑完的字（v0.13.13），指著那一條、那一列多說一句為什麼、怎麼辦
     if (/^墨不足，/.test(o.s)) tip('ink', T('墨不夠：招字要耗墨。墨會慢慢回來；正一個錯字不耗墨。', 'Not enough ink: spells cost ink. It refills over time, and correcting an enemy costs none.', '墨が足りない：技は墨を使う。墨は少しずつ戻る。誤字を正すのに墨はいらない。', 'Không đủ mực: chiêu tốn mực. Mực sẽ hồi dần; sửa đúng chữ địch thì không tốn mực.'), $('ink-bar'));
-    else if (/」用盡了/.test(o.s)) tip('spent', T('這個招字用完了：隨時間會回來，斃敵也回。先寫別的字。', 'That spell is used up: it comes back over time and with each kill. Write another for now.', 'その技は使い切った：時間がたつと、敵を倒しても戻る。いまは別の字を。', 'Chiêu này đã dùng hết: sẽ hồi theo thời gian và mỗi khi hạ địch. Tạm viết chữ khác.'), $('copybook'));
+    else if (/」還沒回來，/.test(o.s)) tip('cool', T('寫過的字，字帖那一格會跑一條進度條，跑完才能再寫；斃敵讓它快一截。先寫別的字。', 'Once you write a character, its cell in the copybook runs a bar; you can write it again when the bar fills. Each kill speeds it up. Write another for now.', '書いた字は、字帖のその枠にバーが走る。満ちたらまた書ける。敵を倒すと早まる。いまは別の字を。', 'Chữ đã viết thì ô của nó trên hàng thiếp chạy một thanh; thanh đầy mới viết lại được. Mỗi lần hạ địch thanh chạy nhanh thêm. Tạm viết chữ khác.'), cbCell(o.at && o.at.ch) || $('copybook'));
   });
   game.on('scatter', () => { if (game.dim >= 2) tip('scatter', T('筆散了：寫不成這一關的字，筆就散掉。照筆順寫成字，筆才落實。', 'Your strokes scattered: they only land when they make one of this level’s characters. Write one in stroke order.', '画が散った：この関の字にならない画は散る。筆順どおり字に書き上げると、画が実になる。', 'Nét bút tan mất: nét chỉ thành thật khi viết thành một chữ của màn này. Hãy viết đúng thứ tự nét.'), 'you'); });
   game.on('solid', () => { if (game.dim >= 2) tip('solid', T('成字了：寫過的筆落實、打出去。字的筆越多，打得越重。', 'A character! Its strokes land for real and strike. The more strokes, the harder they hit.', '字になった：書いた画が実になって打ち出される。画が多い字ほど強い。', 'Thành chữ! Các nét đã viết thành thật và đánh ra. Chữ càng nhiều nét, đánh càng mạnh.'), 'you'); });
   game.on('buf', () => renderBrush());
+  game.on('ready', (ch) => { ui.readyAt[ch] = performance.now(); ui.lastSig = ''; });   // v0.13.13 條跑完：那一格重畫時閃一下
   game.on('stroke', (c) => flashKey(c, 'hit'));
   game.on('locked', (c) => flashKey(c, 'deny'));
   game.on('cast', (ch) => { tagToast(T('成字 · ' + ch, 'Cast ' + EN.chEn(ch), '成字 · ' + EN.chEn(ch), 'Thành chữ ' + EN.chEn(ch)), 'gold', game.p ? { ev: [game.p.x, game.p.y, game.p.z] } : null, { seal: '成' }); renderBrush(); });   // 題字：在人寫下這個字的地方（v0.13.10）
@@ -544,7 +545,7 @@
     ui.barSig = '';
   }
 
-  // 觸控（v0.13）：升維轉場那一句，三維、四維原本講到空白鍵、B、V、Y、U
+  // 觸控（v0.13）：升維轉場那一句，三維、四維原本講到 Q、E（v0.13.12 以前是空白鍵、B）、V、Y、U
   const LORE_TOUCH = {
     3: ['紙沿著摺痕摺成一個正方體，你在裡面。按著「前」向前、「後」後退；「視角」換鏡頭（身後、高處、斜側）。它只是超正方體的八個胞之一。', 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Hold Fwd or Back to move; View changes the camera (behind, above, side).', '紙が折り目に沿って立方体に折れ、あなたはその中にいる。「前」「後」を押して前後へ。「視点」でカメラを変える（背後・俯瞰・斜め）。この立方体は超立方体の八つの胞の一つにすぎない。', 'Giấy gấp theo nếp thành khối lập phương, bạn ở bên trong. Giữ «Tiến», «Lùi» để tiến lùi; «Góc nhìn» đổi máy quay (phía sau, trên cao, chếch bên). Khối này chỉ là một trong tám ô của siêu lập phương.'],
     4: ['八個胞合成超正方體，你走進它的裡面。多了一個方向 w：「w−」往 w 小、「w＋」往 w 大，「前」「後」照舊。你看得清的，只是你所在那一層的三維切面；別的 w 上的東西，只剩影子。', 'The eight cells close into a tesseract and you step inside. w− and w+ move along w; Fwd and Back work as before. What you see clearly is only the 3D slice at your own w; anything at another w is only a ghost.', '八つの胞が超立方体に閉じ、あなたはその内側へ入る。方向がもう一つ増える w：「w−」で w の小さいほうへ、「w＋」で大きいほうへ。「前」「後」はそのまま。はっきり見えるのは、いま居る層の三次元の切り口だけ。別の w にあるものは、影しか残らない。', 'Tám ô khép thành siêu lập phương, bạn bước vào bên trong. Có thêm một hướng w: «w−» về phía w nhỏ, «w+» về phía w lớn; «Tiến», «Lùi» vẫn như cũ. Thứ bạn thấy rõ chỉ là lát cắt ba chiều ở tầng w của bạn; những gì ở w khác chỉ còn là bóng.'],
@@ -645,14 +646,14 @@
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／方向鍵：上下左右都能走了。<span class="en" data-noconv>Move up, down, left and right.</span></p>' +
         '<p>十種筆畫全開，多了五種：' + ['T', 'G', 'Z', 'J', 'W'].map(c => '<span class="kc"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>' + R.STROKES[c].name).join('　') + '<span class="en" data-noconv>Keys 6–0 open five more strokes.</span></p>' +
         '<p>每一筆以你為中心擺開，但先是虛影；寫成這一關字表裡的字，寫過的筆才落實、打那條線（或那一折）上的敵，字越多筆打得越重。<span class="en" data-noconv>Strokes start as shadows; finish a character from this level’s list and they land, harder for longer characters.</span></p>' +
-        '<p>字要三筆起。你識得三個字，寫出來就是招（耗墨）；每個字能寫 ' + R.USE.max + ' 次，用完等它回來——隨時間回，斃敵也回：</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
+        '<p>字要三筆起。你識得三個字，寫出來就是招（耗墨）。寫過一個字（招也好、錯字也好），字帖那一格會跑一條進度條，跑完才能再寫這個字；斃敵讓它快一截：</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
         '<p>錯字頭上有它的筆順：寫出它的字，它就正了（不耗墨）。<span class="en" data-noconv>Write the character shown on an enemy to correct it.</span></p>' +
         '<p class="dim small">這一章三關：正面、背面（力透紙背）、莫比烏斯環（塗在這裡）。<span class="en" data-noconv>Three levels: front, back, and a Möbius strip.</span></p>';
     } else if (d === 4) {
       $('dimcard-kicker').textContent = '升維 · ' + dimName(4);
       $('dimcard-title').textContent = '八個胞合起來，你走進超正方體的裡面';
       $('dimcard-body').innerHTML = wDiagram() +
-        '<p>多了一個方向 <b>w</b>：<kbd>Y</kbd> 往 w 小、<kbd>U</kbd> 往 w 大；<kbd>空白</kbd>／<kbd>B</kbd> 照舊是前後，可以一起按。<span class="en" data-noconv>Y and U move along w; Space and B still move forward and back.</span></p>' +
+        '<p>多了一個方向 <b>w</b>：<kbd>Y</kbd> 往 w 小、<kbd>U</kbd> 往 w 大；<kbd>Q</kbd>／<kbd>E</kbd> 照舊是前後，可以一起按。<span class="en" data-noconv>Y and U move along w; Q and E still move forward and back.</span></p>' +
         '<p>你看得清的，只是你所在那一層的<b>三維切面</b>。別的 w 上的敵只剩<b>影子</b>（紅在 w 小、藍在 w 大）：筆打不到，寫它的字照樣飛得過去。<span class="en" data-noconv>Ghosts on other w: strokes miss them, writing still reaches.</span></p>' +
         '<p>沿 w 壓過來的降維：躲進<b>金色方盒子</b>。<span class="en" data-noconv>A sweep along w: hide in the gold box.</span></p>' +
         '<p class="dim small">第四章目前是樣板：一關三陣，塗在最後。右下的直尺是 w。</p>';
@@ -660,7 +661,7 @@
       $('dimcard-kicker').textContent = '升維 · ' + dimName(3);
       $('dimcard-title').textContent = '紙立起來，你走進一個正方體';
       $('dimcard-body').innerHTML =
-        '<p>方向鍵（<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>）照舊<b>上下左右</b>；<kbd>空白</kbd>向前，<kbd>B</kbd>後退。<span class="en" data-noconv>Arrows/WASD: up, down, left, right. Space: forward. B: back.</span></p>' +
+        '<p>方向鍵（<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>）照舊<b>上下左右</b>；<kbd>Q</kbd>向前，<kbd>E</kbd>後退（<kbd>空白</kbd>／<kbd>B</kbd> 也行）。<span class="en" data-noconv>Arrows/WASD: up, down, left, right. Q: forward. E: back.</span></p>' +
         '<p>筆只打<b>你這一張紙</b>（前後一格）上的敵：被紅圈圈著的就是。<span class="en" data-noconv>Strokes only hit enemies on your own sheet (circled in red).</span></p>' +
         '<p>遠處的敵身上是四、五筆的字：寫出來，字會飛過去正了它。<span class="en" data-noconv>Write a distant enemy’s character and it flies to correct it.</span></p><div class="exrow">' + ex('中') + ex('月') + ex('水') + '</div>' +
         '<p>右下角的俯視圖看得出誰在多深。這一章八關：先是這個正方體，之後……寫完再說。</p>';
@@ -677,20 +678,20 @@
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows: now you can move up, down, left and right.</p>' +
         '<p>All ten strokes are open, five more than before: ' + ['T', 'G', 'Z', 'J', 'W'].map(key).join(' · ') + '.</p>' +
         '<p>Each stroke spreads along its own shape, centered on you, but starts as a shadow: finish a character from this level’s list (the Chars button) and your strokes land, harder for characters with more strokes.</p>' +
-        '<p>A character needs three strokes or more. You know three; writing one casts a spell (and costs ink). Each character has ' + R.USE.max + ' uses; when they run out, wait: they come back over time and with each kill.</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
+        '<p>A character needs three strokes or more. You know three; writing one casts a spell (and costs ink). Once you write any character, its cell in the copybook runs a bar, and you can write it again when the bar fills; each kill speeds it up.</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
         '<p>Wrong characters show their stroke order above them: write the character and it is corrected (no ink).</p>' +
         '<p class="dim small">Three levels: the front, the back (through the page), and a Möbius strip, where 塗 waits.</p>';
     } else if (d === 4) {
       $('dimcard-title').textContent = 'The eight cells close: you step inside the tesseract';
       $('dimcard-body').innerHTML = wDiagram() +
-        '<p>One more direction, <b>w</b>: <kbd>Y</kbd> toward smaller w, <kbd>U</kbd> toward larger w. <kbd>Space</kbd>/<kbd>B</kbd> still move forward and back, and you can press both.</p>' +
+        '<p>One more direction, <b>w</b>: <kbd>Y</kbd> toward smaller w, <kbd>U</kbd> toward larger w. <kbd>Q</kbd>/<kbd>E</kbd> still move forward and back, and you can press both.</p>' +
         '<p>What you see clearly is only the <b>3D slice</b> at your own w. Enemies on other w are only <b>ghosts</b> (red below you, blue above): strokes miss them, but writing their character still reaches them.</p>' +
         '<p>When a sweep comes along w, hide in the <b>gold box</b>.</p>' +
         '<p class="dim small">Chapter 4 is a prototype: one level, three waves, 塗 at the end. The ruler at the lower right is w.</p>';
     } else {
       $('dimcard-title').textContent = 'The page folds into a cube around you';
       $('dimcard-body').innerHTML =
-        '<p>WASD/arrows still move <b>up, down, left and right</b>; <kbd>Space</kbd> moves forward, <kbd>B</kbd> back.</p>' +
+        '<p>WASD/arrows still move <b>up, down, left and right</b>; <kbd>Q</kbd> moves forward, <kbd>E</kbd> back (<kbd>Space</kbd>/<kbd>B</kbd> work too).</p>' +
         '<p>Strokes only hit enemies on <b>your own sheet</b> (one step in front or behind): they are circled in red.</p>' +
         '<p>Distant enemies carry four- and five-stroke characters: write one and it flies over to correct the enemy.</p><div class="exrow">' + ex('中') + ex('月') + ex('水') + '</div>' +
         '<p>The top view at the lower right shows how deep each enemy is. This chapter has eight levels: first this cube, and then… you will see.</p>';
@@ -706,20 +707,20 @@
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／矢印キー：上下左右に動けるようになった。</p>' +
         '<p>十画がすべて開き、五つ増えた：' + ['T', 'G', 'Z', 'J', 'W'].map(key).join('　') + '。</p>' +
         '<p>画はあなたを中心にその形のまま広がるが、書いたときは虚の影。この関の字表の字を書き上げると、書いた画が実になってその線の上の敵を打つ。画数が多い字ほど重い。</p>' +
-        '<p>字は三画から。三つの字を知っている。書けば技になる（墨を使う）。一つの字は ' + R.USE.max + ' 回まで、使い切ったら戻るのを待つ——時間でも、撃破でも戻る：</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
+        '<p>字は三画から。三つの字を知っている。書けば技になる（墨を使う）。書いた字は（技でも誤字でも）字帖のその枠にバーが走り、満ちるまで同じ字は書けない。敵を倒すと早まる：</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
         '<p>誤字の頭にはその筆順がある：その字を書けば正される（墨は使わない）。</p>' +
         '<p class="dim small">この章は三つの面：表、裏（紙背に透る）、メビウスの帯（塗がいる）。</p>';
     } else if (d === 4) {
       $('dimcard-title').textContent = '八つの胞が閉じ、超立方体の内側へ';
       $('dimcard-body').innerHTML = wDiagram() +
-        '<p>方向がもう一つ、<b>w</b>：<kbd>Y</kbd> で w の小さいほうへ、<kbd>U</kbd> で大きいほうへ。<kbd>スペース</kbd>／<kbd>B</kbd> は前後のままで、同時に押せる。</p>' +
+        '<p>方向がもう一つ、<b>w</b>：<kbd>Y</kbd> で w の小さいほうへ、<kbd>U</kbd> で大きいほうへ。<kbd>Q</kbd>／<kbd>E</kbd> は前後のままで、同時に押せる。</p>' +
         '<p>はっきり見えるのは、いま居る層の<b>三次元の切り口</b>だけ。別の w にいる敵は<b>影</b>になる（赤は w の小さいほう、青は大きいほう）：画は届かないが、字を書けば飛んでいく。</p>' +
         '<p>w に沿って迫る次元下げ：<b>金色の箱</b>に入れ。</p>' +
         '<p class="dim small">第四章はまだ試作：一面三陣、最後に塗。右下の物差しが w。</p>';
     } else {
       $('dimcard-title').textContent = '紙が立ち上がり、立方体の中へ';
       $('dimcard-body').innerHTML =
-        '<p>矢印キー（<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>）はこれまでどおり<b>上下左右</b>。<kbd>スペース</kbd>で前へ、<kbd>B</kbd>で後ろへ。</p>' +
+        '<p>矢印キー（<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>）はこれまでどおり<b>上下左右</b>。<kbd>Q</kbd>で前へ、<kbd>E</kbd>で後ろへ（<kbd>スペース</kbd>／<kbd>B</kbd> でも可）。</p>' +
         '<p>画は<b>自分のいる紙</b>（前後一マス）の上の敵だけを打つ：赤い輪で囲まれたのがそれ。</p>' +
         '<p>遠くの敵は四画・五画の字を背負っている。書けば、字が飛んでいって正す。</p><div class="exrow">' + ex('中') + ex('月') + ex('水') + '</div>' +
         '<p>右下の俯瞰図で、誰がどの深さにいるかわかる。この章は八つの面：まずこの立方体、そのあとは……書き終えてから。</p>';
@@ -735,20 +736,20 @@
         '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / phím mũi tên: giờ đã đi được lên, xuống, trái, phải.</p>' +
         '<p>Mở đủ mười nét, thêm năm nét mới: ' + ['T', 'G', 'Z', 'J', 'W'].map(key).join(' · ') + '.</p>' +
         '<p>Mỗi nét tỏa ra theo đúng hình dáng của nó, lấy bạn làm tâm, nhưng lúc đầu chỉ là bóng: viết trọn một chữ trong bảng chữ của màn này thì các nét mới thành thật, đánh địch trên đường nét ấy; chữ càng nhiều nét đánh càng mạnh.</p>' +
-        '<p>Chữ phải từ ba nét trở lên. Bạn biết ba chữ; viết ra là tung chiêu (tốn mực). Mỗi chữ dùng được ' + R.USE.max + ' lần, hết thì chờ nó hồi lại — theo thời gian, và mỗi khi hạ địch:</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
+        '<p>Chữ phải từ ba nét trở lên. Bạn biết ba chữ; viết ra là tung chiêu (tốn mực). Viết xong một chữ (chiêu hay chữ sai đều vậy), ô của nó trên hàng thiếp chạy một thanh; thanh đầy mới viết lại chữ đó được. Hạ địch thì thanh chạy nhanh thêm:</p><div class="exrow">' + R.START_CHARS.map(c => ex(c)).join('') + '</div>' +
         '<p>Trên đầu mỗi chữ sai có thứ tự nét của nó: viết đúng chữ ấy là sửa được nó (không tốn mực).</p>' +
         '<p class="dim small">Chương này có ba màn: mặt trước, mặt sau (lực thấu chỉ bối) và dải Möbius, nơi 塗 chờ.</p>';
     } else if (d === 4) {
       $('dimcard-title').textContent = 'Tám ô khép lại, bạn bước vào trong siêu lập phương';
       $('dimcard-body').innerHTML = wDiagram() +
-        '<p>Thêm một hướng nữa, <b>w</b>: <kbd>Y</kbd> về phía w nhỏ, <kbd>U</kbd> về phía w lớn. <kbd>Space</kbd>/<kbd>B</kbd> vẫn là tiến lùi, nhấn cùng lúc cũng được.</p>' +
+        '<p>Thêm một hướng nữa, <b>w</b>: <kbd>Y</kbd> về phía w nhỏ, <kbd>U</kbd> về phía w lớn. <kbd>Q</kbd>/<kbd>E</kbd> vẫn là tiến lùi, nhấn cùng lúc cũng được.</p>' +
         '<p>Thứ bạn thấy rõ chỉ là <b>lát cắt ba chiều</b> ở đúng tầng w của bạn. Địch ở w khác chỉ còn là <b>bóng</b> (đỏ ở w nhỏ, xanh ở w lớn): nét không đánh tới, nhưng viết chữ của chúng thì chữ vẫn bay tới.</p>' +
         '<p>Khi đợt hạ chiều quét dọc theo w, hãy nấp vào <b>hộp vàng</b>.</p>' +
         '<p class="dim small">Chương 4 còn là bản thử: một màn ba đợt, 塗 ở cuối. Cây thước ở góc dưới bên phải là trục w.</p>';
     } else {
       $('dimcard-title').textContent = 'Trang giấy dựng lên, bạn bước vào khối lập phương';
       $('dimcard-body').innerHTML =
-        '<p>Phím mũi tên (<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>) vẫn là <b>lên, xuống, trái, phải</b>; <kbd>Space</kbd> tiến, <kbd>B</kbd> lùi.</p>' +
+        '<p>Phím mũi tên (<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>) vẫn là <b>lên, xuống, trái, phải</b>; <kbd>Q</kbd> tiến, <kbd>E</kbd> lùi (<kbd>Space</kbd>/<kbd>B</kbd> cũng được).</p>' +
         '<p>Nét chỉ đánh địch trên <b>tờ giấy của bạn</b> (trước sau một ô): những con được khoanh đỏ.</p>' +
         '<p>Địch ở xa mang chữ bốn, năm nét: viết chữ ấy, chữ sẽ bay tới sửa đúng nó.</p><div class="exrow">' + ex('中') + ex('月') + ex('水') + '</div>' +
         '<p>Hình nhìn từ trên ở góc dưới bên phải cho thấy địch nào ở sâu bao nhiêu. Chương này có tám màn: trước hết là khối lập phương này, sau đó thì… viết xong rồi biết.</p>';
@@ -1079,21 +1080,32 @@
     let cands = game.candidates();
     if (cands.length > 10) cands = cands.slice(0, 10);
     const ink = game.p.ink, xin = game.boon('心正');
-    const sig = game.dim + '|' + EN.on + '|' + cands.map(c => c.ch + c.k + (c.facing ? 'f' : '') + (c.spell && ink < R.cost(c.seq, xin) ? 'p' : '') + (c.spell ? Math.floor(game.uses(c.ch)) : '')).join('');
-    if (sig === ui.lastSig) return;
+    const sig = game.dim + '|' + EN.on + '|' + cands.map(c => c.ch + c.k + (c.facing ? 'f' : '') + (c.spell && ink < R.cost(c.seq, xin) ? 'p' : '') + (game.cdLeft(c.ch) > 0 ? 'c' : '')).join('');
+    if (sig === ui.lastSig) { syncCool(); return; }
     ui.lastSig = sig;
     const box = $('copybook'); box.innerHTML = '';
     box.classList.toggle('nokey', game.dim === 4);   // 四維只顯示字和筆順，不寫鍵號（v0.13.5 使用者定）
     if (game.dim === 1 && !cands.length) { box.innerHTML = '<span class="dim small">' + (game.tutor ? '' : T('左右沒有敵', 'No enemy on either side', '左右に敵がいない', 'Hai bên không có địch')) + '</span>'; return; }
     for (const c of cands) {
       const e = document.createElement('div');
-      const left = c.spell ? Math.floor(game.uses(c.ch)) : 0;   // 招字還剩幾次（v0.6）
-      e.className = 'cb' + (c.k > 0 && c.k < c.seq.length ? ' live' : '') + (c.k === c.seq.length ? ' done' : '') + (c.spell && ink < R.cost(c.seq, xin) ? ' poor' : '') + (c.spell && left < 1 ? ' spent' : '') + (c.foe && !c.spell ? ' foe' : '') + (c.side && !c.facing ? ' away' : '');
+      e.className = 'cb' + (c.k > 0 && c.k < c.seq.length ? ' live' : '') + (c.k === c.seq.length ? ' done' : '') + (c.spell && ink < R.cost(c.seq, xin) ? ' poor' : '') + (game.dim >= 2 ? ' cd' : '') + (game.cdLeft(c.ch) > 0 ? ' cooling' : '') + (performance.now() - (ui.readyAt[c.ch] || -1e9) < 500 ? ' ready' : '') + (c.foe && !c.spell ? ' foe' : '') + (c.side && !c.facing ? ' away' : '');
       const side = c.side ? '<span class="side">' + (c.side < 0 ? '←' : '→') + '</span>' : '';
       const mn = EN.on && EN.meanOf(c.ch);
-      e.innerHTML = side + '<span class="c">' + c.ch + '</span>' + (mn ? '<span class="mean tiny" data-noconv>' + (EN.vi ? mn[0] : mn[1]) + '</span>' : '') + seqHtml(c.seq, c.k) + (c.spell ? '<span class="use" title="' + T('還能寫幾次', 'uses left', 'あと何回', 'số lượt còn lại') + '">' + left + '</span>' : '');
-      e.title = c.spell ? T(R.CHARS[c.ch].desc + '（耗墨 ' + R.cost(c.seq, xin) + '；還能寫 ' + left + ' 次，隨時間與斃敵回）' + (c.foe ? '；眼前也有這個錯字' : ''), EN.chEn(c.ch) + ': ' + R.CHARS[c.ch].descEn + ' (costs ' + R.cost(c.seq, xin) + ' ink; ' + left + ' uses left, back over time and per kill)' + (c.foe ? '; a wrong ' + c.ch + ' is also in reach' : ''), EN.chEn(c.ch) + '：' + R.CHARS[c.ch].descJa + '（墨 ' + R.cost(c.seq, xin) + '；あと ' + left + ' 回。時間と撃破で戻る）' + (c.foe ? '。近くに同じ誤字もいる' : ''), EN.chEn(c.ch) + ': ' + R.CHARS[c.ch].descVi + ' (tốn ' + R.cost(c.seq, xin) + ' mực; còn ' + left + ' lượt, hồi theo thời gian và mỗi khi hạ địch)' + (c.foe ? '; gần đây cũng có một chữ ' + c.ch + ' viết sai' : '')) : T('寫出這個字，就正了這個敵', 'Write ' + EN.chEn(c.ch) + ' to correct this enemy', EN.chEn(c.ch) + ' を書けば、この敵を正せる', 'Viết ' + EN.chEn(c.ch) + ' để sửa đúng con địch này');
+      e.innerHTML = side + '<span class="c">' + c.ch + '</span>' + (mn ? '<span class="mean tiny" data-noconv>' + (EN.vi ? mn[0] : mn[1]) + '</span>' : '') + seqHtml(c.seq, c.k) + (game.dim >= 2 ? '<span class="cool"><i></i></span>' : '');   // v0.13.13 寫過的字：這一格的條跑完才能再寫
+      e.dataset.ch = c.ch;
+      e.title = c.spell ? T(R.CHARS[c.ch].desc + '（耗墨 ' + R.cost(c.seq, xin) + '；寫過要等這一格的條跑完）' + (c.foe ? '；眼前也有這個錯字' : ''), EN.chEn(c.ch) + ': ' + R.CHARS[c.ch].descEn + ' (costs ' + R.cost(c.seq, xin) + ' ink; once written, wait for this cell’s bar)' + (c.foe ? '; a wrong ' + c.ch + ' is also in reach' : ''), EN.chEn(c.ch) + '：' + R.CHARS[c.ch].descJa + '（墨 ' + R.cost(c.seq, xin) + '。書いたらこの枠のバーが満ちるまで待つ）' + (c.foe ? '。近くに同じ誤字もいる' : ''), EN.chEn(c.ch) + ': ' + R.CHARS[c.ch].descVi + ' (tốn ' + R.cost(c.seq, xin) + ' mực; viết xong phải chờ thanh của ô này đầy)' + (c.foe ? '; gần đây cũng có một chữ ' + c.ch + ' viết sai' : '')) : T('寫出這個字，就正了這個敵', 'Write ' + EN.chEn(c.ch) + ' to correct this enemy', EN.chEn(c.ch) + ' を書けば、この敵を正せる', 'Viết ' + EN.chEn(c.ch) + ' để sửa đúng con địch này');
       box.appendChild(e);
+    }
+    syncCool();
+  }
+  // v0.13.13 字帖每一格的進度條：每一幀照 game.cdLeft 畫（格子不重畫，只改寬）；跑完時那一格閃一下（game 送 'ready'）
+  function syncCool() {
+    const full = game.run && game.dim >= 2 ? game.cdFull() : 0;
+    for (const e of $('copybook').children) {
+      const ch = e.dataset && e.dataset.ch, i = ch && e.querySelector('.cool i'); if (!i) continue;
+      const left = game.cdLeft(ch), on = left > 0 && full > 0;
+      if (e.classList.contains('cooling') !== on) e.classList.toggle('cooling', on);
+      if (on) i.style.width = (100 * U.clamp(1 - left / full, 0, 1)).toFixed(1) + '%';
     }
   }
   function renderReward(offers) {
@@ -1173,23 +1185,23 @@
     if (EN.ja) { $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>Enter</kbd> 次へ · <kbd>H</kbd> 遊び方 · <kbd>Esc</kbd> 一時停止'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> 向きと移動 · <kbd>1</kbd>–<kbd>5</kbd> 書く · <kbd>K</kbd> かわす · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 遊び方'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>J</kbd>＋方向 前の五画 · <kbd>K</kbd> かわす · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 遊び方'
-      : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>スペース</kbd> 前へ · <kbd>B</kbd> 後ろへ · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>K</kbd> かわす · <kbd>V</kbd> 視点 · <kbd>Tab</kbd> 字帖'
-      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>スペース</kbd>／<kbd>B</kbd> 前後 · <kbd>Y</kbd>／<kbd>U</kbd> w 小／大 · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>K</kbd> かわす · <kbd>V</kbd> 視点'; return; }
+      : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>Q</kbd> 前へ · <kbd>E</kbd> 後ろへ · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>K</kbd> かわす · <kbd>V</kbd> 視点 · <kbd>Tab</kbd> 字帖'
+      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>Q</kbd>／<kbd>E</kbd> 前後 · <kbd>Y</kbd>／<kbd>U</kbd> w 小／大 · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>K</kbd> かわす · <kbd>V</kbd> 視点'; return; }
     if (EN.vi) { $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>Enter</kbd> tiếp · <kbd>H</kbd> cách chơi · <kbd>Esc</kbd> tạm dừng'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> quay và đi · <kbd>1</kbd>–<kbd>5</kbd> viết · <kbd>K</kbd> lướt né · <kbd>Tab</kbd> thiếp chữ · <kbd>H</kbd> cách chơi'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> đi · <kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>J</kbd>+hướng năm nét đầu · <kbd>K</kbd> lướt né · <kbd>Tab</kbd> thiếp chữ · <kbd>H</kbd> cách chơi'
-      : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> lên/xuống/trái/phải · <kbd>Space</kbd> tiến · <kbd>B</kbd> lùi · <kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>K</kbd> lướt né · <kbd>V</kbd> góc nhìn · <kbd>Tab</kbd> thiếp chữ'
-      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> lên/xuống/trái/phải · <kbd>Space</kbd>/<kbd>B</kbd> tiến/lùi · <kbd>Y</kbd>/<kbd>U</kbd> w nhỏ/lớn · <kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>K</kbd> lướt né · <kbd>V</kbd> góc nhìn'; return; }
+      : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> lên/xuống/trái/phải · <kbd>Q</kbd> tiến · <kbd>E</kbd> lùi · <kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>K</kbd> lướt né · <kbd>V</kbd> góc nhìn · <kbd>Tab</kbd> thiếp chữ'
+      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> lên/xuống/trái/phải · <kbd>Q</kbd>/<kbd>E</kbd> tiến/lùi · <kbd>Y</kbd>/<kbd>U</kbd> w nhỏ/lớn · <kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>K</kbd> lướt né · <kbd>V</kbd> góc nhìn'; return; }
     if (EN.on) { $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> write · <kbd>Enter</kbd> next · <kbd>H</kbd> help · <kbd>Esc</kbd> pause'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> turn and walk · <kbd>1</kbd>–<kbd>5</kbd> write · <kbd>K</kbd> dash · <kbd>Tab</kbd> copybook · <kbd>H</kbd> help'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>J</kbd>+direction first five strokes · <kbd>K</kbd> dash · <kbd>Tab</kbd> copybook · <kbd>H</kbd> help'
-      : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> up/down/left/right · <kbd>Space</kbd> forward · <kbd>B</kbd> back · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>K</kbd> dash · <kbd>V</kbd> view · <kbd>Tab</kbd> copybook'
-      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> up/down/left/right · <kbd>Space</kbd>/<kbd>B</kbd> forward/back · <kbd>Y</kbd>/<kbd>U</kbd> smaller/larger w · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>K</kbd> dash · <kbd>V</kbd> view'; return; }
+      : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> up/down/left/right · <kbd>Q</kbd> forward · <kbd>E</kbd> back · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>K</kbd> dash · <kbd>V</kbd> view · <kbd>Tab</kbd> copybook'
+      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> up/down/left/right · <kbd>Q</kbd>/<kbd>E</kbd> forward/back · <kbd>Y</kbd>/<kbd>U</kbd> smaller/larger w · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>K</kbd> dash · <kbd>V</kbd> view'; return; }
     $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>Enter</kbd> 繼續 · <kbd>H</kbd> 筆陣圖 · <kbd>Esc</kbd> 暫停'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> 轉向與走 · <kbd>1</kbd>–<kbd>5</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>J</kbd>＋方向 前五筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
-        : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>空白</kbd> 向前 · <kbd>B</kbd> 後退 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>V</kbd> 視角 · <kbd>Tab</kbd> 字帖'
-        : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>空白</kbd>／<kbd>B</kbd> 前後 · <kbd>Y</kbd>／<kbd>U</kbd> w 小／大 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>V</kbd> 視角';
+        : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>Q</kbd> 向前 · <kbd>E</kbd> 後退 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>V</kbd> 視角 · <kbd>Tab</kbd> 字帖'
+        : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>Q</kbd>／<kbd>E</kbd> 前後 · <kbd>Y</kbd>／<kbd>U</kbd> w 小／大 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>V</kbd> 視角';
   }
 
   // ---------- 視角（三維、四維；v0.9.4） ----------
@@ -1699,7 +1711,7 @@
   $('dimcard-next').addEventListener('click', () => cardFlip(1)); $('dimcard-prev').addEventListener('click', () => cardFlip(-1)); $('dimcard-skip').addEventListener('click', closePanel);
   $('btn-book').addEventListener('click', () => { renderBook(); openPanel('book'); });
   $('btn-pause').addEventListener('click', () => setPause(true));
-  $('btn-view').addEventListener('click', (e) => { cycleView(); e.currentTarget.blur(); });   // blur：免得之後按空白鍵（向前）又按到這顆鈕
+  $('btn-view').addEventListener('click', (e) => { cycleView(); e.currentTarget.blur(); });   // blur：免得之後按空白鍵（Q 以外另一個向前的鍵）又按到這顆鈕
   $('pause-resume').addEventListener('click', () => setPause(false));
   $('pnav').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (b) pausePage(b.dataset.pg); });
   $('pause-look').addEventListener('click', () => lookAround(true));

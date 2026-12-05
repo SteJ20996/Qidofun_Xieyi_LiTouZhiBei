@@ -88,8 +88,14 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .cb.live { border-color: var(--red); background: rgba(255,248,234,.95); }
 .cb.done { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(196,150,52,.5); }
 .cb.poor .c { color: var(--dim); }
-.cb .use { font: 13px/1 var(--ui); color: var(--dim); margin-left: 3px; padding: 1px 4px; border: 1px solid rgba(28,26,23,.25); border-radius: 8px; }   /* 招字還剩幾次（v0.6） */
-.cb.spent { opacity: .5; } .cb.spent .c { color: var(--dim); } .cb.spent .use { color: var(--red-2); border-color: var(--red-2); }
+/* v0.13.13 寫過的字：格子底下一條從空跑到滿，跑完才能再寫（取代 v0.6 的「還剩幾次」）；跑完那一下閃一次 */
+.cb { position: relative; }
+.cb.cd { padding-bottom: 7px; }   /* 條在字與鍵號底下，不壓字 */
+.cb .cool { display: none; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 4px; border-radius: 2px; background: rgba(28,26,23,.14); overflow: hidden; pointer-events: none; }
+.cb .cool i { display: block; height: 100%; width: 0; background: var(--red-2); border-radius: 2px; }
+.cb.cooling { background: rgba(226,214,190,.85); } .cb.cooling .cool { display: block; } .cb.cooling .c, .cb.cooling .seq { opacity: .45; }
+.cb.ready { animation: cb-ready .5s ease-out; }
+@keyframes cb-ready { 0% { box-shadow: 0 0 0 0 rgba(180,57,42,.7); } 100% { box-shadow: 0 0 0 7px rgba(180,57,42,0); } }
 #keys { position: absolute; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); font: 13px/1.6 var(--ui); max-width: 200px; background: rgba(239,229,207,.6); padding: 4px 8px; border-radius: 4px; }
 
 /* 面板 */

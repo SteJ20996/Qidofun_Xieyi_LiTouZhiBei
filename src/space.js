@@ -1,5 +1,5 @@
 // space.js —— 三維：正方體與超正方體的八個胞。每一關是一個正方體（x、y、z 各 14 格，y 往下）；鏡頭在人後面，望向深處。
-// 上下左右（方向鍵、WASD）在紙面上走，空白鍵向前、B 後退。筆只打「你這一張紙」（前後 slice 以內）上的敵；
+// 上下左右（方向鍵、WASD）在紙面上走，Q 向前、E 後退（空白、B 也行）。筆只打「你這一張紙」（前後 slice 以內）上的敵；
 // 寫出敵身上的字，字飛過去把它正了。第一個正方體寫完，才看出它是超正方體的一個胞；其餘七個胞照先天八卦，各有各的變化：
 // 雷（落雷）、水（水氣看不遠、走得慢）、山（兩道帶洞的牆）、風（把人吹偏）、火（一段深度燒起來）、澤（鏡像）、天（塗與四面字盾）。
 // 四維（第四章樣板）也在這裡：每個東西多一個 w；畫面是你那個 w 的三維截面，別的 w 上的敵畫成影子；Y／U 走 w。
@@ -152,7 +152,7 @@
     // ---------- 每幀 ----------
     update(g, dt) {
       const sp = g.space, def = sp.def, p = g.p;
-      // 人：上下左右照舊，空白鍵向前、B 後退；水裡走得慢，風把人吹偏，山的牆擋住前後
+      // 人：上下左右照舊，Q 向前、E 後退；水裡走得慢，風把人吹偏，山的牆擋住前後
       const [ix, iy] = g.inputDir(), iz = g.inputDepth(), iw = g.inputW(), slow = def.slow || 1, z0 = p.z, x0 = p.x, y0 = p.y;
       if (ix || iy) { const n = U.norm(ix, iy); p.fx = n[0]; p.fy = n[1]; }
       if (p.dashT > 0) { p.dashT -= dt; p.x += p.dashDir[0] * S.dashSpd * dt; p.y += p.dashDir[1] * S.dashSpd * dt; p.z += p.dashDir[2] * S.dashSpd * dt; if (hyper(g)) p.w += (p.dashDir[3] || 0) * S.dashSpd * dt; }

@@ -61,8 +61,8 @@
     0: { name: '零維', place: '點', chapter: '序章', chapterEn: 'Prologue', en: '0D · The Point', strokes: 10, lore: '只有一個點。先認得十種筆畫的樣子，再學怎麼照筆順把筆寫成字；最後寫下一個「一」，點就拉成了線。', loreEn: 'Only a point. Learn the ten strokes and their order; write 一 and the point becomes a line.' },
     1: { name: '一維', place: '線', chapter: '第一章', chapterEn: 'Chapter 1', en: '1D · The Line', strokes: 5, lore: '世界只有一條線。敵從左右兩頭來，擋在最前面的那一個，就是你要寫的字。寫著寫著，線會彎起來、首尾相連。', loreEn: 'The world is a single line. Write the character of the enemy in front. As you go, the line curls until its ends meet.' },
     2: { name: '二維', place: '面', chapter: '第二章', chapterEn: 'Chapter 2', en: '2D · The Page', strokes: 10, lore: '圈圍出一張紙：上下左右都能走了，十種筆畫全開。紙有正面、背面，還有只剩一面的莫比烏斯環；紙上慢慢浮出摺痕。', loreEn: 'The closed circle becomes a page: front, back and a Möbius strip. Fold lines slowly appear.' },
-    3: { name: '三維', place: '體', chapter: '第三章', chapterEn: 'Chapter 3', en: '3D · The Solid', strokes: 10, lore: '紙沿著摺痕摺成一個正方體，你在裡面。空白鍵向前，B 後退；V 換視角（身後、高處、斜側）。它只是超正方體的八個胞之一。', loreEn: 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Space: forward. B: back. V: change view (behind, above, side).' },
-    4: { name: '四維', place: '超體', chapter: '第四章', chapterEn: 'Chapter 4', en: '4D · The Hypersolid (prototype)', strokes: 10, lore: '八個胞合成超正方體，你走進它的裡面。多了一個方向 w：Y 往 w 小、U 往 w 大，空白與 B 照舊是前後。你看得清的，只是你所在那一層的三維切面；別的 w 上的東西，只剩影子。', loreEn: 'The eight cells close into a tesseract and you step inside. Y and U move along w; Space and B are still forward and back. What you see clearly is only the 3D slice at your own w; anything at another w is only a ghost.' },
+    3: { name: '三維', place: '體', chapter: '第三章', chapterEn: 'Chapter 3', en: '3D · The Solid', strokes: 10, lore: '紙沿著摺痕摺成一個正方體，你在裡面。Q 向前、E 後退（空白、B 也行）；V 換視角（身後、高處、斜側）。它只是超正方體的八個胞之一。', loreEn: 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Q: forward. E: back (Space and B work too). V: change view (behind, above, side).' },
+    4: { name: '四維', place: '超體', chapter: '第四章', chapterEn: 'Chapter 4', en: '4D · The Hypersolid (prototype)', strokes: 10, lore: '八個胞合成超正方體，你走進它的裡面。多了一個方向 w：Y 往 w 小、U 往 w 大，Q 與 E 照舊是前後。你看得清的，只是你所在那一層的三維切面；別的 w 上的東西，只剩影子。', loreEn: 'The eight cells close into a tesseract and you step inside. Y and U move along w; Q and E are still forward and back. What you see clearly is only the 3D slice at your own w; anything at another w is only a ghost.' },
   };
   // 成就：寫完一章、穿過紙背、三維裡六個方向走得熟就得一個；記在 xieyi.zhan.ach
   // 三維的兩個（眼觀六路、耳聽八方）是使用者定的；四維樣板的「心領神會」接著眼、耳往下走：四維看不見也聽不到，只能用心推。
@@ -300,7 +300,7 @@
       { name: '坎', nat: '水', cell: ['y', -1], en: 'Water', pinyin: 'Kǎn', twist: 'fog', lore: '水：水氣裡六格以外看不清，人也走得慢。', loreEn: 'Water: beyond six cells the mist hides everything, and you move slowly.', fog: 6.5, slow: 0.75, waves: [{ float: 5, dots: 4 }, { float: 4, shoot: 2, dots: 5 }] },
       { name: '艮', nat: '山', cell: ['z', -1], en: 'Mountain', pinyin: 'Gèn', twist: 'mountain', lore: '山：兩道牆隔開前後，只能從洞裡穿過去；射來的墨也被牆擋住。', loreEn: 'Mountain: two walls divide the depth; pass only through their holes. They stop flung ink too.', walls: [{ z: 5, hole: [2, 7, 6, 11] }, { z: 9.5, hole: [8, 2, 12, 6] }], waves: [{ float: 4, shoot: 2, dots: 4 }, { float: 5, shoot: 2, dots: 5 }] },
       { name: '巽', nat: '風', cell: ['x', 1], en: 'Wind', pinyin: 'Xùn', twist: 'wind', lore: '風：一陣一陣把你往一邊吹，風向會變。', loreEn: 'Wind: gusts push you sideways, and the wind changes direction.', wind: { spd: 2.4, every: 5 }, waves: [{ float: 5, shoot: 1, dots: 5 }, { float: 5, shoot: 2, dots: 6 }] },
-      { name: '離', nat: '火', cell: ['y', 1], en: 'Fire', pinyin: 'Lí', twist: 'fire', lore: '火：一段深度燒起來（先紅一息）：按空白或 B 往前後躲開。', loreEn: 'Fire: a stretch of depth catches fire (red for a second first): use Space or B to step out of it.', fire: { every: 3.0, len: 3, warn: 1.2, burn: 3.2, dps: 9 }, waves: [{ float: 5, shoot: 2, dots: 5 }, { float: 6, shoot: 2, dots: 6 }] },
+      { name: '離', nat: '火', cell: ['y', 1], en: 'Fire', pinyin: 'Lí', twist: 'fire', lore: '火：一段深度燒起來（先紅一息）：按 Q 或 E 往前後躲開。', loreEn: 'Fire: a stretch of depth catches fire (red for a second first): use Q or E to step out of it.', fire: { every: 3.0, len: 3, warn: 1.2, burn: 3.2, dps: 9 }, waves: [{ float: 5, shoot: 2, dots: 5 }, { float: 6, shoot: 2, dots: 6 }] },
       { name: '兌', nat: '澤', cell: ['z', 1], en: 'Lake', pinyin: 'Duì', twist: 'mirror', lore: '澤：水面如鏡，一切左右相反。字是反的；你的撇打的是捺的那條線。', loreEn: 'Lake: the water is a mirror and left and right are reversed. Characters are mirrored; your 撇 strikes along the 捺 line.', waves: [{ float: 5, shoot: 2, dots: 5 }, { float: 6, shoot: 3, dots: 6 }] },
       { name: '乾', nat: '天', cell: ['w', 1], en: 'Heaven', pinyin: 'Qián', twist: 'boss', boss: true, lore: '天：最外面那個胞。塗在這裡，四面字盾。', loreEn: 'Heaven: the outermost cell. 塗 waits here behind four character shields.', waves: [{ boss: true }] },
     ],
@@ -377,19 +377,21 @@
   // 難度指數＝「傷害壓力」：同一雙手，要打的總量 × 挨打的頻率 ÷ 自己回得多快 —— 命 × 傷 × 數目 × 快 ÷（墨回 × 回命），以困難為 100。
   // 通透 68、入門 38，約是每筆 0.18、0.28、0.5 息三種手速的倒數比（5.6 : 3.6 : 2）：三種人在各自的難度下吃的苦頭差不多（docs/SPEC.md §2.13、§10）。
   // v0.6 改名（使用者定）：簡單 → 入門、一般 → 深造（v0.11.11 使用者改成「通透」，呼應「力透紙背」的透）、困難 → 爐火純青，另加「故事」（約爐火純青的 18%，只為看完一卷）。鍵名不動，舊存檔讀得到。
-  // 指數（R.diffIndex）只給開發與測試看，使用者要玩家看不到：按鈕、說明、狀態列都不寫。useRegen：招字的次數幾息回一次（§2.21）。
+  // 指數（R.diffIndex）只給開發與測試看，使用者要玩家看不到：按鈕、說明、狀態列都不寫。cd：字帖那一格的進度條跑完要幾息（v0.13.13，§2.45）。
   R.DIFF = {
     // 故事：v0.6 是 18，v0.10.2 使用者要「再降一些，大概是 8/100」——命 0.7→0.5、傷 0.55→0.4、數 0.9→0.85、快 0.88→0.85，指數 8；
     // v0.10.3 使用者定「敵人速度 x0.6」：快 0.85→0.6（走得慢，出招與一維出陣的間隔也跟著拉長），壓力 0.102，指數 6
     // v0.13.11 使用者要再降一級：故事 4 → 3（命 0.5→0.4、傷 0.4→0.35；快 0.45 是使用者定的不動）、入門 30 → 25（命 0.78→0.7、傷 0.75→0.7）
-    story: { name: '故事', foeHp: 0.4, foeDmg: 0.35, count: 0.85, spd: 0.45, inkRegen: 1, heal: 1, useRegen: 5, extWait: 2, solid: 0.3, mercy: true, desc: '只為把一卷看完。敵的命四成、傷三成五、數目八成五、快慢四成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 40% HP, deal 35% damage, come 15% less often and move at 45% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
-    easy: { name: '入門', foeHp: 0.7, foeDmg: 0.7, count: 0.93, spd: 0.95, inkRegen: 1, heal: 1, useRegen: 7, extWait: 1, solid: 0.6, mercy: true, desc: '給一筆要想半秒的人。敵的命七成、傷七成、數目九成三、快慢九成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 70% HP, deal 70% damage, come 93% as many and move at 95% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
-    normal: { name: '通透', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, useRegen: 9, desc: '照筆陣圖寫。', en: 'Advanced', descEn: 'For a steady hand.' },
-    hard: { name: '爐火純青', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, useRegen: 12, desc: '敵的命多一成五、傷多兩成五、數目多一成、快近一成。', en: 'Mastery', descEn: 'Enemies have 15% more HP, deal 25% more damage, come 10% more often and move almost 10% faster.' },
+    story: { name: '故事', foeHp: 0.4, foeDmg: 0.35, count: 0.85, spd: 0.45, inkRegen: 1, heal: 1, cd: 2.5, extWait: 2, solid: 0.3, mercy: true, desc: '只為把一卷看完。敵的命四成、傷三成五、數目八成五、快慢四成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 40% HP, deal 35% damage, come 15% less often and move at 45% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
+    easy: { name: '入門', foeHp: 0.7, foeDmg: 0.7, count: 0.93, spd: 0.95, inkRegen: 1, heal: 1, cd: 3.5, extWait: 1, solid: 0.6, mercy: true, desc: '給一筆要想半秒的人。敵的命七成、傷七成、數目九成三、快慢九成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 70% HP, deal 70% damage, come 93% as many and move at 95% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
+    normal: { name: '通透', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, cd: 4.5, desc: '照筆陣圖寫。', en: 'Advanced', descEn: 'For a steady hand.' },
+    hard: { name: '爐火純青', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, cd: 6, desc: '敵的命多一成五、傷多兩成五、數目多一成、快近一成。', en: 'Mastery', descEn: 'Enemies have 15% more HP, deal 25% more damage, come 10% more often and move almost 10% faster.' },
   };
-  // 招字的次數（v0.6，使用者定）：每個識得的字一開局 max 次，成字用掉一次；隨時間回（每 useRegen 息一次，難度越高越慢）、
-  // 斃敵也回（每個敵 kill 次，所有識得的字一起回）；用完的字暫時寫不成，等它回來。免得整卷只靠一個字的筆畫打完。
-  R.USE = { max: 10, kill: 0.25 };
+  // 寫過的字要等（v0.13.13，使用者：「從第二章開始，下方每個可以寫的字，每寫完一個，當前字都有一個進度條，進度條跑完了才能寫同一個字」
+  // 「進度條速度和難度相關」）：二維起字帖那一列的每個字（招、錯字、三維四維敵身上的字、這一關字表裡的字）寫成一次，那一格的條從空跑到滿，
+  // 要 R.DIFF 的 cd 息（故事 2.5、入門 3.5、通透 4.5、爐火純青 6，難度越高越慢）；沒跑完寫成的那幾筆散掉。斃敵讓每一條往前跑 kill 條長
+  // （v0.6 使用者說的「擊敗敵人時能回一點」留著）。取代 v0.6 的「每字十次」（R.USE，§2.21）：一格只一個指標，免得十次與冷卻兩套一起卡人。
+  R.CD = { kill: 0.25 };
   // 塗露出來時（三維：字盾全破；二維：甩墨前泛紅蓄勢的那一下）打在它身上的傷乘這個數。v0.6 平衡走的路：讓手速在頭目戰也算數——
   // 露出來的那段時間裡寫得快的人打得多（§10）。不進難度指數：指數算的是敵給人的壓力，這是人給敵的。
   R.EXPOSED = 2;
@@ -423,8 +425,8 @@
     0: ['序章', '零次元 · 点', '点が一つあるだけ。まず十種の画の形を覚え、次に筆順どおりに画を字へ組む。最後に「一」を書くと、点が線に伸びる。'],
     1: ['第一章', '一次元 · 線', '世界は一本の線。敵は左右から来る。いちばん前の敵の字を書く。書いているうちに線は曲がり、端と端がつながる。'],
     2: ['第二章', '二次元 · 面', '輪が紙を囲む：上下左右に動け、十画がすべて開く。紙には表と裏、そして片面しかないメビウスの帯。紙に折り目がにじみ出る。'],
-    3: ['第三章', '三次元 · 立体', '紙が折り目に沿って立方体に折れ、あなたはその中にいる。スペースで前へ、B で後ろへ。V で視点を変える（背後・俯瞰・斜め）。この立方体は超立方体の八つの胞の一つにすぎない。'],
-    4: ['第四章', '四次元 · 超立体（試作）', '八つの胞が超立方体に閉じ、あなたはその内側へ入る。方向がもう一つ増える w：Y で w の小さいほうへ、U で大きいほうへ。スペースと B は前後のまま。はっきり見えるのは、いま居る層の三次元の切り口だけ。別の w にあるものは、影しか残らない。'],
+    3: ['第三章', '三次元 · 立体', '紙が折り目に沿って立方体に折れ、あなたはその中にいる。Q で前へ、E で後ろへ（スペースと B でも可）。V で視点を変える（背後・俯瞰・斜め）。この立方体は超立方体の八つの胞の一つにすぎない。'],
+    4: ['第四章', '四次元 · 超立体（試作）', '八つの胞が超立方体に閉じ、あなたはその内側へ入る。方向がもう一つ増える w：Y で w の小さいほうへ、U で大きいほうへ。Q と E は前後のまま。はっきり見えるのは、いま居る層の三次元の切り口だけ。別の w にあるものは、影しか残らない。'],
   };
   for (const d in DIMS_JA) { const [chapterJa, ja, loreJa] = DIMS_JA[d]; Object.assign(R.DIMS[d], { chapterJa, ja, loreJa }); }
   const ACH_JA = {
@@ -514,7 +516,7 @@
     ['かん', '水', '水：水気の中では六マス先が見えず、歩みも遅い。'],
     ['ごん', '山', '山：二枚の壁が奥行きを仕切る。穴からしか通れず、飛んでくる墨も壁が止める。'],
     ['そん', '風', '風：突風が横へ押し流す。風向きは変わる。'],
-    ['り', '火', '火：ある奥行きが燃え上がる（まず一秒赤くなる）。スペースか B で前後へ逃げろ。'],
+    ['り', '火', '火：ある奥行きが燃え上がる（まず一秒赤くなる）。Q か E で前後へ逃げろ。'],
     ['だ', '沢', '沢：水面は鏡、左右がすべて逆。字は鏡文字、あなたの左払いは右払いの線を打つ。'],
     ['けん', '天', '天：いちばん外の胞。塗がここに、四面の字の盾とともに待つ。'],
   ];
@@ -559,8 +561,8 @@
     0: ['Mở đầu', 'Không chiều · Điểm', 'Chỉ có một điểm. Trước hết học dáng của mười nét, rồi ghép nét thành chữ theo đúng thứ tự. Cuối cùng viết chữ 一, điểm kéo dài thành đường.'],
     1: ['Chương 1', 'Một chiều · Đường', 'Thế giới là một đường thẳng, địch tới từ trái và phải. Viết chữ của con địch đứng đầu. Viết dần, đường thẳng cuộn lại cho tới khi hai đầu chạm nhau.'],
     2: ['Chương 2', 'Hai chiều · Mặt', 'Vòng tròn bao lấy trang giấy: đi được lên xuống trái phải, mở đủ mười nét. Giấy có mặt trước, mặt sau, và dải Möbius chỉ có một mặt. Nếp gấp dần hiện lên trên giấy.'],
-    3: ['Chương 3', 'Ba chiều · Khối', 'Giấy gấp theo nếp thành khối lập phương, bạn ở bên trong. Space tiến, B lùi; V đổi góc nhìn (phía sau, trên cao, chếch bên). Khối này chỉ là một trong tám ô của siêu lập phương.'],
-    4: ['Chương 4', 'Bốn chiều · Siêu khối (bản thử)', 'Tám ô khép thành siêu lập phương, bạn bước vào bên trong. Có thêm một hướng w: Y về phía w nhỏ, U về phía w lớn; Space và B vẫn là tiến lùi. Thứ bạn thấy rõ chỉ là lát cắt ba chiều ở tầng w của bạn; những gì ở w khác chỉ còn là bóng.'],
+    3: ['Chương 3', 'Ba chiều · Khối', 'Giấy gấp theo nếp thành khối lập phương, bạn ở bên trong. Q tiến, E lùi (Space, B cũng được); V đổi góc nhìn (phía sau, trên cao, chếch bên). Khối này chỉ là một trong tám ô của siêu lập phương.'],
+    4: ['Chương 4', 'Bốn chiều · Siêu khối (bản thử)', 'Tám ô khép thành siêu lập phương, bạn bước vào bên trong. Có thêm một hướng w: Y về phía w nhỏ, U về phía w lớn; Q và E vẫn là tiến lùi. Thứ bạn thấy rõ chỉ là lát cắt ba chiều ở tầng w của bạn; những gì ở w khác chỉ còn là bóng.'],
   };
   for (const d in DIMS_VI) { const [chapterVi, vi, loreVi] = DIMS_VI[d]; Object.assign(R.DIMS[d], { chapterVi, vi, loreVi }); }
   const ACH_VI = {
@@ -650,7 +652,7 @@
     ['Khảm', 'Nước', 'Nước: trong hơi nước không thấy gì quá sáu ô, và bạn đi chậm lại.'],
     ['Cấn', 'Núi', 'Núi: hai bức vách chia chiều sâu; chỉ qua được ở chỗ có lỗ. Vách cũng chặn cả mực bay.'],
     ['Tốn', 'Gió', 'Gió: từng cơn gió đẩy bạn sang ngang, và gió đổi hướng.'],
-    ['Ly', 'Lửa', 'Lửa: một tầng sâu bốc cháy (đỏ lên một giây trước): nhấn Space hoặc B để thoát ra.'],
+    ['Ly', 'Lửa', 'Lửa: một tầng sâu bốc cháy (đỏ lên một giây trước): nhấn Q hoặc E để thoát ra.'],
     ['Đoài', 'Đầm', 'Đầm: mặt nước là tấm gương, trái phải đảo ngược. Chữ bị lật; nét phẩy của bạn đánh theo đường nét mác.'],
     ['Càn', 'Trời', 'Trời: ô ngoài cùng. 塗 chờ ở đây sau bốn tấm khiên chữ.'],
   ];

@@ -372,14 +372,14 @@
     keys(g, dx, dy);
     if (B.wait > 0 || p.strokeCd > 0) return;
     if (B.plan.length) { write(g, B, B.plan.shift()); return; }
-    const wrong = foes.filter(e => e.d.dim === 2 && R.SEQ[e.t] && near(e, p) <= 7).sort((a, b) => near(a, p) - near(b, p))[0];
+    const wrong = foes.filter(e => e.d.dim === 2 && R.SEQ[e.t] && near(e, p) <= 7 && g.cdLeft(e.t) <= 0).sort((a, b) => near(a, p) - near(b, p))[0];
     if (wrong && !g.buf.length) { B.plan = R.SEQ[wrong.t].split(''); write(g, B, B.plan.shift()); return; }
     const seq = R.SEQ['大'];
-    if (foes.filter(e => near(e, p) < 3.4).length >= 3 && p.ink >= R.cost(seq, g.boon('心正')) + 16 && g.uses('大') >= 1 && !g.buf.length) { B.plan = seq.split(''); write(g, B, B.plan.shift()); return; }
+    if (foes.filter(e => near(e, p) < 3.4).length >= 3 && p.ink >= R.cost(seq, g.boon('心正')) + 16 && g.cdLeft('大') <= 0 && !g.buf.length) { B.plan = seq.split(''); write(g, B, B.plan.shift()); return; }
     // v0.13.4 筆寫成字才落實：挑這一關字表裡（不是招、不耗墨）照現在的位置寫下去打得最多的字，整個字寫出來
     let best = null, bs = 0;
-    for (const ch of g.levelChars()) { if (g.run.learned.indexOf(ch) >= 0) continue; let s = 0; for (const c of R.SEQ[ch]) s += hits(g, c); if (s > bs) { bs = s; best = ch; } }
-    if (!best && foes.length && nd < 6) { const cs = g.levelChars().filter(c => g.run.learned.indexOf(c) < 0); best = cs[Math.floor(Math.random() * cs.length)]; }
+    for (const ch of g.levelChars()) { if (g.run.learned.indexOf(ch) >= 0 || g.cdLeft(ch) > 0) continue; let s = 0; for (const c of R.SEQ[ch]) s += hits(g, c); if (s > bs) { bs = s; best = ch; } }
+    if (!best && foes.length && nd < 6) { const cs = g.levelChars().filter(c => g.run.learned.indexOf(c) < 0 && g.cdLeft(c) <= 0); best = cs[Math.floor(Math.random() * cs.length)]; }
     if (best && nextOk(g, R.SEQ[best])) { B.plan = R.SEQ[best].split(''); write(g, B, B.plan.shift()); }
   }
   // 三維、四維：靠近墨點與露出來的塗、對齊深度（四維另對齊 w）用筆打；遠處的敵寫它身上的字
@@ -393,14 +393,14 @@
     for (const e of live) if (e.kind === 'float' && Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < 2.2) dz -= 1;
     if (sp.def.walls && Math.abs(dz) > 0.3) for (const w of sp.def.walls) if ((w.z - p.z) * dz > 0 && Math.abs(w.z - p.z) < 1.5 && !SPACE.inHole(p, w.hole)) { dx = U.clamp((w.hole[0] + w.hole[2]) / 2 - p.x, -1, 1) * 2; dy = U.clamp((w.hole[1] + w.hole[3]) / 2 - p.y, -1, 1) * 2; }
     keys(g, dx, dy);
-    ['Space', 'KeyB', 'KeyY', 'KeyU'].forEach(k => g.keys.delete(k));
+    ['KeyQ', 'KeyE', 'Space', 'KeyB', 'KeyY', 'KeyU'].forEach(k => g.keys.delete(k));
     if (hy && Math.abs(dw) > 0.4) g.keys.add(dw > 0 ? 'KeyU' : 'KeyY');
-    if (dz > 0.3) g.keys.add('Space'); else if (dz < -0.3) g.keys.add('KeyB');
+    if (dz > 0.3) g.keys.add('KeyQ'); else if (dz < -0.3) g.keys.add('KeyE');
     if (B.wait > 0 || p.strokeCd > 0) return;
     if (B.plan.length) { write(g, B, B.plan.shift()); return; }
-    const hit = () => { const cs = g.levelChars(); if (!cs.length) return; const ch = cs[Math.floor(Math.random() * cs.length)]; if (!nextOk(g, R.SEQ[ch])) return; B.plan = R.SEQ[ch].split(''); write(g, B, B.plan.shift()); };   // v0.13.4 寫成字筆才落實
+    const hit = () => { const cs = g.levelChars().filter(c => g.cdLeft(c) <= 0); if (!cs.length) return; const ch = cs[Math.floor(Math.random() * cs.length)]; if (!nextOk(g, R.SEQ[ch])) return; B.plan = R.SEQ[ch].split(''); write(g, B, B.plan.shift()); };   // v0.13.4 寫成字筆才落實
     if (g.boss && !g.boss.shields.length && SPACE.hittable(g, g.boss)) { hit(); return; }
-    const ts = SPACE.targets(g).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z));
+    const ts = SPACE.targets(g).filter(e => g.cdLeft(e.t) <= 0).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z));
     if (ts.length && !g.buf.length) { B.plan = ts[0].seq.split(''); write(g, B, B.plan.shift()); return; }
     if (live.some(e => SPACE.hittable(g, e))) hit();
   }
