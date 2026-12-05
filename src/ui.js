@@ -83,6 +83,8 @@
     if (!ui.pauseOpen) { ui.look = false; render.orbit = null; }   // 繼續：繞開的鏡頭轉回選定的視角
     show('lookbar', ui.look); show('pause', ui.pauseOpen && !ui.look); $('pause-look').classList.toggle('hidden', !canOrbit()); syncPause();
     $('pause-teach').classList.toggle('hidden', !(ui.pauseOpen && game.state === 'play' && game.dim >= 1 && !game.tutor && game.run));   // 再看一次教學（v0.13.7）：序章本身就是教學、教程跑著時不給
+    $('pause').classList.toggle('drill', !!game.drill);   // 起始頁的三維教程（v0.13.14）：沒有局可換難度、匯出，只留設定
+    if (game.drill) ui.ppage = 'set';
     ui.diffPick = null; if (ui.pauseOpen) { renderPauseDiff(); syncSound(); $('pause-in-warn').classList.add('hidden'); pausePage(ui.ppage); }
   }
   // v0.13.12 暫停面板照《墨畫蒼生》v0.9.190 的「中卡分頁」：左欄選一頁（設定、難度、存檔），右邊只放那一頁。
@@ -170,6 +172,7 @@
     // 試玩（v0.13.6）：故事底下一枚小籤寫試玩到哪裡；四維樣板收起來
     const demo = Game.demo();
     show('demo-note', demo); show('btn-4d', !demo);
+    show('btn-t3', !demo && Game.drillOk());   // v0.13.14 三維教程：到過三維以後一直在（試玩走不到三維）
     if (demo) { $('demo-note').textContent = T('試玩版 · 序章到第二章的正面', 'Demo · prologue to the front of chapter 2', '体験版 · 序章から第二章の表まで', 'Bản chơi thử · mở đầu đến mặt trước chương 2'); $('demo-note').toggleAttribute('data-noconv', EN.on); }
     $('best').textContent = bestText(Game.best()); $('best').toggleAttribute('data-noconv', EN.on);
     document.querySelector('#start .st-menu').setAttribute('aria-label', T('主選單', 'Main menu', 'メインメニュー', 'Menu chính'));
@@ -333,14 +336,15 @@
   }
   function goHome() {
     setPause(false); closePanel();
-    if (game.state === 'play') game.saveRun(game.homeSave());
+    if (game.state === 'play' && !game.drill) game.saveRun(game.homeSave());   // 起始頁的三維教程是練習，回主頁不存（v0.13.14）
+    game.endDrill();
     game.state = 'start'; game.tutor = null; ui.card = null;
     ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue', 'aim'].forEach(id => show(id, false)); $('slips').innerHTML = ''; tagClear(); holdLogo(); show('start', true);
     renderStart(); MARK.play();   // 回到主頁，標誌再寫一次（標題等它起筆一起砸）
   }
   // opts：{ prologue: 從序章開始, tutorial: 一維教程, dim: 直接從第幾章開始（四維樣板鈕） }
   function begin(cont, opts) {
-    SFX.init();
+    SFX.init(); game.endDrill();
     if (cont && !contOk(game.slot) && Game.savedRun(game.slot)) return;   // 試玩：完整版走得更遠的存檔接不上（v0.13.6）
     ['start', 'dead', 'win', 'demoend', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
     ui.cardSeen = {}; ui.lessonSeen = {}; ui.lessonDue = false; if (ui.panel) show(ui.panel, false); ui.panel = null;   // v0.13.12 匯入後直接續卷：底下的存檔那一面也要收
@@ -354,6 +358,18 @@
     if (!cont && dim >= 1 && dim <= 4) { game.tutor = null; ui.cardSeen[dim] = opts && opts.dim ? false : params.get('card') !== '1'; game.enterDim(dim, { page: pg > 0 ? pg : 0, tutorial: false }); }
     ui.bufSig = ''; ui.lastSig = ''; ui.barSig = ''; ui.proSig = ''; buildStrokebar(); renderBrush(); renderCopybook();
   }
+
+  // v0.13.14 起始頁的「三維教程」（使用者：「四維目前玩法和三維接近，玩家通過二維達到三維之後，系統應該保留無限次回訪三維教程功能」）：
+  // 不動存檔格，在記憶體裡開一局，直接進三維第一個胞走第三章的教程；章卡、關卡說明、筆順教程都不跳；走完或跳過回主頁（game.js 的 drill3()）
+  function drill3() {
+    if (Game.demo() || !Game.drillOk()) return;
+    SFX.init();
+    ['start', 'dead', 'win', 'demoend', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
+    ui.cardSeen = { 3: true, 'L3.0': true }; ui.lessonSeen = {}; if (ui.panel) show(ui.panel, false); ui.panel = null;
+    game.drill3(); ui.lessonDue = false;
+    ui.bufSig = ''; ui.lastSig = ''; ui.barSig = ''; ui.proSig = ''; buildStrokebar(); renderBrush(); renderCopybook();
+  }
+  game.on('drillEnd', () => setTimeout(() => { if (game.drill) goHome(); }, 0));   // 走完、跳過：回主頁（等 tutor.js 這一輪做完）
 
   // ---------- 十筆列 ----------
   function buildStrokebar() {
@@ -959,7 +975,7 @@
     return t;
   }
   function teach(chars) {
-    if (!chars || !chars.length) return;
+    if (!chars || !chars.length || game.drill) return;
     let a = []; try { a = JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]'); } catch (e) { /* 重寫 */ }
     if (!Array.isArray(a)) a = [];
     let add = false; for (const c of chars) if (a.indexOf(c) < 0) { a.push(c); add = true; }
@@ -1374,6 +1390,7 @@
   const TIPS_KEY = 'xieyi.zhan.tips';
   const tipsGet = () => { try { const o = JSON.parse(localStorage.getItem(TIPS_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
   function tip(id, text, anchor) {
+    if (game.drill) return;   // 起始頁的三維教程什麼都不記（v0.13.14）：第一次的小紙籤留給真的那一局
     const o = tipsGet(); if (o[id]) return;
     o[id] = 1; try { localStorage.setItem(TIPS_KEY, JSON.stringify(o)); } catch (e) { /* 存不了：這一次照樣說 */ }
     slip(text, anchor, id);
@@ -1700,6 +1717,7 @@
   $('st-live-body').addEventListener('click', () => begin(true));
   $('btn-pro').addEventListener('click', () => begin(false, { prologue: true }));
   $('btn-4d').addEventListener('click', () => begin(false, { prologue: false, dim: 4 }));
+  $('btn-t3').addEventListener('click', () => drill3());
   $('pro-skip').addEventListener('click', () => PROLOGUE.skip(game));
   $('pro-next').addEventListener('click', () => PROLOGUE.advance(game));
   $('btn-help').addEventListener('click', () => { renderHelp(); openPanel('help'); });
@@ -1865,5 +1883,5 @@
   if (params.get('autostart') === '1') begin(false, { prologue: params.get('pro') === '1', tutorial: params.get('tut') === '1' });
   requestAnimationFrame(frame);
 
-  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, pausePage, openCard, openSaves, goHome, begin, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
+  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, pausePage, openCard, openSaves, goHome, begin, drill3, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
 })();

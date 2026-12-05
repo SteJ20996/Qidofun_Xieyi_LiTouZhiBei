@@ -624,6 +624,17 @@ await run('hyper', async () => {
   await until(() => g.state === 'play' && g.dim === 4, 7000);
   ok('第四章 begins inside the hypersolid, at the middle of w, with its card', g.dim === 4 && Math.abs(g.p.w - H.N / 2) < 0.01 && !document.getElementById('dimcard').classList.contains('hidden') && /Y/.test(document.getElementById('dimcard-body').textContent) && /U/.test(document.getElementById('dimcard-body').textContent));
   T.quietHyper();
+  // v0.13.14 四維的玩法跟三維接近：暫停面板「再看一次教學」在四維也是第三章的教程，連看兩次、每次教完場上與 w 原樣放回；末句說回到這一關
+  { const a = SPACE.spawn(g, 'float', { ch: '中', x: 4, y: 5, z: 8, w: g.p.w, form: 0 }), keep = [g.p.x, g.p.z, g.p.w]; let n = 0, tx = '';
+    for (let k = 0; k < 2; k++) {
+      ZHAN.ui.replayTeach(); await sleep(40);
+      if (g.tutor && g.tutor.kind === 't3' && g.tutor.replay && !g.foes.length && Math.abs(g.p.w - keep[2]) < 1e-9) n++;
+      if (k) { while (g.tutor && g.tutor.step.id !== 't3go') TUTOR.next(g); await sleep(40); tx = document.getElementById('coach-zh').textContent; TUTOR.advance(g); } else TUTOR.skip(g);
+      await sleep(40);
+      if (!g.tutor && g.foes.length === 1 && g.foes[0] === a && g.p.x === keep[0] && g.p.z === keep[1] && g.p.w === keep[2]) n++;
+    }
+    ok('v0.13.14 4D: pause → 再看一次教學 is the chapter-3 tutorial too, as many times as you like; each time the field and your w come back, and it ends “back to the level”', n === 4 && /回到這一關接著打/.test(tx), [n, tx]);
+    T.quietHyper(); }
   const p = g.p, z0 = p.z, w0 = p.w;
   g.keyDown('KeyU'); await sleep(400); g.keyUp('KeyU');
   ok('U moves toward larger w, not forward', p.w > w0 + 0.8 && Math.abs(p.z - z0) < 0.01, [p.w, p.z]);
@@ -1448,7 +1459,7 @@ ok('…Esc closes it, back on the start page', await page.evaluate(() => documen
 // v0.13.12 起始頁照《墨畫蒼生》v0.9.190：左邊一張紙（字標、故事、一直排的選單），右邊露出三相戰鬥示範；
 // 「新的一局」攤開一張卡（難度頁籤直排、說明、落筆）；最下一行文字與聲音；回饋泡泡在右上
 await page.evaluate(() => ZHAN.ui.openCard(true)); await page.waitForTimeout(400);   // 朱色短槓淡入 0.2 息
-ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the left holds the logo, the story and one vertical menu — 續卷 (only with a save), 新的一局, 存檔, 序章 習字, 筆陣圖, 成就 四維樣板 — the picked item marked by a short red bar; 新的一局 opens a card with the four difficulties as vertical tabs and 落筆 a brush stroke; 文字 and 聲音 on the bottom row; 回饋 a bubble at the top right; the battle demo shows on the right', await page.evaluate(() => {
+ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the left holds the logo, the story and one vertical menu — 續卷 (only with a save), 新的一局, 存檔, 序章 習字, 筆陣圖 三維教程 (v0.13.14), 成就 四維樣板 — the picked item marked by a short red bar; 新的一局 opens a card with the four difficulties as vertical tabs and 落筆 a brush stroke; 文字 and 聲音 on the bottom row; 回饋 a bubble at the top right; the battle demo shows on the right', await page.evaluate(() => {
   const items = [...document.querySelectorAll('#start .st-menu .st-item')], ids = items.map(b => b.id).join();
   const cover = document.getElementById('st-cover').getBoundingClientRect(), menu = document.querySelector('#start .st-menu').getBoundingClientRect(), logo = document.querySelector('#start h1.logo').getBoundingClientRect();
   const card = document.getElementById('st-card').getBoundingClientRect(), tabs = [...document.querySelectorAll('#st-card .difftabrow .tab')].map(b => b.getBoundingClientRect());
@@ -1456,13 +1467,49 @@ ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the lef
   const nw = document.getElementById('st-new'), bar = getComputedStyle(nw, '::before'), red = bar.backgroundColor.match(/\d+/g).map(Number);
   const say = document.getElementById('btn-say'), sr = say.getBoundingClientRect(), foot = document.querySelector('#start .footrow');
   const at = document.getElementById('attract'), A = window.ATTRACT;
-  return ids === 'btn-cont,st-new,btn-saves,btn-pro,btn-practice,btn-help,btn-ach,btn-4d'
+  return ids === 'btn-cont,st-new,btn-saves,btn-pro,btn-practice,btn-help,btn-t3,btn-ach,btn-4d'
     && cover.left <= 1 && menu.right <= cover.right + 1 && logo.right <= cover.right && logo.top < menu.top
     && card.left >= cover.right - 40 && tabs.length === 4 && tabs.every((r, i) => !i || (r.top >= tabs[i - 1].bottom - 1 && Math.abs(r.left - tabs[0].left) < 2))
     && /url/.test(mask) && nw.classList.contains('on') && nw.getAttribute('aria-expanded') === 'true' && +bar.opacity > .9 && red[0] > red[1] + 80
     && say.classList.contains('bubble') && sr.top < 80 && innerWidth - sr.right < 100 && !!foot.querySelector('.langseg.seg') && !!foot.querySelector('#start-sound .seg')
     && at.classList.contains('on') && !!A && A.on;
 }));
+// v0.13.14 起始頁的「三維教程」（使用者：「四維目前玩法和三維接近，玩家通過二維達到三維之後，系統應該保留無限次回訪三維教程功能」）
+{
+  const snap = () => page.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } return JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]])); });
+  const keep = await page.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } return o; });
+  ok('v0.13.14 3D tutorial on the start page: hidden on a clean slate and after only a 4D-prototype run; shown once chapter 3 is reached through 2D — the chapter-3 tutorial walked or skipped, 由面及體 earned, or a slot holding a run in 3D', await page.evaluate(() => {
+    const run = (o) => JSON.stringify(Object.assign({ v: 3, diff: 'normal', loop: 0, dim: 1, page: 0, learned: ['大'], boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: 100, seen: [] }, o));
+    const vis = () => { ZHAN.ui.goHome(); const b = document.getElementById('btn-t3'); return !b.classList.contains('hidden') && b.getBoundingClientRect().height > 0; };
+    localStorage.clear(); const a = !vis() && !Game.drillOk();
+    localStorage.setItem('xieyi.zhan.run2', run({ dim: 4, skip: true })); const b = !vis();
+    localStorage.clear(); localStorage.setItem('xieyi.zhan.tut3', '1'); const c = vis();
+    localStorage.clear(); localStorage.setItem('xieyi.zhan.ach', JSON.stringify({ 由面及體: { t: 1, diff: 'normal' } })); const d = vis();
+    localStorage.clear(); localStorage.setItem('xieyi.zhan.run3', run({ dim: 3, page: 2 })); const e = vis();
+    return a && b && c && d && e ? true : [a, b, c, d, e];
+  }));
+  await page.evaluate((o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); localStorage.setItem('xieyi.zhan.tut3', '1'); ZHAN.game.setSlot(1); ZHAN.ui.goHome(); }, keep);
+  const s0 = await snap();
+  await page.click('#btn-t3'); await page.waitForTimeout(500);
+  ok('…clicking it walks the chapter-3 tutorial right away, in 3D, in a run held only in memory: no chapter card, no level card, no lesson', await page.evaluate(() => { const g = ZHAN.game, hid = (id) => document.getElementById(id).classList.contains('hidden'); return g.drill && g.dim === 3 && g.state === 'play' && g.tutor && g.tutor.kind === 't3' && g.tutor.drill && g.tutor.i === 0 && hid('start') && hid('dimcard') && hid('lesson') && !hid('coach') && !ZHAN.ui.state.panel; }));
+  await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+  await page.keyboard.down('KeyQ'); await page.waitForFunction(() => ZHAN.game.tutor && ZHAN.game.tutor.step.id === 't3e', null, { timeout: 4000 }).catch(() => {}); await page.keyboard.up('KeyQ');
+  ok('…it is the real drill: Q walks into the gold ring and E comes next; walking earns nothing (眼觀六路 stays out of reach)', await page.evaluate(() => ZHAN.game.tutor && ZHAN.game.tutor.step.id === 't3e' && ZHAN.game.award('眼觀六路') === false));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  ok('…Esc pauses with only 設定 to pick: no difficulty or saves in a drill', await page.evaluate(() => { const p = document.getElementById('pause'), on = (k) => document.querySelector('#pnav [data-pg="' + k + '"]').getBoundingClientRect().height > 0; return !p.classList.contains('hidden') && p.classList.contains('drill') && on('set') && !on('diff') && !on('save') && document.querySelector('#pause .ppage.on').dataset.pg === 'set' && document.getElementById('pause-teach').classList.contains('hidden'); }));
+  await page.click('#pause-home'); await page.waitForTimeout(400);
+  ok('…回到主頁 leaves it: back on the start page and nothing written (saves, best, achievements, difficulty, tips, taught)', await page.evaluate(() => ZHAN.game.state === 'start' && !ZHAN.game.drill && !document.getElementById('start').classList.contains('hidden')) && (await snap()) === s0);
+  await page.click('#btn-t3'); await page.waitForTimeout(400); await page.click('#coach-skip'); await page.waitForTimeout(300);
+  ok('…open it again — as often as you like: 跳過教程 goes home, nothing written', await page.evaluate(() => ZHAN.game.state === 'start' && !ZHAN.game.drill && !document.getElementById('start').classList.contains('hidden') && !document.getElementById('btn-t3').classList.contains('hidden')) && (await snap()) === s0);
+  await page.click('#btn-t3'); await page.waitForTimeout(400);
+  await page.evaluate(() => { const g = ZHAN.game; while (g.tutor && g.tutor.step.id !== 't3go') TUTOR.next(g); }); await page.waitForTimeout(100);
+  const endTx = await page.evaluate(() => document.getElementById('coach-zh').textContent);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  ok('…walked to the end it says this drill is not saved and points back to 三維教程; Enter goes home; still nothing written, and 續卷 is where it was', /這一趟不寫存檔/.test(endTx) && /三維教程/.test(endTx) && !/這一關開打/.test(endTx) && await page.evaluate(() => ZHAN.game.state === 'start' && !ZHAN.game.drill) && (await snap()) === s0, [endTx]);
+  const names = [];
+  for (const lang of ['en', 'ja', 'vi', 'hant']) { await page.click(lang === 'hant' ? '[data-lang="hant"]' : '[data-enlang="' + lang + '"]'); await page.waitForTimeout(150); names.push(await page.evaluate(() => document.getElementById('btn-t3').textContent.trim())); }
+  ok('…its name in four languages', names.join('|') === '3D tutorial|三次元チュートリアル|Hướng dẫn 3 chiều|三維教程', names);
+}
 ok('v0.13.12 新的一局 folds: with a save in the picked slot the card starts folded (續卷 is the way in); 新的一局 opens it, again closes it, Esc closes it; with the picked slot empty it starts open', await page.evaluate(() => {
   const cardOpen = () => document.getElementById('st-card').classList.contains('open') && getComputedStyle(document.getElementById('st-card')).display !== 'none';
   const k = (c) => document.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c, bubbles: true }));
@@ -2174,7 +2221,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   await d.addInitScript(() => { try { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); } catch (e) {} });
   await d.goto(base + '?demo=1&dim=3', { waitUntil: 'load' });
   await d.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 }); await d.waitForTimeout(500);
-  ok('demo: the start page carries a 試玩 note and hides the 4D prototype link', await d.evaluate(() => Game.demo() && !document.getElementById('demo-note').classList.contains('hidden') && /試玩/.test(document.getElementById('demo-note').textContent) && document.getElementById('btn-4d').classList.contains('hidden')));
+  ok('demo: the start page carries a 試玩 note and hides the 4D prototype link (and the 3D tutorial, v0.13.14)', await d.evaluate(() => Game.demo() && !document.getElementById('demo-note').classList.contains('hidden') && /試玩/.test(document.getElementById('demo-note').textContent) && document.getElementById('btn-4d').classList.contains('hidden') && document.getElementById('btn-t3').classList.contains('hidden')));   // v0.13.14 三維教程：試玩走不到三維
   await d.click('#btn-new'); await d.waitForTimeout(400);
   ok('demo: ?dim=3 in the address is ignored (no jumping past the demo)', await d.evaluate(() => ZHAN.game.dim <= 1 && !ZHAN.game.run.skip), await d.evaluate(() => ZHAN.game.dim));
   await d.evaluate(() => { const g = ZHAN.game; g.tutor = null; g.enterDim(2, { page: 0, tutorial: false }); ZHAN.ui.closePanel(); g.introT = 0.05; });
@@ -2205,7 +2252,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   ok('?lang=ja (from the site’s Japanese page) opens in Japanese, remembers it, and drops lang from the address but keeps demo', await d.evaluate(() => EN.lang === 'ja' && localStorage.getItem('xieyi.lang') === 'ja' && !/lang=/.test(location.search) && /demo=1/.test(location.search) && /体験版/.test(document.getElementById('demo-note').textContent)));
   await d.goto(base + '?lang=hans', { waitUntil: 'load' });
   await d.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 }); await d.waitForTimeout(500);
-  ok('?lang=hans opens in 简体; without demo=1 it is the full game (4D prototype link back)', await d.evaluate(() => I18N.hans && !EN.on && !Game.demo() && !document.getElementById('btn-4d').classList.contains('hidden') && document.getElementById('demo-note').classList.contains('hidden')));
+  ok('?lang=hans opens in 简体; without demo=1 it is the full game (4D prototype link back)', await d.evaluate(() => I18N.hans && !EN.on && !Game.demo() && !document.getElementById('btn-4d').classList.contains('hidden') && !document.getElementById('btn-t3').classList.contains('hidden') && document.getElementById('demo-note').classList.contains('hidden')));
   ok('demo: no page errors', derr.length === 0, derr.slice(0, 5));
   await ctx.close();
 }

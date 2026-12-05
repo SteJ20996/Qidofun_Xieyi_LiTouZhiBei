@@ -86,6 +86,12 @@
   ];
   for (const s of T3) if (!s.zh || !s.en || !s.ja || !s.vi) throw new Error('第三章的教程缺四語：' + s.id);
   for (const s of T3) s.aim = s.go ? 'goal' : s.id === 't3a' ? 'player' : s.wait === 'next' ? null : 'tfoe';
+  // 最後一步的末句看是怎麼開的（v0.13.14）：第一次進坤是「這一關開打」；暫停面板再看一次是回到這一關；起始頁的三維教程是回主頁
+  const T3_END = {
+    replay: { zh: '練完了。真打起來別站著不動：左手一直走、右手一直寫。回到這一關接著打。', en: 'Warm-up done. In a real fight, never stand still: keep moving with the left hand and writing with the right. Back to the level.', ja: '練習おしまい。本番では立ち止まらない：左手は歩き続け、右手は書き続ける。この関に戻って続ける。', vi: 'Khởi động xong. Khi đánh thật đừng đứng yên: tay trái cứ đi, tay phải cứ viết. Quay lại màn này đánh tiếp.' },
+    drill: { zh: '練完了。真打起來別站著不動：左手一直走、右手一直寫。這一趟不寫存檔；想再練，主頁的「三維教程」隨時開得了。', en: 'Warm-up done. In a real fight, never stand still: keep moving with the left hand and writing with the right. Nothing from this drill is saved; open 3D tutorial on the start page whenever you want another round.', ja: '練習おしまい。本番では立ち止まらない：左手は歩き続け、右手は書き続ける。この練習はセーブに残らない。また練習したければ、トップの「三次元チュートリアル」からいつでも。', vi: 'Khởi động xong. Khi đánh thật đừng đứng yên: tay trái cứ đi, tay phải cứ viết. Lượt tập này không được lưu; muốn tập nữa thì mở «Hướng dẫn 3 chiều» ở trang chính bất cứ lúc nào.' },
+  };
+  for (const k in T3_END) if (!['zh', 'en', 'ja', 'vi'].every(l => T3_END[k][l])) throw new Error('第三章的教程末句缺四語：' + k);
   // 走得不夠就寫成了：那一個不算，再來一個
   const NOMOVE = '要邊走邊寫：左手按著走，右手同時寫';
 
@@ -108,7 +114,7 @@
   for (const id in TOUCH_TXT) if (!['zh', 'en', 'ja', 'vi'].every(k => TOUCH_TXT[id][k])) throw new Error('觸控的教程缺四語：' + id);
 
   const TUTOR = {
-    STEPS, X_STEPS, T3, NOMOVE,
+    STEPS, X_STEPS, T3, T3_END, NOMOVE,
     attach(g) {
       g.on('stroke', (c) => TUTOR.event(g, 'stroke', c));
       g.on('zheng', (c) => TUTOR.event(g, 'zheng', c));
@@ -125,7 +131,7 @@
       return true;
     },
     // v0.13.13 第三章的教程
-    start3(g) { g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps: T3, kind: 't3', moved: 0 }; TUTOR.next(g); },
+    start3(g, drill) { g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps: T3, kind: 't3', moved: 0, drill: !!drill }; TUTOR.next(g); },   // drill：起始頁的三維教程（v0.13.14），走完或跳過回主頁
     // 三維、四維打到一半再走一遍：場上的敵、塗、飛墨、降維、雷火與寫到一半的筆先收起來，人放回正中，教完原樣放回
     replay3(g) {
       if (g.dim < 3 || !g.space || g.tutor || g.state !== 'play') return false;
@@ -149,7 +155,11 @@
       if (st.setup) st.setup(g);
       g.emit('tutor', TUTOR.view(g));
     },
-    view(g) { const T = g.tutor; if (!T || !T.step) return null; return { i: T.i, n: T.steps.length, step: T.step, canNext: T.wait === 'next' }; },
+    view(g) {
+      const T = g.tutor; if (!T || !T.step) return null;
+      const end = T.kind === 't3' && T.step.id === 't3go' && (T.drill ? T3_END.drill : T.replay ? T3_END.replay : null);
+      return { i: T.i, n: T.steps.length, step: end ? Object.assign({}, T.step, end) : T.step, canNext: T.wait === 'next' };
+    },
     advance(g) { if (g.tutor && g.tutor.wait === 'next') { SFX.learn(); TUTOR.next(g); } },
     event(g, kind, v) {
       const T = g.tutor; if (!T || !T.wait) return;
@@ -185,6 +195,10 @@
     },
     finish(g) {
       const rp = g.tutor && g.tutor.replay;
+      if (g.tutor && g.tutor.drill) {   // 起始頁的三維教程（v0.13.14）：走完或跳過都回主頁，什麼都不記（ui.js 收 'drillEnd'）
+        g.tutor = null; g.foes = []; g.buf = []; g.pend = []; g.cool = {};
+        g.emit('tutor', null); g.emit('drillEnd'); return;
+      }
       if (rp && g.tutor.kind === 't3') {   // 第三章的教程再看一次：原樣放回（人、敵、塗、飛墨、冷卻）
         const sp = g.space, p = g.p;
         g.tutor = null; if (g.scatter && g.pend) g.scatter(g.pend);

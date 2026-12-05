@@ -784,6 +784,7 @@ html:is(.lang-en, .lang-vi) #prail .prail-acts > button, html:is(.lang-en, .lang
 #prail .prail-acts > button:hover, #prail .prail-acts > button:focus-visible, #pnav > button:hover, #pnav > button:focus-visible { background: rgba(180,57,42,.07); color: var(--red-2); transform: none; outline: none; }
 #prail #pause-resume { color: var(--red-2); }
 #pnav { display: flex; flex-direction: column; gap: 2px; }
+#pause.drill #pnav [data-pg="diff"], #pause.drill #pnav [data-pg="save"] { display: none; }   /* 起始頁的三維教程（v0.13.14）：練習沒有局，不給換難度、匯出匯入 */
 #pnav > button.on { background: rgba(180,57,42,.1); color: var(--red-2); box-shadow: inset 3px 0 0 var(--red); }
 #pnav small { font: 13.5px var(--ui); color: var(--dim); letter-spacing: 0; white-space: nowrap; }
 html:is(.lang-en, .lang-vi) #pnav small { display: none; }   /* 外文的「Difficulty」後面再接難度名擠不下 */

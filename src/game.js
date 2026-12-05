@@ -12,10 +12,13 @@
   const VIEW_KEY = 'xieyi.zhan.view';   // 三維、四維的視角（R.VIEWS 第幾個；v0.9.4）
   // v0.11.3：主頁背後的示範局（src/attract.js）在 Game.sandbox() 裡跑——那段時間什麼都不寫（存檔、最遠、成就、難度、視角）、不出聲
   let quiet = 0;
+  // v0.13.14 起始頁的「三維教程」（game.drill3()）：那一趟練習照樣出聲，但除了視角什麼都不寫（存檔、最遠、成就、難度、教過了沒有）
+  let hush = 0;
+  const muted = (k) => quiet || (hush && k !== VIEW_KEY);
   const store = {
     get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
-    set(k, v) { if (quiet) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 私密視窗存不了也照玩 */ } },
-    del(k) { if (quiet) return; try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+    set(k, v) { if (muted(k)) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 私密視窗存不了也照玩 */ } },
+    del(k) { if (muted(k)) return; try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
   };
 
   // 方向鍵（含 WASD）
@@ -49,6 +52,7 @@
       this.slot = U.clamp(parseInt(store.get(SLOT_KEY), 10) || 1, 1, SLOTS);
       this.view = U.clamp(parseInt(store.get(VIEW_KEY), 10) || 0, 0, R.VIEWS.length - 1);
       this.listeners = {};
+      this.drill = false;   // 起始頁的三維教程（v0.13.14）
       this.reset();
     }
     // ---------- 存檔格 ----------
@@ -92,6 +96,17 @@
       const tut = opts.tutorial !== undefined ? opts.tutorial : !Game.tutorialDone();
       this.enterDim(pro ? 0 : 1, { tutorial: tut });
     }
+    // v0.13.14 起始頁的「三維教程」：開一局只在記憶體裡的練習，直接進三維第一個胞走第三章的教程，走完或跳過回主頁（ui.js 收 'drillEnd'）。
+    // 這一趟什麼都不寫（hush）：存檔格、最遠、成就、難度、教過了沒有都不動；回主頁時 endDrill() 收掉。走幾次都行
+    drill3() {
+      if (this.drill) this.endDrill();
+      hush++; this.drill = true;
+      this.newRun(this.diff, { prologue: false, tutorial: false });
+      this.run.skip = true;
+      this.tutor = null; this.enterDim(3, { page: 0, tutorial: false });
+      this.tutor = null; TUTOR.start3(this, true);   // 沒走過的（v0.13.13 以前就到過三維的）進坤時已經起了一份正式的：換成練習的那一份
+    }
+    endDrill() { if (!this.drill) return; this.drill = false; hush = Math.max(0, hush - 1); }
     continueRun(slot) {
       if (slot) this.setSlot(slot);
       let s = store.get(Game.runKey(this.slot)); if (!s) return false;
@@ -225,6 +240,13 @@
     static x13Done() { return !!store.get(X13_KEY); }
     static setX13Done() { store.set(X13_KEY, 1); }
     static tut3Done() { return !!store.get(TUT3_KEY); }
+    // v0.13.14 起始頁的「三維教程」開不開（使用者：「玩家通過二維達到三維之後，系統應該保留無限次回訪三維教程功能」）：
+    // 走過（或跳過）第三章的教程、寫完二維得過「由面及體」、或哪一格有一局（不是跳關開的）寫到了三維以後。四維樣板鈕開的局不算（沒有經過二維）
+    static drillOk() {
+      if (Game.tut3Done() || Game.hasAch('由面及體')) return true;
+      for (let n = 1; n <= SLOTS; n++) { const s = Game.savedRun(n); if (s && s.dim >= 3 && !s.skip) return true; }
+      return false;
+    }
     static setTut3Done() { store.set(TUT3_KEY, 1); }
     static achs() {   // v0.3 的「八胞歸一」改叫「耳聽八方」
       const a = store.get(ACH_KEY) || {};
@@ -234,6 +256,7 @@
     static hasAch(n) { return !!Game.achs()[n]; }
     // 得一個成就（得過就不再報）
     award(n, any) {
+      if (this.drill) return false;   // 起始頁的三維教程是練習：走了六個方向也不得眼觀六路（v0.13.14）
       if (this.god() && !any) return false;   // 無敵格不算成就（習字不在局裡，any 就不看格子）
       const a = Game.achs(); if (a[n] || !R.ACH[n]) return false;
       a[n] = { t: Date.now(), diff: this.run ? this.run.diff : this.diff }; store.set(ACH_KEY, a);
@@ -274,7 +297,7 @@
     // 最遠：卷 × 100 ＋ 維 × 10 ＋ 關
     reachNo() { return this.run.loop * 100 + this.dim * 10 + (this.dim >= 2 ? this.run.page : 0); }
     recordBest() {
-      if (this.god()) return Game.best();   // 無敵格不記最遠
+      if (this.god() || this.drill) return Game.best();   // 無敵格、起始頁的三維教程不記最遠
       const b = Game.best(), n = this.reachNo();
       if (n > (b.reach || 0)) b.reach = n;
       if (this.run.loop > (b.loop || 0)) b.loop = this.run.loop;
