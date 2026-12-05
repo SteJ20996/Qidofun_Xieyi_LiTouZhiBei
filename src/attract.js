@@ -53,7 +53,7 @@
 
   const A = { lanes: null, cv: null, ctx: null, ink: null, ictx: null, box: null, on: false, errs: 0, T: 0, acc: 0, n: 0, W: 0, H: 0, cx: 0, cy: 0, k: 1, rot: ROT0, pn: null, divs: [] };
   const still = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  A.allowed = () => A.errs < 3 && window.innerWidth > 720 && !still() && !(window.TOUCH && TOUCH.on && Math.min(window.innerWidth, window.innerHeight) < 500);   // v0.13：手機橫過來也寬過 720，但三局示範太吃電，不跑（平板照跑）
+  A.allowed = () => A.errs < 3 && ROT.W() > 720 && !still() && !(window.TOUCH && TOUCH.on && Math.min(ROT.W(), ROT.H()) < 500);   // v0.13：手機橫過來也寬過 720，但三局示範太吃電，不跑（平板照跑）
   A.LANES = LANES; A.FADE = FADE; A.SPIN = SPIN;
 
   function setup() {
@@ -73,8 +73,8 @@
   }
   // 量版面：畫面中心、面板佔的那一塊、畫布大小
   function layout() {
-    const W = window.innerWidth, H = window.innerHeight, pn = document.querySelector('#start .panel');
-    const b = pn ? pn.getBoundingClientRect() : { left: W / 2, right: W / 2, top: H / 2, bottom: H / 2 };
+    const W = ROT.W(), H = ROT.H(), pn = document.querySelector('#start .panel');
+    const b = pn ? ROT.rect(pn) : { left: W / 2, right: W / 2, top: H / 2, bottom: H / 2 };
     A.W = W; A.H = H; A.cx = W / 2; A.cy = H / 2; A.k = Math.min(1, Math.sqrt(PIX / (W * H)));
     A.pn = { l: b.left, t: b.top, r: b.right, b: b.bottom };
     for (const cv of [A.cv, A.ink]) { cv.width = Math.round(W * A.k); cv.height = Math.round(H * A.k); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
@@ -309,7 +309,7 @@
     }
     try {
       A.T += dt; A.acc += dt;
-      if (A.W !== window.innerWidth || A.H !== window.innerHeight || (++A.n % 30 === 0 && panelMoved())) { layout(); A.acc = Math.max(A.acc, STEP); }
+      if (A.W !== ROT.W() || A.H !== ROT.H() || (++A.n % 30 === 0 && panelMoved())) { layout(); A.acc = Math.max(A.acc, STEP); }
       if (A.acc >= STEP) {   // 戰鬥畫面：攢夠一格時間才走一步、畫一張（墨線照樣每幀畫）
         const d = Math.min(A.acc, 0.1); A.acc = 0;
         geom(d);
@@ -322,7 +322,7 @@
   };
   function panelMoved() {
     const pn = document.querySelector('#start .panel'), P = A.pn; if (!pn || !P) return false;
-    const r = pn.getBoundingClientRect();
+    const r = ROT.rect(pn);
     return Math.abs(r.left - P.l) > 2 || Math.abs(r.right - P.r) > 2 || Math.abs(r.top - P.t) > 2 || Math.abs(r.bottom - P.b) > 2;
   }
 

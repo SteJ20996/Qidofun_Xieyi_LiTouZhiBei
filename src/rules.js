@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.13.10';
+  R.VERSION = '0.13.11';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -381,8 +381,9 @@
   R.DIFF = {
     // 故事：v0.6 是 18，v0.10.2 使用者要「再降一些，大概是 8/100」——命 0.7→0.5、傷 0.55→0.4、數 0.9→0.85、快 0.88→0.85，指數 8；
     // v0.10.3 使用者定「敵人速度 x0.6」：快 0.85→0.6（走得慢，出招與一維出陣的間隔也跟著拉長），壓力 0.102，指數 6
-    story: { name: '故事', foeHp: 0.5, foeDmg: 0.4, count: 0.85, spd: 0.45, inkRegen: 1, heal: 1, useRegen: 5, extWait: 2, solid: 0.3, mercy: true, desc: '只為把一卷看完。敵的命五成、傷四成、數目八成五、快慢四成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 50% HP, deal 40% damage, come 15% less often and move at 45% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
-    easy: { name: '入門', foeHp: 0.78, foeDmg: 0.75, count: 0.93, spd: 0.95, inkRegen: 1, heal: 1, useRegen: 7, extWait: 1, solid: 0.6, mercy: true, desc: '給一筆要想半秒的人。敵的命七成八、傷七成五、數目九成三、快慢九成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 78% HP, deal 75% damage, come 93% as many and move at 95% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
+    // v0.13.11 使用者要再降一級：故事 4 → 3（命 0.5→0.4、傷 0.4→0.35；快 0.45 是使用者定的不動）、入門 30 → 25（命 0.78→0.7、傷 0.75→0.7）
+    story: { name: '故事', foeHp: 0.4, foeDmg: 0.35, count: 0.85, spd: 0.45, inkRegen: 1, heal: 1, useRegen: 5, extWait: 2, solid: 0.3, mercy: true, desc: '只為把一卷看完。敵的命四成、傷三成五、數目八成五、快慢四成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 40% HP, deal 35% damage, come 15% less often and move at 45% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
+    easy: { name: '入門', foeHp: 0.7, foeDmg: 0.7, count: 0.93, spd: 0.95, inkRegen: 1, heal: 1, useRegen: 7, extWait: 1, solid: 0.6, mercy: true, desc: '給一筆要想半秒的人。敵的命七成、傷七成、數目九成三、快慢九成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 70% HP, deal 70% damage, come 93% as many and move at 95% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
     normal: { name: '通透', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, useRegen: 9, desc: '照筆陣圖寫。', en: 'Advanced', descEn: 'For a steady hand.' },
     hard: { name: '爐火純青', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, useRegen: 12, desc: '敵的命多一成五、傷多兩成五、數目多一成、快近一成。', en: 'Mastery', descEn: 'Enemies have 15% more HP, deal 25% more damage, come 10% more often and move almost 10% faster.' },
   };
@@ -526,8 +527,8 @@
   };
   for (const n in BOONS_JA) { const [ja, descJa] = BOONS_JA[n]; Object.assign(R.BOONS[n], { ja, descJa }); }
   const DIFF_JA = {
-    story: ['物語', '巻を最後まで見るためだけに。敵の HP 五割、ダメージ四割、数八割五分、速さ四割五分。間違えた一画だけが散り、その前の画は残る。'],
-    easy: ['入門', '一画に半秒かかる人へ。敵の HP 七割八分、ダメージ七割五分、数九割三分、速さ九割五分。間違えた一画だけが散り、その前の画は残る。'],
+    story: ['物語', '巻を最後まで見るためだけに。敵の HP 四割、ダメージ三割五分、数八割五分、速さ四割五分。間違えた一画だけが散り、その前の画は残る。'],
+    easy: ['入門', '一画に半秒かかる人へ。敵の HP 七割、ダメージ七割、数九割三分、速さ九割五分。間違えた一画だけが散り、その前の画は残る。'],
     normal: ['上級', '筆陣図のとおりに書く人へ。'],
     hard: ['達人', '敵の HP 一割五分増、ダメージ二割五分増、数一割増、速さ一割近く増。'],
   };
@@ -662,8 +663,8 @@
   };
   for (const n in BOONS_VI) { const [vi, descVi] = BOONS_VI[n]; Object.assign(R.BOONS[n], { vi, descVi }); }
   const DIFF_VI = {
-    story: ['Truyện', 'Chỉ để đọc hết một quyển. Địch còn 50% máu, 40% sát thương, ít hơn 15% và chỉ nhanh bằng 45%. Viết sai một nét thì chỉ nét đó rơi đi, các nét trước vẫn giữ.'],
-    easy: ['Nhập môn', 'Cho người cần nửa giây cho mỗi nét. Địch còn 78% máu, 75% sát thương, số lượng 93% và tốc độ bằng 95%. Viết sai một nét thì chỉ nét đó rơi đi, các nét trước vẫn giữ.'],
+    story: ['Truyện', 'Chỉ để đọc hết một quyển. Địch còn 40% máu, 35% sát thương, ít hơn 15% và chỉ nhanh bằng 45%. Viết sai một nét thì chỉ nét đó rơi đi, các nét trước vẫn giữ.'],
+    easy: ['Nhập môn', 'Cho người cần nửa giây cho mỗi nét. Địch còn 70% máu, 70% sát thương, số lượng 93% và tốc độ bằng 95%. Viết sai một nét thì chỉ nét đó rơi đi, các nét trước vẫn giữ.'],
     normal: ['Thông thấu', 'Cho bàn tay đã vững.'],
     hard: ['Lô hỏa thuần thanh', 'Địch thêm 15% máu, thêm 25% sát thương, đông hơn 10% và nhanh hơn gần 10%.'],
   };

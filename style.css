@@ -354,6 +354,10 @@ html.touch .seq i b { display: none; }   /* v0.13.8 觸控：筆順提示只畫�
 #book-list h3 { margin: 12px 0 4px; }
 .bk .s .seq i .sv { width: 20px; height: 20px; }
 .strokegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin: 6px 0; }
+.help-foes { margin-top: 6px; } .foegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin: 6px 0; }   /* 見過的敵（v0.13.11） */
+.foegrid .fo { border: 1px solid rgba(28,26,23,.25); border-left: 3px solid rgba(180,57,42,.55); padding: 6px 10px; background: rgba(255,250,238,.6); font-size: 14px; line-height: 1.5; }
+.foegrid .fo.unseen { border-left-color: rgba(28,26,23,.2); background: rgba(255,250,238,.3); }
+.foegrid .fo small, .help-foes h3 small { font-size: 13px; }
 .strokegrid .st { display: flex; gap: 10px; align-items: center; border: 1px solid rgba(28,26,23,.25); padding: 6px 10px; background: rgba(255,250,238,.6); font-size: 14px; line-height: 1.5; }
 .card .seq { justify-content: center; } .card .seq i .sv { width: 24px; height: 24px; }
 @media (prefers-reduced-motion: reduce) { #strokebar .sk.next, #strokebar.guide .sk.next, #ascend button, .kc.lit, .pg .next { animation: none; } }
@@ -879,7 +883,13 @@ html.touch #dimcard-body p:has(kbd) { display: none; } html.touch #dimcard-body 
   html.touch-land #xfer h2 { font-size: 20px; margin: 0 0 4px; }
   html.touch-land #xfer-text { font-size: 14px; margin: 2px 0; }
   html.touch-land #xfer-help { margin: 2px 0 4px; }
-  html.touch-land #xfer-area { height: 60px; margin-top: 4px; }
+  html.touch-land #xfer-area { height: 60px; margin-top: 4px; } html.touch-land #xfer.say #xfer-area { height: 104px; }   /* 回饋（v0.13.11）要寫字，高一點 */
   html.touch-land #xfer-btns { margin: 6px 0 2px; gap: 8px; }
   html.touch-land #xfer-btns button { font-size: 16px; padding: 5px 14px; }
 }
+
+/* v0.13.11 手機直拿時整頁轉成橫的（介面提案第 9 項，src/rot.js；照《墨畫蒼生》v0.9.131 的 html.rot）：
+   畫面的寬高是螢幕的高寬（--rw、--rh 由 rot.js 照 innerHeight、innerWidth 寫成點數；不用 vh：手機瀏覽器的工具列一收一放 vh 跟看得到的不一樣），
+   繞左上角轉 90° 再往右推一個螢幕寬，畫面的上緣就在螢幕右邊。body 一轉，裡面 position: fixed 的東西都照 body 擺，跟沒轉時照視窗擺一樣。
+   這一段以外的樣式不必另寫：媒體查詢的寬高、vw／vh、安全邊距由 rot.js 轉的那一刻對調 */
+html.rot body { position: fixed; top: 0; left: 0; width: var(--rw); height: var(--rh); box-sizing: border-box; transform-origin: 0 0; transform: translateX(var(--rh)) rotate(90deg); }

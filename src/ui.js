@@ -6,6 +6,8 @@
   const U = window.U, R = window.R, P = R.P;
   const $ = (id) => document.getElementById(id);
   const T = (zh, en, ja, vi) => EN.tr(zh, en, ja, vi);   // 四語（v0.7 日文、v0.12 越南文）：沒給就用英文
+  // v0.13.11 手機直拿轉成橫的（src/rot.js）：畫面的寬高、一個東西在畫面上的框、手指的點都經 ROT 換算（沒轉時照原樣）
+  const VW = () => ROT.W(), VH = () => ROT.H(), bcr = (el) => ROT.rect(el);
   // 外語版：字旁邊的拼音與字義（日文是音訓與意味）
   const meanHtml = (ch, cls) => { const m = EN.on && EN.meanOf(ch); return m ? '<span class="' + (cls || 'mean') + '" data-noconv>' + m[0] + (EN.ja ? '／' : ' · ') + m[1] + '</span>' : ''; };
   // 越南文版：用到這個字的常用漢越詞（R.MEAN_VI 的第三格），例如「大」的 đại học
@@ -155,8 +157,8 @@
   // v0.13.8 手機橫拿的矮螢幕（style.css 那一段同一個條件）：語言列挪到左欄最底下（右欄少一行）；
   // 還裝不下就一層一層收（#start 加 fit1…fit3，照墨畫蒼生「裝不下就收」）：1 收起難度的開局提醒、2 收起兩句副題、
   // 3 收起故事、序章那一排小字也挪到左欄。換語言、轉向、換格、換難度、字型到了都重量（renderStart 與主迴圈的 ui.startSig）
-  const LANG_MQ = matchMedia('(max-height: 560px)'), FIT_STEPS = ['fit1', 'fit2', 'fit3'];
-  const phoneStart = () => document.documentElement.classList.contains('touch-land') && LANG_MQ.matches;
+  const FIT_STEPS = ['fit1', 'fit2', 'fit3'];
+  const phoneStart = () => document.documentElement.classList.contains('touch-land') && VH() <= 560;   // 手機橫拿的矮螢幕（v0.13.11 起照畫面的高，直拿轉橫也算）
   function placeRows() {
     const st = $('start'), lang = st.querySelector('.langrow'), sub = st.querySelector('.subrow'), main = st.querySelector('.mainrow'), sl = st.querySelector('.scol.sl');
     if (!lang || !sub || !main || !sl) return;
@@ -365,7 +367,7 @@
     t.textContent = title; $('banner-lore').textContent = lore; t.style.fontSize = '';
     b.classList.toggle('up', !!up);
     b.classList.add('hidden'); void b.offsetWidth; b.classList.remove('hidden');
-    const maxW = Math.min(window.innerWidth - 32, 1100);
+    const maxW = Math.min(VW() - 32, 1100);
     for (let fs = parseFloat(getComputedStyle(t).fontSize); t.scrollWidth > maxW && fs > 22; fs -= 2) t.style.fontSize = fs + 'px';
     clearTimeout(ui.bannerT); ui.bannerT = setTimeout(() => b.classList.add('hidden'), ms);
   }
@@ -1097,6 +1099,7 @@
       '<b>タッチ</b>：スマホは横向きで持つ。左下のスティックで移動（一次元・二次元は紙面を押したままなぞってもいい）。筆盤の 1–0 を一回押すと一画、十三画のときは I・O・P も。「回避」でかわす。三次元は「前」「後」を押している間に前後へ、四次元は「w−」「w＋」で w に沿って動く。三次元・四次元で紙面をなぞると見回せる。一時停止は右上。',
       '<b>Cảm ứng</b>: cầm ngang điện thoại. Cần điều khiển ở góc dưới bên trái để đi (một và hai chiều cũng có thể giữ và kéo trên trang giấy); chạm 1–0 trên bàn phím nét, mỗi lần một nét, có thêm I, O, P khi mở mười ba nét; «Né» để lướt né. Ba chiều giữ «Tiến», «Lùi»; bốn chiều «w−», «w+» để đi theo w. Ở ba và bốn chiều, kéo trang giấy để nhìn quanh. Tạm dừng ở góc trên bên phải.');
     ht.toggleAttribute('data-noconv', EN.on);
+    renderFoes();
     const [zh, en, jp, vn] = document.querySelectorAll('#help .help-strokes'), xs = Game.x13Done() ? '1' : '';
     if (zh.children.length && zh.dataset.x13 === xs) return;
     zh.dataset.x13 = xs;
@@ -1105,6 +1108,20 @@
     jp.innerHTML = '<div class="strokegrid">' + ALL.map(c => { const s = R.STROKES[c]; return '<div class="st"><span class="kc big"><b>' + s.key + '</b>' + strokeSvg(c) + '</span><div><b>' + s.ja + '</b> <small class="dim">' + s.name + ' · ' + s.en + '</small><br><span class="small">' + s.howJa + '</span><br><span class="small">' + s.traitJa + '</span><br><span class="dim small">' + s.loreJa + '</span></div></div>'; }).join('') + '</div>';
     zh.innerHTML = '<div class="strokegrid">' + ALL.map(c => { const s = R.STROKES[c]; return '<div class="st"><span class="kc big"><b>' + s.key + '</b>' + strokeSvg(c) + '</span><div><b>' + s.name + '</b> <small class="en" data-noconv>' + s.en + '</small><br><span class="small">' + s.trait + '</span><br><span class="dim small">' + s.lore + '</span></div></div>'; }).join('') + '</div>';
     en.innerHTML = '<div class="strokegrid">' + ALL.map(c => { const s = R.STROKES[c]; return '<div class="st"><span class="kc big"><b>' + s.key + '</b>' + strokeSvg(c) + '</span><div><b>' + s.en + '</b> <small class="dim">' + s.name + ' · ' + s.pinyin + '</small><br><span class="small">' + s.how + '</span><br><span class="small">' + s.traitEn + '</span><br><span class="dim small">' + s.loreEn + '</span></div></div>'; }).join('') + '</div>';
+  }
+  // 見過的敵（v0.13.11，使用者要的）：初見的名籤一種只說一次，錯過了在這裡重讀。見過的照名籤原文列，沒見過的只寫在哪一章會遇到
+  const MEET_ORDER = [['dot2', 2], ['line2', 2], ['glyph2', 2], ['boss2', 2], ['dot3', 3], ['float', 3], ['shoot', 3], ['shield', 3], ['ghost', 4]];
+  function renderFoes() {
+    const box = $('help-foes'); if (!box) return;
+    const seen = tipsGet(), li = EN.ja ? 2 : EN.vi ? 3 : EN.on ? 1 : 0, dimName = (d) => d === 2 ? T('二維', '2D', '二次元', 'hai chiều') : d === 3 ? T('三維', '3D', '三次元', 'ba chiều') : T('四維', '4D', '四次元', 'bốn chiều');
+    const n = MEET_ORDER.filter(([k]) => seen['meet:' + k]).length;
+    box.innerHTML = '<h3>' + T('見過的敵', 'Enemies you have met', '出会った敵', 'Địch đã gặp') + ' <small class="dim">' + n + ' / ' + MEET_ORDER.length + '</small></h3>' +
+      '<p class="dim small">' + T('第一次遇到時頭上那張名籤，都收在這裡。', 'The name tag that appears the first time you meet each one is kept here.', '初めて出会ったときに頭上に出た名札は、ここにまとめてある。', 'Tấm thẻ tên hiện trên đầu lần đầu gặp mỗi loại đều được giữ ở đây.') + '</p>' +
+      '<div class="foegrid">' + MEET_ORDER.map(([k, d]) => {
+        const m = MEET[k][li], on = !!seen['meet:' + k];
+        return '<div class="fo' + (on ? '' : ' unseen') + '" data-k="' + k + '"><b>' + (on ? m[0] : '？') + '</b> <small class="dim">' + dimName(d) + '</small><br><span class="small' + (on ? '' : ' dim') + '">' + (on ? m[1] : T('還沒遇過。', 'Not met yet.', 'まだ出会っていない。', 'Chưa gặp.')) + '</span></div>';
+      }).join('') + '</div>';
+    box.toggleAttribute('data-noconv', EN.on);
   }
   function renderKeys(d) {
     renderKeys0(d);
@@ -1158,10 +1175,10 @@
     sb.style.removeProperty('--sbx'); sb.style.removeProperty('--sby'); ui.sbBottom = 0;
     let topMin = 0;
     if (!TOUCH.on && game.p && game.state !== 'start' && sb.getClientRects().length) {
-      const s = sb.getBoundingClientRect(), a = st.getBoundingClientRect(); ui.sbBottom = s.bottom;
+      const s = bcr(sb), a = bcr(st); ui.sbBottom = s.bottom;
       if (s.top <= a.top + 4) { if (a.height && a.left < s.right + 7.5) st.style.maxWidth = Math.max(160, Math.floor(a.right - s.right - 8)) + 'px'; }
       else {
-        const col = [a, hb && hb.getClientRects().length ? hb.getBoundingClientRect() : null].filter(r => r && r.height);
+        const col = [a, hb && hb.getClientRects().length ? bcr(hb) : null].filter(r => r && r.height);
         const xr = Math.min(Infinity, ...col.filter(r => r.top < s.bottom && r.bottom > s.top).map(r => r.left));
         if (xr < s.right + 8) {
           const dx = Math.floor(Math.max(16 - s.left, xr - 8 - s.right)); sb.style.setProperty('--sbx', dx + 'px');
@@ -1207,7 +1224,7 @@
       $('status').innerHTML = '<b>' + here + '</b><br>' + (game.dim === 0 ? '<span class="dim">' + (game.pro && game.pro.i < nPro ? T('第 ' + (game.pro.i + 1) + '／' + nPro + ' 步', 'step ' + (game.pro.i + 1) + ' of ' + nPro, '第 ' + (game.pro.i + 1) + '／' + nPro + ' 歩', 'bước ' + (game.pro.i + 1) + '/' + nPro) : T('序章寫完', 'prologue done', '序章を終えた', 'xong phần mở đầu')) + '</span>' : '<span class="waves">' + T('陣 ', 'wave ', '陣 ', 'đợt ') + dots + '</span>' + T(' · 敵 ', ' · enemies ', ' · 敵 ', ' · địch ') + foes + ' · ' + diffName(game.run.diff) + (game.run.diffNext ? T('（下一關 ', ' (next: ', '（次の面 ', ' (màn sau: ') + diffName(game.run.diffNext) + T('）', ')', '）', ')') : '') + (six >= 0 ? '<br><span class="dim small" title="' + T('上下左右前後六個方向，各在交手時走滿 ' + R.SIX.each + ' 格', 'Walk ' + R.SIX.each + ' cells in each of the six directions while fighting', '上下左右前後の六方向を、戦いながらそれぞれ ' + R.SIX.each + ' マス歩く', 'Đi đủ ' + R.SIX.each + ' ô theo mỗi hướng trong sáu hướng khi đang giao chiến') + '">' + T('眼觀六路 ', 'Eyes on Six Roads ', '六路を見る ', 'Nhãn quan lục lộ ') + six + '／6</span>' : ''));
       $('status').toggleAttribute('data-noconv', EN.on);
     }
-    const fsig = ui.statSig + '|' + ui.barSig + '|' + ($('btn-view')._t || '') + '|' + [...document.querySelectorAll('#topright .hudbtns > button')].map(x => x.classList.contains('hidden') ? 0 : 1).join('') + '|' + EN.lang + '|' + innerWidth + 'x' + innerHeight + '|' + TOUCH.on;
+    const fsig = ui.statSig + '|' + ui.barSig + '|' + ($('btn-view')._t || '') + '|' + [...document.querySelectorAll('#topright .hudbtns > button')].map(x => x.classList.contains('hidden') ? 0 : 1).join('') + '|' + EN.lang + '|' + VW() + 'x' + VH() + '|' + TOUCH.on;
     if (ui.fitSig !== fsig) { ui.fitSig = fsig; fitTop(); }
     const b = game.boss;
     show('bossbar', !!b);
@@ -1216,8 +1233,8 @@
     const bt = Math.round(top0 + 8) + 'px', tt = Math.round(top0 + (b ? 44 : 10)) + 'px';
     if ($('bossbar').style.top !== bt) $('bossbar').style.top = bt;
     if ($('toasts').style.top !== tt) $('toasts').style.top = tt;
-    if (game.pro && $('prologue').classList.contains('hidden') === false && window.innerWidth >= 1100) { const pt = Math.round(render.sy(5.4)) + 'px'; if ($('prologue').style.top !== pt) $('prologue').style.top = pt; }
-    if (game.tutor && window.innerWidth >= 1100) { const ct = Math.round(render.sy(R.LINE.y) + 1.1 * render.T) + 'px'; if ($('coach').style.top !== ct) $('coach').style.top = ct; }
+    if (game.pro && $('prologue').classList.contains('hidden') === false && VW() >= 1100) { const pt = Math.round(render.sy(5.4)) + 'px'; if ($('prologue').style.top !== pt) $('prologue').style.top = pt; }
+    if (game.tutor && VW() >= 1100) { const ct = Math.round(render.sy(R.LINE.y) + 1.1 * render.T) + 'px'; if ($('coach').style.top !== ct) $('coach').style.top = ct; }
     const gb = $('gapbar'); if (gb) setP(gb, game.dim <= 1 ? 0 : game.bufT / (P.gap + 0.15 * game.boon('心正')));
     syncStrokebar();
     syncViewBtn();
@@ -1239,7 +1256,7 @@
     if (game.pro && !$('prologue').classList.contains('hidden')) return ui.proNext && keyEl(ui.proNext) ? { box: $('prologue'), el: keyEl(ui.proNext) } : null;
     const tu = game.tutor, box = $('coach');
     if (!tu || !tu.step || !tu.step.aim || box.classList.contains('hidden')) return null;
-    const a = tu.step.aim, cv = $('world').getBoundingClientRect(), at = (q) => q ? { box, pt: [cv.left + q[0], cv.top + q[1], q[2]] } : null;
+    const a = tu.step.aim, cv = bcr($('world')), at = (q) => q ? { box, pt: [cv.left + q[0], cv.top + q[1], q[2]] } : null;
     if (a === 'player') return at(render.you);
     if (a === 'bar') return { box, el: $('strokebar') };
     if (a === 'wei') return { box, el: $('wei-bar') };
@@ -1255,11 +1272,11 @@
     if (!box || box.classList.contains('hidden')) return;
     if (box.dataset.av) { box.style.top = box.dataset.av0 || ''; delete box.dataset.av; delete box.dataset.av0; }
     if (!render.you) return;
-    const cv = $('world').getBoundingClientRect(), x = cv.left + render.you[0], y = cv.top + render.you[1], r = render.you[2] + 14, b = box.getBoundingClientRect();
+    const cv = bcr($('world')), x = cv.left + render.you[0], y = cv.top + render.you[1], r = render.you[2] + 14, b = bcr(box);
     if (x + r < b.left || x - r > b.right || y + r < b.top || y - r > b.bottom) return;
     const below = y + r + 10, above = y - r - 10 - b.height;
     box.dataset.av0 = box.style.top; box.dataset.av = '1';
-    box.style.top = Math.round(below + b.height <= innerHeight - 8 ? below : Math.max(8, above)) + 'px';
+    box.style.top = Math.round(below + b.height <= VH() - 8 ? below : Math.max(8, above)) + 'px';
   }
   function syncAim() {
     for (const id of ['coach', 'prologue']) avoidYou($(id));
@@ -1269,9 +1286,9 @@
     // 目標的框：介面元素照它的外框（I O P 三鍵合起來），畫布上的點照半徑
     let t;
     if (sp.pt) { const [x, y, r] = sp.pt, rr = Math.max(16, r + 8); t = { l: x - rr, t: y - rr, r: x + rr, b: y + rr, round: rr }; }
-    else { const rs = (sp.els || [sp.el]).map(e => e.getBoundingClientRect()).filter(q => q.width > 0); if (!rs.length) { svg.classList.add('hidden'); return; }
+    else { const rs = (sp.els || [sp.el]).map(e => bcr(e)).filter(q => q.width > 0); if (!rs.length) { svg.classList.add('hidden'); return; }
       t = { l: Math.min(...rs.map(q => q.left)) - 5, t: Math.min(...rs.map(q => q.top)) - 5, r: Math.max(...rs.map(q => q.right)) + 5, b: Math.max(...rs.map(q => q.bottom)) + 5, round: 7 }; }
-    const bx = sp.box.getBoundingClientRect(), cx = (t.l + t.r) / 2, cy = (t.t + t.b) / 2;
+    const bx = bcr(sp.box), cx = (t.l + t.r) / 2, cy = (t.t + t.b) / 2;
     // 線從框上離目標最近的那一點起，到圈上離那一點最近的地方
     const sx = U.clamp(cx, bx.left + 10, bx.right - 10), sy = U.clamp(cy, bx.top, bx.bottom);
     const ex = U.clamp(sx, t.l, t.r), ey = U.clamp(sy, t.t, t.b);
@@ -1301,10 +1318,10 @@
   // 擺在 anchor 旁邊放得下的那一側；指著介面元素的每一幀跟著它重擺（剛開局時右上那排鈕還會往下挪），指著「人」的擺好就不動
   function placeSlip(d) {
     const anchor = d._anchor, el = anchor && anchor !== 'you' ? anchor : null;
-    const w = d.offsetWidth, h = d.offsetHeight, W = innerWidth, H = innerHeight;
+    const w = d.offsetWidth, h = d.offsetHeight, W = VW(), H = VH();
     let r;
-    if (!el) { const cv = $('world').getBoundingClientRect(), y = render.you || [cv.width / 2, cv.height / 2, 20]; r = { left: cv.left + y[0] - y[2], right: cv.left + y[0] + y[2], top: cv.top + y[1] - y[2], bottom: cv.top + y[1] + y[2] }; }
-    else r = el.getBoundingClientRect();
+    if (!el) { const cv = bcr($('world')), y = render.you || [cv.width / 2, cv.height / 2, 20]; r = { left: cv.left + y[0] - y[2], right: cv.left + y[0] + y[2], top: cv.top + y[1] - y[2], bottom: cv.top + y[1] + y[2] }; }
+    else r = bcr(el);
     const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
     let x, y;
     if (el && r.right < W * 0.35) { x = r.right + 12; y = cy - h / 2; }                 // 左邊的命條、墨條：擺在右邊
@@ -1312,7 +1329,7 @@
     else { x = cx - w / 2; y = r.top - h - 14; if (y < 8) y = r.bottom + 14; }
     x = U.clamp(x, 8, W - w - 8);
     const sb = $('strokebar');   // v0.13.8：別蓋在筆鍵列上（往下挪了的筆鍵列、觸控的筆盤）：先試它底下，放不下試它上面
-    if (game.state !== 'start' && sb.getClientRects().length) { const q = sb.getBoundingClientRect(); if (x < q.right && x + w > q.left && y < q.bottom && y + h > q.top) { if (q.bottom + 10 + h <= H - 8) y = q.bottom + 10; else if (q.top - 10 - h >= 8) y = q.top - 10 - h; } }
+    if (game.state !== 'start' && sb.getClientRects().length) { const q = bcr(sb); if (x < q.right && x + w > q.left && y < q.bottom && y + h > q.top) { if (q.bottom + 10 + h <= H - 8) y = q.bottom + 10; else if (q.top - 10 - h >= 8) y = q.top - 10 - h; } }
     const L = Math.round(x) + 'px', T0 = Math.round(U.clamp(y, 8, H - h - 8)) + 'px';
     if (d.style.left !== L) d.style.left = L; if (d.style.top !== T0) d.style.top = T0;
   }
@@ -1340,13 +1357,13 @@
   const TAG_HUD = ['bars', 'strokebar', 'topright', 'bossbar', 'brush', 'copybook', 'gapbar', 'keys', 'tleft', 'tdash', 'coach', 'prologue', 'banner', 'achpop', 'lookbar'];
   const SIDES = { up: [0, -1], down: [0, 1], right: [1, 0], left: [-1, 0] };
   const tagList = [];
-  const rectOf = (el) => { if (!el || el.classList.contains('hidden') || !el.getClientRects().length) return null; const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0 ? { l: q.left, t: q.top, r: q.right, b: q.bottom } : null; };
+  const rectOf = (el) => { if (!el || el.classList.contains('hidden') || !el.getClientRects().length) return null; const q = bcr(el); return q.width > 0 && q.height > 0 ? { l: q.left, t: q.top, r: q.right, b: q.bottom } : null; };
   const overlap = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
   const cbCell = (ch) => [...document.querySelectorAll('#copybook .cb')].find(x => { const c = x.querySelector('.c'); return c && c.textContent === ch; });
   const tagKind = (at) => (at === 'you' ? 'you' : !at || typeof at !== 'object' ? '' : at.bar ? 'bar' : at.meet ? 'meet' : at.ev ? 'ev' : '');
   // 錨點這一幀在畫面上的外框；拿不到（這一幀沒畫到、在畫面外、轉場中）回 null
   function tagAnchor(at, cv) {
-    const W = innerWidth, H = innerHeight, on = (b) => { const x = (b.l + b.r) / 2, y = (b.t + b.b) / 2; return x >= 0 && x <= W && y >= 0 && y <= H ? b : null; };
+    const W = VW(), H = VH(), on = (b) => { const x = (b.l + b.r) / 2, y = (b.t + b.b) / 2; return x >= 0 && x <= W && y >= 0 && y <= H ? b : null; };
     if (at === 'you') { const y = render.you; return y ? on({ l: cv.left + y[0] - y[2], t: cv.top + y[1] - y[2], r: cv.left + y[0] + y[2], b: cv.top + y[1] + y[2] }) : null; }
     if (at.bar) return rectOf(at.bar === 'ink' ? $('ink-bar') : cbCell(at.ch) || $('copybook'));
     if (at.meet) { const e = at.meet, B = e.scrB; return B && e.scrF === render.frameN && e.live !== false ? on({ l: cv.left + B[0], t: cv.top + B[1], r: cv.left + B[2], b: cv.top + B[3] }) : null; }
@@ -1389,7 +1406,7 @@
       if (!o) break;
       if (side === 'down') y = o.b + gap; else if (side === 'up') y = o.t - gap - h; else if (side === 'right') x = o.r + gap; else x = o.l - gap - w;
     }
-    x = U.clamp(x, 6, Math.max(6, innerWidth - w - 6)); y = U.clamp(y, 6, Math.max(6, innerHeight - h - 6));
+    x = U.clamp(x, 6, Math.max(6, VW() - w - 6)); y = U.clamp(y, 6, Math.max(6, VH() - h - 6));
     return { l: x, t: y, r: x + w, b: y + h };
   }
   function tagScore(t, b, A, obs) {
@@ -1461,7 +1478,7 @@
     $('tags').appendChild(d);
     const t = { d, kind, at, s, k, life, noTop: !!opt.noTop, t0: performance.now(), w: d.offsetWidth, h: d.offsetHeight, shown: false, side: '', sideT: 0, lost: 0, box: null };
     tagList.push(t);
-    const cv = $('world').getBoundingClientRect();
+    const cv = bcr($('world'));
     tagStep(t, t.t0, cv, tagObstacles(cv));   // 拿得到錨點就馬上擺好
     return t;
   }
@@ -1488,7 +1505,7 @@
   function meetFirst(now) {
     if (game.dim < 2 || game.tutor || game.pro || game.paused || ui.panel || ui.pauseOpen) return;
     if (!ui.meetSeen || now - ui.meetRead > 1000) { ui.meetSeen = tipsGet(); ui.meetRead = now; }   // 記過哪幾種：一息讀一次就好，不必每幀讀
-    const seen = ui.meetSeen, W = innerWidth, H = innerHeight, cv = $('world').getBoundingClientRect();
+    const seen = ui.meetSeen, W = VW(), H = VH(), cv = bcr($('world'));
     for (const e of game.foes || []) {
       if (!e.scrB || e.scrF !== render.frameN || tagList.some(t => t.at.meet === e)) continue;   // 已經掛著名籤（合成的字）的先不搶
       if (game.dim >= 3 && !SPACE.seen(game, e)) continue;   // 水氣裡只剩一團墨影的，看清了再說
@@ -1505,7 +1522,7 @@
     const now = performance.now();
     if (game.state !== 'play') { if (tagList.length) tagClear(); return; }
     if (tagList.length) {
-      const cv = $('world').getBoundingClientRect(), obs = tagObstacles(cv);
+      const cv = bcr($('world')), obs = tagObstacles(cv);
       for (const t of tagList.slice()) tagStep(t, now, cv, obs);
     }
     const firstOn = tagList.some(t => t.first);
@@ -1572,13 +1589,13 @@
     if (TOUCH.canvasDown(e)) return;   // 觸控（v0.13）：直式、一維二維按住紙面拖就是走（三維四維的橫式照舊是偷看）
     if (!canOrbit() || ui.panel || (ui.pauseOpen && !ui.look)) return;
     const o = render.orbit || { yaw: 0, pitch: 0 };
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: o.yaw, pitch: o.pitch };
+    const q = ROT.pt(e.clientX, e.clientY); drag = { id: e.pointerId, x: q.x, y: q.y, yaw: o.yaw, pitch: o.pitch };
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 舊瀏覽器 */ }
   });
   cv.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     if (!canOrbit()) { drag = null; render.orbit = null; return; }
-    SPACE.orbitTo(render, game, drag.yaw + (e.clientX - drag.x) / innerWidth * R.ORBIT.dragYaw, drag.pitch + (e.clientY - drag.y) / innerHeight * R.ORBIT.dragPitch);
+    const q = ROT.pt(e.clientX, e.clientY); SPACE.orbitTo(render, game, drag.yaw + (q.x - drag.x) / VW() * R.ORBIT.dragYaw, drag.pitch + (q.y - drag.y) / VH() * R.ORBIT.dragPitch);
   });
   const endDrag = (e) => { if (!drag || (e && e.pointerId !== drag.id)) return; drag = null; if (!ui.look) render.orbit = null; };
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
@@ -1627,7 +1644,19 @@
   $('pause-home').addEventListener('click', goHome);
   // v0.13.9 存檔匯出、匯入（src/xfer.js）。暫停時匯出的是現在回到主頁會留下的那一份（game.homeRun()），只算不寫
   $('pause-out').addEventListener('click', () => XFER.openExport(game.slot, game.homeRun()));
+  // v0.13.11 回饋（提案第 11 項）：起始頁、暫停面板、試玩寫完那一張各一顆
+  $('btn-say').addEventListener('click', () => { renderStart(); XFER.openSay($('btn-say')); });
+  $('pause-say').addEventListener('click', () => XFER.openSay($('pause-say')));
+  $('demoend-say').addEventListener('click', () => XFER.openSay($('demoend-say')));
+  // 回饋的文末：版號、完整版或試玩、到哪裡、難度、語言、鍵盤或觸控、畫面多大
+  function sayCtx() {
+    const lang = EN.vi ? 'Tiếng Việt' : EN.ja ? '日本語' : EN.on ? 'English' : window.I18N && I18N.hans ? '简体' : '繁體';
+    const s = game.state !== 'start' && game.run ? game.homeRun() : null;
+    const input = window.TOUCH && TOUCH.on ? T('觸控', 'touch', 'タッチ', 'cảm ứng') + (document.documentElement.classList.contains('rot') ? T('（直拿轉橫）', ' (portrait, turned)', '（縦持ちを横に）', ' (dọc, xoay ngang)') : '') : T('鍵盤', 'keyboard', 'キーボード', 'bàn phím');
+    return '（' + ['力透紙背 v' + R.VERSION + (Game.demo() ? T(' 試玩', ' demo', ' 体験版', ' bản thử') : ''), s ? saveText(s) : T('起始頁', 'start page', 'タイトル画面', 'trang chính'), lang, input, VW() + '×' + VH()].join(' · ') + '）';
+  }
   XFER.init({
+    sayCtx,
     saveText,
     imported(n) { game.setSlot(n); renderStart(); },
     canResume: contOk,
@@ -1669,7 +1698,7 @@
       // v0.11.3：起始頁露著時，背後換成示範局（src/attract.js）；那時主畫面被蓋住，不畫
       const demo = ATTRACT.frame(dt, game.state === 'start' && !$('start').classList.contains('hidden'));
       TOUCH.frame();   // 觸控：橫直、章、十三筆變了就重排，量紙能放多大
-      if (game.state === 'start') { const sig = innerWidth + 'x' + innerHeight + '|' + document.documentElement.className + '|' + EN.lang; if (ui.startSig !== sig) { ui.startSig = sig; fitStart(); } }
+      if (game.state === 'start') { const sig = VW() + 'x' + VH() + '|' + document.documentElement.className + '|' + EN.lang; if (ui.startSig !== sig) { ui.startSig = sig; fitStart(); } }
       // v0.13.4 這一關開頭的筆順教程：說明卡、教程框以外沒有別的面板時才跳（勾了「不自動跳出」就只記下、不跳）
       if (ui.lessonDue && !ui.panel && !ui.pauseOpen && !game.tutor && game.state === 'play' && game.dim >= 1 && game.run) { ui.lessonDue = false; levelLesson(); }   // v0.13.7：教程（一維、十三筆）跑著時先不跳；只有新字才跳
       if (!demo) render.draw(game);

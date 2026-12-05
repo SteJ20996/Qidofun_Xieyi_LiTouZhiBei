@@ -297,6 +297,7 @@
       </div>
     </div>
     </div>
+    <div id="help-foes" class="help-foes"></div>
 <div class="row"><button id="help-close" data-en="Back" data-ja="戻る" data-vi="Quay lại">回去</button><span class="dim small"><kbd>H</kbd>／<kbd>Esc</kbd></span></div>
   </div>
 </div>
@@ -305,7 +306,7 @@
   <div class="panel title">
     <h1 data-en="&lt;span&gt;Paused&lt;/span&gt;" data-ja="&lt;span&gt;一時&lt;/span&gt;&lt;span&gt;停止&lt;/span&gt;" data-vi="&lt;span&gt;Tạm dừng&lt;/span&gt;"><span>暫</span><span>停</span></h1>
     <p class="dim small" data-en="Everything on the page has stopped. Press &lt;kbd&gt;Esc&lt;/kbd&gt; or Resume to go back." data-ja="紙の上のすべてが止まった。&lt;kbd&gt;Esc&lt;/kbd&gt; か「続ける」で戻る。" data-vi="Mọi thứ trên trang giấy đã dừng lại. Nhấn &lt;kbd&gt;Esc&lt;/kbd&gt; hoặc «Tiếp tục» để quay lại.">紙上的一切都停了。按 <kbd>Esc</kbd> 或點「繼續」回去。</p>
-    <div class="row"><button id="pause-resume" data-en="Resume" data-ja="続ける" data-vi="Tiếp tục">繼續</button><button id="pause-look" class="ghost hidden" title="收起這一面，停著繞著看（拖曳畫面或方向鍵）" data-en-title="Hide this panel and look around while paused (drag the page or use the arrow keys)" data-ja-title="この画面を閉じ、止まったまま見回す（画面をドラッグか矢印キー）" data-vi-title="Ẩn bảng này để nhìn quanh khi đang dừng (kéo màn hình hoặc dùng phím mũi tên)" data-en="Look around" data-ja="見回す" data-vi="Nhìn quanh">看看四周</button><button id="pause-help" class="ghost" data-en="How to play" data-ja="遊び方" data-vi="Cách chơi">筆陣圖</button><button id="pause-teach" class="ghost hidden" title="照這一章再看一次教學：一維重走教程（場上的敵先收起來，教完放回），二維起再看這一關的說明與字" data-en-title="See this chapter’s teaching again: on the Line, walk the tutorial again (the enemies wait and come back after); from 2D on, this level’s card and characters" data-ja-title="この章の手ほどきをもう一度：線ではチュートリアルをやり直す（敵はいったん下げ、終われば戻る）。二次元からはこの関の説明と字" data-vi-title="Xem lại hướng dẫn của chương này: trên Đường, đi lại phần hướng dẫn (địch tạm lui, xong thì trở lại); từ 2 chiều trở đi, thẻ giới thiệu và chữ của màn này" data-en="Teach me again" data-ja="もう一度教わる" data-vi="Học lại">再看一次教學</button><button id="pause-home" class="ghost" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button></div>
+    <div class="row"><button id="pause-resume" data-en="Resume" data-ja="続ける" data-vi="Tiếp tục">繼續</button><button id="pause-look" class="ghost hidden" title="收起這一面，停著繞著看（拖曳畫面或方向鍵）" data-en-title="Hide this panel and look around while paused (drag the page or use the arrow keys)" data-ja-title="この画面を閉じ、止まったまま見回す（画面をドラッグか矢印キー）" data-vi-title="Ẩn bảng này để nhìn quanh khi đang dừng (kéo màn hình hoặc dùng phím mũi tên)" data-en="Look around" data-ja="見回す" data-vi="Nhìn quanh">看看四周</button><button id="pause-help" class="ghost" data-en="How to play" data-ja="遊び方" data-vi="Cách chơi">筆陣圖</button><button id="pause-teach" class="ghost hidden" title="照這一章再看一次教學：一維重走教程（場上的敵先收起來，教完放回），二維起再看這一關的說明與字" data-en-title="See this chapter’s teaching again: on the Line, walk the tutorial again (the enemies wait and come back after); from 2D on, this level’s card and characters" data-ja-title="この章の手ほどきをもう一度：線ではチュートリアルをやり直す（敵はいったん下げ、終われば戻る）。二次元からはこの関の説明と字" data-vi-title="Xem lại hướng dẫn của chương này: trên Đường, đi lại phần hướng dẫn (địch tạm lui, xong thì trở lại); từ 2 chiều trở đi, thẻ giới thiệu và chữ của màn này" data-en="Teach me again" data-ja="もう一度教わる" data-vi="Học lại">再看一次教學</button><button id="pause-say" class="ghost" type="button" title="卡在哪裡、哪裡好玩、哪裡看不懂，說給開發的人聽" data-en-title="Where you got stuck, what was fun, what was confusing: tell the developer" data-ja-title="詰まったところ、面白かったところ、わかりにくかったところを開発者に伝える" data-vi-title="Chỗ bị kẹt, chỗ vui, chỗ khó hiểu: kể cho người làm game" data-en="Feedback" data-ja="ご意見" data-vi="Góp ý">回饋</button><button id="pause-home" class="ghost" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button></div>
     <!-- v0.12.2：語言鈕自成一排（多了 Tiếng Việt 以後跟動作鈕擠在一排會折行、第二行只剩一顆） -->
     <div class="row pause-langs"><button id="pause-lang" class="ghost" data-noconv title="切換繁體／簡體">简体中文</button><button id="pause-en" class="ghost" data-noconv title="English / 中文">English</button><button id="pause-ja" class="ghost" data-noconv title="日本語 / 中文">日本語</button><button id="pause-vi" class="ghost" data-noconv title="Tiếng Việt / 中文" lang="vi">Tiếng Việt</button></div>
     <!-- v0.13.8 聲音開關（照《墨畫蒼生》暫停面板那一排）：記在 xieyi.zhan.mute，遊戲裡按 N 也能開關 -->
@@ -346,7 +347,7 @@
     <h1 data-en="&lt;span&gt;To be&lt;/span&gt; &lt;span&gt;continued&lt;/span&gt;" data-ja="&lt;span&gt;つ&lt;/span&gt;&lt;span&gt;づく&lt;/span&gt;" data-vi="&lt;span&gt;Còn&lt;/span&gt; &lt;span&gt;tiếp&lt;/span&gt;"><span>待</span><span>續</span></h1>
     <p class="lore" id="demoend-text"></p>
     <p class="lore demo-soon" data-en="The full game is coming soon. Save this game as a file now, and load it into the full game to carry on." data-ja="製品版は近日公開。この一局をファイルに保存しておけば、製品版に取り込んで続けられる。" data-vi="Bản đầy đủ sắp ra mắt. Hãy lưu ván này thành tệp, rồi nhập vào bản đầy đủ để viết tiếp.">完整版敬請期待。這一局可以先存成檔案，到時讀進完整版接著寫。</p>
-    <div class="row"><button id="demoend-home" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button><button id="demoend-out" type="button" class="ghost" data-en="Export save" data-ja="セーブを書き出す" data-vi="Xuất dữ liệu lưu">匯出存檔</button><a id="demoend-site" class="btnlink ghost" href="https://stejoy.com/litouzhibei/" target="_blank" rel="noopener" data-en="About the game ↗" data-ja="ゲームの紹介 ↗" data-vi="Giới thiệu trò chơi ↗">遊戲介紹 ↗</a><span class="dim small" data-en="or press Enter" data-ja="Enter でも" data-vi="hoặc nhấn Enter">回車亦可</span></div>
+    <div class="row"><button id="demoend-home" data-en="Home" data-ja="ホームへ" data-vi="Trang chính">回到主頁</button><button id="demoend-out" type="button" class="ghost" data-en="Export save" data-ja="セーブを書き出す" data-vi="Xuất dữ liệu lưu">匯出存檔</button><button id="demoend-say" type="button" class="ghost" data-en="Feedback" data-ja="ご意見" data-vi="Góp ý">回饋</button><a id="demoend-site" class="btnlink ghost" href="https://stejoy.com/litouzhibei/" target="_blank" rel="noopener" data-en="About the game ↗" data-ja="ゲームの紹介 ↗" data-vi="Giới thiệu trò chơi ↗">遊戲介紹 ↗</a><span class="dim small" data-en="or press Enter" data-ja="Enter でも" data-vi="hoặc nhấn Enter">回車亦可</span></div>
   </div>
 </div>
 
@@ -417,6 +418,7 @@
       <button id="btn-practice" class="link" title="習字：不打仗，挑一個字照筆順寫" data-en-title="Practice: pick a character and write it stroke by stroke, no enemies" data-ja-title="習字：敵なしで、字を選んで筆順どおりに書く" data-vi-title="Luyện chữ: chọn một chữ và viết từng nét, không có địch" data-en="Practice" data-ja="習字" data-vi="Luyện chữ">習字</button>
       <button id="btn-help" class="link" data-en="How to play" data-ja="遊び方" data-vi="Cách chơi">筆陣圖</button>
       <button id="btn-ach" class="link" title="成就清單" data-en-title="All achievements" data-ja-title="実績の一覧" data-vi-title="Tất cả thành tựu"><span data-en="Achievements" data-ja="実績" data-vi="Thành tựu">成就</span> <span id="ach-n" class="dim"></span></button>
+      <button id="btn-say" class="link" title="卡在哪裡、哪裡好玩、哪裡看不懂，說給開發的人聽" data-en-title="Where you got stuck, what was fun, what was confusing: tell the developer" data-ja-title="詰まったところ、面白かったところ、わかりにくかったところを開発者に伝える" data-vi-title="Chỗ bị kẹt, chỗ vui, chỗ khó hiểu: kể cho người làm game" data-en="Feedback" data-ja="ご意見" data-vi="Góp ý">回饋</button>
       <button id="btn-4d" class="link" title="直接試第四章（四維）的樣板" data-en-title="Try the chapter 4 (4D) prototype" data-ja-title="第四章（四次元）の試作を試す" data-vi-title="Chơi thử bản thử chương 4 (bốn chiều)" data-en="4D prototype" data-ja="四次元の試作" data-vi="Bản thử 4 chiều">四維樣板</button>
     </div>
     <div class="row langrow small" data-noconv><span class="dim" data-en="Language" data-ja="言語" data-vi="Ngôn ngữ">文字</span><button data-lang="hant" class="ghost on">繁體</button><button data-lang="hans" class="ghost">简体</button><button data-enlang="en" class="ghost">English</button><button data-enlang="ja" class="ghost">日本語</button><button data-enlang="vi" class="ghost" lang="vi">Tiếng Việt</button></div>
@@ -425,6 +427,7 @@
   </div>
 </div>
 
+<script src="src/rot.js"></script>
 <script src="src/demo.js"></script>
 <script src="src/util.js"></script>
 <script src="src/rules.js"></script>

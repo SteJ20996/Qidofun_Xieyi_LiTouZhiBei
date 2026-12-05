@@ -105,8 +105,8 @@
       const joy = $('tjoy');
       joy.addEventListener('pointerdown', (e) => {
         e.preventDefault(); if (window.SFX) SFX.init();
-        const ring = joy.querySelector('.ring').getBoundingClientRect();
-        TOUCH.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, r: ring.width / 2, sec: null };
+        const ring = joy.querySelector('.ring'), q = ROT.pt(e.clientX, e.clientY);   // v0.13.11 直拿轉橫：手指的點換成畫面上的點，推的方向才對
+        TOUCH.joy = { id: e.pointerId, ox: q.x, oy: q.y, r: ring.offsetWidth / 2, sec: null };
         try { joy.setPointerCapture(e.pointerId); } catch (err) { /* 舊瀏覽器 */ }
         joy.querySelector('.knob').style.transform = ''; TOUCH.want([]);
       });
@@ -116,7 +116,7 @@
       // 拖紙面：手指按下的地方就是搖桿的中心；中心跟著拇指挪時圈也跟著挪
       window.addEventListener('pointermove', (e) => {
         const f = TOUCH.float; if (!f || e.pointerId !== f.id) return;
-        const d = TOUCH.step(f, e.clientX, e.clientY);
+        const q = ROT.pt(e.clientX, e.clientY), d = TOUCH.step(f, q.x, q.y);
         fl.style.left = f.ox.toFixed(1) + 'px'; fl.style.top = f.oy.toFixed(1) + 'px';
         TOUCH.knob(fl.querySelector('.knob'), d.dx, d.dy); TOUCH.want(TOUCH.keysOf(f.sec));
       });
@@ -129,7 +129,7 @@
     },
     joyMove(e) {
       const j = TOUCH.joy; if (!j || e.pointerId !== j.id) return;
-      const d = TOUCH.step(j, e.clientX, e.clientY);
+      const q = ROT.pt(e.clientX, e.clientY), d = TOUCH.step(j, q.x, q.y);
       TOUCH.knob(document.querySelector('#tjoy .knob'), d.dx, d.dy); TOUCH.want(TOUCH.keysOf(j.sec));
     },
     // 紙上按下去：一維、二維拿來走就接手，回 true；三維、四維照舊是偷看（ui.js 的 drag）
@@ -139,8 +139,9 @@
       if (g.state !== 'play' || api.blocked() || !g.p || g.dim === 0) return false;
       if (!TOUCH.land || api.canOrbit()) return false;
       const fl = $('tfloat');
-      fl.style.left = e.clientX + 'px'; fl.style.top = e.clientY + 'px'; fl.querySelector('.knob').style.transform = ''; fl.classList.remove('hidden');
-      TOUCH.float = { id: e.pointerId, ox: e.clientX, oy: e.clientY, r: (fl.getBoundingClientRect().width || 112) / 2, sec: null };
+      const q = ROT.pt(e.clientX, e.clientY);
+      fl.style.left = q.x + 'px'; fl.style.top = q.y + 'px'; fl.querySelector('.knob').style.transform = ''; fl.classList.remove('hidden');
+      TOUCH.float = { id: e.pointerId, ox: q.x, oy: q.y, r: (fl.offsetWidth || 112) / 2, sec: null };
       return true;
     },
     // 鈕上的字跟著語言（前、後、閃）
@@ -156,7 +157,9 @@
     frame() {
       if (!TOUCH.on || !TOUCH.api) return;
       if ((TOUCH.joy || TOUCH.float) && TOUCH.cur && TOUCH.cur.length) TOUCH.want(TOUCH.cur);   // 暫停、開面板會清掉按著的方向；手指還按著，接著打時補回來
-      const api = TOUCH.api, g = api.game, r = api.render, w = innerWidth, h = innerHeight;
+      const api = TOUCH.api, g = api.game, r = api.render, w = ROT.W(), h = ROT.H();   // v0.13.11：畫面的寬高（直拿轉橫時是螢幕的高寬）
+      // 遊戲中從橫的轉成直的（畫面跟著轉成橫的）：手換了拿法，先停下來（同 v0.13.3 直拿時暫停），按繼續接著打
+      if (TOUCH.flips !== ROT.flips) { const was = TOUCH.flips; TOUCH.flips = ROT.flips; if (was !== undefined && ROT.on()) { TOUCH.release(); if (api.pause) api.pause(); } }
       const land = w > h, bar = $('strokebar'), x13 = bar.classList.contains('x13'), bot = $('bottom');
       // 直拿（v0.13.3）：蓋上「把手機橫過來」；手指全放開，打到一半就暫停，紙不重排（轉回來再量）
       if (!land) {
@@ -173,7 +176,7 @@
       root.dataset.tdim = g.dim;
       if (g.state === 'start') { r.inset = null; r.mini = null; r.layout(); return; }
       // 量：版面先照新的 class 排好，再讀各塊的位置
-      const rect = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? el.getBoundingClientRect() : null;
+      const rect = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? ROT.rect(el) : null;
       // 橫拿：右上那一排（鈕＋狀態框）不能伸到命墨條上，太長就讓狀態框折行
       const br = rect($('bars')), tr = $('topright'), st = $('status'), btns = tr.querySelector('.hudbtns');
       tr.style.maxWidth = br ? Math.max(200, w - br.right - 16) + 'px' : '';

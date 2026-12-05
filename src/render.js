@@ -19,7 +19,7 @@
     }
     resize() {
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-      this.w = window.innerWidth; this.h = window.innerHeight;
+      this.w = ROT.W(); this.h = ROT.H();   // v0.13.11 直拿轉橫：畫面的寬高（src/rot.js）
       this.cv.width = Math.floor(this.w * this.dpr); this.cv.height = Math.floor(this.h * this.dpr);
       this.cv.style.width = this.w + 'px'; this.cv.style.height = this.h + 'px';
       this.pattern = null; this.layout();

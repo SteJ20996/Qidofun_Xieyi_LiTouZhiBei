@@ -21,7 +21,7 @@
     if (!dlP) dlP = Promise.resolve().then(() => c.use('downloads')).then((ns) => { dl = ns || null; return dl; }, () => { dl = null; return null; });
   }
   // 'saved' 存好了／'link' 下載連結（看不到結果）／'declined' 沒存／'busy' 前一個還開著／'host' 這個 App 存不了／'none' 這裡存不了
-  async function saveFile(name, text) {
+  async function saveFile(name, text, type) {
     const c = window.claude;
     if (c && typeof c.use === 'function') {
       prepDl();
@@ -31,7 +31,7 @@
       catch (e) { const k = e && e.code; return k === 'declined' ? 'declined' : k === 'rate_limited' ? 'busy' : k === 'host_unavailable' ? 'host' : 'none'; }
     }
     try {
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a');
+      const url = URL.createObjectURL(new Blob([text], { type: type || 'application/json' })), a = document.createElement('a');
       a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
       return 'link';
     } catch (e) { return 'none'; }
@@ -51,8 +51,8 @@
     const box = $('xfer');
     box.toggleAttribute('data-noconv', EN.on);   // 外語的字不給簡體轉換碰（存檔的原文另外標 data-noconv，一律不轉）
     $('xfer-title').textContent = title; $('xfer-text').textContent = text; $('xfer-help').textContent = help || '';
-    note(''); $('xfer-btns').innerHTML = '';
-    const a = $('xfer-area'); a.value = ''; a.classList.add('hidden'); a.readOnly = false; a.placeholder = ''; a.oninput = null;
+    note(''); $('xfer-btns').innerHTML = ''; box.classList.remove('say');
+    const a = $('xfer-area'); a.value = ''; a.classList.add('hidden'); a.readOnly = false; a.placeholder = ''; a.oninput = null; a.rows = 5;
     box.classList.remove('hidden');
   }
   function close() { $('xfer').classList.add('hidden'); $('xfer-file').value = ''; if (api && api.closed) api.closed(); }
@@ -67,13 +67,15 @@
   const touch = () => !!(window.TOUCH && TOUCH.on);
   function focusFirst() { if (touch()) return; const b = $('xfer-btns').querySelector('button'); if (b) b.focus(); }
   // 複製：先試剪貼簿（要在按的那一下裡叫），不行就全選讓人自己複製
-  function copy() {
+  // msg：複製好了要說的話（沒給就是存檔那一句）；回一個 promise，複製的結果說完才 resolve（回饋要接著說別的，免得被蓋掉）
+  function copy(msg) {
     const a = $('xfer-area'); a.focus(); a.select(); try { a.setSelectionRange(0, a.value.length); } catch (e) { /* 舊瀏覽器 */ }
-    const done = () => note(T('已經複製了。貼到記事本存起來，或貼進另一邊的「匯入」。', 'Copied. Paste it into a text file to keep, or into “Import” on the other side.', 'コピーした。メモ帳に貼って保存するか、移り先の「取り込む」に貼り付けよう。', 'Đã sao chép. Dán vào một tệp văn bản để giữ, hoặc dán vào «Nhập» ở bên kia.'), true);
+    const done = () => msg ? note(msg, true) : note(T('已經複製了。貼到記事本存起來，或貼進另一邊的「匯入」。', 'Copied. Paste it into a text file to keep, or into “Import” on the other side.', 'コピーした。メモ帳に貼って保存するか、移り先の「取り込む」に貼り付けよう。', 'Đã sao chép. Dán vào một tệp văn bản để giữ, hoặc dán vào «Nhập» ở bên kia.'), true);
     const stuck = () => note(touch() ? T('自動複製不了：文字已經全選，長按選「拷貝」。', 'Couldn’t copy automatically: the text is selected — press and hold, then choose Copy.', '自動でコピーできなかった：文章は全選択してある。長押しして「コピー」を選ぼう。', 'Không tự sao chép được: chữ đã được chọn hết — nhấn giữ rồi chọn «Sao chép».')
       : T('自動複製不了：文字已經全選，按 Ctrl+C（Mac 是 ⌘C）複製。', 'Couldn’t copy automatically: the text is selected — press Ctrl+C (⌘C on a Mac).', '自動でコピーできなかった：文章は全選択してあるので、Ctrl+C（Mac は ⌘C）でコピーしよう。', 'Không tự sao chép được: chữ đã được chọn hết — nhấn Ctrl+C (trên Mac là ⌘C).'));
     const legacy = () => { let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } if (ok) done(); else stuck(); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a.value).then(done, legacy); else legacy();
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(a.value).then(done, legacy);
+    legacy(); return Promise.resolve();
   }
 
   // 一份存檔的一句話：到哪裡、難度、識字、命（ui.js 的 saveText），無敵格的、試玩存的另外標
@@ -172,10 +174,75 @@
     return true;
   }
 
-  // api：{ saveText(s), imported(n), canResume(n), resume(n), closed() }（ui.js 給）
+  // ---- 回饋（v0.13.11，提案第 11 項；照《墨畫蒼生》v0.9.19 的「吐槽」）：玩家卡住的地方直接說 ----
+  // 「寫信」開郵件程式寄到網站的回饋信箱（《墨畫蒼生》同一個，公開給玩家）；在 claude.ai 上另有「留言」——經 comments 能力只開留言框
+  // （發佈時 capabilities 帶 comments: {composer_only: true}，不代寫、不讀別人的）；都用不了就「複製」或「存成檔案」。
+  // 文末自動附上版號、完整版或試玩、到哪裡、難度、語言、鍵盤或觸控（api.sayCtx()），開發的人看得出是在哪裡卡住的
+  const SAY_MAIL = 'hello@stejoy.com';
+  const SAY_TPL = [
+    '一、卡在哪裡（第幾章、哪一關、哪一個字）：\n\n二、哪裡最好玩：\n\n三、哪裡最無聊，或最看不懂：\n\n其他：\n',
+    '1. Where did you get stuck (chapter, level, character):\n\n2. What was the most fun:\n\n3. What was the most boring, or the hardest to understand:\n\nAnything else:\n',
+    '一、詰まったところ（何章・どの面・どの字）：\n\n二、いちばん面白かったところ：\n\n三、いちばん退屈だった、またはわかりにくかったところ：\n\nそのほか：\n',
+    '1. Bạn bị kẹt ở đâu (chương, màn, chữ nào):\n\n2. Chỗ nào vui nhất:\n\n3. Chỗ nào chán nhất, hoặc khó hiểu nhất:\n\nĐiều khác:\n',
+  ];
+  let cmP = null, cm;   // comments 能力：undefined 還沒回、null 這裡用不了
+  function prepCm() {
+    const c = window.claude;
+    if (!c || typeof c.use !== 'function') { cm = null; return Promise.resolve(null); }
+    if (!cmP) cmP = Promise.resolve().then(() => c.use('comments')).then((ns) => { cm = ns && typeof ns.openComposer === 'function' ? ns : null; return cm; }, () => { cm = null; return null; });
+    return cmP;
+  }
+  function mailUrl(body) {   // 主旨帶版號；內文太長郵件程式會截掉，留一千八百字
+    const subj = T('力透紙背 回饋（v' + R.VERSION + '）', 'Through the Page feedback (v' + R.VERSION + ')', '力透紙背 ご意見（v' + R.VERSION + '）', 'Góp ý Lực Thấu Chỉ Bối (v' + R.VERSION + ')');
+    return 'mailto:' + SAY_MAIL + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(String(body || '').slice(0, 1800));
+  }
+  function openSay(anchor) {
+    show(T('回饋', 'Feedback', 'ご意見', 'Góp ý'),
+      T('卡在哪裡、哪裡好玩、哪裡看不懂，都可以說。照下面三個問題寫幾句就好，不想答的空著。', 'Where you got stuck, what was fun, what was confusing: say anything. A few lines on the questions below is plenty; leave out any you like.', '詰まったところ、面白かったところ、わかりにくかったところ、なんでもどうぞ。下の問いに数行ずつ書けば十分。答えたくないものは空けておいてかまわない。', 'Chỗ bị kẹt, chỗ vui, chỗ khó hiểu — điều gì cũng được. Viết vài dòng theo các câu hỏi dưới đây là đủ; câu nào không muốn trả lời thì để trống.'),
+      T('寫好了按「寫信」，會打開你的郵件程式、寄到 ' + SAY_MAIL + '；在 claude.ai 上也可以按「留言」貼上送出。都用不了的話，按「複製」或「存成檔案」，寄到 ' + SAY_MAIL + '。文末會附上版號、你在哪一關、難度與語言。',
+        'When you are done, press “Email” to open your mail app addressed to ' + SAY_MAIL + '; on claude.ai you can also press “Comment” and paste it in. If neither works, press “Copy” or “Save as file” and send it to ' + SAY_MAIL + '. The version, your level, difficulty and language are added at the end.',
+        '書けたら「メール」を押すと、メールアプリが ' + SAY_MAIL + ' 宛てで開く。claude.ai なら「コメント」で貼り付けて送ることもできる。どちらも使えなければ「コピー」か「ファイルに保存」して ' + SAY_MAIL + ' へ送ってほしい。末尾に版番号・いまの面・難易度・言語が付く。',
+        'Viết xong, nhấn «Gửi thư» để mở ứng dụng thư gửi tới ' + SAY_MAIL + '; trên claude.ai còn có thể nhấn «Bình luận» rồi dán vào. Nếu cả hai đều không được, nhấn «Sao chép» hoặc «Lưu thành tệp» rồi gửi tới ' + SAY_MAIL + '. Cuối thư sẽ kèm phiên bản, màn bạn đang chơi, độ khó và ngôn ngữ.'));
+    const tpl0 = SAY_TPL[EN.ja ? 2 : EN.vi ? 3 : EN.on ? 1 : 0], tpl = !EN.on && window.I18N && I18N.t ? I18N.t(tpl0) : tpl0, a = area(tpl, false);   // 選了簡體就給簡體的題目
+    a.rows = 9; $('xfer').classList.add('say');   // 手機橫拿時文字框高一點（樣式在 style.css）
+    const ctx = api && api.sayCtx ? api.sayCtx() : 'v' + R.VERSION;
+    const text = () => { const v = a.value.trim(); return v.endsWith(ctx) ? v : v + '\n\n' + ctx; };   // 按第二次不再附一次
+    const copied = T('已經複製了：寄到 ' + SAY_MAIL + '，或貼給開發的人。', 'Copied: send it to ' + SAY_MAIL + ', or paste it to the developer.', 'コピーした：' + SAY_MAIL + ' へ送るか、開発者に貼り付けて渡そう。', 'Đã sao chép: gửi tới ' + SAY_MAIL + ', hoặc dán cho người làm game.');
+    const take = (msg) => { a.value = text(); return copy(msg || copied); };
+    const say = btn(T('留言', 'Comment', 'コメント', 'Bình luận'), async (b) => {
+      if (!cm) return; await take();
+      try {
+        const r = await cm.openComposer({ element: anchor || $('btn-say') });
+        note(r && r.opened === false ? T('留言框沒打開（也許已經有一個開著）；文字已經複製了。', 'The comment box did not open (maybe one is already open); the text has been copied.', 'コメント欄が開かなかった（もう一つ開いているのかも）。文章はコピーしてある。', 'Khung bình luận không mở (có thể đã có một khung đang mở); chữ đã được sao chép.')
+          : T('留言框開了：在裡面貼上（Ctrl+V）再送出。', 'The comment box is open: paste (Ctrl+V) and send.', 'コメント欄が開いた：中に貼り付け（Ctrl+V）て送信しよう。', 'Khung bình luận đã mở: dán vào (Ctrl+V) rồi gửi.'), true);
+      } catch (e) { cm = null; b.remove(); note(T('這裡留不了言；文字已經複製了，按「寫信」或「存成檔案」。', 'You can’t comment here; the text has been copied — press “Email” or “Save as file”.', 'ここではコメントできない。文章はコピーしてあるので「メール」か「ファイルに保存」を押そう。', 'Không bình luận được ở đây; chữ đã được sao chép — hãy nhấn «Gửi thư» hoặc «Lưu thành tệp».')); }
+    });
+    say.classList.add('hidden');
+    btn(T('寫信', 'Email', 'メール', 'Gửi thư'), () => {
+      take(T('文字已經複製了。郵件程式沒有跳出來的話，自己寄到 ' + SAY_MAIL + '，貼上就行。', 'The text has been copied. If your mail app didn’t open, send it to ' + SAY_MAIL + ' yourself and paste it in.', '文章はコピーしてある。メールアプリが開かなければ、自分で ' + SAY_MAIL + ' 宛てに貼り付けて送ってほしい。', 'Chữ đã được sao chép. Nếu ứng dụng thư không mở, hãy tự gửi tới ' + SAY_MAIL + ' và dán vào.'));
+      try { const l = document.createElement('a'); l.href = mailUrl(a.value); l.rel = 'noopener'; l.target = '_blank'; document.body.appendChild(l); l.click(); l.remove(); } catch (e) { /* 開不了就靠上面那句 */ }
+    });
+    btn(T('複製', 'Copy', 'コピー', 'Sao chép'), () => take(), true);
+    btn(T('存成檔案', 'Save as file', 'ファイルに保存', 'Lưu thành tệp'), async (b) => {
+      const d = new Date(), p = (v) => String(v).padStart(2, '0'), at = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+      let name = (EN.on && !EN.ja ? 'ThroughThePage-feedback-' : '力透紙背-' + T('回饋', 'feedback', 'ご意見', 'gop-y') + '-') + at + '.txt';
+      if (window.I18N && I18N.t) name = I18N.t(name);
+      b.disabled = true; const r = await saveFile(name, text(), 'text/plain'); b.disabled = false;
+      if (r === 'saved' || r === 'link') note(T('存好了：' + name + '，寄到 ' + SAY_MAIL + ' 就行。', 'Saved: ' + name + '. Just send it to ' + SAY_MAIL + '.', '保存した：' + name + '。' + SAY_MAIL + ' へ送ればいい。', 'Đã lưu: ' + name + '. Chỉ cần gửi tới ' + SAY_MAIL + '.'), true);
+      else if (r === 'declined') note(T('沒有存。', 'Not saved.', '保存しなかった。', 'Chưa lưu.'));
+      else if (r !== 'saved' && r !== 'link') note(T('這裡存不了檔案，按「複製」再寄過去。', 'Files can’t be saved here; press “Copy” and send it.', 'ここではファイルを保存できない。「コピー」を押して送ろう。', 'Không lưu tệp được ở đây; nhấn «Sao chép» rồi gửi đi.'));
+    }, true);
+    btn(T('關閉', 'Close', '閉じる', 'Đóng'), close, true);
+    prepDl();
+    prepCm().then((ns) => { if (ns && $('xfer-btns').contains(say)) say.classList.remove('hidden'); });
+    if (!touch()) { a.focus(); const k = tpl.indexOf('\n'); try { a.setSelectionRange(k, k); } catch (e) { /* 舊瀏覽器 */ } }
+    return true;
+  }
+
+  // api：{ saveText(s), imported(n), canResume(n), resume(n), closed(), sayCtx() }（ui.js 給）
   function init(a) {
     api = a;
     $('xfer').addEventListener('keydown', (e) => { if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } });
   }
-  window.XFER = { init, isOpen, close, openExport, openImport, saveFile, refuse, why, fileName };
+  window.XFER = { init, isOpen, close, openExport, openImport, openSay, mailUrl, SAY_MAIL, saveFile, refuse, why, fileName };
 })();

@@ -76,7 +76,7 @@ merge(await page.evaluate(() => {
   ok('brush: every stroke is a calligraphic outline (head, body, turns, tail; no NaN)', R.STROKE_ORDER.filter(c => !R.STROKES[c].dot).every(c => { const sh = BRUSH.shape(c, R.STROKES[c].path.map(([a, b]) => [a * 100, b * 100]), 20, 1, 3); return sh.polys.length >= (BRUSH.PARTS[c].length > 1 ? 4 : 1) && sh.polys.every(P => P.length > 3 && P.every(q => isFinite(q[0]) && isFinite(q[1]))); }) && BRUSH.shape('H', [[0, 0], [100, 0]], 20).polys.length === 3);
   ok('brush: stroke icons are filled brush shapes, not polylines', ['H', 'Z', 'J', 'N'].every(c => { const h = ZHAN.ui.strokeSvg(c); return /fill="currentColor"/.test(h) && !/polyline/.test(h); }));
   ok('the cube net (one row of four, one above and below) fits on the page', (() => { const N = ZHAN.render.NET(); return N.x0 >= 0 && N.x0 + 4 * N.s <= R.W + 1e-9 && 3 * N.s <= R.H + 1e-9; })());
-  ok('difficulty index: 爐火純青 100, 通透 60–70, 入門 30 (v0.13.4, was 35–40), 故事 about 4 (3–5; v0.11.1 enemy speed ×0.45)', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') === 30 && R.diffIndex('story') >= 3 && R.diffIndex('story') <= 5 && R.DIFF.story.spd === 0.45, [R.diffIndex('story'), R.diffIndex('easy'), R.diffIndex('normal')]);
+  ok('difficulty index: 爐火純青 100, 通透 60–70, 入門 25 (v0.13.11; v0.13.4 was 30), 故事 3 (v0.13.11, was 4; enemy speed ×0.45 since v0.11.1)', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') === 25 && R.diffIndex('story') === 3 && R.DIFF.story.spd === 0.45, [R.diffIndex('story'), R.diffIndex('easy'), R.diffIndex('normal')]);
   ok('the four difficulty buttons show the names, and no index number anywhere a player looks', ['story', 'easy', 'normal', 'hard'].every(k => { const b = document.querySelector('[data-diff="' + k + '"]'); return b.textContent.trim() === R.DIFF[k].name && !/\d/.test(R.DIFF[k].desc) && !/Index/.test(R.DIFF[k].descEn); }) && R.DIFF.story.name === '故事' && R.DIFF.easy.name === '入門' && R.DIFF.normal.name === '通透' && R.DIFF.hard.name === '爐火純青');
   ok('chapters: prologue + 1D one level + 2D three (front, back, Möbius) + 3D eight cells', R.DIMS[0].chapter === '序章' && R.PAGES.length === 3 && R.PAGES[1].mirror && R.PAGES[2].mobius && R.SPACE.CELLS.length === 8);
   const C = R.SPACE.CELLS, key = (c) => c.cell[0] + c.cell[1];
@@ -1702,8 +1702,8 @@ ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no D
   ok('touch landscape 2D: press and drag on the page walks that way, a ring shows where the thumb landed; letting go stops', dn.keys.join() === 'TDown' && dn.y > y0 + 0.5 && dn.ring && await t.p.evaluate(() => ZHAN.game.keys.size === 0), dn);
   ok('touch: no page errors (drag on the page)', t.errs.length === 0, t.errs.slice(0, 3));
   await t.ctx.close();
-  // ---- 直拿（v0.13.3，使用者：「這個遊戲也是默認橫屏，不考慮縱屏」）：整面蓋上「把手機橫過來」，打到一半就暫停 ----
-  t = await touchPage('iPhone 13', '?autostart=1&dim=2');
+  // ---- 直拿（v0.13.3，使用者：「這個遊戲也是默認橫屏，不考慮縱屏」）：整面蓋上「把手機橫過來」，打到一半就暫停；v0.13.11 起只在 norot=1 時這樣 ----
+  t = await touchPage('iPhone 13', '?autostart=1&dim=2&norot=1');   // v0.13.11 起直拿自動轉成橫的（Y 段）；norot=1 不轉時照舊是這一面
   await t.p.waitForTimeout(250);
   ok('v0.13.3 touch portrait: a full-screen "turn your phone sideways" cover sits on top of everything, and the game pauses', await t.p.evaluate(() => {
     const r = document.getElementById('trotate'), hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
@@ -1715,7 +1715,7 @@ ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no D
     (await t.p.click('#pause-resume'), await t.p.waitForTimeout(150), await t.p.evaluate(() => !ZHAN.game.paused && ZHAN.game.state === 'play')));
   ok('touch: no page errors (portrait cover)', t.errs.length === 0, t.errs.slice(0, 3));
   await t.ctx.close();
-  t = await touchPage('iPhone 13', '', 'en');
+  t = await touchPage('iPhone 13', '?norot=1', 'en');
   ok('v0.13.3 touch portrait start page: the cover is up too, in the page language', await t.p.evaluate(() => getComputedStyle(document.getElementById('trotate')).display !== 'none' && /Turn your phone sideways/.test(document.getElementById('trotate').textContent)));
   await t.ctx.close();
   // ---- 手機橫拿、矮螢幕（v0.13.3）：起始頁兩欄、落筆不用捲；習字的米字格與鍵同一屏；序章不用捲 ----
@@ -2444,6 +2444,146 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     await ctx.close();
   }
   ok('v0.13.10 tags: no page errors', terr.length === 0, terr.slice(0, 5));
+}
+
+// ============ Y. v0.13.11：手機直拿自動轉成橫的（提案第 9 項，src/rot.js）、回饋鈕（提案第 11 項，XFER.openSay）、筆陣圖「見過的敵」、難度再降一級 ============
+{
+  const yerr = [];
+  const dev = pw.devices;
+  async function ypage(device, q, lang, init) {
+    const ctx = await browser.newContext({ ...device, locale: 'zh-TW' }), p = await ctx.newPage();
+    p.on('pageerror', (e) => yerr.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') yerr.push('console: ' + m.text()); });
+    await p.addInitScript((l) => { localStorage.setItem('xieyi.zhan.lesson', 'off'); if (l) localStorage.setItem('xieyi.lang', l); }, lang || '');
+    if (init) await p.addInitScript(init);
+    await p.goto(base + q, { waitUntil: 'load' }); await p.waitForTimeout(1200);
+    if (/autostart/.test(q)) { await p.evaluate(() => { const g = ZHAN.game; g.tutor = null; ZHAN.ui.closePanel(); document.getElementById('coach').classList.add('hidden'); g.foes = []; g.hz = []; if (g.space) g.space.introT = 1e9; if (g.line) g.line.spawnT = 1e9; if (g.page) g.page.spawnT = 1e9; if (g.paused) ZHAN.game.paused = false; }); await p.waitForTimeout(250); }
+    const cdp = await ctx.newCDPSession(p);
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q[0], y: q[1], id: i })) });
+    return { ctx, p, touch };
+  }
+  const iph = dev['iPhone 13'];
+  // ---- 起始頁：直拿就轉成橫的，排法跟手機橫拿一樣（左右兩欄），落筆不用捲 ----
+  let t = await ypage(iph, '');
+  ok('v0.13.11 portrait phone: the whole page turns sideways (html.rot) instead of the "turn your phone" cover; the view is the screen turned 90°', await t.p.evaluate(() => {
+    const h = document.documentElement, m = getComputedStyle(document.body).transform, [w, hh] = ROT.size();
+    return h.classList.contains('rot') && h.classList.contains('touch-land') && !h.classList.contains('touch-port') && getComputedStyle(document.getElementById('trotate')).display === 'none' &&
+      w === innerHeight && hh === innerWidth && m === 'matrix(0, 1, -1, 0, ' + innerWidth + ', 0)';
+  }));
+  ok('…the start page lays out like a phone held sideways: two columns, Begin on screen without scrolling', await t.p.evaluate(() => {
+    const sl = ROT.rect(document.querySelector('#start .scol.sl')), sr = ROT.rect(document.querySelector('#start .scol.sr')), b = document.getElementById('btn-new').getBoundingClientRect();
+    return sl.right <= sr.left + 2 && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight;
+  }));
+  ok('…the style sheets turned with it: width and height swapped in media queries, vw and vh swapped, safe-area edges follow the turn', await t.p.evaluate(() => {
+    const all = []; for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) if (r.media) all.push(r.media.mediaText); } catch (e) { /* 跨網域 */ } }
+    return all.some(x => /max-width: 560px/.test(x)) && !all.some(x => /max-height: 560px/.test(x)) && ROT.rotVal('calc(100vw - 2px)') === 'calc(100vh - 2px)' && ROT.rotVal('env(safe-area-inset-top)') === 'env(safe-area-inset-right)' && ROT.rotMedia('(max-width: 720px)') === '(max-height: 720px)';
+  }));
+  await t.ctx.close();
+  // ---- 二維：紙照畫面排；搖桿在螢幕上往右推是畫面的上；小紙籤貼在人旁邊 ----
+  t = await ypage(iph, '?autostart=1&dim=2');
+  const g2 = await t.p.evaluate(() => { const r = document.querySelector('#tjoy .ring').getBoundingClientRect(); return { w: ZHAN.render.w, h: ZHAN.render.h, iw: innerWidth, ih: innerHeight, joy: [r.left + r.width / 2, r.top + r.height / 2], y0: ZHAN.game.p.y, x0: ZHAN.game.p.x }; });
+  ok('v0.13.11 portrait 2D: the page is laid out for the turned view (render is screen-height wide)', g2.w === g2.ih && g2.h === g2.iw, g2);
+  await t.touch('touchStart', [g2.joy]); await t.touch('touchMove', [[g2.joy[0] + 20, g2.joy[1]]]); await t.touch('touchMove', [[g2.joy[0] + 45, g2.joy[1]]]); await t.p.waitForTimeout(350);
+  const up = await t.p.evaluate(() => ({ k: [...ZHAN.game.keys], y: ZHAN.game.p.y }));
+  await t.touch('touchMove', [[g2.joy[0], g2.joy[1] + 45]]); await t.touch('touchMove', [[g2.joy[0] - 4, g2.joy[1] + 50]]); await t.p.waitForTimeout(150);
+  const rt = await t.p.evaluate(() => [...ZHAN.game.keys]); await t.touch('touchEnd', []); await t.p.waitForTimeout(80);
+  ok('…the stick follows the view: pushing toward the top of the turned view (the screen\'s right) walks up; toward its right (the screen\'s bottom) walks right', up.k.join() === 'TUp' && up.y < g2.y0 - 0.3 && rt.join() === 'TRight' && await t.p.evaluate(() => ZHAN.game.keys.size === 0), [up, rt]);
+  // 拖紙面走（一維、二維）：在螢幕上往下拖是畫面的右
+  const pc = await t.p.evaluate(() => { const c = ROT.rect(document.getElementById('world')), q = [c.left + ZHAN.render.ox + 12 * ZHAN.render.T, c.top + ZHAN.render.oy + 7 * ZHAN.render.T]; return [innerWidth - q[1], q[0]]; });
+  await t.touch('touchStart', [pc]); await t.touch('touchMove', [[pc[0], pc[1] + 40]]); await t.p.waitForTimeout(200);
+  const fl = await t.p.evaluate(() => ({ k: [...ZHAN.game.keys], ring: (() => { const r = ROT.rect(document.querySelector('#tfloat')); return [r.left + r.width / 2, r.top + r.height / 2]; })() }));
+  await t.touch('touchEnd', []); await t.p.waitForTimeout(80);
+  const pq = await t.p.evaluate((pc) => ROT.pt(pc[0], pc[1]), pc);
+  ok('…dragging on the page walks too, and the ring shows under the thumb in the turned view', fl.k.join() === 'TRight' && Math.hypot(fl.ring[0] - pq.x, fl.ring[1] - pq.y) < 14, [fl, pq]);
+  await t.p.evaluate(() => { ZHAN.ui.tagClear(); ZHAN.game.emit('toast', { s: '不成字', k: 'dim', at: 'you' }); }); await t.p.waitForTimeout(300);
+  ok('…slips sit beside 人 in the turned view, inside the screen', await t.p.evaluate(() => {
+    const d = document.querySelector('#tags .tag.you'); if (!d) return false;
+    const r = ROT.rect(d), c = ROT.rect(document.getElementById('world')), y = ZHAN.render.you, x = c.left + y[0], yy = c.top + y[1], [W, H] = ROT.size(), s = d.getBoundingClientRect();
+    return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - yy, 0, yy - r.bottom)) < 60 && r.left >= 0 && r.right <= W && r.top >= 0 && r.bottom <= H && s.left >= 0 && s.right <= innerWidth && s.top >= 0 && s.bottom <= innerHeight;
+  }));
+  // 轉成真的橫拿：不轉了，樣式放回原樣；再轉回直的：畫面跟著轉、遊戲先停
+  await t.p.setViewportSize({ width: iph.viewport.height, height: iph.viewport.width }); await t.p.waitForTimeout(400);
+  ok('…held sideways for real: the turn comes off, the style sheets go back, nothing pauses', await t.p.evaluate(() => {
+    const all = []; for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) if (r.media) all.push(r.media.mediaText); } catch (e) { /* 跨網域 */ } }
+    return !document.documentElement.classList.contains('rot') && getComputedStyle(document.body).transform === 'none' && all.some(x => /max-height: 560px/.test(x)) && ZHAN.render.w === innerWidth && !ZHAN.game.paused;
+  }));
+  await t.p.setViewportSize(iph.viewport); await t.p.waitForTimeout(400);
+  ok('…turned back upright mid-game: the page turns again and the game waits on the pause panel (as v0.13.3 did); Resume plays on', await t.p.evaluate(() => document.documentElement.classList.contains('rot') && ZHAN.game.paused && !document.getElementById('pause').classList.contains('hidden') && ZHAN.render.w === innerHeight) &&
+    (await t.p.evaluate(() => { const b = document.getElementById('pause-resume').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }).then(async (c) => { await t.touch('touchStart', [c]); await t.touch('touchEnd', []); await t.p.waitForTimeout(200); return t.p.evaluate(() => !ZHAN.game.paused && ZHAN.game.state === 'play'); })));
+  await t.ctx.close();
+  // ---- 三維：拖畫面偷看照畫面的方向轉 ----
+  t = await ypage(iph, '?autostart=1&dim=3');
+  const cv3 = await t.p.evaluate(() => { const r = document.getElementById('world').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await t.touch('touchStart', [cv3]); await t.touch('touchMove', [[cv3[0], cv3[1] + 30]]); await t.touch('touchMove', [[cv3[0], cv3[1] + 70]]); await t.p.waitForTimeout(150);
+  const orb = await t.p.evaluate(() => ZHAN.render.orbit && { yaw: ZHAN.render.orbit.yaw, pitch: ZHAN.render.orbit.pitch, sgn: Math.sign(R.ORBIT.dragYaw) });
+  await t.touch('touchEnd', []);
+  ok('v0.13.11 portrait 3D: dragging toward the turned view\'s right peeks the same way as dragging right on a phone held sideways', !!orb && Math.sign(orb.yaw) === orb.sgn && Math.abs(orb.pitch) < Math.abs(orb.yaw), orb);
+  await t.ctx.close();
+  // ---- 平板直拿也一樣轉（主頁示範照畫面的寬高跑） ----
+  t = await ypage({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true }, '');
+  ok('v0.13.11 portrait tablet: turned too; the start-page background demo runs on the turned view', await t.p.evaluate(() => document.documentElement.classList.contains('rot') && ROT.W() === 1180 && window.ATTRACT && ATTRACT.allowed() && document.documentElement.scrollWidth <= innerWidth));
+  await t.ctx.close();
+  // ---- 電腦不轉 ----
+  t = await ypage({ viewport: { width: 900, height: 1100 } }, '');
+  ok('v0.13.11 a tall desktop window is not turned (only touch screens are)', await t.p.evaluate(() => !document.documentElement.classList.contains('rot') && ROT.W() === innerWidth));
+  await t.ctx.close();
+
+  // ---- 回饋（提案第 11 項）：起始頁、暫停面板、試玩寫完那一張各一顆；寫信寄到網站的回饋信箱、文末附上版號與在哪裡 ----
+  t = await ypage({ viewport: { width: 1280, height: 720 } }, '');
+  ok('v0.13.11 feedback: a Feedback link on the start page opens a box with three questions; Comment stays hidden away from claude.ai', await t.p.evaluate(() => {
+    document.getElementById('btn-say').click();
+    const btns = [...document.querySelectorAll('#xfer-btns button')];
+    return !document.getElementById('xfer').classList.contains('hidden') && document.getElementById('xfer-title').textContent === '回饋' && /卡在哪裡/.test(document.getElementById('xfer-area').value) &&
+      btns.map(b => b.textContent).join() === '留言,寫信,複製,存成檔案,關閉' && btns[0].classList.contains('hidden');
+  }));
+  ok('…Email opens a mail to the site\'s feedback address, subject with the version, the body ending in where you are, language and input', await t.p.evaluate(() => {
+    document.getElementById('xfer-area').value = '一、卡在塗。';
+    let href = ''; const o = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { href = this.href; };
+    [...document.querySelectorAll('#xfer-btns button')].find(b => b.textContent === '寫信').click(); HTMLAnchorElement.prototype.click = o;
+    const u = decodeURIComponent(href), body = document.getElementById('xfer-area').value;
+    return u.startsWith('mailto:' + XFER.SAY_MAIL + '?subject=') && XFER.SAY_MAIL === 'hello@stejoy.com' && u.indexOf('v' + R.VERSION) > 0 && /一、卡在塗。\n\n（力透紙背 v[\d.]+ · 起始頁 · 繁體 · 鍵盤 · 1280×720）$/.test(body);
+  }));
+  ok('…pressing Copy again does not add the line twice', await t.p.evaluate(async () => { [...document.querySelectorAll('#xfer-btns button')].find(b => b.textContent === '複製').click(); await new Promise(r => setTimeout(r, 50)); const v = document.getElementById('xfer-area').value; return v.split('（力透紙背').length === 2; }));
+  for (const [lang, title, q] of [['en', 'Feedback', /^1\. Where did you get stuck/], ['ja', 'ご意見', /^一、詰まったところ/], ['vi', 'Góp ý', /^1\. Bạn bị kẹt ở đâu/]]) {
+    ok('…in ' + lang + ': ' + title, await t.p.evaluate(([lang, title, q]) => { EN.set(lang); XFER.close(); document.getElementById('btn-say').click(); return document.getElementById('xfer-title').textContent === title && new RegExp(q).test(document.getElementById('xfer-area').value) && document.getElementById('xfer').hasAttribute('data-noconv'); }, [lang, title, q.source]));
+  }
+  await t.p.evaluate(() => { XFER.close(); EN.set(''); });
+  await t.ctx.close();
+  // 在 claude.ai 上：comments 能力只開留言框，按「留言」先複製、再開框
+  t = await ypage({ viewport: { width: 1280, height: 720 } }, '?autostart=1&dim=2', '', () => { window.claude = { use: async (n) => n === 'comments' ? { openComposer: async (o) => { window.__cm = o; return { opened: true }; } } : null }; });
+  await t.p.keyboard.press('Escape'); await t.p.waitForTimeout(200);
+  ok('v0.13.11 feedback in a game: Feedback sits on the pause panel; the context names the level and difficulty', await t.p.evaluate(async () => {
+    const b = document.getElementById('pause-say'); if (!b.getClientRects().length) return false; b.click(); await new Promise(r => setTimeout(r, 120));
+    return !document.getElementById('xfer').classList.contains('hidden');
+  }));
+  ok('…on claude.ai (comments granted) Comment shows, copies the text and opens the comment box at the button', await t.p.evaluate(async () => {
+    const c = [...document.querySelectorAll('#xfer-btns button')].find(b => b.textContent === '留言'); if (!c || c.classList.contains('hidden')) return false;
+    c.click(); await new Promise(r => setTimeout(r, 200));
+    return !!window.__cm && window.__cm.element === document.getElementById('pause-say') && /第二章/.test(document.getElementById('xfer-area').value) && /通透|入門|故事|爐火純青/.test(document.getElementById('xfer-area').value);
+  }));
+  await t.ctx.close();
+  ok('v0.13.11 feedback: the demo\'s "to be continued" card has Feedback too', await (async () => { const h = await (await fetch(base)).text(); return /id="demoend-say"/.test(h) && /id="btn-say"/.test(h) && /id="pause-say"/.test(h); })());
+
+  // ---- 筆陣圖「見過的敵」：初見的名籤錯過了在這裡重讀；沒見過的只寫在哪一章 ----
+  t = await ypage({ viewport: { width: 1280, height: 720 } }, '', '', () => localStorage.setItem('xieyi.zhan.tips', JSON.stringify({ 'meet:dot2': 1, 'meet:ghost': 1 })));
+  for (const [lang, head, n0] of [['', '見過的敵', '墨點'], ['en', 'Enemies you have met', 'Ink dot'], ['ja', '出会った敵', '墨点'], ['vi', 'Địch đã gặp', 'Chấm mực']]) {
+    ok('v0.13.11 How to play lists the enemies met (' + (lang || 'zh') + '): 2 / 9, met ones with their first-meeting text, the rest only by chapter', await t.p.evaluate(([lang, head, n0]) => {
+      EN.set(lang); document.getElementById('btn-help').click();
+      const b = document.getElementById('help-foes'), fo = [...b.querySelectorAll('.fo')], seen = fo.filter(f => !f.classList.contains('unseen'));
+      const fs = [...b.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => parseFloat(getComputedStyle(e).fontSize));
+      const ok = b.getClientRects().length && b.querySelector('h3').textContent.startsWith(head) && /2 \/ 9/.test(b.querySelector('h3').textContent) && fo.length === 9 && seen.length === 2 &&
+        seen[0].querySelector('b').textContent === n0 && seen[0].dataset.k === 'dot2' && seen[1].dataset.k === 'ghost' && fo.filter(f => f.classList.contains('unseen')).every(f => f.querySelector('b').textContent === '？') && Math.min(...fs) >= 13 && (!lang || b.hasAttribute('data-noconv'));
+      ZHAN.ui.closePanel(); return ok;
+    }, [lang, head, n0]));
+  }
+  await t.p.evaluate(() => EN.set(''));
+  await t.ctx.close();
+  // ---- 難度（使用者：入門 30 → 25、故事 4 → 3）：說明照新的數寫 ----
+  t = await ypage({ viewport: { width: 1280, height: 720 } }, '');
+  ok('v0.13.11 difficulty: Beginner 25 and Story 3, and the descriptions say the new numbers in all four languages', await t.p.evaluate(() => R.diffIndex('easy') === 25 && R.diffIndex('story') === 3 &&
+    /命七成、傷七成/.test(R.DIFF.easy.desc) && /70% HP, deal 70%/.test(R.DIFF.easy.descEn) && /七割、ダメージ七割/.test(R.DIFF.easy.descJa) && /70% máu, 70%/.test(R.DIFF.easy.descVi) &&
+    /命四成、傷三成五/.test(R.DIFF.story.desc) && /40% HP, deal 35%/.test(R.DIFF.story.descEn) && /四割、ダメージ三割五分/.test(R.DIFF.story.descJa) && /40% máu, 35%/.test(R.DIFF.story.descVi)));
+  await t.ctx.close();
+  ok('v0.13.11: no page errors (portrait turn, feedback, enemies met)', yerr.length === 0, yerr.slice(0, 5));
 }
 
 } catch (e) { checks.push('FAIL harness stopped: ' + e.message.split('\n')[0]); }
