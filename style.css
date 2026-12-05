@@ -489,6 +489,7 @@ html.touch .seq i b { display: none; }   /* v0.13.8 觸控：筆順提示只畫�
 #start .title-text .series { margin: 0; font-size: 17px; }
 #start .entitle { font-size: 18px; }
 #start .mark { position: relative; flex: none; height: 136px; aspect-ratio: 760 / 514; pointer-events: none; }
+html:not(.st-phone):not(.st-narrow) #start .title-text { flex-shrink: 0; }   /* 標題不給擠窄：擠窄了 h1 凸出去，寫意印蓋到「背」 */
 #start .title-subs { grid-area: subs; display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; gap: 0 1.6em; margin: 2px 0 0; }
 #start .title-subs .sub { margin: 0; font-size: 20px; }
 #start .intro { grid-area: intro; display: block; margin: 16px 0 0; }
@@ -584,7 +585,7 @@ html:is(.lang-en, .lang-vi) #start .panel button.bubble b { letter-spacing: .02e
 #start.dfit1 .title-subs, #start.dfit1 #best { display: none; }
 #start.dfit2 .intro p { display: none; }
 /* 窄的電腦畫面（900–1199 寬）：左右收一點，卡片那一欄才不會太窄 */
-@media (min-width: 900px) and (max-width: 1199px) { #start > .panel.title { padding-left: 56px; padding-right: 40px; grid-template-columns: 600px minmax(0, 1fr); column-gap: 44px; } #start .footrow { margin-left: -56px; padding-left: 56px; margin-right: -40px; padding-right: 40px; } }
+@media (min-width: 900px) and (max-width: 1199px) { #start > .panel.title { padding-left: 56px; padding-right: 40px; grid-template-columns: 600px minmax(0, 1fr); column-gap: 44px; } #start h1.logo { font-size: 76px; } #start .mark { height: 100px; } #start .footrow { margin-left: -56px; padding-left: 56px; margin-right: -40px; padding-right: 40px; } }
 /* 窄的視窗（html.st-narrow：電腦上拉窄、直的平板）：一欄、可以捲；卡片接在選單底下、回饋排在最後 */
 html.st-narrow #st-paper { background: rgba(242,233,214,.93); }
 html.st-narrow #st-cover { width: 100%; }
@@ -635,7 +636,7 @@ html.lang-ja #start p.en:not(.entitle), html.lang-vi #start p.en:not(.entitle) {
 html.lang-ja .en, html.lang-ja .mean, html.lang-ja #pro-en, html.lang-ja #coach-en { font-style: normal; }
 html.lang-vi .en, html.lang-vi .mean, html.lang-vi #pro-en, html.lang-vi #coach-en { font-style: normal; }
 html.lang-en .panel h1, html.lang-vi .panel h1 { font-size: 64px; letter-spacing: .02em; }
-html.lang-en #start p.en:not(.entitle) { font: 15px/1.65 var(--font); font-style: normal; color: var(--ink-2); }
+html.lang-en #start p.en:not(.entitle) { font-family: var(--font); font-style: normal; color: var(--ink-2); }   /* v0.13.12 字級照 .intro p（電腦 19、窄 15、手機 13）：原本寫死 15，電腦縮放後只剩 11.9 */
 html.lang-en #strokebar .sk .n, html.lang-vi #strokebar .sk .n { font: 13px/1 var(--ui); letter-spacing: -.02em; white-space: normal; text-align: center; }   /* v0.13.8：13 點放不下一行的（v-hook、gập móc……）在空格、連字號、縮寫的點後面折成兩行 */
 html.lang-en #status, html.lang-vi #status { font-family: var(--ui); }
 html.lang-en .hbar b, html.lang-vi .hbar b { font: 13px var(--ui); width: 2.1em; } html.lang-vi .hbar b { width: 2.75em; } html.lang-ja .hbar b { width: 2.1em; white-space: nowrap; }
@@ -765,8 +766,7 @@ html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal, html.lang-vi #
 #xfer-note.ok { color: var(--ink); }
 /* v0.13.12 暫停面板照《墨畫蒼生》v0.9.190 的「中卡分頁」：左欄（暫停、繼續、設定／難度／存檔三頁、看看四周、筆陣圖、再看一次教學、回到主頁），
    右邊放選中的那一頁（ui.js 的 pausePage()），頁首寫「Esc 回到遊戲」；那一頁裝不下就自己捲 */
-#pause > .panel.title { display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); width: min(840px, calc(100vw - 40px)); max-width: none; height: min(540px, calc(100vh - 40px)); max-height: none; padding: 0; overflow: hidden;
-  border: 12px solid #c8cdbd; border-image: none; border-radius: 1px; background: #f7f1e3; box-shadow: inset 0 0 0 1px rgba(28,26,23,.5), 0 24px 60px rgba(20,16,10,.32); }
+#pause > .panel.title { display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); width: min(840px, calc(100vw - 40px)); max-width: none; height: min(540px, calc(100vh - 40px)); max-height: none; padding: 0; overflow: hidden; }   /* 框照 .panel 的 --frame（墨畫蒼生同樣不另蓋） */
 #prail { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 16px 10px 12px 14px; background: rgba(230,217,189,.4); border-right: 1px solid rgba(28,26,23,.12); }
 #prail > h1 { margin: 2px 0 0 4px; font: 26px/1.1 var(--font); letter-spacing: .16em; gap: .1em; }
 html:is(.lang-en, .lang-vi) #prail > h1 { letter-spacing: .02em; }

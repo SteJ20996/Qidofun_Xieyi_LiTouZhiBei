@@ -121,9 +121,9 @@ ok('language toggle: 力透纸背 ↔ 力透紙背', hansTitle === '力透纸背
 // ============ A2. 主頁背景：三份實機示範（v0.11.3；v0.11.4 由中心切三個 120° 的扇形、慢慢順時鐘轉；v0.11.5 切割線照草圖彎成漩渦、六十息一圈） ============
 await page.waitForTimeout(1800);
 await shot('01b-start-attract');
-ok('start page background (v0.11.3): three parts of the game itself behind the panel — 線 (1D), 面 (2D), 體 (3D) — each its own invincible demo run, the real game still on the start page', await page.evaluate(() => {
+ok('start page background (v0.11.3; v0.13.12 shown at 0.5 on the right of the paper): three parts of the game itself behind the panel — 線 (1D), 面 (2D), 體 (3D) — each its own invincible demo run, the real game still on the start page', await page.evaluate(() => {
   const cv = document.getElementById('attract'), ink = document.getElementById('attract-ink'), Ls = ATTRACT.lanes || [];
-  return ATTRACT.on && cv.classList.contains('on') && ink.classList.contains('on') && Math.abs(+getComputedStyle(cv).opacity - 0.26) < 0.02 && getComputedStyle(ink).pointerEvents === 'none' && document.getElementById('start').classList.contains('attract') && Ls.length === 3 && Ls.map(L => L.g.dim).join() === '1,2,3' && new Set(Ls.map(L => L.g)).size === 3 && Ls.every(L => L.g !== ZHAN.game && L.g.run.god && L.g.state === 'play') && ZHAN.game.state === 'start' && cv.getBoundingClientRect().width === innerWidth && getComputedStyle(cv).pointerEvents === 'none';
+  return ATTRACT.on && cv.classList.contains('on') && ink.classList.contains('on') && Math.abs(+getComputedStyle(cv).opacity - 0.5) < 0.02 && getComputedStyle(ink).pointerEvents === 'none' && document.getElementById('start').classList.contains('attract') && Ls.length === 3 && Ls.map(L => L.g.dim).join() === '1,2,3' && new Set(Ls.map(L => L.g)).size === 3 && Ls.every(L => L.g !== ZHAN.game && L.g.run.god && L.g.state === 'play') && ZHAN.game.state === 'start' && cv.getBoundingClientRect().width === innerWidth && getComputedStyle(cv).pointerEvents === 'none';
 }));
 { const r = await page.evaluate(() => {
   const A = ATTRACT, TAU = Math.PI * 2, wrap = (d) => ((d % TAU) + TAU) % TAU, near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -1249,12 +1249,14 @@ merge(await page.evaluate(() => {
   const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
   const R = ZHAN.R;
   {   // v0.11.10 難度照《墨畫蒼生》的頁籤：墨點是多難、選著的那一頁跟說明框連成一塊、說明框先寫難度名
+    // v0.13.12 頁籤直排在「新的一局」那張卡的左邊，說明在右邊（左邊一道線隔開），開局的提醒橫過兩欄
+    ZHAN.ui.openCard(true);
     const tabs = [...document.querySelectorAll('#start .difftabrow button.tab')], drops = tabs.map(b => b.querySelector('.drops').dataset.n).join();
     document.querySelector('#start [data-diff="normal"]').click();
     const on = tabs.filter(b => b.classList.contains('on')), pane = document.querySelector('#start .diffpane'), name = document.querySelector('#diff-desc .dname');
     const tr = on[0].getBoundingClientRect(), pr = pane.getBoundingClientRect();
-    const r = { four: tabs.length === 4, drops: drops === '0,1,2,3', one: on.length === 1 && on[0].dataset.diff === 'normal' && on[0].getAttribute('aria-selected') === 'true', joined: Math.abs(tr.bottom - pr.top) < 4, name: !!name && name.textContent === '通透', hintIn: pane.contains(document.getElementById('diff-hint')) };
-    ok('difficulty (v0.11.10, like 墨畫蒼生): four tabs with ink drops for how hard (hollow, one, two, three), the picked tab joins the pane, which names it first and holds the start-of-scroll hint', Object.values(r).every(Boolean), r);
+    const r = { four: tabs.length === 4, drops: drops === '0,1,2,3', one: on.length === 1 && on[0].dataset.diff === 'normal' && on[0].getAttribute('aria-selected') === 'true', joined: tr.width > 0 && tr.right <= pr.left + 1 && pr.left - tr.right < 24 && tr.top >= pr.top - 1 && tr.bottom <= pr.bottom + 1, name: !!name && name.textContent === '通透', hintIn: document.querySelector('#start .difftabs').contains(document.getElementById('diff-hint')) && document.getElementById('diff-hint').getBoundingClientRect().top >= pr.bottom - 1 };
+    ok('difficulty (v0.11.10, like 墨畫蒼生): four tabs with ink drops for how hard (hollow, one, two, three), the picked tab beside the pane, which names it first; the start-of-scroll hint under both (v0.13.12: tabs stacked on the 新的一局 card)', Object.values(r).every(Boolean), r);
   }
   document.querySelector('[data-diff="hard"]').click();
   ok('start page, 爐火純青 picked: the hint says a whole scroll on it earns 入木三分 and 登堂入室, and that difficulty can change while paused', /全程爐火純青/.test(document.getElementById('diff-hint').textContent) && /入木三分/.test(document.getElementById('diff-hint').textContent) && /登堂入室/.test(document.getElementById('diff-hint').textContent) && /暫停/.test(document.getElementById('diff-hint').textContent));
@@ -1368,10 +1370,10 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 ok('…Esc closes it, back on the start page', await page.evaluate(() => document.getElementById('achpanel').classList.contains('hidden') && ZHAN.game.state === 'start'));
 // v0.13.12 起始頁照《墨畫蒼生》v0.9.190：左邊一張紙（字標、故事、一直排的選單），右邊露出三相戰鬥示範；
 // 「新的一局」攤開一張卡（難度頁籤直排、說明、落筆）；最下一行文字與聲音；回饋泡泡在右上
+await page.evaluate(() => ZHAN.ui.openCard(true)); await page.waitForTimeout(400);   // 朱色短槓淡入 0.2 息
 ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the left holds the logo, the story and one vertical menu — 續卷 (only with a save), 新的一局, 存檔, 序章 習字, 筆陣圖, 成就 四維樣板 — the picked item marked by a short red bar; 新的一局 opens a card with the four difficulties as vertical tabs and 落筆 a brush stroke; 文字 and 聲音 on the bottom row; 回饋 a bubble at the top right; the battle demo shows on the right', await page.evaluate(() => {
   const items = [...document.querySelectorAll('#start .st-menu .st-item')], ids = items.map(b => b.id).join();
   const cover = document.getElementById('st-cover').getBoundingClientRect(), menu = document.querySelector('#start .st-menu').getBoundingClientRect(), logo = document.querySelector('#start h1.logo').getBoundingClientRect();
-  ZHAN.ui.openCard(true);
   const card = document.getElementById('st-card').getBoundingClientRect(), tabs = [...document.querySelectorAll('#st-card .difftabrow .tab')].map(b => b.getBoundingClientRect());
   const cs = getComputedStyle(document.getElementById('btn-new')), mask = cs.maskImage || cs.webkitMaskImage || 'none';
   const nw = document.getElementById('st-new'), bar = getComputedStyle(nw, '::before'), red = bar.backgroundColor.match(/\d+/g).map(Number);
@@ -2055,11 +2057,11 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     const t = await page8(devs8['iPhone 13 landscape'], 'en'); await t.p.evaluate(SAVES8, false); await t.p.reload({ waitUntil: 'load' }); await t.p.waitForFunction(() => window.ZHAN && window.ZHAN.game); await t.p.waitForTimeout(900);
     await t.p.click('#btn-saves'); await t.p.waitForTimeout(200);
     const rowOk = await t.p.evaluate(() => { const pn = document.querySelector('#savepanel .panel'), s = [...document.querySelectorAll('#slots .slot')].map(e => e.getBoundingClientRect()), top = document.elementFromPoint(s[1].left + s[1].width / 2, s[1].top + 8); return s.length === 4 && s.every(r => Math.abs(r.top - s[0].top) < 2 && r.bottom <= innerHeight) && pn.scrollHeight <= pn.clientHeight + 1 && !!top && !!top.closest('#savepanel'); });
-    await t.p.click('#slots .slot[data-slot="2"]'); await t.p.waitForTimeout(150);
+    await t.p.click('#slots .slot[data-slot="2"]', { position: { x: 14, y: 12 } }); await t.p.waitForTimeout(150);
     const picked = await t.p.evaluate(() => ZHAN.game.slot === 2 && document.querySelector('#slots .slot[data-slot="2"]').classList.contains('on') && /slot 2/.test(document.getElementById('st-live-body').textContent) && /slot 2/.test(document.getElementById('saves-n').textContent));
     await t.p.click('#slots .slot[data-slot="2"] .slot-del'); await t.p.waitForTimeout(150);
     const cleared = await t.p.evaluate(() => !localStorage.getItem('xieyi.zhan.run2') && !document.querySelector('#slots .slot[data-slot="2"] .slot-go') && document.getElementById('st-live').classList.contains('hidden'));
-    await t.p.click('#slots .slot[data-slot="1"]'); await t.p.waitForTimeout(150); await t.p.click('#slots .slot[data-slot="1"] .slot-go'); await t.p.waitForTimeout(600);
+    await t.p.click('#slots .slot[data-slot="1"]', { position: { x: 14, y: 12 } }); await t.p.waitForTimeout(150); await t.p.click('#slots .slot[data-slot="1"] .slot-go'); await t.p.waitForTimeout(600);
     const resumed = await t.p.evaluate(() => ZHAN.game.slot === 1 && ZHAN.game.state !== 'start' && ZHAN.game.dim === 2 && document.getElementById('savepanel').classList.contains('hidden'));
     ok('v0.13.12 phone start page: 存檔 opens the four slots in one row over the start page, nothing to scroll; tapping a cell picks it (the menu’s 續卷 line and the 存檔 item follow), Clear clears it, Resume plays it', rowOk && picked && cleared && resumed, { rowOk, picked, cleared, resumed });
     ok('phone start page: no page errors', t.errs.length === 0, t.errs.slice(0, 3));
