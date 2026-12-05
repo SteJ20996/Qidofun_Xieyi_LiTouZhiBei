@@ -343,7 +343,7 @@
     SFX.init();
     if (cont && !contOk(game.slot) && Game.savedRun(game.slot)) return;   // 試玩：完整版走得更遠的存檔接不上（v0.13.6）
     ['start', 'dead', 'win', 'demoend', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
-    ui.cardSeen = {}; ui.lessonSeen = {}; ui.lessonDue = false; ui.panel = null;
+    ui.cardSeen = {}; ui.lessonSeen = {}; ui.lessonDue = false; if (ui.panel) show(ui.panel, false); ui.panel = null;   // v0.13.12 匯入後直接續卷：底下的存檔那一面也要收
     if (cont) { if (!game.continueRun(game.slot)) game.newRun(game.diff); }
     else game.newRun(game.diff, opts || {});
     const jump = !Game.demo();   // 試玩不認跳關（網址 ?dim= ?page= ?learn=、四維樣板鈕）
