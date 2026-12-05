@@ -171,7 +171,7 @@
     boss(g, e, tg, fdt) {
       const p = g.p, frac = e.hp / e.hpMax;
       const ph = frac > 0.5 ? 1 : frac > 0.25 ? 2 : 3;
-      if (ph !== e.phase) { e.phase = ph; e.sweepT = Math.min(e.sweepT, 2.5); g.emit('toast', { s: ph === 2 ? '塗要降維了：找那道缺口' : '塗急了：橫豎都會掃', k: 'red' }); }
+      if (ph !== e.phase) { e.phase = ph; e.sweepT = Math.min(e.sweepT, 2.5); g.emit('toast', { s: ph === 2 ? '塗要降維了：找那道缺口' : '塗急了：橫豎都會掃', k: 'red', at: { meet: e } }); }
       e.atkT -= fdt;
       if (e.atkT <= 0) {
         e.atkT = (ph === 1 ? 2.6 : 2.1) / g.foeMul('spd');
@@ -250,7 +250,7 @@
       if (m.T <= 0 && e.id < o.id) {
         for (const x of [e, o]) { x.live = false; g.dropFoe(x); }
         const n = FOES.spawn(g, m.into, mx, my, { merged: true });
-        g.emit('toast', { s: '合 · ' + m.into, k: 'red' });
+        g.emit('toast', { s: '合 · ' + m.into, k: 'red', at: { meet: n } });   // 名籤：掛在合成的那個字頭上（v0.13.10）
         g.text('合', n.x, n.y - 0.8, 'red');
         SFX.merged();
       }

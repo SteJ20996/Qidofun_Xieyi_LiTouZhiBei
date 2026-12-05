@@ -183,7 +183,7 @@
       if (me.x13 === true) store.set(X13_KEY, 1);
       if (Array.isArray(me.taught)) {
         const t = store.get('xieyi.zhan.taught'), a = Array.isArray(t) ? t : [];
-        for (const c of me.taught) if (typeof c === 'string' && /^[㐀-鿿]$/.test(c) && a.indexOf(c) < 0) a.push(c);
+        for (const c of me.taught) if (typeof c === 'string' && /^[\u3400-\u9fff]$/.test(c) && a.indexOf(c) < 0) a.push(c);
         store.set('xieyi.zhan.taught', a);
       }
       if (obj(me.tips)) {
@@ -715,7 +715,7 @@
         if (tg) this.zheng(tg);
         if (o.spell) this.cast(o.spell);
         this.emit('formed', o.ch || o.spell || (foes[0] && foes[0].t));
-      } else { this.scatter(this.pend.splice(0)); if (final && this.tried >= 2) this.emit('toast', { s: '不成字', k: 'dim' }); }
+      } else { this.scatter(this.pend.splice(0)); if (final && this.tried >= 2) this.emit('toast', { s: '不成字', k: 'dim', at: 'you' }); }
       if (this.fork) { this.scatter([this.fork.pe]); this.fork = null; }
       this.buf = []; this.pend = []; this.bufT = 0; this.tried = 0; this.emit('buf');
     }
@@ -733,7 +733,7 @@
       }
       SFX.zheng();
       this.emit('zheng', e.t);
-      this.emit('toast', { s: '正字 · ' + e.t, k: 'gold' });
+      this.emit('toast', { s: '正字 · ' + e.t, k: 'gold', at: { ev: [e.x, e.y, e.z] } });   // 題字：正了的那一處（v0.13.10）
     }
 
     // ---------- 成字（二維的招） ----------
@@ -741,8 +741,8 @@
       const p = this.p, c = R.CHARS[ch], seq = R.SEQ[ch];
       const free = p.freeT > 0;
       const cost = free ? 0 : R.cost(seq, this.boon('心正'));
-      if (this.uses(ch) < 1) { this.emit('toast', { s: '「' + ch + '」用盡了，等它回來', k: 'red' }); SFX.fizzle(); return false; }   // 次數用完：不耗墨、不出招
-      if (p.ink < cost) { this.emit('toast', { s: '墨不足，「' + ch + '」寫不成', k: 'red' }); SFX.fizzle(); return false; }
+      if (this.uses(ch) < 1) { this.emit('toast', { s: '「' + ch + '」用盡了，等它回來', k: 'red', at: { bar: 'cb', ch } }); SFX.fizzle(); return false; }   // 次數用完：不耗墨、不出招
+      if (p.ink < cost) { this.emit('toast', { s: '墨不足，「' + ch + '」寫不成', k: 'red', at: { bar: 'ink' } }); SFX.fizzle(); return false; }
       p.ink -= cost; p.inkWait = Math.max(p.inkWait, P.inkDelay * 0.5);
       this.run.uses[ch] = Math.max(0, this.uses(ch) - 1);
       if (free) p.freeT = 0;
@@ -814,7 +814,7 @@
       this.lvHit = true;   // 毫髮無傷：這一關挨過了
       if (this.god()) {   // 無敵格：挨打的樣子照舊（閃紅、晃、被壓扁），命、玉、墨都不扣
         p.hurtT = 0.25; this.shake = Math.max(this.shake, 0.18); SFX.hurt();
-        if (src === 'sweep') { p.flatT = 0.6; this.emit('toast', { s: '被壓成一張紙', k: 'red' }); }
+        if (src === 'sweep') { p.flatT = 0.6; this.emit('toast', { s: '被壓成一張紙', k: 'red', at: 'you' }); }
         return true;
       }
       dmg *= this.foeMul('dmg');
@@ -823,7 +823,7 @@
       p.hp = U.r4(p.hp - dmg); p.hurtT = 0.25; p.inkWait = P.inkDelay;
       this.shake = Math.max(this.shake, 0.18);
       SFX.hurt();
-      if (src === 'sweep') { p.flatT = 0.6; this.emit('toast', { s: '被壓成一張紙', k: 'red' }); }
+      if (src === 'sweep') { p.flatT = 0.6; this.emit('toast', { s: '被壓成一張紙', k: 'red', at: 'you' }); }
       if (p.hp <= 0) { p.hp = 0; this.die(); }
       return true;
     }
@@ -1065,7 +1065,7 @@
     },
     pierce(c) {   // 寸：最近的一個
       const e = near(this, c.range)[0];
-      if (!e) { this.emit('toast', { s: '寸 · 近處無敵', k: 'dim' }); return; }
+      if (!e) { this.emit('toast', { s: '寸 · 近處無敵', k: 'dim', at: 'you' }); return; }
       this.marks.push({ code: 'feibai', ax: this.p.x, ay: this.p.y, bx: e.x, by: e.y, t: 0, life: 0.6, seed: e.id });
       this.hitFoe(e, c.dmg, { stagger: 1 }); this.hitStop = 0.05;
     },
@@ -1097,7 +1097,7 @@
       this.marks.push({ code: 'D', x, y, fx: p.fx, fy: p.fy, r: c.r, t: 0, life: 1.4, seed: 5 });
       this.shake = Math.max(this.shake, 0.25); this.hitStop = 0.05;
     },
-    slowtime(c, ch) { this.slowT = c.t; this.slowK = c.k; this.emit('toast', { s: ch + ' · 敵慢了', k: 'dim' }); },
+    slowtime(c, ch) { this.slowT = c.t; this.slowK = c.k; this.emit('toast', { s: ch + ' · 敵慢了', k: 'dim', at: 'you' }); },
     surge(c) {
       const p = this.p;
       this.sp.push({ kind: 'shot', look: 'water', x: p.x + p.fx * 0.6, y: p.y + p.fy * 0.6, vx: p.fx * c.speed, vy: p.fy * c.speed, spd: c.speed, range: c.range, half: 1.6, w: 0.8, dmg: c.dmg, push: c.push, hit: new Set() });
@@ -1112,7 +1112,7 @@
     bolt(c, ch) {
       const ts = near(this, c.range).slice(0, c.n);
       for (const e of ts) { this.marks.push({ code: 'S', pts: [[e.x, -0.5], [e.x, e.y]], t: 0, life: 1.0, seed: e.id, big: 1.3 }); this.hitFoe(e, c.dmg, {}); }
-      if (!ts.length) this.emit('toast', { s: ch + ' · 近處無敵', k: 'dim' });
+      if (!ts.length) this.emit('toast', { s: ch + ' · 近處無敵', k: 'dim', at: 'you' });
     },
     root(c) {
       const p = this.p;
@@ -1129,7 +1129,7 @@
       if (ts.length) {
         const e = ts[0]; FOES.interrupt(this, e); if (e.merge) FOES.cancelMerge(this, e);
         e.ally = true; e.allyT = c.t; e.st = 'idle'; e.stT = 0; e.cd = 0.5; e.hp = e.hpMax;
-        this.text('正', e.x, e.y - e.r - 0.3, 'gold'); this.emit('toast', { s: '文 · ' + e.t + ' 替你打', k: 'gold' });
+        this.text('正', e.x, e.y - e.r - 0.3, 'gold'); this.emit('toast', { s: '文 · ' + e.t + ' 替你打', k: 'gold', at: { ev: [e.x, e.y] } });
       } else {
         for (const e of this.foes) if (!e.ally && e.live && e.d.dim < 2 && U.dist(e.x, e.y, p.x, p.y) <= c.r + e.r) { e.stunT = Math.max(e.stunT, c.stun); FOES.interrupt(this, e); }
         this.marks.push({ code: 'ring', x: p.x, y: p.y, r: c.r, t: 0, life: 0.6, seed: 7, soft: true });
@@ -1167,7 +1167,7 @@
       for (const e of this.foes) FOES.interrupt(this, e);
       this.hz = this.hz.filter(h => !h.dead);
       if (c.n) { p.hp = Math.min(p.hpMax, p.hp + c.n); this.text('+' + c.n, p.x, p.y - 0.8, 'green'); }
-      this.emit('toast', { s: ch + ' · 抹掉 ' + n + ' 處墨', k: 'dim' });
+      this.emit('toast', { s: ch + ' · 抹掉 ' + n + ' 處墨', k: 'dim', at: { ev: [p.x, p.y] } });
     },
     jade(c) { const p = this.p; p.jade = c.n; p.jadeT = c.t; },
   };

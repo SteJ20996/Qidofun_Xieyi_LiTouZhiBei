@@ -107,7 +107,7 @@
     stroke(g, code) {
       const L = g.line, p = g.p;
       g.marks.push({ code, pts: R.STROKES[code].dot ? null : window.ZHAN_INPUT.strokePts(code, p.x + L.face * 1.0, p.y, 1.2), x: p.x + L.face * 0.9, y: p.y, fx: L.face, fy: 0, r: 0.35, t: 0, life: 0.6, seed: (Math.random() * 1e9) | 0, small: true });
-      if (L.stall > 0) { L.queued = code; g.emit('toast', { s: '筆滯', k: 'dim' }); return; }   // 記下來，滯一過就寫（update）
+      if (L.stall > 0) { L.queued = code; g.emit('toast', { s: '筆滯', k: 'dim', at: 'you' }); return; }   // 記下來，滯一過就寫（update）
       const t = LINE.front(g, L.face);
       if (!t) { L.k = 0; if (g.buf.length) { g.buf = []; g.emit('buf'); } return; }
       if (L.target !== t) { L.target = t; L.k = 0; }
@@ -121,7 +121,7 @@
         L.k = 0; g.buf = []; L.stall = C.stall;
         const lim = p.x + Math.sign(t.x - p.x) * C.stop;
         t.x = Math.sign(t.x - p.x) < 0 ? Math.min(t.x + C.surge, lim) : Math.max(t.x - C.surge, lim);
-        g.emit('toast', { s: '錯筆：「' + t.t + '」是 ' + R.seqNames(t.seq) + '（' + R.seqKeys(t.seq) + '）', k: 'red' });
+        g.emit('toast', { s: '錯筆：「' + t.t + '」是 ' + R.seqNames(t.seq) + '（' + R.seqKeys(t.seq) + '）', k: 'red', at: { meet: t } });
         if (!g.tutor) g.run.lineWrong = (g.run.lineWrong || 0) + 1;   // 一字不差：教程裡寫錯的不算
         g.emit('wrong', t.t); g.emit('buf');
         SFX.fizzle();

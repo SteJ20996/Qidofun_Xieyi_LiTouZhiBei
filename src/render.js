@@ -45,6 +45,31 @@
     }
     sx(x) { return this.ox + (x - this.camX) * this.T; }   // camX：莫比烏斯環上鏡頭跟著人左右捲
     sy(y) { return this.oy + y * this.T; }
+    // 敵這一幀畫在畫布的哪裡（v0.13.7 起 e.scr 給引路指；v0.13.10 提示貼在事發處：e.scrF 是哪一幀畫的，不是這一幀就是沒畫到——死了、在鏡頭後；
+    // e.scrB 是連頭上筆順提示的外框 [左, 上, 右, 下]，名籤擺在它上面、別的提示讓開它）。hint：[提示中心 x, 底線 y, 一格 s, 筆數, 只畫筆]，照 hint() 的尺寸算
+    pin(e, x, y, r, hint) {
+      e.scr = [x, y, r]; e.scrF = this.frameN;
+      let l = x - r, t = y - r, rr = x + r, b = y + r;
+      if (hint) {
+        const [hx, hy, s, n, bare0] = hint, bare = bare0 || (window.TOUCH && TOUCH.on), w = n * s + (n - 1) * s * 0.28, fs = Math.max(13, Math.round(s * 0.62));
+        l = Math.min(l, hx - w / 2 - 4); rr = Math.max(rr, hx + w / 2 + 4); t = Math.min(t, hy - s - 3); b = Math.max(b, hy - s - 3 + (bare ? s + 6 : s + fs + 7));
+      }
+      e.scrB = [l, t, rr, b];
+    }
+    // 紙上（三維、四維是空間裡）的一點 → 這一幀畫布上的 [x, y, 一格幾點]（v0.13.10 題字貼在事發處用）。
+    // 莫比烏斯環照 wrapAll 的規矩換到人這一份（半圈外的換到另一份、上下顛倒）；轉場中、零維、一維、落在鏡頭後面回 null
+    proj(g, pt) {
+      if (!pt || !g || !g.p || g.state === 'shift') return null;
+      if (g.dim >= 3) return this.cam ? this.cam.proj(pt[0], pt[1], pt[2] !== undefined ? pt[2] : g.p.z || 0) : null;
+      if (g.dim !== 2) return null;
+      let x = pt[0], y = pt[1];
+      if (g.mob) {
+        const L = R.MOBIUS.L, half = L / 2 + 0.5;
+        for (let i = 0; i < 4 && x - g.p.x > half; i++) { x -= L; y = R.H - y; }
+        for (let i = 0; i < 4 && x - g.p.x < -half; i++) { x += L; y = R.H - y; }
+      }
+      return [this.sx(x), this.sy(y), this.T];
+    }
     // 螢幕座標 → 紙上的格（測試與滑鼠用）
     toWorld(px, py) { return [(px - this.ox) / this.T + this.camX, (py - this.oy) / this.T]; }
 
@@ -134,6 +159,7 @@
     draw(g) {
       const ctx = this.ctx, now = performance.now() / 1000;
       this.you = null;   // 這一幀「人」畫在畫布的哪裡（v0.13.7：引路的指線、小紙籤、教學框避開人；一維的敵另記在 e.scr）
+      this.frameN = (this.frameN || 0) + 1; this.cam = null;   // v0.13.10：第幾幀（敵的 e.scrF 對得上才算這一幀畫到）、三四維這一幀的鏡頭（SPACE.draw 填）
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       if (!this.pattern) this.pattern = ctx.createPattern(this.paper, 'repeat');
       ctx.fillStyle = this.pattern; ctx.fillRect(0, 0, this.w, this.h);
@@ -272,8 +298,8 @@
       const fl = LINE.front(g, -1), fr = LINE.front(g, 1);
       for (const e of g.foes) {
         const [x, y] = this.lineAt(e.x), form = e.spawnT > 0 ? 1 - Math.min(1, e.spawnT / R.LINE.form) : 1;
-        e.scr = [x, y - 0.05 * T, 0.65 * T];   // 引路指著它用（v0.13.7）
         const front = e === fl || e === fr, facing = front && Math.sign(e.x - p.x) === L.face;
+        this.pin(e, x, y - 0.05 * T, 0.65 * T, front && e.spawnT <= 0 ? [x, y - 1.05 * T, Math.max(12, 0.42 * T), e.seq.length] : null);   // 引路指著它用（v0.13.7）、名籤擺在頭上（v0.13.10）
         const al = (e.flash > 0 ? 0.5 : 0.95) * form;
         if (e.seq.length === 1) this.strokeAt(ctx, e.seq, x, y - 0.05 * T, 1.0 * T, 0.3 * T, FOE, al, e.id * 7 + 1);
         else this.glyph(ctx, e.t, x, y - 0.05 * T, 1.25 * T, 'rgba(' + FOE + ',' + al + ')');
@@ -905,6 +931,7 @@
       for (const e of g.foes) {
         const x = this.sx(e.x), y = this.sy(e.y), d = e.d;
         if (e.spawnT > 0) {   // 還沒成形：一滴墨慢慢暈開
+          this.pin(e, x, y, e.r * T * 1.2);
           const k = 1 - Math.min(1, e.spawnT / 0.8);
           ctx.fillStyle = 'rgba(' + FOE + ',' + 0.15 * (0.3 + k) + ')'; ctx.beginPath(); ctx.arc(x, y, (0.2 + 0.6 * k) * e.r * T * 2, 0, 7); ctx.fill();
           continue;
@@ -914,6 +941,9 @@
         if (e.stunT > 0) al *= 0.7;
         { const dd = U.dist(e.x, e.y, p.x, p.y); if (d.dim < 3 && dd < 1.1) al *= 0.35 + 0.65 * dd / 1.1; }   // 疊到人身上的敵淡下去，人才看得見
         const windup = e.st === 'wind';
+        { const sz = d.dim === 3 ? 3.2 : e.t === '大' ? 1.65 : 1.45, hs = Math.max(10, 0.36 * T);   // v0.13.10 記下這一幀畫在哪（連頭上的筆順提示）
+          this.pin(e, x, y, d.dim === 0 ? e.r * T * 1.25 : d.dim === 1 ? 0.8 * T : sz * T / 2,
+            !ally && d.dim === 2 && U.dist(e.x, e.y, p.x, p.y) <= (g.mirror ? 6 : R.MATCH_R) && R.SEQ[e.t] ? [x, y - sz * T * 0.62 - 4, hs, R.SEQ[e.t].length] : null); }
         if (d.dim === 0) {
           this.dotBrush(ctx, x, y, 1, 1, e.r * T * 1.1, rgb, al);
           ctx.strokeStyle = 'rgba(' + RED + ',0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, e.r * T * 1.25, 0, 7); ctx.stroke();

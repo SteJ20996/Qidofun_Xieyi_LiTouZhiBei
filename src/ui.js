@@ -291,7 +291,7 @@
     setPause(false); closePanel();
     if (game.state === 'play') game.saveRun(game.homeSave());
     game.state = 'start'; game.tutor = null;
-    ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue', 'aim'].forEach(id => show(id, false)); $('slips').innerHTML = ''; holdLogo(); show('start', true);
+    ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue', 'aim'].forEach(id => show(id, false)); $('slips').innerHTML = ''; tagClear(); holdLogo(); show('start', true);
     renderStart(); MARK.play();   // 回到主頁，標誌再寫一次（標題等它起筆一起砸）
   }
   // opts：{ prologue: 從序章開始, tutorial: 一維教程, dim: 直接從第幾章開始（四維樣板鈕） }
@@ -381,7 +381,7 @@
     ui.lastSig = ''; ui.statSig = ''; renderCopybook();
   });
   game.on('toast', (o) => {
-    toast(o.s, o.k);
+    tagToast(o.s, o.k, o.at);   // v0.13.10：帶 at 的貼在發生的地方，沒帶的照舊正上方
     // 小紙籤（v0.13.7）：第一次墨不夠、第一次招字用完，指著那一條、那一列多說一句為什麼、怎麼辦
     if (/^墨不足，/.test(o.s)) tip('ink', T('墨不夠：招字要耗墨。墨會慢慢回來；正一個錯字不耗墨。', 'Not enough ink: spells cost ink. It refills over time, and correcting an enemy costs none.', '墨が足りない：技は墨を使う。墨は少しずつ戻る。誤字を正すのに墨はいらない。', 'Không đủ mực: chiêu tốn mực. Mực sẽ hồi dần; sửa đúng chữ địch thì không tốn mực.'), $('ink-bar'));
     else if (/」用盡了/.test(o.s)) tip('spent', T('這個招字用完了：隨時間會回來，斃敵也回。先寫別的字。', 'That spell is used up: it comes back over time and with each kill. Write another for now.', 'その技は使い切った：時間がたつと、敵を倒しても戻る。いまは別の字を。', 'Chiêu này đã dùng hết: sẽ hồi theo thời gian và mỗi khi hạ địch. Tạm viết chữ khác.'), $('copybook'));
@@ -391,7 +391,7 @@
   game.on('buf', () => renderBrush());
   game.on('stroke', (c) => flashKey(c, 'hit'));
   game.on('locked', (c) => flashKey(c, 'deny'));
-  game.on('cast', (ch) => { toast(T('成字 · ' + ch, 'Cast ' + EN.chEn(ch), '成字 · ' + EN.chEn(ch), 'Thành chữ ' + EN.chEn(ch)), 'gold'); renderBrush(); });
+  game.on('cast', (ch) => { tagToast(T('成字 · ' + ch, 'Cast ' + EN.chEn(ch), '成字 · ' + EN.chEn(ch), 'Thành chữ ' + EN.chEn(ch)), 'gold', game.p ? { ev: [game.p.x, game.p.y, game.p.z] } : null); renderBrush(); });   // 題字：在人寫下這個字的地方（v0.13.10）
   game.on('reward', (offers) => renderReward(offers));
   game.on('tutor', (v) => renderCoach(v));
   game.on('prologue', (v) => renderPrologue(v));
@@ -1224,6 +1224,7 @@
     renderCopybook();
     renderBrush();
     syncAim();
+    syncTags();
     if (game.state === 'play' && game.dim >= 1 && p.hp < 0.35 * p.hpMax && !game.god() && !game.tutor) tip('hp', game.dim === 1
       ? T('命不多了：別讓敵貼著你，先寫正最前面那一個。寫完這一段會回一些命。', 'HP is low: don’t let enemies reach you. Correct the one in front first. Clearing this stretch restores some HP.', 'HP が少ない：敵に張りつかれないよう、いちばん前の字から正す。この区間を書き終えると HP が少し戻る。', 'Máu đã thấp: đừng để địch áp sát, hãy sửa đúng con đứng đầu trước. Viết xong đoạn này sẽ hồi một ít máu.')
       : T('命不多了。有墨時，傷的六成由墨扛；寫完這一關會回一些命。', 'HP is low. While you have ink, it takes 60% of the damage; clearing this level restores some HP.', 'HP が少ない。墨があるうちは、ダメージの六割を墨が受ける。この関を書き終えると HP が少し戻る。', 'Máu đã thấp. Khi còn mực, mực gánh 60% sát thương; viết xong màn này sẽ hồi một ít máu.'), $('bars').querySelector('.hbar.hp'));
@@ -1324,6 +1325,193 @@
     d._anchor = anchor || 'you'; placeSlip(d);
     const life = Math.max(4200, 2200 + text.length * (EN.on ? 45 : 110));
     setTimeout(() => d.classList.add('out'), life); setTimeout(() => d.remove(), life + 600);
+  }
+
+  // ---------- 提示分四種、貼在發生的地方（v0.13.10，提案第 8 項；使用者：「跟著你的建議走」）----------
+  // 原本三十來處提示都擠在正上方（最多四條、1.8 息）：離事發處遠，蓋到從上緣來的敵，手機上四條疊起來連人都蓋住。現在遊戲送提示時帶 at：
+  //   'you'                            小紙籤：人身旁（被壓成一張紙、不成字、筆滯、近處無敵、敵慢了、風向變了），跟著人
+  //   { bar: 'ink' }／{ bar: 'cb', ch }  貼著那一條：墨條、字帖那一格（墨不足、招字用完），小尖角對著它
+  //   { meet: e }                      名籤：敵頭上（合成的字、錯筆、塗來了、塗要降維了、字盾），跟著敵走，敵沒了就淡掉；初見也是名籤
+  //   { ev: [x, y(, z)] }              題字：事發處（正字、文替你打、抹掉墨、成字、降維的洞），擱在那一處（環上、三四維每幀照鏡頭投影）
+  // 沒帶 at 的（一維只有五筆、十三筆只在通透開、第幾陣、視角、聲音、難度）照舊在正上方。
+  // 擺法：上下左右四個位置都試，照蓋到人（人朝向的那一側也算）、敵（連頭上的筆順）、飄字、介面、別的提示的面積挑最空的那一側；
+  // 同一種只留一條（人身旁一條、每一條一條、每個敵一條、題字最多三條）；錨點投影不到（鏡頭後、畫面外、轉場中）就退回正上方
+  const TAG_LIFE = { you: 1900, bar: 2400, meet: 2600, ev: 1800 }, TAG_EV_MAX = 3, TAG_WAIT = 350;
+  const TAG_HUD = ['bars', 'strokebar', 'topright', 'bossbar', 'brush', 'copybook', 'gapbar', 'keys', 'tleft', 'tdash', 'coach', 'prologue', 'banner', 'achpop', 'lookbar'];
+  const SIDES = { up: [0, -1], down: [0, 1], right: [1, 0], left: [-1, 0] };
+  const tagList = [];
+  const rectOf = (el) => { if (!el || el.classList.contains('hidden') || !el.getClientRects().length) return null; const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0 ? { l: q.left, t: q.top, r: q.right, b: q.bottom } : null; };
+  const overlap = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+  const cbCell = (ch) => [...document.querySelectorAll('#copybook .cb')].find(x => { const c = x.querySelector('.c'); return c && c.textContent === ch; });
+  const tagKind = (at) => (at === 'you' ? 'you' : !at || typeof at !== 'object' ? '' : at.bar ? 'bar' : at.meet ? 'meet' : at.ev ? 'ev' : '');
+  // 錨點這一幀在畫面上的外框；拿不到（這一幀沒畫到、在畫面外、轉場中）回 null
+  function tagAnchor(at, cv) {
+    const W = innerWidth, H = innerHeight, on = (b) => { const x = (b.l + b.r) / 2, y = (b.t + b.b) / 2; return x >= 0 && x <= W && y >= 0 && y <= H ? b : null; };
+    if (at === 'you') { const y = render.you; return y ? on({ l: cv.left + y[0] - y[2], t: cv.top + y[1] - y[2], r: cv.left + y[0] + y[2], b: cv.top + y[1] + y[2] }) : null; }
+    if (at.bar) return rectOf(at.bar === 'ink' ? $('ink-bar') : cbCell(at.ch) || $('copybook'));
+    if (at.meet) { const e = at.meet, B = e.scrB; return B && e.scrF === render.frameN && e.live !== false ? on({ l: cv.left + B[0], t: cv.top + B[1], r: cv.left + B[2], b: cv.top + B[3] }) : null; }
+    if (at.ev) { const q = render.proj(game, typeof at.ev === 'function' ? at.ev() : at.ev); if (!q) return null; const rr = Math.max(8, 0.3 * q[2]); return on({ l: cv.left + q[0] - rr, t: cv.top + q[1] - rr, r: cv.left + q[0] + rr, b: cv.top + q[1] + rr }); }
+    return null;
+  }
+  // 人朝哪裡（畫面上的方向）：一維照線上的朝向，二維照 p.fx／p.fy，三四維照鏡頭投影
+  function faceScr() {
+    const p = game.p; if (!p || !render.you) return null;
+    if (game.dim === 1) return game.line ? [game.line.face || 1, 0] : null;
+    if (game.dim === 2) return p.fx || p.fy ? [p.fx || 0, p.fy || 0] : null;
+    if (game.dim >= 3 && render.cam) { const a = render.cam.proj(p.x, p.y, p.z), b = render.cam.proj(p.x + (p.fx || 0), p.y + (p.fy || 0), p.z); if (a && b) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return d > 1 ? [(b[0] - a[0]) / d, (b[1] - a[1]) / d] : null; } }
+    return null;
+  }
+  // 要讓開的東西（每幀量一次，擺之前；o.e 是那個敵，名籤不必讓開自己掛著的那一個）
+  function tagObstacles(cv) {
+    const obs = [], y = render.you, T = render.T;
+    if (y) {
+      const x0 = cv.left + y[0], y0 = cv.top + y[1], rr = y[2] + 6, f = faceScr(), u = y[2] / 0.65 || T;
+      obs.you = { l: x0 - rr, t: y0 - rr, r: x0 + rr, b: y0 + rr, k: 10 }; obs.push(obs.you);
+      if (f) { const x1 = x0 + f[0] * 2.5 * u, y1 = y0 + f[1] * 2.5 * u, m = 0.7 * u; obs.push({ l: Math.min(x0, x1) - m, t: Math.min(y0, y1) - m, r: Math.max(x0, x1) + m, b: Math.max(y0, y1) + m, k: 3 }); }   // 人朝向的那一側：往前兩格半，是人要走的路
+    }
+    for (const e of game.foes || []) if (e.scrB && e.scrF === render.frameN) { const B = e.scrB; obs.push({ l: cv.left + B[0], t: cv.top + B[1], r: cv.left + B[2], b: cv.top + B[3], k: 1.5, e }); }
+    for (const x of game.texts || []) {   // 畫布上飄的字（正、倍、斷、+5……）
+      const q = render.proj(game, [x.x, x.y, x.z]); if (!q) continue;
+      const s = Math.max(13, 0.55 * q[2]), w = s * Math.max(1, String(x.s).length) * 0.6 + 4, cx = cv.left + q[0], cy = cv.top + q[1];
+      obs.push({ l: cx - w, t: cy - 0.8 * q[2] - s * 0.7, r: cx + w, b: cy + s * 0.7, k: 2 });
+    }
+    for (const id of TAG_HUD) { const b = rectOf($(id)); if (b) { b.k = 4; obs.push(b); } }
+    for (const d of $('slips').children) { const b = rectOf(d); if (b) { b.k = 3; obs.push(b); } }
+    return obs;
+  }
+  function tagSpot(t, A, side, obs) {
+    const w = t.w, h = t.h, gap = t.kind === 'ev' ? 4 : 9, cx = (A.l + A.r) / 2, cy = (A.t + A.b) / 2;
+    let x = side === 'up' || side === 'down' ? cx - w / 2 : side === 'right' ? A.r + gap : A.l - gap - w;
+    let y = side === 'left' || side === 'right' ? cy - h / 2 : side === 'up' ? A.t - gap - h : A.b + gap;
+    // 這一側擋著介面（命墨維三條、筆鍵列、右上那一欄……）或人：沿同一個方向推過它（墨不足往下擺時跳過「維」那一條）
+    for (let n = 0; n < 3; n++) {
+      const b = { l: x, t: y, r: x + w, b: y + h }, o = obs.find(q => (q.k === 4 || q.k === 10) && overlap(b, q) > 0);
+      if (!o) break;
+      if (side === 'down') y = o.b + gap; else if (side === 'up') y = o.t - gap - h; else if (side === 'right') x = o.r + gap; else x = o.l - gap - w;
+    }
+    x = U.clamp(x, 6, Math.max(6, innerWidth - w - 6)); y = U.clamp(y, 6, Math.max(6, innerHeight - h - 6));
+    return { l: x, t: y, r: x + w, b: y + h };
+  }
+  function tagScore(t, b, A, obs) {
+    const far = Math.hypot(Math.max(0, A.l - b.r, b.l - A.r), Math.max(0, A.t - b.b, b.t - A.b));
+    let s = overlap(b, A) * (t.kind === 'you' ? 10 : 6) + far * t.h;   // 別蓋住指著的那一處；推得越遠越不好（遠一點的空處才比近處稍擠的好）
+    for (const o of obs) if (!o.e || o.e !== t.at.meet) s += overlap(b, o) * o.k;
+    for (const o of tagList) if (o !== t && o.box && o.shown) s += overlap(b, o.box) * 3;
+    return s;
+  }
+  function tagOrder(t) {
+    if (t.kind === 'bar') return ['right', 'down', 'up', 'left'];
+    const f = t.kind === 'you' && faceScr();
+    if (f) return Object.keys(SIDES).sort((a, c) => (SIDES[a][0] * f[0] + SIDES[a][1] * f[1]) - (SIDES[c][0] * f[0] + SIDES[c][1] * f[1]));   // 先試背對人朝向的那一側
+    return ['up', 'down', 'right', 'left'];
+  }
+  function tagPlace(t, A, obs, now) {
+    const order = tagOrder(t), you = obs.you;
+    if (t.kind !== 'you' && you && overlap(A, you) > 0) A = { l: Math.min(A.l, you.l), t: Math.min(A.t, you.t), r: Math.max(A.r, you.r), b: Math.max(A.b, you.b) };   // 事發處就在人身上（成字、抹掉墨、貼身正了的字）：從人外面擺起
+    let best = null;
+    for (let i = 0; i < order.length; i++) { const b = tagSpot(t, A, order[i], obs), s = tagScore(t, b, A, obs) + i * 40; if (!best || s < best.s) best = { side: order[i], b, s }; }
+    if (t.side && best.side !== t.side) {   // 換邊要明顯好很多才換（名籤跟著敵走時才不會上下跳），換過 0.4 息內不再換
+      const i = order.indexOf(t.side), b = tagSpot(t, A, t.side, obs), s = tagScore(t, b, A, obs) + i * 40;
+      if (now - t.sideT < 400 || s - best.s < 0.2 * t.w * t.h) best = { side: t.side, b, s };
+    }
+    if (best.side !== t.side) { t.side = best.side; t.sideT = now; t.d.dataset.side = best.side; }
+    t.box = best.b;
+    const d = t.d, L = Math.round(best.b.l) + 'px', T0 = Math.round(best.b.t) + 'px';
+    if (d.style.left !== L) d.style.left = L;
+    if (d.style.top !== T0) d.style.top = T0;
+    if (t.kind === 'meet' || t.kind === 'bar') {   // 小尖角對著錨點
+      const ax = Math.round(U.clamp((A.l + A.r) / 2 - best.b.l, 10, t.w - 10)) + 'px', ay = Math.round(U.clamp((A.t + A.b) / 2 - best.b.t, 8, t.h - 8)) + 'px';
+      if (d.style.getPropertyValue('--ax') !== ax) d.style.setProperty('--ax', ax);
+      if (d.style.getPropertyValue('--ay') !== ay) d.style.setProperty('--ay', ay);
+    }
+  }
+  function tagDrop(t) { const i = tagList.indexOf(t); if (i >= 0) tagList.splice(i, 1); t.d.remove(); }
+  function tagClear() { tagList.length = 0; $('tags').innerHTML = ''; }
+  // 一條提示的一幀：拿得到錨點就擺；一開始拿不到就等一下（剛合成、剛出場的敵下一幀才畫到），等不到退回正上方；擺過以後錨點沒了就淡掉
+  function tagStep(t, now, cv, obs) {
+    const A = tagAnchor(t.at, cv);
+    if (!A) {
+      if (!t.shown) { if (t.kind !== 'meet' || now - t.t0 > TAG_WAIT) { tagDrop(t); if (!t.noTop) toast(t.s, t.k); } return; }   // 只有名籤等（剛合成、剛出場的敵下一幀才畫到）
+      if (!t.lost) { t.lost = now; t.d.classList.add('lost'); }
+      if (now - t.lost > 320) tagDrop(t);
+      return;
+    }
+    if (t.lost) { t.lost = 0; t.d.classList.remove('lost'); }
+    tagPlace(t, A, obs, now);
+    if (!t.shown) { t.shown = true; t.born = now; t.d.classList.remove('wait'); t.d.classList.add('on'); }
+    else if (now - t.born > t.life) tagDrop(t);
+  }
+  // 送一條：at 帶錨點就照那一種擺，不然照舊正上方。opt：head（名籤的名字，文字已經照語言給好）、life、noTop（等不到錨點就不說）
+  function tagToast(s, k, at, opt) {
+    const kind = tagKind(at);
+    if (!kind || game.state !== 'play') { toast(s, k); return null; }
+    opt = opt || {};
+    for (const o of tagList.slice()) {   // 同一種只留一條
+      if (o.kind !== kind) continue;
+      if (kind === 'you' || (kind === 'bar' && o.at.bar === at.bar && o.at.ch === at.ch) || (kind === 'meet' && o.at.meet === at.meet) || (kind === 'ev' && o.s === s)) tagDrop(o);
+    }
+    if (kind === 'ev') { const evs = tagList.filter(o => o.kind === 'ev'); while (evs.length >= TAG_EV_MAX) tagDrop(evs.shift()); }
+    const d = document.createElement('div');
+    d.className = 'tag ' + kind + (k ? ' ' + k : '') + (opt.cls ? ' ' + opt.cls : '') + ' wait';
+    if (opt.head) { const b = document.createElement('b'); b.textContent = opt.head; d.appendChild(b); d.appendChild(document.createTextNode(s)); }
+    else d.textContent = EN.msg(s);
+    d.toggleAttribute('data-noconv', EN.on);
+    const life = opt.life || TAG_LIFE[kind];
+    d.style.setProperty('--life', life + 'ms');
+    $('tags').appendChild(d);
+    const t = { d, kind, at, s, k, life, noTop: !!opt.noTop, t0: performance.now(), w: d.offsetWidth, h: d.offsetHeight, shown: false, side: '', sideT: 0, lost: 0, box: null };
+    tagList.push(t);
+    const cv = $('world').getBoundingClientRect();
+    tagStep(t, t.t0, cv, tagObstacles(cv));   // 拿得到錨點就馬上擺好
+    return t;
+  }
+  // 初見（v0.13.10）：第一次遇到的敵種，頭上掛一張名籤說它會做什麼、怎麼對付；每種只說一次（跟著人，記在 xieyi.zhan.tips 的 meet:種類）。
+  // 一維由教程教；三維的塗有「塗來了」那一句，不另說
+  const MEET = {
+    dot2: [['墨點', '抖著飄過來，碰到就傷。筆落實時掃得到它。'], ['Ink dot', 'It wobbles in and hurts on contact. Strokes that land sweep it away.'], ['墨点', 'ふらふら寄ってきて、触れると傷を受ける。実になった画で払える。'], ['Chấm mực', 'Lắc lư bay tới, chạm vào là mất máu. Nét đã thành thật quét được nó.']],
+    line2: [['散筆', '只沿自己那條線衝；泛紅、畫出路線時，閃開那條線。'], ['Stray stroke', 'It charges only along its own line. When it turns red and marks its path, step off that line.'], ['散筆', '自分の線に沿ってだけ突っ込む。赤くなって道筋が見えたら、その線からよける。'], ['Nét lạc', 'Chỉ lao theo đường của chính nó. Khi nó đỏ lên và vẽ ra đường lao, hãy tránh khỏi đường đó.']],
+    glyph2: [['錯字', '寫出它這個字就正了它，不耗墨。靠近時頭上有筆順。'], ['Wrong character', 'Write the character it shows to correct it — no ink needed. Up close, its stroke order appears above it.'], ['誤字', 'その字を書けば正せる。墨はいらない。近づくと頭上に筆順が出る。'], ['Chữ sai', 'Viết đúng chữ đó là sửa được nó, không tốn mực. Lại gần sẽ thấy thứ tự nét trên đầu nó.']],
+    boss2: [['塗', '泛紅蓄勢、要甩墨時露出來，那時打它傷加倍。'], ['塗', 'When it glows red, winding up to fling ink, it is exposed: hits then do double damage.'], ['塗', '赤く溜めて墨を飛ばそうとする時に隙が出る。その時に打つとダメージ二倍。'], ['塗', 'Khi đỏ lên lấy đà hất mực là lúc nó hở ra: đánh lúc đó sát thương gấp đôi.']],
+    dot3: [['墨點', '貼上來就傷。到了你這一張紙上，筆才打得到。'], ['Ink dot', 'It hurts when it reaches you. Your strokes hit it only once it is on your own sheet.'], ['墨点', 'くっつくと傷を受ける。自分の紙の上に来て、はじめて画が当たる。'], ['Chấm mực', 'Áp sát là mất máu. Phải tới tờ giấy của bạn thì nét mới đánh trúng.']],
+    float: [['浮字', '慢慢飄近。還在遠處就寫它身上的字，字會飛過去。'], ['Floating character', 'It drifts closer. While it is still far, write its character and the character flies to it.'], ['浮字', 'ゆっくり近づく。遠いうちにその字を書けば、字が飛んでいく。'], ['Chữ trôi', 'Từ từ trôi lại gần. Khi nó còn ở xa, viết chữ trên người nó, chữ sẽ bay tới.']],
+    shoot: [['射墨字', '停在遠處射墨團。寫出它身上的五筆字，正了它。'], ['Ink shooter', 'It hangs back and fires ink balls. Write its five-stroke character to correct it.'], ['射墨字', '遠くにとどまって墨の玉を撃つ。その五画の字を書いて正す。'], ['Chữ bắn mực', 'Đứng xa bắn cục mực. Viết chữ năm nét trên người nó để sửa nó.']],
+    shield: [['字盾', '圍著塗。寫掉每一面盾上的字，塗才露出來。'], ['Shield', 'It guards 塗. Write away the character on every shield and 塗 is exposed.'], ['字の盾', '塗を守っている。盾の字をすべて書き消すと、塗が姿を現す。'], ['Khiên chữ', 'Bao quanh 塗. Viết phá hết chữ trên từng tấm khiên thì 塗 mới lộ ra.']],
+    ghost: [['影子', '在別的 w 上。筆打不到，寫它的字照樣飛得到。'], ['Ghost', 'It is on another w. Strokes miss it, but writing its character still reaches it.'], ['影', '別の w にいる。画は当たらないが、その字を書けば届く。'], ['Bóng', 'Nó ở tầng w khác. Nét không trúng, nhưng viết chữ của nó vẫn bay tới được.']],
+  };
+  function meetKind(e) {
+    if (e.ally || e.spawnT > 0 || e.doomed) return '';
+    if (game.dim === 2) return ['dot2', 'line2', 'glyph2', 'boss2'][e.d.dim] || '';
+    if (game.dim < 3) return '';
+    if (game.dim === 4 && e.kind !== 'boss' && Math.abs((e.w || 0) - (game.p.w || 0)) > R.HYPER.wSlice) return 'ghost';
+    return e.kind === 'dot' ? 'dot3' : e.kind === 'float' || e.kind === 'shoot' || e.kind === 'shield' ? e.kind : '';
+  }
+  function meetFirst(now) {
+    if (game.dim < 2 || game.tutor || game.pro || game.paused || ui.panel || ui.pauseOpen) return;
+    if (!ui.meetSeen || now - ui.meetRead > 1000) { ui.meetSeen = tipsGet(); ui.meetRead = now; }   // 記過哪幾種：一息讀一次就好，不必每幀讀
+    const seen = ui.meetSeen, W = innerWidth, H = innerHeight, cv = $('world').getBoundingClientRect();
+    for (const e of game.foes || []) {
+      if (!e.scrB || e.scrF !== render.frameN || tagList.some(t => t.at.meet === e)) continue;   // 已經掛著名籤（合成的字）的先不搶
+      if (game.dim >= 3 && !SPACE.seen(game, e)) continue;   // 水氣裡只剩一團墨影的，看清了再說
+      const kd = meetKind(e); if (!kd || seen['meet:' + kd]) continue;
+      const x = cv.left + e.scr[0], y = cv.top + e.scr[1]; if (x < 40 || x > W - 40 || y < 40 || y > H - 40) continue;   // 剛從邊上進來的先別說，等它進到畫面裡
+      const m = MEET[kd][EN.ja ? 2 : EN.vi ? 3 : EN.on ? 1 : 0];
+      seen['meet:' + kd] = 1; try { localStorage.setItem(TIPS_KEY, JSON.stringify(seen)); } catch (err) { /* 存不了：這一次照樣說 */ }
+      const t = tagToast(m[1], '', { meet: e }, { head: m[0], cls: 'first', life: Math.max(3800, 1800 + m[1].length * (EN.on ? 40 : 100)), noTop: true });
+      if (t) t.first = true;
+      return;
+    }
+  }
+  function syncTags() {
+    const now = performance.now();
+    if (game.state !== 'play') { if (tagList.length) tagClear(); return; }
+    if (tagList.length) {
+      const cv = $('world').getBoundingClientRect(), obs = tagObstacles(cv);
+      for (const t of tagList.slice()) tagStep(t, now, cv, obs);
+    }
+    const firstOn = tagList.some(t => t.first);
+    if (ui.meetOn && !firstOn) ui.meetT = now;   // 初見的名籤剛收：隔一會兒才說下一種
+    ui.meetOn = firstOn;
+    if (!firstOn && now - (ui.meetT || 0) >= 900) meetFirst(now);
   }
 
   // ---------- 按鍵 ----------
@@ -1555,5 +1743,5 @@
   if (params.get('autostart') === '1') begin(false, { prologue: params.get('pro') === '1', tutorial: params.get('tut') === '1' });
   requestAnimationFrame(frame);
 
-  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, goHome, begin, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, state: ui }, TUTOR_N: TUTOR.STEPS.length };
+  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, goHome, begin, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
 })();

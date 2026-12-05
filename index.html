@@ -74,6 +74,8 @@
   <!-- v0.13.7 引路的指線（ui.js 的 syncAim）與第一次發生時的小紙籤（slip／tip） -->
   <svg id="aim" class="hidden" aria-hidden="true"><path class="aim-line" d=""/><rect class="aim-ring"/><circle class="aim-dot" r="0"/></svg>
   <div id="slips" aria-live="polite"></div>
+  <!-- v0.13.10 提示分四種、貼在發生的地方（ui.js 的 tagToast／syncTags）：小紙籤、貼條、名籤、題字 -->
+  <div id="tags" aria-live="polite"></div>
   <div id="coach" class="hidden">
     <div class="coach-top"><span id="coach-step" class="dim small"></span><button id="coach-skip" class="ghost small" title="跳過教程（Esc）" data-en-title="Skip the tutorial (Esc)" data-ja-title="チュートリアルを飛ばす（Esc）" data-vi-title="Bỏ qua hướng dẫn (Esc)" data-en="Skip tutorial" data-ja="チュートリアルを飛ばす" data-vi="Bỏ qua hướng dẫn">跳過教程</button></div>
     <div id="coach-vis"></div>

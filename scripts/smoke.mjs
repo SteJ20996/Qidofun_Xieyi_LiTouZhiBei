@@ -2250,6 +2250,202 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   await xb.close();
 }
 
+// ============ X. 提示分四種、貼在發生的地方（v0.13.10，提案第 8 項）：ui.js 的 tagToast／syncTags／meetFirst、render.pin／proj ============
+// 小紙籤（人身旁，背對人朝向的那一側）、貼條（墨條、字帖那一格）、名籤（敵頭上；第一次遇到的敵種多一張初見）、題字（事發處）；
+// 同一種只留一條、題字最多三條；三四維的位置從投影算，落在鏡頭後面就退回正上方；莫比烏斯環換份；不是發生在某一處的照舊在正上方。
+{
+  const terr = [];
+  const TAGKIT = `window.TK = (function () {
+    const cv = () => document.getElementById('world').getBoundingClientRect();
+    const vis = () => [...document.querySelectorAll('#tags .tag')].filter(d => !d.classList.contains('wait') && !d.classList.contains('lost')).map(d => { const r = d.getBoundingClientRect(), b = d.querySelector('b'); return { cls: d.className, text: d.textContent, noconv: d.hasAttribute('data-noconv'), l: r.left, t: r.top, r: r.right, b: r.bottom, fs: Math.min(parseFloat(getComputedStyle(d).fontSize), b ? parseFloat(getComputedStyle(b).fontSize) : 99) }; });
+    const top = () => [...document.querySelectorAll('#toasts .toast')].map(d => d.textContent);
+    const gap = (a, c) => Math.hypot(Math.max(0, c.l - a.r, a.l - c.r), Math.max(0, c.t - a.b, a.t - c.b));
+    const near = (a, x, y) => Math.hypot(Math.max(a.l - x, 0, x - a.r), Math.max(a.t - y, 0, y - a.b));
+    const inter = (a, c) => Math.max(0, Math.min(a.r, c.r) - Math.max(a.l, c.l)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.t, c.t));
+    const you = (m) => { const y = ZHAN.render.you, c = cv(), rr = y && y[2] + (m || 0); return y && { l: c.left + y[0] - rr, t: c.top + y[1] - rr, r: c.left + y[0] + rr, b: c.top + y[1] + rr, x: c.left + y[0], y: c.top + y[1] }; };
+    const foe = (e) => { const B = e.scrB, c = cv(); return B && { l: c.left + B[0], t: c.top + B[1], r: c.left + B[2], b: c.top + B[3] }; };
+    const around = (b) => { const y = you(6); return b && y && inter(b, y) > 0 ? { l: Math.min(b.l, y.l), t: Math.min(b.t, y.t), r: Math.max(b.r, y.r), b: Math.max(b.b, y.b) } : b; };   // 敵貼著人：名籤從人外面擺起（同 tagPlace）
+    const at = (pt) => { const q = ZHAN.render.proj(ZHAN.game, pt), c = cv(); return q && [c.left + q[0], c.top + q[1]]; };
+    const el = (id) => { const q = document.getElementById(id).getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; };
+    const clear = () => { ZHAN.ui.tagClear(); document.getElementById('toasts').innerHTML = ''; document.getElementById('slips').innerHTML = ''; };
+    const frames = (n) => new Promise(r => { let k = 0; const f = () => (++k >= (n || 2) ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    const fonts = [], note = () => { for (const t of vis()) fonts.push(t.fs); };
+    const tips = (o) => { localStorage.setItem('xieyi.zhan.tips', JSON.stringify(Object.assign({ ink: 1, spent: 1, scatter: 1, solid: 1, low: 1, hp: 1 }, o || {}))); ZHAN.ui.state.meetSeen = null; };
+    return { cv, vis, top, gap, near, inter, you, foe, around, at, el, clear, frames, fonts, note, tips };
+  })();`;
+  async function tpage(dev, lang) {
+    const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, dev === 'phone' ? pw.devices['iPhone 13 landscape'] : { viewport: { width: 1280, height: 720 } })), p = await ctx.newPage();
+    p.on('pageerror', (e) => terr.push(dev + '/' + lang + ' pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') terr.push(dev + '/' + lang + ' console: ' + m.text()); });
+    await p.addInitScript((l) => { try { if (sessionStorage.getItem('t.init')) return; sessionStorage.setItem('t.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); } catch (e) {} }, lang);
+    await p.goto(base + '?autostart=1&dim=2&diff=normal' + (dev === 'phone' ? '&touch=1' : ''), { waitUntil: 'load' });
+    await p.waitForFunction(() => window.ZHAN && window.ZHAN.game && window.ZHAN.game.state === 'play', null, { timeout: 15000 }); await p.waitForTimeout(500);
+    await p.evaluate(HELPERS); await p.evaluate(TAGKIT);
+    await p.evaluate(() => { ZHAN.ui.closePanel(); document.getElementById('banner').classList.add('hidden'); });
+    return { ctx, p };
+  }
+  // ---- 二維：初見、小紙籤、題字、名籤、貼條、題字最多三條、莫比烏斯環 ----
+  const TAG2D = async (dev) => {
+    const { g, R, quiet, put, S, sleep, ok, checks } = window.T, K = window.TK, P = dev + ': v0.13.10 ';
+    K.tips(); quiet(0); K.clear();
+    const d1 = put('丶', g.p.x + 4, g.p.y - 3); d1.stunT = 1e9;
+    await sleep(1300);
+    let v = K.vis(); K.note();
+    const f1 = v.find(t => /\bfirst\b/.test(t.cls)), b1 = K.around(K.foe(d1));
+    ok(P + 'first meeting: the first ink dot gets a name tag (墨點 + what it does) beside it, not covering it', f1 && /tag meet/.test(f1.cls) && /^墨點/.test(f1.text) && K.gap(f1, b1) < 24 && K.inter(f1, K.foe(d1)) === 0, [f1, b1]);
+    ok(P + '…remembered as meet:dot2 in xieyi.zhan.tips', JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}')['meet:dot2'] === 1);
+    K.clear(); const d2 = put('丶', g.p.x - 4, g.p.y + 2); d2.stunT = 1e9;
+    await sleep(1500);
+    ok(P + '…a second ink dot gets no name tag', !K.vis().some(t => /墨點/.test(t.text)), K.vis());
+    K.tips({ 'meet:dot2': 1, 'meet:line2': 1, 'meet:glyph2': 1, 'meet:boss2': 1 }); quiet(0); K.clear(); g.slowT = 1e9; g.slowK = 0.0001;
+    // 小紙籤：背對人朝向的那一側；同一種只留一條
+    const bad = () => { g.buf = []; g.pend = []; S('H'); g.tried = 2; g.bufWait = 99; g.tryCommit(true); };
+    g.p.fx = 1; g.p.fy = 0; bad(); await K.frames(3);
+    let y = K.you(), s1 = K.vis().filter(t => /tag you/.test(t.cls)); K.note();
+    ok(P + '小紙籤: 不成字 is a slip by 人 on the side 人 is not facing (facing right → left), not covering 人', s1.length === 1 && /不成字/.test(s1[0].text) && (s1[0].l + s1[0].r) / 2 < y.x && K.inter(s1[0], y) === 0 && K.gap(s1[0], y) < 24, [s1, y]);
+    g.p.fx = -1; bad(); await K.frames(3);
+    y = K.you(); s1 = K.vis().filter(t => /tag you/.test(t.cls));
+    ok(P + '…facing left → the slip goes right; still only one slip', s1.length === 1 && (s1[0].l + s1[0].r) / 2 > y.x && K.inter(s1[0], y) === 0, [s1, y]);
+    // 題字：正字寫在那個字正了的地方
+    K.clear(); g.p.fx = 1;
+    const e1 = put('口', g.p.x + 4.2, g.p.y - 2.6); e1.stunT = 1e9; await K.frames(2);
+    const pz = K.at([e1.x, e1.y]); g.zheng(e1); await K.frames(3);
+    v = K.vis(); K.note(); y = K.you();
+    const ev1 = v.find(t => /tag ev/.test(t.cls) && /正字/.test(t.text));
+    ok(P + '題字: 正字 · 口 is written where 口 was corrected (within 40 px), not on 人', ev1 && K.near(ev1, pz[0], pz[1]) < 40 && K.inter(ev1, y) === 0, [ev1, pz]);
+    // 名籤：合成的字
+    K.clear();
+    const a = put('一', g.p.x - 5, g.p.y + 3), c = put('丨', g.p.x - 4.6, g.p.y + 3); a.merge = { o: c, T: 0.001, into: '十' }; c.merge = { o: a, T: 0.001, into: '十' };
+    FOES.mergeStep(g, a.id < c.id ? a : c, 0.01);
+    const n = g.foes.find(e => e.t === '十'); if (n) { n.stunT = 1e9; n.hp = n.hpMax = 1e6; }
+    await K.frames(4);
+    v = K.vis(); K.note();
+    const m1 = v.find(t => /tag meet/.test(t.cls) && /合/.test(t.text)), nb = n && K.foe(n);
+    ok(P + '名籤: 合 · 十 hangs beside the merged 十 (within 24 px) without covering it', m1 && nb && K.gap(m1, K.around(nb)) < 24 && K.inter(m1, nb) === 0, [m1, nb]);
+    // 貼條：墨不足貼著墨條；「口」用盡了貼著字帖那一格
+    K.clear(); g.foes = [];
+    g.p.ink = 0; g.p.freeT = 0; g.cast('大'); await K.frames(3);
+    v = K.vis(); K.note();
+    const ib = K.el('ink-bar'), sb = K.el('strokebar'), bk = v.filter(t => /tag bar/.test(t.cls));
+    ok(P + '貼條: 墨不足 sits against the ink bar (within 40 px: below it, it hops over the 維 bar), not over it or the stroke keys', bk.length === 1 && /墨不足/.test(bk[0].text) && K.gap(bk[0], ib) < 40 && K.inter(bk[0], ib) === 0 && K.inter(bk[0], sb) === 0, [bk, ib]);
+    g.cast('大'); await K.frames(2);
+    ok(P + '…the same bar keeps one tag', K.vis().filter(t => /tag bar/.test(t.cls)).length === 1, K.vis());
+    g.p.ink = g.p.inkMax; g.run.uses = Object.assign({}, g.run.uses, { '口': 0 }); g.cast('口'); g.run.uses['口'] = 10; await K.frames(3);
+    v = K.vis(); K.note();
+    const cell = [...document.querySelectorAll('#copybook .cb')].find(x => { const q = x.querySelector('.c'); return q && q.textContent === '口'; }), cq = cell && cell.getBoundingClientRect(), cb = cq && { l: cq.left, t: cq.top, r: cq.right, b: cq.bottom };
+    const sp = v.find(t => /tag bar/.test(t.cls) && /用盡了/.test(t.text));
+    ok(P + '貼條: 「口」用盡了 sits against 口 in the copybook (within 30 px), not over it', sp && cb && K.gap(sp, cb) < 30 && K.inter(sp, cb) === 0, [sp, cb]);
+    // 題字最多三條；同一句只留一條
+    K.clear();
+    for (let i = 0; i < 5; i++) g.emit('toast', { s: '正字 · ' + '大口寸十人'[i], k: 'gold', at: { ev: [3 + i * 4, 3] } });
+    g.emit('toast', { s: '正字 · 人', k: 'gold', at: { ev: [19, 3] } }); await K.frames(2);
+    v = K.vis().filter(t => /tag ev/.test(t.cls));
+    ok(P + '題字: at most three at once; the same line only once', v.length === 3 && v.filter(t => /人/.test(t.text)).length === 1, v.map(t => t.text));
+    // 莫比烏斯環：半圈外的事發處換到這一份、上下顛倒
+    quiet(2); K.clear(); g.foes = []; g.p.x = 5; g.p.y = 4; await K.frames(3);
+    const L = R.MOBIUS.L, q = ZHAN.render.proj(g, [g.p.x + L - 3, 5]), want = [ZHAN.render.sx(g.p.x - 3), ZHAN.render.sy(R.H - 5)];
+    ok(P + 'Möbius: a point half a loop away is placed on this copy, upside down', q && Math.abs(q[0] - want[0]) < 0.5 && Math.abs(q[1] - want[1]) < 0.5, { q, want });
+    g.emit('toast', { s: '正字 · 口', k: 'gold', at: { ev: [g.p.x + L - 3, 5] } }); await K.frames(3);
+    const mp = K.at([g.p.x + L - 3, 5]); v = K.vis(); K.note();
+    const ev2 = v.find(t => /tag ev/.test(t.cls));
+    ok(P + '…the 題字 sits by that copy (within 40 px)', ev2 && mp && K.near(ev2, mp[0], mp[1]) < 40, [ev2, mp]);
+    return checks.splice(0);
+  };
+  // ---- 一維：一維只有五筆留在正上方；錯筆掛在面前那個字旁邊；筆滯在人身旁 ----
+  const TAG1D = async (dev) => {
+    const { g, quietLine, S, ok, checks } = window.T, K = window.TK, P = dev + ': v0.13.10 ';
+    quietLine(); K.clear(); document.getElementById('banner').classList.add('hidden');
+    S('T'); await K.frames(2);
+    ok(P + 'stays at the top: 一維只有五筆 (not something that happens at one spot) is a top toast, not a tag', K.top().some(s => /一維只有五筆/.test(s)) && !K.vis().some(t => /一維只有五筆/.test(t.text)), K.top());
+    K.clear();
+    const A1 = LINE.spawnOne(g, '十', 1, { x: g.p.x + 3, form: 0, still: true }); await K.frames(3);
+    S('P'); S('H'); await K.frames(3);
+    const v = K.vis(); K.note();
+    const ab = K.foe(A1), cuo = v.find(t => /錯筆/.test(t.text)), zhi = v.find(t => /筆滯/.test(t.text));
+    ok(P + '名籤 (1D): 錯筆 hangs by the enemy in front (within 30 px), not covering it or its stroke order', cuo && /tag meet/.test(cuo.cls) && ab && K.gap(cuo, K.around(ab)) < 30 && K.inter(cuo, ab) === 0, [cuo, ab]);
+    ok(P + '小紙籤 (1D): 筆滯 is a slip by 人', zhi && /tag you/.test(zhi.cls) && K.gap(zhi, K.you()) < 24, zhi);
+    return checks.splice(0);
+  };
+  // ---- 三維：初見等教學收了才說；題字照投影；鏡頭後面退回正上方；塗的名籤；降維的題字寫在洞上、紙過了就收 ----
+  const TAG3D = async (dev) => {
+    const { g, quietSpace, sleep, ok, checks } = window.T, K = window.TK, P = dev + ': v0.13.10 ';
+    K.tips(); quietSpace(0); K.clear(); document.getElementById('banner').classList.add('hidden');
+    const tut = !!g.tutor;
+    let f = SPACE.spawn(g, 'float', { ch: '中', x: g.p.x + 3, y: g.p.y - 2, z: g.p.z + 7 }); f.spawnT = 0; f.stunT = 1e9;
+    await sleep(1300);
+    ok(P + 'first meeting waits while a lesson is on screen (the 十三筆 lesson)', tut && !K.vis().some(t => /first/.test(t.cls)), { tut, v: K.vis() });
+    TUTOR.skip(g); g.state = 'play'; ZHAN.ui.closePanel();
+    f = SPACE.spawn(g, 'float', { ch: '中', x: g.p.x + 3, y: g.p.y - 2, z: g.p.z + 7 }); f.spawnT = 0; f.stunT = 1e9;
+    await sleep(1500);
+    let v = K.vis(); K.note();
+    const ft = v.find(t => /first/.test(t.cls) && /^浮字/.test(t.text));
+    ok(P + '…then the floating character gets its 浮字 name tag, beside it', ft && K.gap(ft, K.around(K.foe(f))) < 24, [ft, K.foe(f)]);
+    K.tips({ 'meet:dot3': 1, 'meet:float': 1, 'meet:shoot': 1, 'meet:shield': 1, 'meet:ghost': 1 }); quietSpace(0); g.foes = []; K.clear();
+    const F3 = SPACE.spawn(g, 'float', { ch: '中', x: g.p.x + 3, y: g.p.y - 2, z: g.p.z + 7 }); F3.spawnT = 0; await K.frames(3);
+    const f3 = K.at([F3.x, F3.y, F3.z]); g.zheng(F3); await K.frames(3);
+    v = K.vis(); K.note();
+    const z3 = v.find(t => /正字/.test(t.text));
+    ok(P + '題字 (3D): 正字 is placed through the camera projection, by where the character was (within 50 px)', z3 && /tag ev/.test(z3.cls) && f3 && K.near(z3, f3[0], f3[1]) < 50, [z3, f3]);
+    K.clear(); g.emit('toast', { s: '正字 · 中', k: 'gold', at: { ev: [g.p.x, g.p.y, g.p.z - 30] } }); await K.frames(2);
+    ok(P + 'an event behind the camera falls back to the top', K.top().some(s => /正字 · 中/.test(s)) && !K.vis().some(t => /正字 · 中/.test(t.text)), K.top());
+    K.clear(); const B3 = SPACE.spawn(g, 'boss'); B3.spawnT = 0; g.emit('toast', { s: '塗來了：先寫掉它的四面字盾', k: 'red', at: { meet: B3 } }); await sleep(250);
+    v = K.vis(); K.note();
+    const bt = v.find(t => /塗來了/.test(t.text)), bb = K.foe(B3);
+    ok(P + '名籤 (3D): 塗來了 hangs on 塗 (within 30 px)', bt && /tag meet/.test(bt.cls) && bb && K.gap(bt, K.around(bb)) < 30, [bt, bb]);
+    K.clear(); g.foes = [];
+    const h = 3, x0 = 2, y0 = 2, SH = { z: g.p.z + 6, speed: 0, hole: [x0, y0, x0 + h, y0 + h], warn: 99, dmg: 0, hit: false }; g.space.sheets.push(SH);
+    g.emit('toast', { s: '降維：一整張紙壓過來，躲進那個洞', k: 'red', at: { ev: () => (SH.dead || SH.z < g.p.z ? null : [x0 + h / 2, y0 + h / 2, SH.z]) } }); await K.frames(3);
+    v = K.vis(); K.note();
+    const hp = K.at([x0 + h / 2, y0 + h / 2, SH.z]), sw = v.find(t => /降維/.test(t.text));
+    ok(P + '題字 (3D): the 降維 warning is written on the hole (within 50 px)', sw && /tag ev/.test(sw.cls) && hp && K.near(sw, hp[0], hp[1]) < 50, [sw, hp]);
+    SH.z = g.p.z - 2; await sleep(500);
+    ok(P + '…once the sheet has passed, the warning goes', !K.vis().some(t => /降維/.test(t.text)), K.vis());
+    g.space.sheets = [];
+    return checks.splice(0);
+  };
+  // ---- 四維：影子（別的 w 上）的初見；字級；回主頁收乾淨 ----
+  const TAG4D = async (dev) => {
+    const { g, quietHyper, sleep, ok, checks } = window.T, K = window.TK, P = dev + ': v0.13.10 ';
+    K.tips({ 'meet:dot3': 1, 'meet:float': 1, 'meet:shoot': 1, 'meet:shield': 1 }); quietHyper(); TUTOR.skip(g); g.state = 'play'; g.foes = []; K.clear(); document.getElementById('banner').classList.add('hidden');
+    await sleep(1000);
+    const e = SPACE.spawn(g, 'float', { ch: '中', x: g.p.x + 2, y: g.p.y - 1, z: g.p.z + 5 }); e.spawnT = 0; e.w = g.p.w + 3; e.stunT = 1e9;
+    await sleep(1300);
+    const v = K.vis(); K.note();
+    const gt = v.find(t => /first/.test(t.cls) && /^影子/.test(t.text)), gb = K.foe(e);
+    ok(P + 'first meeting (4D): a ghost on another w gets the 影子 name tag, beside it, not covering it', gt && gb && K.gap(gt, K.around(gb)) < 24 && K.inter(gt, gb) === 0, [gt, gb]);
+    ok(P + 'every tag measured is at least 13 px', K.fonts.length >= 12 && Math.min(...K.fonts) >= 13, { n: K.fonts.length, min: Math.min(...K.fonts) });
+    ZHAN.ui.goHome(); await sleep(200);
+    ok(P + 'going home clears the tags', document.getElementById('tags').children.length === 0);
+    return checks.splice(0);
+  };
+  for (const dev of ['desk', 'phone']) {
+    const { ctx, p } = await tpage(dev, 'hant');
+    for (const [nm, fn] of [['2D', TAG2D], ['1D', TAG1D], ['3D', TAG3D], ['4D', TAG4D]]) {
+      try { merge(await p.evaluate(fn, dev)); } catch (e) { checks.push('FAIL v0.13.10 tags ' + dev + ' ' + nm + ' threw: ' + e.message.split('\n')[0]); }
+    }
+    if (dev === 'desk') await p.screenshot({ path: out + '/tags-desk.png' });
+    await ctx.close();
+  }
+  // ---- 三種外語：初見與小紙籤照語言寫、不給簡體轉換碰 ----
+  for (const [lang, head, slip] of [['en', 'Ink dot', 'Not a character'], ['ja', '墨点', '字になりません'], ['vi', 'Chấm mực', 'Chưa thành chữ']]) {
+    const { ctx, p } = await tpage('desk', lang);
+    try {
+      merge(await p.evaluate(async ([lang, head, slip]) => {
+        const { g, quiet, put, sleep, ok, checks } = window.T, K = window.TK;
+        K.tips(); quiet(0); K.clear();
+        const d = put('丶', g.p.x + 4, g.p.y - 3); d.stunT = 1e9; await sleep(1300);
+        const f = K.vis().find(t => /first/.test(t.cls));
+        ok(lang + ': v0.13.10 first meeting is written in this language (' + head + ' …) and kept away from the 简体 converter', f && f.text.startsWith(head) && f.noconv && (lang === 'ja' || !/[㐀-鿿]/.test(f.text)), f);
+        K.clear(); g.emit('toast', { s: '不成字', k: 'dim', at: 'you' }); await K.frames(2);
+        const s = K.vis().find(t => /tag you/.test(t.cls));
+        ok(lang + ': v0.13.10 the slips are translated too (不成字 → ' + slip + ')', s && s.text === slip && s.noconv, s);
+        return checks.splice(0);
+      }, [lang, head, slip]));
+    } catch (e) { checks.push('FAIL v0.13.10 tags ' + lang + ' threw: ' + e.message.split('\n')[0]); }
+    await ctx.close();
+  }
+  ok('v0.13.10 tags: no page errors', terr.length === 0, terr.slice(0, 5));
+}
+
 } catch (e) { checks.push('FAIL harness stopped: ' + e.message.split('\n')[0]); }
 ok('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();

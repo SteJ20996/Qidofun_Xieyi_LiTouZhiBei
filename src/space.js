@@ -197,7 +197,7 @@
     nextWave(g) {
       const sp = g.space, w = sp.def.waves[++sp.wave], cnt = g.foeMul('count');
       sp.queue = [];
-      if (w.boss) { SPACE.spawn(g, 'boss'); g.emit('toast', { s: hyper(g) ? '塗來了：字盾散在不同的 w 上，看影子寫掉它們' : '塗來了：先寫掉它的四面字盾', k: 'red' }); }
+      if (w.boss) { const b = SPACE.spawn(g, 'boss'); g.emit('toast', { s: hyper(g) ? '塗來了：字盾散在不同的 w 上，看影子寫掉它們' : '塗來了：先寫掉它的四面字盾', k: 'red', at: { meet: b } }); }
       else {
         for (let i = 0; i < Math.round((w.float || 0) * cnt); i++) sp.queue.push({ kind: 'float', pool: S.chars4 });
         for (let i = 0; i < Math.round((w.shoot || 0) * cnt); i++) sp.queue.push({ kind: 'shoot', pool: S.chars5 });
@@ -258,7 +258,7 @@
       }
       if (exposed) {
         b.exposedT += fdt;
-        if (b.exposedT > B.regrow) { b.exposedT = 0; SPACE.addShield(g, b); g.emit('toast', { s: '塗又長出一個字盾', k: 'red' }); }
+        if (b.exposedT > B.regrow) { b.exposedT = 0; SPACE.addShield(g, b); g.emit('toast', { s: '塗又長出一個字盾', k: 'red', at: { meet: b } }); }
         if (dist4(g, b) < b.r + p.r && b.touchCd <= 0) { if (g.hurt(10, 'boss')) b.touchCd = 1.2; }
       }
       b.atkT -= fdt;
@@ -276,10 +276,11 @@
         if (hyper(g)) {   // 四維的降維：一整個三維的體沿 w 壓過來，只留一個方盒子形的洞（x、y、z 都要對準）
           const z0 = U.clamp(p.z - h / 2 + U.rand(-1, 1), 0, Z - 2 - h), from = p.w < H.N / 2 ? H.N + 0.5 : -0.5;
           g.space.sheets.push({ axis: 'w', w: from, dir: from > p.w ? -1 : 1, speed: B.sweepSpd, hole: [x0, y0, x0 + h, y0 + h], z0, z1: z0 + h, warn: 1.6, dmg: 30, hit: false });
-          g.emit('toast', { s: '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', k: 'red' });
+          g.emit('toast', { s: '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', k: 'red', at: { ev: [x0 + h / 2, y0 + h / 2, z0 + h / 2] } });   // 題字：貼在那個方盒子上（v0.13.10）
         } else {   // 降維：一整張紙壓過來，只留一個洞
-          g.space.sheets.push({ z: b.z - 1, speed: B.sweepSpd, hole: [x0, y0, x0 + h, y0 + h], warn: 1.4, dmg: 30, hit: false });
-          g.emit('toast', { s: '降維：一整張紙壓過來，躲進那個洞', k: 'red' });
+          const s = { z: b.z - 1, speed: B.sweepSpd, hole: [x0, y0, x0 + h, y0 + h], warn: 1.4, dmg: 30, hit: false };
+          g.space.sheets.push(s);
+          g.emit('toast', { s: '降維：一整張紙壓過來，躲進那個洞', k: 'red', at: { ev: () => (s.dead || s.z < g.p.z ? null : [x0 + h / 2, y0 + h / 2, s.z]) } });   // 題字：貼在那個洞上，跟著紙壓過來
         }
         SFX.sweep();
       }
@@ -342,7 +343,7 @@
       }
       if (def.wind) {
         sp.windT -= dt;
-        if (sp.windT <= 0) { sp.windT = def.wind.every; const a = Math.random() * Math.PI * 2; sp.wind = [Math.cos(a) * def.wind.spd, Math.sin(a) * def.wind.spd]; if (fighting) g.emit('toast', { s: '風向變了', k: 'dim' }); }
+        if (sp.windT <= 0) { sp.windT = def.wind.every; const a = Math.random() * Math.PI * 2; sp.wind = [Math.cos(a) * def.wind.spd, Math.sin(a) * def.wind.spd]; if (fighting) g.emit('toast', { s: '風向變了', k: 'dim', at: 'you' }); }
       }
       if (def.fire) {
         const F = def.fire;
@@ -416,7 +417,7 @@
     shatter(g, e) {
       if (e.kind === 'shield' && e.boss) {
         const b = e.boss; b.shields = b.shields.filter(s => s !== e);
-        if (!b.shields.length) { b.exposedT = 0; g.emit('toast', { s: '字盾全破：塗露出來了，用筆打它，傷加倍', k: 'gold' }); }
+        if (!b.shields.length) { b.exposedT = 0; g.emit('toast', { s: '字盾全破：塗露出來了，用筆打它，傷加倍', k: 'gold', at: { meet: b } }); }
       }
       const n = e.kind === 'boss' ? 36 : 8;
       for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = U.rand(1, 6); g.parts.push({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: U.rand(0.4, 0.9), s: U.rand(0.06, 0.2), k: 'ink' }); }
@@ -492,6 +493,7 @@
     },
     draw(r, g, opt) {
       const ctx = r.ctx, p = g.p, cam = SPACE.camera(r, g, opt && opt.back), P = cam.proj, sp = g.space || { orbs: [], sheets: [], bolts: [], fires: [], wind: [0, 0], def: SPACE.def(g) }, def = sp.def;
+      r.cam = cam;   // v0.13.10：題字貼在事發處，照這一幀的鏡頭投影（render.proj）
       const fogD = def.fog || 0, now = performance.now() / 1000;
       const fog = (z) => U.clamp(1 - (z - p.z) / (fogD || Z * 1.2), fogD ? 0.03 : 0.12, 1);
       const line = (s, col, w) => { if (!s) return; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(s[0][0], s[0][1]); ctx.lineTo(s[1][0], s[1][1]); ctx.stroke(); };
@@ -594,20 +596,23 @@
       const form = e.spawnT > 0 ? 1 - Math.min(1, e.spawnT / 0.8) : 1, al = (e.flash > 0 ? 0.45 : 0.95) * form * (0.35 + 0.65 * fog(e.z)) * (e.doomed ? 0.4 : 1);
       const ew = dw(g, e);
       if (hyper(g) && Math.abs(ew) > H.wSlice) { SPACE.drawGhost(r, g, e, cam, ew, form); return; }   // 四維：別的 w 上，只看得到影子
-      if (e.kind === 'dot') { const q = P(e.x, e.y, e.z); if (!q) return; r.dotBrush(ctx, q[0], q[1], 1, 1, e.r * q[2] * 1.1, FOE, al); return; }
+      if (e.kind === 'dot') { const q = P(e.x, e.y, e.z); if (!q) return; r.pin(e, q[0], q[1], Math.max(4, e.r * q[2] * 1.25)); r.dotBrush(ctx, q[0], q[1], 1, 1, e.r * q[2] * 1.1, FOE, al); return; }
       if (!SPACE.seen(g, e)) {   // 水氣裡看不清：只剩一團墨影
         const q = P(e.x, e.y, e.z); if (!q) return;
+        r.pin(e, q[0], q[1], 0.9 * q[2]);
         ctx.fillStyle = 'rgba(' + FOE + ',' + 0.12 * form + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], 0.9 * q[2], 0, 7); ctx.fill(); return;
       }
       const size = e.kind === 'boss' ? 3.6 : e.kind === 'shield' ? 1.5 : 1.8;
       if (e.kind === 'boss') { const q = P(e.x, e.y, e.z); if (q) r.scribble(ctx, q[0], q[1], e.r * q[2] * 1.3, performance.now() / 1000, e.id); }
       const f = SPACE.slab(r, cam, e.t, e.x, e.y, e.z, size, e.kind === 'shield' ? '120,40,30' : FOE, al, e.kind === 'boss' ? 0.8 : 0.35, mir);
       if (!f) return;
+      const hinted = e.seq && e.seq.length >= 2 && e.spawnT <= 0 && !e.doomed && e.z >= p.z - 1.5;
+      r.pin(e, f[0], f[1], size * 0.62 * f[2], hinted ? [f[0], f[1] - size * 0.62 * f[2] - 4, Math.max(12, 0.4 * f[2]), e.seq.length, g.dim === 4] : null);   // v0.13.10 名籤、提示讓位用
       // 在你這張紙上（筆打得到）：一圈紅
       if (SPACE.inSlice(g, e) && e.kind !== 'shield' && !(e.kind === 'boss' && e.shields.length)) { ctx.strokeStyle = 'rgba(' + RED + ',0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(f[0], f[1], size * 0.62 * f[2], size * 0.62 * f[2], 0, 0, 7); ctx.stroke(); }
       if (e.kind === 'boss' && !e.shields.length) { const w = 3 * f[2]; ctx.fillStyle = 'rgba(' + INK + ',0.2)'; ctx.fillRect(f[0] - w / 2, f[1] + size * 0.55 * f[2], w, 4); ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.fillRect(f[0] - w / 2, f[1] + size * 0.55 * f[2], w * e.hp / e.hpMax, 4); }
       // 字上方：筆順提示，寫對的亮紅；三維底下寫鍵號，四維只畫筆（v0.13.5 使用者定）
-      if (e.seq && e.seq.length >= 2 && e.spawnT <= 0 && !e.doomed && e.z >= p.z - 1.5) r.hint(ctx, e.seq, f[0], f[1] - size * 0.62 * f[2] - 4, Math.max(12, 0.4 * f[2]), g.hintK(e), Math.max(0.6, fog(e.z)), g.dim === 4);
+      if (hinted) r.hint(ctx, e.seq, f[0], f[1] - size * 0.62 * f[2] - 4, Math.max(12, 0.4 * f[2]), g.hintK(e), Math.max(0.6, fog(e.z)), g.dim === 4);
     },
     // 四維的影子：別的 w 上的敵，w 小偏紅、w 大偏藍，越遠越淡；身上的字照樣看得到、寫得到
     wTint(k) { k = U.clamp(k, 0, 1); return [Math.round(180 + (74 - 180) * k), Math.round(57 + (111 - 57) * k), Math.round(42 + (143 - 42) * k)].join(','); },
@@ -615,8 +620,9 @@
       const ctx = r.ctx, q = cam.proj(e.x, e.y, e.z); if (!q) return;
       if (Math.abs(ew) > H.ghost) return;
       const col = ew < 0 ? RED : WATER, al = form * U.clamp(0.75 - Math.abs(ew) / H.ghost * 0.6, 0.12, 0.7);
-      if (e.kind === 'dot') { ctx.fillStyle = 'rgba(' + col + ',' + al * 0.7 + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(2, e.r * q[2]), 0, 7); ctx.fill(); return; }
+      if (e.kind === 'dot') { r.pin(e, q[0], q[1], Math.max(4, e.r * q[2] * 1.25)); ctx.fillStyle = 'rgba(' + col + ',' + al * 0.7 + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(2, e.r * q[2]), 0, 7); ctx.fill(); return; }
       const size = (e.kind === 'boss' ? 3.6 : e.kind === 'shield' ? 1.5 : 1.8) * q[2];
+      r.pin(e, q[0], q[1], size * 0.6, e.seq && e.seq.length >= 2 && e.spawnT <= 0 && !e.doomed && e.z >= g.p.z - 1.5 ? [q[0], q[1] - size * 0.62 - 4, Math.max(12, 0.4 * q[2]), e.seq.length, true] : null);   // v0.13.10
       ctx.strokeStyle = 'rgba(' + col + ',' + al * 0.6 + ')'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q[0], q[1], size * 0.6, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       r.glyph(ctx, e.t, q[0], q[1], size, 'rgba(' + col + ',' + al + ')');
       r.glyph(ctx, 'w' + (ew > 0 ? '+' : '−') + Math.abs(ew).toFixed(0), q[0] + size * 0.62, q[1] + size * 0.5, Math.max(13, 0.32 * q[2]), 'rgba(' + col + ',' + Math.min(1, al + 0.2) + ')');
