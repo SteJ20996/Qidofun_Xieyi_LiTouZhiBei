@@ -143,7 +143,7 @@ src/xfer.js           存檔匯出、匯入（v0.13.9）：面板、存成檔案
 src/rot.js            手機直拿時整頁轉成橫的（v0.13.11）：樣式表的寬高與 vw／vh 對調、螢幕與畫面的座標換算（ROT）
 src/sfx.js            Web Audio 現場合成的筆聲、磬、正字
 src/i18n.js, hans.js  繁簡切換（與《山海有形》同一份）
-scripts/smoke.mjs     煙霧測試（Playwright，633 條；v0.13 起含模擬手機觸控，v0.13.9 起含存檔匯出、匯入，v0.13.10 起含提示貼在發生的地方）
+scripts/smoke.mjs     煙霧測試（Playwright，660 條；v0.13 起含模擬手機觸控，v0.13.9 起含存檔匯出、匯入，v0.13.10 起含提示貼在發生的地方，v0.13.11 起含直拿轉橫與回饋）
 scripts/autoplay.mjs  自動對打：量每一關花多久、掉多少命；GOD=1 不死（量難度指數）、SRC=1 看傷從哪裡來
 scripts/font-check.py 檢查畫面上的字霞鶩文楷 TC 都有
 scripts/glyph-ref.py  米字格字形照教育部標準字體量關鍵點（--write 寫回 src/prologue.js；v0.12.1）
