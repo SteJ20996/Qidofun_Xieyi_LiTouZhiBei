@@ -24,7 +24,7 @@ const REACH = (sel) => {
 const reach = (p) => { const c = p.click.bind(p); p.click = async (sel, o) => { await p.evaluate(REACH, sel).catch(() => {}); return c(sel, o); }; return p; };
 const browser = await chromium.launch();
 const page = reach(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
-await page.addInitScript(() => { try { if (!sessionStorage.getItem('smoke.lesson')) localStorage.setItem('xieyi.zhan.lesson', 'off'); } catch (e) {} });   // v0.13.4 每一關開頭的筆順教程：測試裡先關掉（專門測它的那一段再打開）
+await page.addInitScript(() => { try { if (!sessionStorage.getItem('smoke.lesson')) localStorage.setItem('xieyi.zhan.lesson', 'off'); if (!sessionStorage.getItem('smoke.tut3')) localStorage.setItem('xieyi.zhan.tut3', '1'); } catch (e) {} });   // v0.13.4 每一關開頭的筆順教程：測試裡先關掉（專門測它的那一段再打開）
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
@@ -40,7 +40,7 @@ const HELPERS = `
     const ok = (name, cond, info) => checks.push((cond ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : ''));
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const until = async (cond, ms) => { const t0 = performance.now(); while (!cond() && performance.now() - t0 < (ms || 6000)) await sleep(30); return cond(); };
-    const reset = () => { const p = g.p; g.foes = []; g.hz = []; g.sp = g.sp.filter(s => s.kind === 'timer'); g.drops = []; g.boss = null; g.buf = []; g.pend = []; g.fork = null; g.marks = g.marks.filter(m => !m.ghost); g.bufT = 0; g.slowT = 0; g.tried = 0; g.keys.clear(); g.queued = null; g.flies = [];
+    const reset = () => { const p = g.p; g.foes = []; g.hz = []; g.sp = g.sp.filter(s => s.kind === 'timer'); g.drops = []; g.boss = null; g.buf = []; g.pend = []; g.fork = null; g.marks = g.marks.filter(m => !m.ghost); g.bufT = 0; g.slowT = 0; g.tried = 0; g.keys.clear(); g.queued = null; g.flies = []; g.cool = {};   // v0.13.13 冷卻也清：每一項測試從字帖全亮開始
       p.hp = p.hpMax; p.ink = g.dim >= 2 ? p.inkMax : 0; p.iframe = 0; p.noT = 0; p.jade = 0; p.leap = null; p.rush = null; p.dashT = 0; p.dashCd = 0; p.flatT = 0; p.freeT = 0; p.strokeCd = 0; p.fx = 1; p.fy = 0; };
     // 二維：清場、凍結出陣（page：第幾關）
     const quiet = (pg) => { if (g.dim !== 2 || (pg !== undefined && g.run.page !== pg)) { g.dim = 2; g.run.dim = 2; g.startPage(pg || 0); } ZHAN.ui.closePanel(); g.state = 'play'; g.introT = 1e9; reset(); g.p.x = R.W / 2; g.p.y = R.H / 2; };
@@ -70,7 +70,7 @@ try {
 // ============ A. 起始頁與規則 ============
 await page.goto(base, { waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 });
-await page.evaluate(() => { localStorage.clear(); localStorage.setItem('xieyi.zhan.x13', '1'); });   // v0.11：當成教過十三筆的老手（十三筆的教學另外測）
+await page.evaluate(() => { localStorage.clear(); localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1'); });   // v0.11：當成教過十三筆的老手（十三筆的教學另外測）
 await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN, null, { timeout: 15000 });
 await page.waitForTimeout(800);
@@ -847,7 +847,74 @@ await run('thirteen', async () => {
   ok('…and it is not taught again', !g.tutor);
   localStorage.removeItem('xieyi.zhan.x13'); g.run.diff = 'easy'; g.diff = 'easy'; g.enterLevel(0); await sleep(50);
   ok('Beginner never gets the lesson', !g.tutor);
-  localStorage.setItem('xieyi.zhan.x13', '1');
+  localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1');
+  g.run.diff = was; g.diff = was; quietSpace(0);
+  return T.checks.splice(0);
+});
+// v0.13.13 第三章的教程（使用者：「第三章單獨出一個可選跳過的教程段，讓玩家先做出移動動作，再慢慢嘗試另一隻手打字，多幾個練習」）
+await run('tut3', async () => {
+  const { g, R, ok, sleep, until, quietSpace, toasts } = T;
+  const was = g.run.diff; g.run.diff = 'easy'; g.diff = 'easy';
+  localStorage.removeItem('xieyi.zhan.tut3');
+  g.tutor = null; g.dim = 3; g.run.dim = 3; g.enterLevel(0); ZHAN.ui.closePanel(); g.state = 'play'; await sleep(150);
+  const coach = () => document.getElementById('coach-zh').textContent, vis = () => document.getElementById('coach-vis').textContent, id = () => g.tutor && g.tutor.step && g.tutor.step.id;
+  ok('v0.13.13 first time in the first 3D cell: the chapter-3 tutorial starts and holds the level', g.tutor && g.tutor.kind === 't3' && g.space.wave === -1 && !document.getElementById('coach').classList.contains('hidden') && /第三章/.test(document.getElementById('coach-step').textContent) && g.tutor.steps.length >= 10, [g.tutor && g.tutor.kind]);
+  const i0 = g.space.introT; await sleep(300);
+  ok('…no waves while it teaches, and no hurt (safe)', g.space.introT === i0 && g.space.wave === -1 && !g.foes.length && g.invuln());
+  TUTOR.advance(g); await sleep(60);
+  const o1 = g.tutor.goal, z0 = g.p.z;
+  ok('…then: hold Q to walk forward into a gold ring', id() === 't3q' && g.tutor.wait === 'reach' && o1 && o1.z > z0 + 3 && /Q/.test(vis()) && /Q/.test(coach()), [id(), o1, z0]);
+  const walk = async (keys, ms) => { for (const k of keys) g.keyDown(k); const at = id(); await until(() => g.tutor && g.tutor.wait !== 'reach', ms || 3000); for (const k of keys) g.keyUp(k); await until(() => id() !== at, 1500); };
+  await walk(['KeyQ']);
+  ok('…reaching it (the depth lined up) moves on to E: back', id() === 't3e' && g.p.z > z0 + 3 && g.tutor.goal.z < g.p.z - 2, [id(), g.p.z]);
+  await walk(['KeyE']);
+  ok('…then A and W together: a diagonal on the page', id() === 't3aw' && g.tutor.goal.x < g.p.x && g.tutor.goal.y < g.p.y, [id()]);
+  await walk(['KeyA', 'KeyW']);
+  ok('…then D, S and Q at once: holding the three straight through reaches the ring', id() === 't3mix', [id()]);
+  await walk(['KeyD', 'KeyS', 'KeyQ']);
+  ok('…which hands over to the right hand: a still enemy ahead', id() === 't3w1' && g.foes.some(e => e.live && e.tut && e.still && e.z > g.p.z), [id(), g.foes.map(e => [e.t, e.z])]);
+  const write = async (ch) => { for (const c of R.SEQ[ch]) { g.p.strokeCd = 0; g.stroke(c); await sleep(20); } g.tryCommit(true); };
+  const live = () => g.foes.filter(e => e.live && !e.doomed && e.tut);
+  let f = live()[0]; await until(() => f.spawnT <= 0, 2000);
+  ok('…its character is shown in the coach with its keys lit one by one', vis().indexOf(f.t) >= 0 && !!document.querySelector('#strokebar.guide .sk.next'));
+  await write(f.t); await until(() => id() === 't3w2', 3000);
+  ok('…writing it moves on to two more, and the coach explains the copybook bar', id() === 't3w2' && live().length === 2 && /進度條/.test(coach()), [id(), live().length]);
+  { const [a, b] = live(); await until(() => a.spawnT <= 0, 2000); await write(a.t); await sleep(60); g.killFoe(b); }   // 第二個被筆直接打倒（字沒飛）：照樣算
+  await until(() => id() === 't3b', 3000);
+  ok('…an enemy knocked down by the strokes themselves (no character flying to it) counts too', id() === 't3b', [id()]);
+  f = live()[0];
+  ok('…one behind you: it cannot be written yet', id() === 't3b' && f && f.z < g.p.z - 1.5 && SPACE.targets(g).indexOf(f) < 0, [id(), f && f.z, g.p.z]);
+  g.keyDown('KeyE'); await until(() => SPACE.targets(g).indexOf(f) >= 0, 3000); g.keyUp('KeyE');
+  ok('…holding E backs past it and then it can be', SPACE.targets(g).indexOf(f) >= 0);
+  await write(f.t); await until(() => id() === 't3m', 3000);
+  f = live()[0]; await until(() => f.spawnT <= 0, 2000); toasts.length = 0;
+  await write(f.t); await until(() => toasts.indexOf('要邊走邊寫：左手按著走，右手同時寫') >= 0 && live().length === 1, 3000);   // 字飛到、敵倒下那一刻才說（v0.13.13 照倒下的算）
+  ok('…on the move: writing it standing still does not count, it says so, and another comes', id() === 't3m' && toasts.indexOf('要邊走邊寫：左手按著走，右手同時寫') >= 0 && live().length === 1, [id(), toasts, live().length]);
+  f = live()[0]; await until(() => f.spawnT <= 0, 2000);
+  g.keyDown(g.p.x > R.SPACE.X / 2 ? 'KeyA' : 'KeyD'); await sleep(450); await write(f.t); g.keyUp('KeyA'); g.keyUp('KeyD');
+  await until(() => id() === 't3m2', 3000);
+  ok('…writing it while walking counts', id() === 't3m2' && live().length === 2, [id(), g.tutor && g.tutor.moved]);
+  ok('…the keyboard steps all have a touch wording, and every step four languages', TUTOR.T3.filter(s => /Q|E|WASD|1 到 0/.test(s.zh)).every(s => s.touch && s.touch.ja && s.touch.vi) && TUTOR.T3.every(s => s.en && s.ja && s.vi));
+  document.getElementById('coach-skip').click(); await sleep(80);
+  ok('skipping ends it: remembered in xieyi.zhan.tut3, coach hidden, the practice enemies gone', !g.tutor && localStorage.getItem('xieyi.zhan.tut3') === '1' && document.getElementById('coach').classList.contains('hidden') && !g.foes.some(e => e.tut));
+  await until(() => g.space.wave >= 0, 4000);
+  ok('…and the level begins', g.space.wave >= 0);
+  g.enterLevel(0); await sleep(50);
+  ok('…and it is not taught again', !g.tutor);
+  localStorage.removeItem('xieyi.zhan.tut3'); g.enterLevel(1); await sleep(50);
+  ok('…only the first cell starts it', !g.tutor);
+  localStorage.setItem('xieyi.zhan.tut3', '1');
+  // 再看一次教學：三維打到一半，場上的東西收起來，教完放回
+  quietSpace(0); const a = SPACE.spawn(g, 'float', { ch: '中', x: 4, y: 5, z: 8, form: 0 }); g.p.x = 3; g.p.y = 4; g.p.z = 5; g.cool = { '中': 2 };
+  ZHAN.ui.replayTeach(); await sleep(60);
+  ok('pause → 再看一次教學 in 3D replays it: the field is put away and you start in the middle', g.tutor && g.tutor.kind === 't3' && g.tutor.replay && g.foes.length === 0 && g.p.z === R.SPACE.startZ && !g.cdLeft('中'));
+  TUTOR.skip(g); await sleep(30);
+  ok('…skipping puts everything back where it was', !g.tutor && g.foes.length === 1 && g.foes[0] === a && g.p.x === 3 && g.p.z === 5 && g.cdLeft('中') > 0);
+  // 主頁背後的示範局不教
+  localStorage.removeItem('xieyi.zhan.tut3');
+  const g2 = new Game(); let t2 = 'x'; Game.sandbox(() => { g2.newRun('easy', { prologue: false, tutorial: false }); g2.enterDim(3); t2 = g2.tutor; });
+  ok('the attract demo (sandbox) never starts it', !t2 && localStorage.getItem('xieyi.zhan.tut3') === null);
+  localStorage.setItem('xieyi.zhan.tut3', '1');
   g.run.diff = was; g.diff = was; quietSpace(0);
   return T.checks.splice(0);
 });
@@ -1004,7 +1071,7 @@ merge(await page.evaluate(() => {
   ok('every character has a pinyin and an English meaning; every spell an English description', Object.keys(R.SEQ).every(ch => R.MEAN[ch] && R.MEAN[ch][0] && R.MEAN[ch][1]) && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descEn));
   ok('every stroke has an English short name, pinyin, how-to and trait', R.STROKE_ORDER.every(k => { const s = R.STROKES[k]; return s.short && s.pinyin && s.how && s.traitEn && s.loreEn; }));
   ok('the stroke bar shows English names (all thirteen; I O P show only when open)', [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ALL.map(k => R.STROKES[k].short).join(','));
-  const toasts = ['這三筆只在通透、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
+  const toasts = ['這三筆只在通透、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」還沒回來，等那一格的條跑完', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開', '要邊走邊寫：左手按著走，右手同時寫'];
   const bad = toasts.filter(t => EN.msg(t) === t);
   ok('every in-game message has an English version', bad.length === 0, bad);
   ok('floating words are English (正 → fixed, 墨 +5 → ink +5)', EN.word('正') === 'fixed' && EN.word('墨 +5') === 'ink +5' && EN.word('過') === 'safe');
@@ -1078,7 +1145,7 @@ await page.click('#slots .slot[data-slot="1"]'); await page.waitForTimeout(100);
 await page.click('#btn-new'); await page.waitForTimeout(400);
 await page.evaluate(HELPERS);
 await run('exposed', async () => {
-  const { g, R, ok, quiet, quietSpace, put } = T;
+  const { g, R, ok, quiet, quietSpace, quietLine, put } = T;
   const S = (c) => T.S1(c);   // v0.13.4 寫一筆、直接落實
   quiet(2); const p = g.p;
   const b = put('塗', p.x + 1.8, p.y); b.hp = b.hpMax = 5000; b.flingT = 0; g.texts = [];
@@ -1091,24 +1158,31 @@ await run('exposed', async () => {
   g.hitFoe(bb, 10, {}); const e2 = 5000 - bb.hp - e1;
   ok('三維: 塗 takes normal damage behind its shields and double once they are all gone', e1 === 10 && e2 === 10 * R.EXPOSED, [e1, e2]);
   ok('R.EXPOSED stays out of the difficulty index', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70);
-  // 招字的次數
+  // 字帖每一格的冷卻（v0.13.13，取代 v0.6 的每字十次；使用者：「每寫完一個，當前字都有一個進度條，進度條跑完了才能寫同一個字」「進度條速度和難度相關」）
   quiet(0); T.casts.length = 0; T.toasts.length = 0;
-  const u0 = g.uses('大');
-  ok('every known character starts with R.USE.max uses, and the HUD never shows the difficulty index', u0 === R.USE.max && g.run.learned.every(c => g.uses(c) === R.USE.max) && document.getElementById('status').textContent.indexOf(R.DIFF[g.run.diff].name + ' ' + R.diffIndex(g.run.diff)) < 0, [u0]);
+  ok('v0.13.13 every known character starts ready (no bar), and the HUD never shows the difficulty index', g.run.learned.every(c => g.cdLeft(c) === 0) && document.getElementById('status').textContent.indexOf(R.DIFF[g.run.diff].name + ' ' + R.diffIndex(g.run.diff)) < 0);
   T.S('H'); T.S('P'); T.S('N');
-  ok('casting 大 spends one use', T.casts.join('') === '大' && Math.abs(g.uses('大') - (R.USE.max - 1)) < 1e-9, [T.casts, g.uses('大')]);
-  g.run.uses['大'] = 0; g.p.ink = g.p.inkMax; g.buf = []; T.casts.length = 0; const ink0 = g.p.ink;
+  ok('v0.13.13 casting 大 starts its bar at this difficulty’s length (R.DIFF.cd)', T.casts.join('') === '大' && g.cdFull() === R.DIFF[g.run.diff].cd && Math.abs(g.cdLeft('大') - g.cdFull()) < 0.1, [T.casts, g.cdLeft('大'), g.cdFull()]);
+  g.p.ink = g.p.inkMax; g.buf = []; T.casts.length = 0; const ink0 = g.p.ink;
   T.S('H'); T.S('P'); T.S('N');
-  ok('with 0 uses left, 大 does not cast, costs no ink, and says so', T.casts.length === 0 && g.p.ink === ink0 && T.toasts.some(s => s === '「大」用盡了，等它回來'), [T.casts, g.p.ink, ink0]);
-  await T.sleep(200);   // 字帖列每一幀照簽名重畫
-  const cb = [...document.querySelectorAll('#copybook .cb')].find(e => e.querySelector('.c') && e.querySelector('.c').textContent === '大');
-  ok('the copybook row shows 0 left and is dimmed', !!cb && cb.classList.contains('spent') && cb.querySelector('.use').textContent === '0');
-  g.run.uses['大'] = 0; const e = put('丶', g.p.x + 3, g.p.y); e.spawnT = 0; g.killFoe(e);
-  ok('a kill gives every known character R.USE.kill back', !e.live && Math.abs(g.uses('大') - R.USE.kill) < 1e-9, [g.uses('大')]);
-  g.run.uses['大'] = 0; g.update(R.DIFF[g.run.diff].useRegen);
-  ok('time gives uses back: one per useRegen seconds (slower on harder difficulties)', Math.abs(g.uses('大') - 1) < 0.05 && R.DIFF.story.useRegen < R.DIFF.easy.useRegen && R.DIFF.easy.useRegen < R.DIFF.normal.useRegen && R.DIFF.normal.useRegen < R.DIFF.hard.useRegen, [g.uses('大')]);
-  g.run.uses['大'] = R.USE.max - 0.5; g.update(100);
-  ok('uses are capped at R.USE.max', g.uses('大') === R.USE.max);
+  ok('v0.13.13 while 大’s bar runs it does not cast, costs no ink, and says so', T.casts.length === 0 && g.p.ink === ink0 && T.toasts.some(s => s === '「大」還沒回來，等那一格的條跑完'), [T.casts, g.p.ink, ink0]);
+  await T.sleep(200);   // 字帖列每一幀照冷卻重畫
+  const cb = [...document.querySelectorAll('#copybook .cb')].find(e => e.querySelector('.c') && e.querySelector('.c').textContent === '大'), bar = cb && cb.querySelector('.cool i');
+  ok('v0.13.13 its copybook cell is marked cooling and shows a bar that has run part of the way', !!cb && cb.classList.contains('cooling') && cb.classList.contains('cd') && getComputedStyle(cb.querySelector('.cool')).display !== 'none' && parseFloat(bar.style.width) >= 0 && parseFloat(bar.style.width) < 100, [cb && cb.className, bar && bar.style.width]);
+  const left0 = g.cdLeft('大'), e = put('丶', g.p.x + 3, g.p.y); e.spawnT = 0; g.killFoe(e);
+  ok('v0.13.13 a kill runs every bar forward by R.CD.kill of its length', !e.live && Math.abs(left0 - g.cdLeft('大') - R.CD.kill * g.cdFull()) < 0.02, [left0, g.cdLeft('大')]);
+  g.update(g.cdLeft('大') + 0.05);
+  await T.sleep(120);
+  const cb2 = [...document.querySelectorAll('#copybook .cb')].find(e => e.querySelector('.c') && e.querySelector('.c').textContent === '大');   // 跑完時字帖整列重畫（'ready' 讓那一格閃一下），要重新找那一格
+  ok('v0.13.13 when the bar is full the character is back and the cell lights up again', g.cdLeft('大') === 0 && !!cb2 && !cb2.classList.contains('cooling') && cb2.classList.contains('ready'), [g.cdLeft('大'), cb2 && cb2.className]);
+  g.buf = []; T.casts.length = 0; T.S('H'); T.S('P'); T.S('N');
+  ok('…and it casts again', T.casts.join('') === '大', T.casts);
+  ok('v0.13.13 the bars are longer on harder difficulties (story < easy < normal < hard)', R.DIFF.story.cd < R.DIFF.easy.cd && R.DIFF.easy.cd < R.DIFF.normal.cd && R.DIFF.normal.cd < R.DIFF.hard.cd && !('useRegen' in R.DIFF.hard) && !R.USE);
+  quietSpace(0); const f3 = SPACE.spawn(g, 'float', { ch: '中', x: g.p.x + 1, y: g.p.y, z: g.p.z + 4, form: 0 }); f3.spawnT = 0;
+  for (const c of R.SEQ['中']) T.S(c);
+  ok('v0.13.13 3D too: writing an enemy’s character starts that character’s bar', f3.doomed && g.cdLeft('中') > 0, [f3.doomed, g.cdLeft('中')]);
+  quietLine(); g.cdStart('十');
+  ok('v0.13.13 the Line (1D) has no bars', g.cdLeft('十') === 0);
   return T.checks.splice(0);
 });
 
@@ -1126,7 +1200,7 @@ merge(await page.evaluate(() => {
   ok('every writable character has a Japanese reading and meaning; every spell a Japanese description', Object.keys(R.SEQ).every(ch => R.MEAN_JA[ch] && R.MEAN_JA[ch][0] && R.MEAN_JA[ch][1]) && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descJa) && EN.meanOf('大')[1] === R.MEAN_JA['大'][1]);
   ok('every stroke has a Japanese name, short name, how-to, trait and lore; the stroke bar shows them', R.STROKE_ALL.every(k => { const s = R.STROKES[k]; return s.ja && s.shortJa && s.howJa && s.traitJa && s.loreJa; }) && [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent).join(',') === R.STROKE_ALL.map(k => R.STROKES[k].shortJa).join(','));
   ok('chapters, pages, cells, boons, achievements and difficulties all carry Japanese', Object.values(R.DIMS).every(d => d.chapterJa && d.ja && d.loreJa) && R.PAGES.every(p => p.ja && p.loreJa) && R.SPACE.CELLS.every(c => c.yomi && c.natJa && c.loreJa) && Object.values(R.BOONS).every(b => b.ja && b.descJa) && R.ACH_ORDER.every(a => R.ACH[a].ja && R.ACH[a].descJa) && Object.values(R.DIFF).every(d => d.ja && d.descJa));
-  const toasts = ['這三筆只在通透、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開'];
+  const toasts = ['這三筆只在通透、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」還沒回來，等那一格的條跑完', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：提要升維後才開', '要邊走邊寫：左手按著走，右手同時寫'];
   const bad = toasts.filter(t => { const m = EN.msg(t); return m === t || /[A-Za-z]{4,}/.test(m.replace(/w/g, '')); });
   ok('every in-game message has a Japanese version (not the English fallback)', bad.length === 0, bad);
   ok('floating words are Japanese (正 → 正, 斷 → 断, 過 → 通, 墨 +5 stays)', EN.word('正') === '正' && EN.word('斷') === '断' && EN.word('過') === '通' && EN.word('墨 +5') === '墨 +5' && EN.word('倍') === '倍');
@@ -1202,7 +1276,7 @@ merge(await page.evaluate(() => {
   ok('practice list: the 89 characters in seven stroke-count groups, then the thirteen-stroke group once taught', PRACTICE.ORDER.length === 89 && new Set(PRACTICE.ORDER).size === 89 && G.map(g => g.n).join(',') === '1,2,3,4,5,6,7,13' && G.slice(0, 7).every(g => g.chars.every(ch => R.SEQ[ch].length === g.n)) && G[7].x && G[7].chars.join('') === R.EXTRA_CHARS.join(''));
   localStorage.removeItem('xieyi.zhan.x13');
   ok('…before the thirteen strokes are taught, practice lists only the 89 and will not open their characters', PRACTICE.groups().length === 7 && (PRACTICE.pick('元'), (PRACTICE.view() || {}).ch !== '元'));
-  localStorage.setItem('xieyi.zhan.x13', '1');
+  localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1');
   return c;
 }));
 const runBefore = await page.evaluate(() => localStorage.getItem('xieyi.zhan.run'));
@@ -1501,7 +1575,7 @@ merge(await page.evaluate(() => {
   ok('every writable character has a Hán Việt reading, a Vietnamese meaning and a word slot; chEn gives 大 (đại – to, lớn)', Object.keys(R.SEQ).every(ch => R.MEAN_VI[ch] && R.MEAN_VI[ch][0] && R.MEAN_VI[ch][1] && typeof R.MEAN_VI[ch][2] === 'string') && Object.keys(R.CHARS).every(ch => R.CHARS[ch].descVi) && EN.meanOf('大')[0] === 'đại' && EN.chEn('大') === '大 (đại – to, lớn)' && R.MEAN_VI['永'][0] === 'vĩnh' && R.MEAN_VI['主'][0] === 'chủ');
   ok('every stroke has a Vietnamese name (ngang, sổ, phẩy, chấm, mác, hất…), short name, how-to, trait and lore; the stroke bar shows them', R.STROKE_ALL.every(k => { const s = R.STROKES[k]; return s.vi && s.shortVi && s.howVi && s.traitVi && s.loreVi; }) && R.STROKE_ORDER.map(k => R.STROKES[k].vi).slice(0, 6).join(',') === 'ngang,sổ,phẩy,chấm,mác,hất' && [...document.querySelectorAll('#strokebar .sk .n')].map(n => n.textContent.replace(/\u200b/g, '')).join(',') === R.STROKE_ALL.map(k => R.STROKES[k].shortVi).join(','));
   ok('chapters, pages, cells (Khôn Chấn Khảm Cấn Tốn Ly Đoài Càn), boons, achievements, difficulties, stretches and views all carry Vietnamese', Object.values(R.DIMS).every(d => d.chapterVi && d.vi && d.loreVi) && R.PAGES.every(p => p.vi && p.loreVi) && R.SPACE.CELLS.map(c => c.hv).join(' ') === 'Khôn Chấn Khảm Cấn Tốn Ly Đoài Càn' && Object.values(R.BOONS).every(b => b.vi && b.descVi) && R.ACH_ORDER.every(a => R.ACH[a].vi && R.ACH[a].descVi) && Object.values(R.DIFF).every(d => d.vi && d.descVi) && R.LINE.arcs.map(a => a.vi).join(' ') === 'Khởi Thừa Hợp' && R.HYPER.levels.every(l => l.vi && l.loreVi) && R.VIEWS.every(v => v.vi && v.tipVi));
-  const toasts = ['這三筆只在通透、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」用盡了，等它回來', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：豎鉤要升維後才開'];
+  const toasts = ['這三筆只在通透、爐火純青開', '不成字', '正字 · 大', '墨不足，「火」寫不成', '「大」還沒回來，等那一格的條跑完', '被壓成一張紙', '寸 · 近處無敵', '夕 · 敵慢了', '文 · 十 替你打', '巾 · 抹掉 3 處墨', '塗要降維了：找那道缺口', '塗急了：橫豎都會掃', '合 · 十', '筆滯', '錯筆：「十」是 橫、豎（1 2）', '塗來了：先寫掉它的四面字盾', '塗來了：字盾散在不同的 w 上，看影子寫掉它們', '塗又長出一個字盾', '降維：一整個立體沿 w 壓過來，躲進金色的方盒子', '降維：一整張紙壓過來，躲進那個洞', '風向變了', '字盾全破：塗露出來了，用筆打它，傷加倍', '一維只有五筆：豎鉤要升維後才開', '要邊走邊寫：左手按著走，右手同時寫'];
   const bad = toasts.filter(t => { const m = EN.msg(t); return m === t || !VN.test(m); });
   ok('every in-game message has a Vietnamese version (not the English fallback)', bad.length === 0, bad.map(t => [t, EN.msg(t)]));
   ok('floating words are Vietnamese (正 → đúng, 過 → qua, 墨 +5 → mực +5)', EN.word('正') === 'đúng' && EN.word('過') === 'qua' && EN.word('墨 +5') === 'mực +5' && EN.word('倍') === 'x2');
@@ -1692,7 +1766,7 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(150);
 ok('…and no “teach me again” in the prologue (it is the lesson)', await page.evaluate(() => document.getElementById('pause-teach').classList.contains('hidden')));
 await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 await page.setViewportSize({ width: 390, height: 844 });
-await page.evaluate(() => { sessionStorage.removeItem('smoke.lesson'); localStorage.setItem('xieyi.zhan.lesson', 'off'); });
+await page.evaluate(() => { sessionStorage.removeItem('smoke.lesson'); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); });
 
 // ============ R. 觸控（v0.13，src/touch.js）：橫拿左手搖桿、右手撥號式筆盤；v0.13.3 起直拿只蓋一面「把手機橫過來」 ============
 ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no Dash; the stroke bar stays a row on top', await page.evaluate(() => !document.documentElement.classList.contains('touch') && getComputedStyle(document.getElementById('tleft')).display === 'none' && getComputedStyle(document.getElementById('tdash')).display === 'none' && !TOUCH.on));
@@ -1702,7 +1776,7 @@ ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no D
     const ctx = await browser.newContext({ ...devs[dev], locale: 'zh-TW' }), p = reach(await ctx.newPage()), errs = [];
     p.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
     if (lang) await p.addInitScript((l) => localStorage.setItem('xieyi.lang', l), lang);
-    await p.addInitScript(() => localStorage.setItem('xieyi.zhan.lesson', 'off'));
+    await p.addInitScript(() => { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); });
     await p.addInitScript(() => { window.__toasts = []; new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.textContent) window.__toasts.push(n.textContent); }).observe(document, { childList: true, subtree: true }); });
     await p.goto(base + q, { waitUntil: 'load' }); await p.waitForTimeout(1200);
     await p.evaluate(() => { const g = ZHAN.game; g.tutor = null; ZHAN.ui.closePanel(); document.getElementById('coach').classList.add('hidden'); g.foes = []; g.hz = []; if (g.space) g.space.introT = 1e9; if (g.line) { g.line.introT = 1e9; g.line.queue = []; } g.introT = 1e9; g.spawnT = 1e9; g.waveT = 1e9; if (g.p) g.p.hp = g.p.hpMax; });
@@ -1834,7 +1908,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
 // 字級不小於 13 點、說明卡裝不下就分頁、搖桿浮動中心＋扇區＋遲滯、暫停面板的聲音開關、上面那一排不相壓、手機橫拿的起始頁一屏放得下
 {
   const devs8 = pw.devices;
-  const INIT8 = (l) => { try { localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tips', JSON.stringify({ scatter: 1, solid: 1, ink: 1, spent: 1, hp: 1 })); } catch (e) {} };
+  const INIT8 = (l) => { try { localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tips', JSON.stringify({ scatter: 1, solid: 1, ink: 1, spent: 1, hp: 1 })); } catch (e) {} };
   const SAVES8 = (god) => { const s = { v: 3, diff: 'hard', loop: 0, dim: 2, page: 1, learned: ['大', '口', '寸'], boons: {}, kills: 3, casts: 1, zheng: 2, time: 100, hp: 100, seen: [], uses: {} }; for (const k of ['xieyi.zhan.run', 'xieyi.zhan.run2', 'xieyi.zhan.run3']) localStorage.setItem(k, JSON.stringify(s)); if (god) localStorage.setItem('xieyi.zhan.run4', JSON.stringify(Object.assign({}, s, { god: true }))); };
   async function page8(opts, lang, q) {
     const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, opts)), p = reach(await ctx.newPage()), errs = [];
@@ -2097,7 +2171,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW' }), d = reach(await ctx.newPage()), derr = [];
   d.on('pageerror', e => derr.push(e.message)); d.on('console', m => { if (m.type() === 'error') derr.push(m.text()); });
-  await d.addInitScript(() => { try { localStorage.setItem('xieyi.zhan.lesson', 'off'); } catch (e) {} });
+  await d.addInitScript(() => { try { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); } catch (e) {} });
   await d.goto(base + '?demo=1&dim=3', { waitUntil: 'load' });
   await d.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 }); await d.waitForTimeout(500);
   ok('demo: the start page carries a 試玩 note and hides the 4D prototype link', await d.evaluate(() => Game.demo() && !document.getElementById('demo-note').classList.contains('hidden') && /試玩/.test(document.getElementById('demo-note').textContent) && document.getElementById('btn-4d').classList.contains('hidden')));
@@ -2147,7 +2221,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     o = o || {};
     const ctx = await xb.newContext(Object.assign({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW', acceptDownloads: true }, o.ctx || {})), p = reach(await ctx.newPage());
     p.on('pageerror', (e) => xerr.push(lang + ' pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') xerr.push(lang + ' console: ' + m.text()); });
-    await p.addInitScript(([l, run, seed]) => { try { if (sessionStorage.getItem('x.init')) return; sessionStorage.setItem('x.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off');
+    await p.addInitScript(([l, run, seed]) => { try { if (sessionStorage.getItem('x.init')) return; sessionStorage.setItem('x.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1');
       if (seed) { localStorage.setItem('xieyi.zhan.run', JSON.stringify(run)); localStorage.setItem('xieyi.zhan.ach', JSON.stringify({ '由點及線': { t: 1, diff: 'hard' } })); localStorage.setItem('xieyi.zhan.taught', JSON.stringify(['大'])); localStorage.setItem('xieyi.zhan.copy', JSON.stringify({ '大': 2 })); } } catch (e) {} }, [lang, RUN, o.seed !== false]);
     if (o.claude) await p.addInitScript(CLAUDE);
     if (o.claudeNull) await p.addInitScript(() => { window.__dlNull = true; });
@@ -2380,7 +2454,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   async function tpage(dev, lang) {
     const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, dev === 'phone' ? pw.devices['iPhone 13 landscape'] : { viewport: { width: 1280, height: 720 } })), p = reach(await ctx.newPage());
     p.on('pageerror', (e) => terr.push(dev + '/' + lang + ' pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') terr.push(dev + '/' + lang + ' console: ' + m.text()); });
-    await p.addInitScript((l) => { try { if (sessionStorage.getItem('t.init')) return; sessionStorage.setItem('t.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); } catch (e) {} }, lang);
+    await p.addInitScript((l) => { try { if (sessionStorage.getItem('t.init')) return; sessionStorage.setItem('t.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); } catch (e) {} }, lang);
     await p.goto(base + '?autostart=1&dim=2&diff=normal' + (dev === 'phone' ? '&touch=1' : ''), { waitUntil: 'load' });
     await p.waitForFunction(() => window.ZHAN && window.ZHAN.game && window.ZHAN.game.state === 'play', null, { timeout: 15000 }); await p.waitForTimeout(500);
     await p.evaluate(HELPERS); await p.evaluate(TAGKIT);
@@ -2425,7 +2499,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     v = K.vis(); K.note();
     const m1 = v.find(t => /tag meet/.test(t.cls) && /合/.test(t.text)), nb = n && K.foe(n);
     ok(P + '名籤: 合 · 十 hangs beside the merged 十 (within 24 px) without covering it', m1 && nb && K.gap(m1, K.around(nb)) < 24 && K.inter(m1, nb) === 0, [m1, nb]);
-    // 貼條：墨不足貼著墨條；「口」用盡了貼著字帖那一格
+    // 貼條：墨不足貼著墨條；「口」還沒回來（v0.13.13 冷卻；原本是用盡了）貼著字帖那一格
     K.clear(); g.foes = [];
     g.p.ink = 0; g.p.freeT = 0; g.cast('大'); await K.frames(3);
     v = K.vis(); K.note();
@@ -2433,11 +2507,11 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     ok(P + '貼條: 墨不足 sits against the ink bar (within 40 px: below it, it hops over the 維 bar), not over it or the stroke keys', bk.length === 1 && /墨不足/.test(bk[0].text) && K.gap(bk[0], ib) < 40 && K.inter(bk[0], ib) === 0 && K.inter(bk[0], sb) === 0, [bk, ib]);
     g.cast('大'); await K.frames(2);
     ok(P + '…the same bar keeps one tag', K.vis().filter(t => /tag bar/.test(t.cls)).length === 1, K.vis());
-    g.p.ink = g.p.inkMax; g.run.uses = Object.assign({}, g.run.uses, { '口': 0 }); g.cast('口'); g.run.uses['口'] = 10; await K.frames(3);
+    g.p.ink = g.p.inkMax; g.cool = { '口': 3 }; g.buf = []; g.pend = []; for (const c of R.SEQ['口']) { g.p.strokeCd = 0; g.stroke(c); } g.tryCommit(true); g.cool = {}; await K.frames(3);
     v = K.vis(); K.note();
     const cell = [...document.querySelectorAll('#copybook .cb')].find(x => { const q = x.querySelector('.c'); return q && q.textContent === '口'; }), cq = cell && cell.getBoundingClientRect(), cb = cq && { l: cq.left, t: cq.top, r: cq.right, b: cq.bottom };
-    const sp = v.find(t => /tag bar/.test(t.cls) && /用盡了/.test(t.text));
-    ok(P + '貼條: 「口」用盡了 sits against 口 in the copybook (within 30 px), not over it', sp && cb && K.gap(sp, cb) < 30 && K.inter(sp, cb) === 0, [sp, cb]);
+    const sp = v.find(t => /tag bar/.test(t.cls) && /還沒回來/.test(t.text));
+    ok(P + '貼條: 「口」還沒回來 sits against 口 in the copybook (within 30 px), not over it', sp && cb && K.gap(sp, cb) < 30 && K.inter(sp, cb) === 0, [sp, cb]);
     // 題字最多三條；同一句只留一條
     K.clear();
     for (let i = 0; i < 5; i++) g.emit('toast', { s: '正字 · ' + '大口寸十人'[i], k: 'gold', at: { ev: [3 + i * 4, 3] } });
@@ -2557,7 +2631,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   async function ypage(device, q, lang, init) {
     const ctx = await browser.newContext({ ...device, locale: 'zh-TW' }), p = reach(await ctx.newPage());
     p.on('pageerror', (e) => yerr.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') yerr.push('console: ' + m.text()); });
-    await p.addInitScript((l) => { localStorage.setItem('xieyi.zhan.lesson', 'off'); if (l) localStorage.setItem('xieyi.lang', l); }, lang || '');
+    await p.addInitScript((l) => { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); if (l) localStorage.setItem('xieyi.lang', l); }, lang || '');
     if (init) await p.addInitScript(init);
     await p.goto(base + q, { waitUntil: 'load' }); await p.waitForTimeout(1200);
     if (/autostart/.test(q)) { await p.evaluate(() => { const g = ZHAN.game; g.tutor = null; ZHAN.ui.closePanel(); document.getElementById('coach').classList.add('hidden'); g.foes = []; g.hz = []; if (g.space) g.space.introT = 1e9; if (g.line) g.line.spawnT = 1e9; if (g.page) g.page.spawnT = 1e9; if (g.paused) ZHAN.game.paused = false; }); await p.waitForTimeout(250); }

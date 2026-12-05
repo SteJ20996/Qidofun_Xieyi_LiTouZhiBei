@@ -66,7 +66,7 @@ const tables = {
     st.kind === 'intro' ? '零維：一個點' : st.kind === 'stroke' ? '十筆：' + R.STROKES[st.code].name + '（例：' + st.ex.split('').join(' ') + '）' : st.kind === 'variant' ? '變體：' + st.title + '（' + st.items.map(it => it[0] + '・' + it[2]).join('、') + '）' : st.kind === 'rule' ? '筆順：' + st.rule + '（' + st.ch + '）' : st.kind === 'one' ? '出零維：補上「九九歸一」的「一」，點拉成線' : '合字：' + st.ch,
     st.wait === 'next' ? 'Enter' : st.wait === 'key' ? R.STROKES[st.code].key : R.seqKeys(R.SEQ[st.ch])])),
   boons: table(['悟', '英', '最多', '效果'], Object.keys(R.BOONS).map(n => [n, R.BOONS[n].en, String(R.BOONS[n].max), R.BOONS[n].desc])),
-  diff: table(['難度', '敵命', '敵傷', '敵數', '敵快', '墨回', '回命', '傷害壓力', '難度指數'], Object.keys(R.DIFF).map(k => { const d = R.DIFF[k]; return [d.name, '×' + d.foeHp, '×' + d.foeDmg, '×' + d.count, '×' + d.spd, '×' + d.inkRegen, '×' + d.heal, R.pressure(d).toFixed(3), String(R.diffIndex(k))]; })),
+  diff: table(['難度', '敵命', '敵傷', '敵數', '敵快', '墨回', '回命', '字帖的條', '傷害壓力', '難度指數'], Object.keys(R.DIFF).map(k => { const d = R.DIFF[k]; return [d.name, '×' + d.foeHp, '×' + d.foeDmg, '×' + d.count, '×' + d.spd, '×' + d.inkRegen, '×' + d.heal, d.cd + ' 息', R.pressure(d).toFixed(3), String(R.diffIndex(k))]; })),
   player: table(['常數', '值'], Object.keys(R.P).map(k => ['`' + k + '`', String(R.P[k])])),
 };
 

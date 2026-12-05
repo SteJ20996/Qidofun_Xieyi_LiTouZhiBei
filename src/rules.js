@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.13.12';
+  R.VERSION = '0.13.13';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -382,14 +382,14 @@
     // 故事：v0.6 是 18，v0.10.2 使用者要「再降一些，大概是 8/100」——命 0.7→0.5、傷 0.55→0.4、數 0.9→0.85、快 0.88→0.85，指數 8；
     // v0.10.3 使用者定「敵人速度 x0.6」：快 0.85→0.6（走得慢，出招與一維出陣的間隔也跟著拉長），壓力 0.102，指數 6
     // v0.13.11 使用者要再降一級：故事 4 → 3（命 0.5→0.4、傷 0.4→0.35；快 0.45 是使用者定的不動）、入門 30 → 25（命 0.78→0.7、傷 0.75→0.7）
-    story: { name: '故事', foeHp: 0.4, foeDmg: 0.35, count: 0.85, spd: 0.45, inkRegen: 1, heal: 1, cd: 2.5, extWait: 2, solid: 0.3, mercy: true, desc: '只為把一卷看完。敵的命四成、傷三成五、數目八成五、快慢四成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 40% HP, deal 35% damage, come 15% less often and move at 45% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
-    easy: { name: '入門', foeHp: 0.7, foeDmg: 0.7, count: 0.93, spd: 0.95, inkRegen: 1, heal: 1, cd: 3.5, extWait: 1, solid: 0.6, mercy: true, desc: '給一筆要想半秒的人。敵的命七成、傷七成、數目九成三、快慢九成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 70% HP, deal 70% damage, come 93% as many and move at 95% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
-    normal: { name: '通透', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, cd: 4.5, desc: '照筆陣圖寫。', en: 'Advanced', descEn: 'For a steady hand.' },
-    hard: { name: '爐火純青', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, cd: 6, desc: '敵的命多一成五、傷多兩成五、數目多一成、快近一成。', en: 'Mastery', descEn: 'Enemies have 15% more HP, deal 25% more damage, come 10% more often and move almost 10% faster.' },
+    story: { name: '故事', foeHp: 0.4, foeDmg: 0.35, count: 0.85, spd: 0.45, inkRegen: 1, heal: 1, cd: 2, extWait: 2, solid: 0.3, mercy: true, desc: '只為把一卷看完。敵的命四成、傷三成五、數目八成五、快慢四成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Story', descEn: 'Just to see the scroll through. Enemies have 40% HP, deal 35% damage, come 15% less often and move at 45% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
+    easy: { name: '入門', foeHp: 0.7, foeDmg: 0.7, count: 0.93, spd: 0.95, inkRegen: 1, heal: 1, cd: 2.5, extWait: 1, solid: 0.6, mercy: true, desc: '給一筆要想半秒的人。敵的命七成、傷七成、數目九成三、快慢九成五。寫錯一筆只散那一筆，前面寫對的留著。', en: 'Beginner', descEn: 'For someone who needs half a second per stroke. Enemies have 70% HP, deal 70% damage, come 93% as many and move at 95% speed. A wrong stroke falls away on its own; the strokes before it stay.' },
+    normal: { name: '通透', foeHp: 1.07, foeDmg: 1.05, count: 1, spd: 1.03, inkRegen: 1, heal: 1, cd: 3, desc: '照筆陣圖寫。', en: 'Advanced', descEn: 'For a steady hand.' },
+    hard: { name: '爐火純青', foeHp: 1.15, foeDmg: 1.25, count: 1.1, spd: 1.08, inkRegen: 1, heal: 1, cd: 3.5, desc: '敵的命多一成五、傷多兩成五、數目多一成、快近一成。', en: 'Mastery', descEn: 'Enemies have 15% more HP, deal 25% more damage, come 10% more often and move almost 10% faster.' },
   };
   // 寫過的字要等（v0.13.13，使用者：「從第二章開始，下方每個可以寫的字，每寫完一個，當前字都有一個進度條，進度條跑完了才能寫同一個字」
   // 「進度條速度和難度相關」）：二維起字帖那一列的每個字（招、錯字、三維四維敵身上的字、這一關字表裡的字）寫成一次，那一格的條從空跑到滿，
-  // 要 R.DIFF 的 cd 息（故事 2.5、入門 3.5、通透 4.5、爐火純青 6，難度越高越慢）；沒跑完寫成的那幾筆散掉。斃敵讓每一條往前跑 kill 條長
+  // 要 R.DIFF 的 cd 息（故事 2、入門 2.5、通透 3、爐火純青 3.5，難度越高越慢；第一版 2.5／3.5／4.5／6 在莫比烏斯環的塗擋住連著出招，§10 第 18 輪）；沒跑完寫成的那幾筆散掉。斃敵讓每一條往前跑 kill 條長
   // （v0.6 使用者說的「擊敗敵人時能回一點」留著）。取代 v0.6 的「每字十次」（R.USE，§2.21）：一格只一個指標，免得十次與冷卻兩套一起卡人。
   R.CD = { kill: 0.25 };
   // 塗露出來時（三維：字盾全破；二維：甩墨前泛紅蓄勢的那一下）打在它身上的傷乘這個數。v0.6 平衡走的路：讓手速在頭目戰也算數——

@@ -129,6 +129,8 @@
         for (let i = 0; i < B.shields; i++) SPACE.addShield(g, e);
         return e;
       }
+      if (o.still) e.still = true;   // v0.13.13 第三章的教程：站著不動的練習靶
+      if (o.tut) e.tut = true;
       g.foes.push(e);
       return e;
     },
@@ -153,7 +155,8 @@
     update(g, dt) {
       const sp = g.space, def = sp.def, p = g.p;
       // 人：上下左右照舊，Q 向前、E 後退；水裡走得慢，風把人吹偏，山的牆擋住前後
-      const [ix, iy] = g.inputDir(), iz = g.inputDepth(), iw = g.inputW(), slow = def.slow || 1, z0 = p.z, x0 = p.x, y0 = p.y;
+      const t3 = !!(g.tutor && g.tutor.kind === 't3');   // v0.13.13 第三章的教程：練走的時候這一關的水、風、山、雷火先停（再看一次時也是）
+      const [ix, iy] = g.inputDir(), iz = g.inputDepth(), iw = g.inputW(), slow = t3 ? 1 : def.slow || 1, z0 = p.z, x0 = p.x, y0 = p.y;
       if (ix || iy) { const n = U.norm(ix, iy); p.fx = n[0]; p.fy = n[1]; }
       if (p.dashT > 0) { p.dashT -= dt; p.x += p.dashDir[0] * S.dashSpd * dt; p.y += p.dashDir[1] * S.dashSpd * dt; p.z += p.dashDir[2] * S.dashSpd * dt; if (hyper(g)) p.w += (p.dashDir[3] || 0) * S.dashSpd * dt; }
       else if (p.flatT <= 0) {
@@ -162,13 +165,13 @@
         if (hyper(g)) p.w += iw * H.wSpeed * dt;
       }
       if (hyper(g)) p.w = U.clamp(p.w, 0, H.N);
-      if (def.wind) { p.x += sp.wind[0] * dt; p.y += sp.wind[1] * dt; }
-      if (def.walls) for (const w of def.walls) if ((z0 - w.z) * (p.z - w.z) < 0 || Math.abs(p.z - w.z) < 0.3) {
+      if (def.wind && !t3) { p.x += sp.wind[0] * dt; p.y += sp.wind[1] * dt; }
+      if (def.walls && !t3) for (const w of def.walls) if ((z0 - w.z) * (p.z - w.z) < 0 || Math.abs(p.z - w.z) < 0.3) {
         if (!SPACE.inHole(p, w.hole)) p.z = z0 < w.z ? Math.min(p.z, w.z - 0.3) : Math.max(p.z, w.z + 0.3);
       }
       p.x = U.clamp(p.x, p.r, X - p.r); p.y = U.clamp(p.y, p.r, Y - p.r); p.z = U.clamp(p.z, 0, Z - 2);
       // 眼觀六路：三維裡交手的時候，上下左右前後六個方向各走了多少
-      if (g.dim === 3 && sp.wave >= 0 && g.foes.some(e => e.live)) {
+      if (g.dim === 3 && sp.wave >= 0 && !g.tutor && g.foes.some(e => e.live)) {
         const six = g.run.six || (g.run.six = [0, 0, 0, 0, 0, 0]), d = [p.x - x0, p.y - y0, p.z - z0];
         for (let k = 0; k < 3; k++) six[k * 2 + (d[k] >= 0 ? 0 : 1)] += Math.abs(d[k]);
         if (six.every(v => v >= R.SIX.each)) g.award('眼觀六路');
@@ -178,11 +181,12 @@
       for (const e of g.foes.slice()) if (e.live) SPACE.foe(g, e, fdt, dt);
       SPACE.orbs(g, fdt);
       SPACE.sheets(g, fdt);
-      SPACE.twists(g, fdt);
+      if (!t3) SPACE.twists(g, fdt);
       SPACE.flies(g, dt);
       if (g.state !== 'play') return;
-      // 出陣
-      if (sp.introT > 0) { if (g.tutor) return; sp.introT -= dt; if (sp.introT <= 0) SPACE.nextWave(g); return; }   // 教十三筆的時候這一關還沒開打
+      // 出陣（教程跑著時不出陣、不算這一關寫完：十三筆在關頭教，第三章的教程「再看一次」時打到一半也會叫）
+      if (g.tutor) return;
+      if (sp.introT > 0) { sp.introT -= dt; if (sp.introT <= 0) SPACE.nextWave(g); return; }   // 教十三筆的時候這一關還沒開打
       if (sp.queue.length) {
         sp.spawnT -= dt;
         if (sp.spawnT <= 0) { const q = sp.queue.shift(); SPACE.spawn(g, q.kind, { ch: q.kind === 'dot' ? '丶' : SPACE.pickChar(g, q.pool) }); sp.spawnT = q.kind === 'dot' ? 0.35 : S.spawnGap; }
@@ -220,7 +224,7 @@
       if (e.kind === 'float' || e.kind === 'dot') {
         const B = S[e.kind], d3 = dist4(g, e);
         if (!frozen && hyper(g)) { const ww = dw(g, e); e.w -= Math.sign(ww) * Math.min(H[e.kind].wspd * slow, Math.abs(ww) * 2) * fdt; }   // 四維：也沿 w 靠過來
-        if (!frozen && d3 > 0.9) {
+        if (!frozen && !e.still && d3 > 0.9) {
           const wob = e.kind === 'dot' ? Math.sin(g.t * 3 + e.wob) * 0.8 : 0;
           const [nx, ny] = U.norm(p.x - e.x + wob, p.y - e.y - wob);
           const side = (B.side || B.spd) * slow, fwd = B.spd * slow;
@@ -547,6 +551,7 @@
       for (const e of g.foes) if (e.live) items.push({ z: D(e.x, e.y, e.z), f: () => SPACE.drawFoe(r, g, e, cam, fog) });
       for (const o of sp.orbs) items.push({ z: D(o.x, o.y, o.z), f: () => { const q = P(o.x, o.y, o.z); if (!q) return; const ow = hyper(g) ? (o.w || 0) - p.w : 0; if (Math.abs(ow) > H.wSlice) { ctx.fillStyle = 'rgba(' + (ow < 0 ? RED : WATER) + ',' + Math.max(0.08, 0.4 - Math.abs(ow) * 0.05) + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(2, o.r * q[2]), 0, 7); ctx.fill(); return; } ctx.fillStyle = 'rgba(' + FOE + ',0.85)'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(2, o.r * q[2]), 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(' + RED + ',0.35)'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(3, o.r * q[2] * 1.5), 0, 7); ctx.fill(); } });
       items.push({ z: D(p.x, p.y, p.z) + 0.01, f: () => SPACE.drawPlayer(r, g, cam) });
+      const goal = g.tutor && g.tutor.goal; if (goal) items.push({ z: D(goal.x, goal.y, goal.z), f: () => SPACE.drawGoal(r, g, goal, cam) });
       for (const m of g.marks) if (m.z !== undefined) items.push({ z: D(p.x, p.y, m.z) - 0.02, f: () => SPACE.drawMark(r, m, cam) });
       for (const fl of g.flies) if (fl.d3) { const k = Math.min(1, fl.t / fl.T); items.push({ z: D(U.lerp(fl.ax, fl.bx, k), U.lerp(fl.ay, fl.by, k), U.lerp(fl.az, fl.bz, k)), f: () => { const k = Math.min(1, fl.t / fl.T), q = P(U.lerp(fl.ax, fl.bx, k), U.lerp(fl.ay, fl.by, k), U.lerp(fl.az, fl.bz, k)); if (q) r.glyph(ctx, fl.ch, q[0], q[1], 1.3 * q[2], 'rgba(' + INK + ',0.9)'); } }); }
       for (const x of g.parts) if (x.z !== undefined) items.push({ z: D(x.x, x.y, x.z), f: () => { const q = P(x.x, x.y, x.z); if (!q) return; const k = 1 - x.t / x.life; if (x.k === 'stroke') { ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(x.rot * x.t * 6); r.strokeAt(ctx, x.code, 0, 0, 0.8 * q[2] * k, 0.2 * q[2], FOE, 0.7 * k, 0); ctx.restore(); } else { ctx.fillStyle = 'rgba(' + INK + ',' + 0.7 * k + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(1, x.s * q[2] * k), 0, 7); ctx.fill(); } } });
@@ -643,6 +648,17 @@
       const c0 = cam.dep(x0, y0, s.z0) >= NEAR && P(x0, y0, s.z0);
       if (c0) r.glyph(ctx, EN.tr('w 降維 · 差 ', 'w sweep · Δ ', 'w 次元下げ · 差 ', 'hạ chiều theo w · Δ ') + d.toFixed(1), c0[0] + 40, c0[1] - 12, 13, 'rgba(' + RED + ',0.9)');
     },
+    // v0.13.13 第三章的教程：要走去的金圈。那一張紙畫一道金色虛框（你的紙是紅框：兩框疊在一起就是前後對準了），圈立在那一層、慢慢呼吸
+    drawGoal(r, g, o, cam) {
+      const ctx = r.ctx, now = g.t || 0, q = cam.rect(o.z, 0, 0, X, Y);
+      if (q) { ctx.strokeStyle = 'rgba(' + GOLD + ',0.75)'; ctx.lineWidth = 2; ctx.setLineDash([9, 7]); tracePoly(ctx, q); ctx.stroke(); ctx.setLineDash([]); }
+      const c = cam.proj(o.x, o.y, o.z); if (!c) return;
+      const ring = cam.ring(o.x, o.y, o.z, o.r);
+      ctx.fillStyle = 'rgba(' + GOLD + ',0.16)'; ctx.strokeStyle = 'rgba(' + GOLD + ',' + (0.7 + 0.25 * Math.sin(now * 5)) + ')'; ctx.lineWidth = 3;
+      if (ring) { tracePoly(ctx, ring); ctx.fill(); ctx.stroke(); }
+      else { ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(8, o.r * c[2]), 0, 7); ctx.fill(); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(' + GOLD + ',0.9)'; ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(3, 0.1 * c[2]), 0, 7); ctx.fill();
+    },
     drawPlayer(r, g, cam) {
       const p = g.p, al = p.iframe > 0 && p.dashT <= 0 ? 0.55 : 1, col = p.hurtT > 0 ? RED : INK;
       const f = SPACE.slab(r, cam, '人', p.x, p.y, p.z, 1.3, col, al, 0.3, SPACE.mirrored(g));
@@ -722,6 +738,7 @@
         for (const s of sp.sheets) { ctx.strokeStyle = 'rgba(' + FOE + ',0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, ZZ(s.z)); ctx.lineTo(x0 + W, ZZ(s.z)); ctx.stroke(); }
       }
       for (const e of g.foes) if (e.live && SPACE.seen(g, e)) { ctx.fillStyle = e.kind === 'boss' ? 'rgba(' + FOE + ',0.9)' : e.kind === 'shield' ? 'rgba(120,40,30,0.8)' : 'rgba(' + FOE + ',0.7)'; ctx.beginPath(); ctx.arc(XX(e.x), ZZ(e.z), e.kind === 'boss' ? 5 : e.kind === 'dot' ? 1.6 : 2.6, 0, 7); ctx.fill(); }
+      { const o = g.tutor && g.tutor.goal; if (o) { ctx.strokeStyle = 'rgba(' + GOLD + ',0.95)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x0, ZZ(o.z)); ctx.lineTo(x0 + W, ZZ(o.z)); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(XX(o.x), ZZ(o.z), 4, 0, 7); ctx.stroke(); } }   // v0.13.13 第三章的教程：金圈在哪一層
       ctx.fillStyle = 'rgba(' + RED + ',1)'; ctx.beginPath(); ctx.arc(XX(p.x), ZZ(p.z), 3.5, 0, 7); ctx.fill();
       if (hyper(g)) { SPACE.wRuler(r, g, bx - 50, y0 - 18, H + 24); return; }
       // 超正方體：寫過一個胞以後才出現；寫完的胞填上金色（觸控時上面擺不下就不畫，第幾胞右上的狀態框有寫）

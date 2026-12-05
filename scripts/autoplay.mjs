@@ -16,6 +16,7 @@ const gap = parseFloat(process.argv[4] || '0.28'), err = parseFloat(process.argv
 const startDim = parseInt(process.argv[6] || '1', 10);
 const url = (process.argv[7] || 'http://127.0.0.1:8123/index.html').replace(/\?.*$/, '');
 const god = process.env.GOD === '1';
+const cdOver = process.env.CD ? parseFloat(process.env.CD) : null, killOver = process.env.CDKILL ? parseFloat(process.env.CDKILL) : null;   // v0.13.13 調字帖的條：CD=幾息 蓋掉這個難度的條長、CDKILL=斃敵推前幾成
 const browser = await pw.chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
@@ -23,10 +24,13 @@ page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(url, { waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN, null, { timeout: 15000 });
 
-const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god }) => {
+const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god, cdOver, killOver }) => {
   const g = ZHAN.game, R = ZHAN.R, U = window.U, out = [];
+  if (cdOver !== null) R.DIFF[diff].cd = cdOver;
+  if (killOver !== null) R.CD.kill = killOver;
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const B = { plan: [], wait: 0 };
+  const ready = (ch) => g.cdLeft(ch) <= (R.SEQ[ch] ? R.SEQ[ch].length : 1) * gap * 0.9;   // v0.13.13 條在寫完以前會跑完就先動筆（手慢的人寫一個字的時間比條還長）
   function write(code) {   // 照人的速度寫一筆，偶爾寫錯
     const want = code;
     if (Math.random() < err) { const others = (g.dim === 1 ? R.BASIC : g.extraOn() ? R.STROKE_ALL : R.STROKE_ORDER).filter(c => c !== code); code = others[Math.floor(Math.random() * others.length)]; if (g.dim >= 2) { if (g.D().mercy) B.plan.unshift(want); else B.plan = []; } }   // v0.13.4 二維起寫錯一筆：故事、入門只散那一筆，補寫對的那一筆；其餘難度這個字作廢、重寫（人也會）。一維照舊寫完（一維寫錯就從頭）
@@ -113,16 +117,16 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
     if (B.wait > 0 || p.strokeCd > 0) return;
     if (B.plan.length) { write(B.plan.shift()); return; }
     // 正字：眼前的錯字
-    const wrong = foes.filter(e => e.d.dim === 2 && R.SEQ[e.t] && near(e, p) <= 7 && g.cdLeft(e.t) <= 0).sort((a, b) => near(a, p) - near(b, p))[0];
+    const wrong = foes.filter(e => e.d.dim === 2 && R.SEQ[e.t] && near(e, p) <= 7 && ready(e.t)).sort((a, b) => near(a, p) - near(b, p))[0];
     if (wrong && nextOk(R.SEQ[wrong.t])) { B.plan = R.SEQ[wrong.t].split(''); write(B.plan.shift()); return; }
     const big = g.run.learned.indexOf('太') >= 0 ? '太' : '大', seq = R.SEQ[big];
     const close = foes.filter(e => near(e, p) < 3.4).length;
-    if (close >= 3 && p.ink >= R.cost(seq, g.boon('心正')) + 16 && g.cdLeft(big) <= 0 && !g.buf.length) { B.plan = seq.split(''); write(B.plan.shift()); return; }   // 次數用完就不寫（v0.6）
+    if (close >= 3 && p.ink >= R.cost(seq, g.boon('心正')) + 16 && ready(big) && !g.buf.length) { B.plan = seq.split(''); write(B.plan.shift()); return; }   // 條還沒跑完就不寫（v0.13.13；v0.6 是次數用完）
     // v0.13.4 筆寫成字才落實：挑這一關字表裡（不是招、不耗墨）照現在的位置寫下去打得最多的字，整個字照人的速度寫出來（會寫錯）
     let best = null, bs = 0;
     // 挑期望打出最多的字：打到幾個 ×（1 ＋ 加成 × 筆數）× 每筆都寫對的機率 ÷ 筆數（寫得越長越容易錯、也越慢；手慢錯多的人會挑短的）
     const per = g.D().solid || R.SOLID.per;
-    for (const ch of g.levelChars()) { if (g.run.learned.indexOf(ch) >= 0 || g.cdLeft(ch) > 0) continue; const n = R.SEQ[ch].length; let s = 0; for (const c of R.SEQ[ch]) s += hits(c); s = s * (1 + per * n) * Math.pow(1 - err, n) / n; if (s > bs) { bs = s; best = ch; } }
+    for (const ch of g.levelChars()) { if (g.run.learned.indexOf(ch) >= 0 || !ready(ch)) continue; const n = R.SEQ[ch].length; let s = 0; for (const c of R.SEQ[ch]) s += hits(c); s = s * (1 + per * n) * Math.pow(1 - err, n) / n; if (s > bs) { bs = s; best = ch; } }
     if (best && nextOk(R.SEQ[best])) { B.plan = R.SEQ[best].split(''); write(B.plan.shift()); }
   }
   // ---------- 三維 ----------
@@ -153,9 +157,9 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
     if (dz > 0.3) g.keys.add('KeyQ'); else if (dz < -0.3) g.keys.add('KeyE');
     if (B.wait > 0 || p.strokeCd > 0) return;
     if (B.plan.length) { write(B.plan.shift()); return; }
-    const melee4 = () => { const cs = g.levelChars().filter(c => g.cdLeft(c) <= 0); if (!cs.length) return; const ch = cs[Math.floor(Math.random() * cs.length)]; if (!nextOk(R.SEQ[ch])) return; B.plan = R.SEQ[ch].split(''); write(B.plan.shift()); };   // v0.13.4 寫成字筆才落實
+    const melee4 = () => { const cs = g.levelChars().filter(ready); if (!cs.length) return; const ch = cs[Math.floor(Math.random() * cs.length)]; if (!nextOk(R.SEQ[ch])) return; B.plan = R.SEQ[ch].split(''); write(B.plan.shift()); };   // v0.13.4 寫成字筆才落實
     if (g.boss && !g.boss.shields.length && SPACE.hittable(g, g.boss)) { melee4(); return; }   // 塗露出來了：先打它
-    const ts = SPACE.targets(g).filter(e => g.cdLeft(e.t) <= 0).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z));
+    const ts = SPACE.targets(g).filter(e => ready(e.t)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z));
     if (ts.length && nextOk(ts[0].seq)) { B.plan = ts[0].seq.split(''); write(B.plan.shift()); return; }
     const inSlice = live.filter(e => SPACE.hittable(g, e));
     if (inSlice.length) melee4();
@@ -163,7 +167,7 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
 
   for (let r = 0; r < runs; r++) {
     localStorage.removeItem('xieyi.zhan.run');
-    localStorage.setItem('xieyi.zhan.x13', '1');   // v0.11：機器人當成教過十三筆（不然通透、爐火純青進三維先停在教學）
+    localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1');   // v0.11：機器人當成教過十三筆（不然通透、爐火純青進三維先停在教學）
     g.newRun(diff, { prologue: false, tutorial: false });
     if (startDim > 1) g.enterDim(startDim, { tutorial: false });
     const dims = []; let dt0 = 0, hurtHp = 0, steps = 0, loopT = 0;
@@ -187,7 +191,7 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god 
   }
   g.state = 'start';
   return out;
-}, { runs, diff, gap, err, startDim, god });
+}, { runs, diff, gap, err, startDim, god, cdOver, killOver });
 
 for (const r of result) {
   console.log(r.result.padEnd(10), 'time', String(r.time).padStart(4), 's  正字', String(r.zheng).padStart(3), ' 斃敵', String(r.kills).padStart(3), ' 成字', String(r.casts).padStart(3), ' 共掉命', r.total, r.bossLeft ? '（死時塗剩 ' + r.bossLeft + '）' : '');

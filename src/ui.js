@@ -507,10 +507,10 @@
   $('demoend-out').addEventListener('click', () => XFER.openExport(game.slot));   // v0.13.9：試玩寫完先存成檔案，完整版讀得進去
   // ---------- 再看一次教學（v0.13.7，使用者照《墨畫蒼生》暫停面板的「引路」要的「丁」）----------
   // 一維：在線上把教程（連按鍵那幾步）再走一遍，場上的敵先收起來、教完原樣放回（tutor.js 的 replay）；
-  // 二維起：再開這一關的說明卡（沒有說明卡的關開這一章的章卡），這一關的字併在卡裡
+  // 二維：再開這一關的說明卡（沒有說明卡的關開這一章的章卡），這一關的字併在卡裡；三維、四維（v0.13.13）：第三章的教程
   function replayTeach() {
     if (game.state !== 'play' || game.dim < 1 || !game.run || game.tutor) return;
-    if (game.dim === 1) { TUTOR.replay(game); return; }
+    if (game.dim === 1 || game.dim >= 3) { TUTOR.replay(game); return; }   // v0.13.13：三維、四維再走一遍第三章的教程（先練走、再練寫）
     ui.lessonDue = false;
     if (!showLevelCard(game.dim, game.run.page)) showDimCard(game.dim);
     mergeLesson(true);
@@ -527,11 +527,15 @@
   }
 
   // ---------- 教程框 ----------
+  // 第三章的教程講到的左手鍵：名字（觸控時換成搖桿的方向與「前」「後」）
+  const MOVE_NAME = { Q: () => T('向前', 'forward', '前へ', 'tiến'), E: () => T('後退', 'back', '後ろへ', 'lùi'), W: () => T('上', 'up', '上', 'lên'), A: () => T('左', 'left', '左', 'trái'), S: () => T('下', 'down', '下', 'xuống'), D: () => T('右', 'right', '右', 'phải') };
+  const MOVE_TOUCH = { Q: () => T('前', 'Fwd', '前', 'Tiến'), E: () => T('後', 'Back', '後', 'Lùi'), W: () => '▲', A: () => '◀', S: () => '▼', D: () => '▶' };
   function renderCoach(v) {
     if (!v) { show('coach', false); ui.barSig = ''; return; }
     show('coach', true);
     const st = TOUCH.on && v.step.touch ? Object.assign({}, v.step, v.step.touch) : v.step, vis = st.vis || {};   // 觸控：講到鍵盤的那幾步換觸控的說法（v0.13）
-    $('coach-step').textContent = (game.tutor && game.tutor.kind === 'x13' ? T('十三筆 ', 'Thirteen strokes ', '十三画 ', 'Mười ba nét ') : T('教程 ', 'Tutorial ', 'チュートリアル ', 'Hướng dẫn ')) + (v.i + 1) + '／' + v.n;
+    const kd = game.tutor && game.tutor.kind;
+    $('coach-step').textContent = (kd === 'x13' ? T('十三筆 ', 'Thirteen strokes ', '十三画 ', 'Mười ba nét ') : kd === 't3' ? T('第三章 ', 'Chapter 3 ', '第三章 ', 'Chương 3 ') : T('教程 ', 'Tutorial ', 'チュートリアル ', 'Hướng dẫn ')) + (v.i + 1) + '／' + v.n;
     $('coach-zh').textContent = st.zh; $('coach-en').textContent = EN.ja ? st.ja : EN.vi ? st.vi || st.en : st.en;
     let h = '';
     if (vis.glyph) h = '<span class="bigch">' + vis.glyph + '</span>';
@@ -539,13 +543,16 @@
     if (vis.extra) h = R.STROKE_EXTRA.map(c => '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span><span class="nm">' + sName(c) + '</span>').join('<span class="op">　</span>');
     if (vis.keys) { const c = vis.keys; h = '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span><span class="nm">' + sName(c) + '<small data-noconv>' + T('', R.STROKES[c].name + ' · ' + R.STROKES[c].pinyin, '', R.STROKES[c].name) + '</small></span>'; }
     if (vis.ch) h = (vis.turn ? '<span class="kc big"><b>' + (TOUCH.on ? '◀' : '←') + '</b></span><span class="op">→</span>' : '') + R.SEQ[vis.ch].split('').map(c => '<span class="kc big"><b>' + R.STROKES[c].key + '</b>' + strokeSvg(c) + '</span>').join('<span class="op">＋</span>') + '<span class="op">＝</span><span class="bigch">' + vis.ch + '</span>' + meanHtml(vis.ch) + (vis.wrong ? '<span class="dim small">' + T('（1 1 才是「二」；1 2 寫錯了）', '(1 1 makes 二; 1 2 is wrong)', '（1 1 が「二」。1 2 は間違い）', '(1 1 mới là 二; 1 2 là sai)') + '</span>' : '');
+    // v0.13.13 第三章的教程：左手的鍵（觸控是搖桿的方向與「前」「後」）；兩個字並排
+    if (vis.chs) h = vis.chs.map(c => '<span class="bigch sm">' + c + '</span>' + seqHtml(R.SEQ[c])).join('<span class="op">　</span>');
+    if (vis.move) { const mv = [...vis.move].map(k => '<span class="kc big mv"><b>' + (TOUCH.on ? MOVE_TOUCH[k]() : k) + '</b><small>' + MOVE_NAME[k]() + '</small></span>').join('<span class="op">＋</span>'); h = vis.ch ? mv + '<span class="op">　</span>' + h : mv; }
     if (vis.both) h = '<span class="bigch sm">二</span>' + seqHtml(R.SEQ['二']) + '<span class="op">　</span><span class="bigch sm">卜</span>' + seqHtml(R.SEQ['卜']);
     $('coach-vis').innerHTML = h;
     $('coach').querySelector('.coach-row').classList.toggle('hidden', !v.canNext);
     ui.barSig = '';
   }
 
-  // 觸控（v0.13）：升維轉場那一句，三維、四維原本講到 Q、E（v0.13.12 以前是空白鍵、B）、V、Y、U
+  // 觸控（v0.13）：升維轉場那一句，三維、四維原本講到 Q、E（v0.13.13 起；以前是空白鍵、B）、V、Y、U
   const LORE_TOUCH = {
     3: ['紙沿著摺痕摺成一個正方體，你在裡面。按著「前」向前、「後」後退；「視角」換鏡頭（身後、高處、斜側）。它只是超正方體的八個胞之一。', 'The page folds into a cube with you inside, one of the eight cells of a tesseract. Hold Fwd or Back to move; View changes the camera (behind, above, side).', '紙が折り目に沿って立方体に折れ、あなたはその中にいる。「前」「後」を押して前後へ。「視点」でカメラを変える（背後・俯瞰・斜め）。この立方体は超立方体の八つの胞の一つにすぎない。', 'Giấy gấp theo nếp thành khối lập phương, bạn ở bên trong. Giữ «Tiến», «Lùi» để tiến lùi; «Góc nhìn» đổi máy quay (phía sau, trên cao, chếch bên). Khối này chỉ là một trong tám ô của siêu lập phương.'],
     4: ['八個胞合成超正方體，你走進它的裡面。多了一個方向 w：「w−」往 w 小、「w＋」往 w 大，「前」「後」照舊。你看得清的，只是你所在那一層的三維切面；別的 w 上的東西，只剩影子。', 'The eight cells close into a tesseract and you step inside. w− and w+ move along w; Fwd and Back work as before. What you see clearly is only the 3D slice at your own w; anything at another w is only a ghost.', '八つの胞が超立方体に閉じ、あなたはその内側へ入る。方向がもう一つ増える w：「w−」で w の小さいほうへ、「w＋」で大きいほうへ。「前」「後」はそのまま。はっきり見えるのは、いま居る層の三次元の切り口だけ。別の w にあるものは、影しか残らない。', 'Tám ô khép thành siêu lập phương, bạn bước vào bên trong. Có thêm một hướng w: «w−» về phía w nhỏ, «w+» về phía w lớn; «Tiến», «Lùi» vẫn như cũ. Thứ bạn thấy rõ chỉ là lát cắt ba chiều ở tầng w của bạn; những gì ở w khác chỉ còn là bóng.'],
@@ -1312,6 +1319,8 @@
     if (!tu || !tu.step || !tu.step.aim || box.classList.contains('hidden')) return null;
     const a = tu.step.aim, cv = bcr($('world')), at = (q) => q ? { box, pt: [cv.left + q[0], cv.top + q[1], q[2]] } : null;
     if (a === 'player') return at(render.you);
+    if (a === 'goal') { const o = tu.goal, q = o && render.proj(game, [o.x, o.y, o.z]); return q ? at([q[0], q[1], Math.max(14, o.r * q[2])]) : null; }   // v0.13.13 第三章的教程：要走去的金圈
+    if (a === 'tfoe') { const f = game.foes.find(e => e.live && e.tut && !e.doomed && e.scr); return f ? at(f.scr) : null; }   // 練習的那一個敵
     if (a === 'bar') return { box, el: $('strokebar') };
     if (a === 'wei') return { box, el: $('wei-bar') };
     if (a === 'extra') return { box, els: R.STROKE_EXTRA.map(keyEl).filter(Boolean) };

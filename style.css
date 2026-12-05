@@ -354,6 +354,7 @@ html.touch .seq i b { display: none; }   /* v0.13.8 觸控：筆順提示只畫�
 .kc .sv { width: 20px; height: 20px; }
 .kc.big { padding: 6px 10px; } .kc.big b { font-size: 18px; } .kc.big .sv { width: 30px; height: 30px; }
 .kc.lock { opacity: .35; }
+.kc.mv small { font-size: 13px; color: var(--ink-2); }   /* v0.13.13 第三章的教程：左手的鍵與它往哪走 */
 .bigch { font: 54px/1 var(--font); color: var(--ink); vertical-align: middle; margin: 0 6px; }
 .bigch.sm { font-size: 32px; }
 .op { font: 22px var(--font); color: var(--dim); margin: 0 4px; vertical-align: middle; }

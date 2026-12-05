@@ -4,6 +4,7 @@
   'use strict';
   const U = window.U, R = window.R, P = R.P;
   const RUN_KEY = 'xieyi.zhan.run', BEST_KEY = 'xieyi.zhan.best', DIFF_KEY = 'xieyi.zhan.diff', TUT_KEY = 'xieyi.zhan.tut', ACH_KEY = 'xieyi.zhan.ach';
+  const TUT3_KEY = 'xieyi.zhan.tut3';   // v0.13.13：走過第三章的教程（先練走、再練另一隻手寫字）
   const X13_KEY = 'xieyi.zhan.x13';   // v0.11：教過十三筆（通透、爐火純青第一次進三維）；教過以後筆陣圖、字帖、習字才列出那三筆與它們的字
   // 存檔四格（v0.6）：第一格沿用 xieyi.zhan.run（舊存檔不動），第二到四格是 xieyi.zhan.run2／3／4；選到哪一格記在 xieyi.zhan.slot。
   // 第四格是「無敵」格：裡面的局不扣血（給使用者自己試玩用），不算成就、不記最遠。
@@ -157,7 +158,7 @@
     // 跟著人的紀錄：匯出時抄一份，匯入時只加不減（成就沒得過的補上、最遠取大、教過的字與小紙籤取聯集、習字次數取大）
     static meOut() {
       const g = (k) => store.get(k);
-      return { ach: g(ACH_KEY) || {}, best: g(BEST_KEY) || {}, tut: !!g(TUT_KEY), x13: !!g(X13_KEY), taught: g('xieyi.zhan.taught') || [], tips: g('xieyi.zhan.tips') || {}, copy: g('xieyi.zhan.copy') || {} };
+      return { ach: g(ACH_KEY) || {}, best: g(BEST_KEY) || {}, tut: !!g(TUT_KEY), tut3: !!g(TUT3_KEY), x13: !!g(X13_KEY), taught: g('xieyi.zhan.taught') || [], tips: g('xieyi.zhan.tips') || {}, copy: g('xieyi.zhan.copy') || {} };
     }
     static meIn(me) {   // 回：這一次多了幾個成就
       const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), has = (t, k) => Object.prototype.hasOwnProperty.call(t, k);
@@ -179,6 +180,7 @@
       }
       if (me.tut === true) store.set(TUT_KEY, 1);
       if (me.x13 === true) store.set(X13_KEY, 1);
+      if (me.tut3 === true) store.set(TUT3_KEY, 1);
       if (Array.isArray(me.taught)) {
         const t = store.get('xieyi.zhan.taught'), a = Array.isArray(t) ? t : [];
         for (const c of me.taught) if (typeof c === 'string' && /^[\u3400-\u9fff]$/.test(c) && a.indexOf(c) < 0) a.push(c);
@@ -222,6 +224,8 @@
     static setTutorialDone() { store.set(TUT_KEY, 1); }
     static x13Done() { return !!store.get(X13_KEY); }
     static setX13Done() { store.set(X13_KEY, 1); }
+    static tut3Done() { return !!store.get(TUT3_KEY); }
+    static setTut3Done() { store.set(TUT3_KEY, 1); }
     static achs() {   // v0.3 的「八胞歸一」改叫「耳聽八方」
       const a = store.get(ACH_KEY) || {};
       for (const o in R.ACH_OLD) if (a[o] && !a[R.ACH_OLD[o]]) a[R.ACH_OLD[o]] = a[o];
@@ -331,7 +335,9 @@
       else if (d === 2) this.startPage(i);
       else {
         p.ink = p.inkMax; SPACE.start(this, i); this.state = 'play'; this.saveRun({ dim: d, page: i, reward: false });
-        if (this.extraOn() && !Game.x13Done() && !this.tutor) TUTOR.startX(this);   // 十三筆：第一次在通透、爐火純青進三維（或換到這兩級），先教那三筆
+        // v0.13.13 第三章的教程：第一次進三維（第一個胞）這一關開打前，先練走、再練另一隻手寫字（可略過；主頁背後的示範局不教）。十三筆的教學排在它後面（tutor.js 的 finish）
+        if (d === 3 && i === 0 && !quiet && !Game.tut3Done() && !this.tutor) TUTOR.start3(this);
+        else if (this.extraOn() && !Game.x13Done() && !this.tutor) TUTOR.startX(this);   // 十三筆：第一次在通透、爐火純青進三維（或換到這兩級），先教那三筆
       }
     }
     // 這一章寫完了：得成就、維滿，等你按空白鍵升維（三維寫完就是卷終）
