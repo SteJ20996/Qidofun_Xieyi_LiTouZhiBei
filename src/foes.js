@@ -208,7 +208,8 @@
       } else if (act === 'spawn') {
         if (g.hostiles().length < 14) for (let i = 0; i < 3; i++) { const a = Math.random() * Math.PI * 2; FOES.spawn(g, U.pick(['一', '丨', '丿', '乀']), g.clampX(e.x + Math.cos(a) * 2.2, 1), U.clamp(e.y + Math.sin(a) * 2.2, 1, R.H - 1), { merged: true }); }
       } else if (act === 'dots') {
-        if (g.hostiles().length < 16) for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; FOES.spawn(g, '丶', g.clampX(e.x + Math.cos(a) * 1.8, 1), U.clamp(e.y + Math.sin(a) * 1.8, 1, R.H - 1), { merged: true }); }
+        const nd = e.d.dots || 6;   // v0.13.16 灑幾個、場上滿幾個就不灑（R.FOES 的 dots、dotCap）
+        if (g.hostiles().length < (e.d.dotCap || 16)) for (let i = 0; i < nd; i++) { const a = i * Math.PI * 2 / nd; FOES.spawn(g, '丶', g.clampX(e.x + Math.cos(a) * 1.8, 1), U.clamp(e.y + Math.sin(a) * 1.8, 1, R.H - 1), { merged: true }); }
       }
     },
 

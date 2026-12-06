@@ -662,6 +662,17 @@ await run('hyper', async () => {
   ok('writing 月 reaches across w and corrects it', !other.live && zh.indexOf('月') >= 0);
   const far = SPACE.spawn(g, 'float', { ch: '木', x: p.x, y: p.y, z: p.z + 3, w: Math.min(H.N, p.w + H.ghost + 1), form: 0 });
   ok('beyond the ghost range in w nothing is seen', !SPACE.seen(g, far) || Math.abs(far.w - p.w) <= H.ghost);
+  { T.quietHyper(); const gh = SPACE.spawn(g, 'float', { ch: '木', x: p.x + 1.5, y: p.y, z: p.z + 0.4, w: p.w + 3, form: 0 }); gh.spawnT = 0; gh.hp = gh.hpMax = 1000; gh.still = true;
+    try { const tp = JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}'); delete tp.ghost; localStorage.setItem('xieyi.zhan.tips', JSON.stringify(tp)); } catch (e) {}
+    document.querySelectorAll('#slips .slip').forEach(d => d.remove()); g.ghostMiss = 0;
+    for (let i = 0; i < 2; i++) { g.buf = []; g.pend = []; S('H'); T.land(); }
+    const early = !!document.querySelector('#slips .slip[data-tip="ghost"]');
+    g.buf = []; g.pend = []; S('H'); T.land(); await sleep(50);
+    const sl = document.querySelector('#slips .slip[data-tip="ghost"]');
+    ok('v0.13.16 strokes that only pass through a ghost: on the third in a row a slip says why (another w) and what to do (write it, or Y/U)', gh.hp === 1000 && g.ghostMiss === 3 && !early && !!sl && /w/.test(sl.textContent) && /Y/.test(sl.textContent), [g.ghostMiss, early, sl && sl.textContent]);
+    const same2 = SPACE.spawn(g, 'float', { ch: '中', x: p.x + 1.5, y: p.y, z: p.z + 0.4, w: p.w, form: 0 }); same2.spawnT = 0; same2.hp = same2.hpMax = 1000; same2.still = true;
+    g.buf = []; g.pend = []; S('H'); T.land();
+    ok('…a stroke that hits something resets the count; the slip is said only once (remembered)', g.ghostMiss === 0 && same2.hp < 1000 && !!JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}').ghost); }
   T.quietHyper();
   g.space.sheets.push({ axis: 'w', w: p.w + 0.6, dir: -1, speed: 4, hole: [p.x - 1.5, p.y - 1.5, p.x + 1.5, p.y + 1.5], z0: p.z - 1.5, z1: p.z + 1.5, warn: 0, dmg: 30, hit: false });
   await sleep(600); ok('a sweep along w passes you by inside the gold box', p.hp === p.hpMax);
@@ -953,6 +964,10 @@ await run('tut4', async () => {
   await write(f.t); await until(() => id() === 't4far', 3000);
   f = live()[0];
   ok('…writing it counts; then one too far along w: no ghost and nothing to write, but its dot on the w ruler is ringed and pointed at', id() === 't4far' && f && Math.abs(f.w - g.p.w) > R.HYPER.ghost && !SPACE.seen(g, f) && SPACE.targets(g).indexOf(f) < 0 && !!(ZHAN.ui.aimSpec() || {}).pt, [id(), f && f.w, g.p.w]);
+  { const d0 = Math.abs(f.w - g.p.w), x0 = f.x, z0 = f.z; await sleep(700); const d1 = Math.abs(f.w - g.p.w);
+    ok('v0.13.16 …and like a real one it drifts toward you along w (only along w) while you stand still', d1 < d0 - 0.1 && f.x === x0 && f.z === z0, [d0, d1]);
+    const wk = f.w; f.w = g.p.w + Math.sign(wk - g.p.w) * 2.6; await sleep(500);
+    ok('…but it stops just short of your slice, so it stays a ghost', Math.abs(f.w - g.p.w) >= 2.49 && !SPACE.hittable(g, f), [f.w, g.p.w]); f.w = wk; }
   { const k = f.w > g.p.w ? 'KeyU' : 'KeyY'; g.keyDown(k); await until(() => SPACE.targets(g).indexOf(f) >= 0, 4000); g.keyUp(k); }
   ok('…walking toward it along w brings its ghost back, and now it can be written', SPACE.seen(g, f) && SPACE.targets(g).indexOf(f) >= 0);
   await until(() => f.spawnT <= 0, 2000); await write(f.t); await until(() => id() === 't4qy', 3000);
@@ -975,8 +990,13 @@ await run('tut4', async () => {
   g.tutor.moved = 0; g.keyDown('KeyU'); await sleep(450); g.keyUp('KeyU');
   ok('…walking along w counts as walking', g.tutor.moved > 1.5, [g.tutor.moved]);
   ok('…every step in four languages, and the steps naming Y, U or Q have a touch wording (w−, w＋, 前)', TUTOR.T4.every(s => s.en && s.ja && s.vi) && TUTOR.T4.filter(s => /[YUQ]/.test(s.zh)).every(s => s.touch && s.touch.ja && s.touch.vi && !/[YUQ]/.test(s.touch.zh.replace(/w/g, ''))) && TUTOR.T4_END.drill.vi && TUTOR.T4_END.replay.ja);
+  { const L = TUTOR.log[TUTOR.log.length - 1], st = (id) => L && L.steps.find(c => c.id === id);
+    ok('v0.13.16 the tutorial log (memory only): this run of the chapter-4 tutorial, each step so far with its seconds, the missed sweep and the ghost strokes counted', !!L && L.kind === 't4' && L.how === 'first' && st('t4u') && st('t4u').s > 0 && st('t4s') && st('t4s').miss >= 1 && L.cur && L.cur.id === 't4m', [L && L.steps.map(c => c.id + ':' + (c.s || 0).toFixed(1) + (c.miss ? 'm' + c.miss : ''))]);
+    ok('…nothing of it goes into localStorage', !Object.keys(localStorage).some(k => /t4u|t4far|教程紀錄/.test(localStorage.getItem(k) || ''))); }
   document.getElementById('coach-skip').click(); await sleep(80);
   ok('skipping ends it: remembered in xieyi.zhan.tut4, coach hidden, the practice enemies and sweep gone', !g.tutor && localStorage.getItem('xieyi.zhan.tut4') === '1' && document.getElementById('coach').classList.contains('hidden') && !g.foes.some(e => e.tut) && !g.space.sheets.some(s => s.tut));
+  { const L = TUTOR.log[TUTOR.log.length - 1], t = TUTOR.logText(), c = ZHAN.ui.sayCtx();
+    ok('…the log says where it was skipped (the last three runs, newest last), and the feedback text carries it at the end (sayCtx)', L.end === 't4m' && /^教程紀錄：/.test(t) && /(：|；)第四章（跳過於 t4m）t4a [0-9.]+ 秒、/.test(t) && /t4s [0-9.]+ 秒（沒躲進1）/.test(t) && TUTOR.log.length <= 3 && c.endsWith(t) && c.indexOf('\n教程紀錄') > 0, [t, c.slice(-80)]); }
   await until(() => g.space.wave >= 0, 4000);
   ok('…and the level begins', g.space.wave >= 0);
   g.enterLevel(0); await sleep(50);

@@ -130,6 +130,7 @@
         return e;
       }
       if (o.still) e.still = true;   // v0.13.13 第三章的教程：站著不動的練習靶
+      if (o.wNear) e.wNear = o.wNear;   // v0.13.16 第四章教程「太遠的字」：前後上下左右不動，只沿 w 靠過來，離你這一層還有 wNear 格就停（一直是影子）
       if (o.tut) e.tut = true;
       g.foes.push(e);
       return e;
@@ -223,7 +224,7 @@
       const slow = (e.slowT > 0 ? 0.6 : 1) * K, frozen = e.stunT > 0 || e.rootT > 0;
       if (e.kind === 'float' || e.kind === 'dot') {
         const B = S[e.kind], d3 = dist4(g, e);
-        if (!frozen && !e.still && hyper(g)) { const ww = dw(g, e); e.w -= Math.sign(ww) * Math.min(H[e.kind].wspd * slow, Math.abs(ww) * 2) * fdt; }   // 四維：也沿 w 靠過來（教程的靶不動，連 w 也不動：v0.13.15）
+        if (!frozen && (!e.still || e.wNear) && hyper(g)) { const ww = dw(g, e); if (!e.wNear || Math.abs(ww) > e.wNear) e.w -= Math.sign(ww) * Math.min(H[e.kind].wspd * slow, Math.abs(ww) * 2) * fdt; }   // 四維：也沿 w 靠過來（教程的靶不動，連 w 也不動：v0.13.15；v0.13.16 wNear 的只沿 w 靠過來）
         if (!frozen && !e.still && d3 > 0.9) {
           const wob = e.kind === 'dot' ? Math.sin(g.t * 3 + e.wob) * 0.8 : 0;
           const [nx, ny] = U.norm(p.x - e.x + wob, p.y - e.y - wob);
@@ -392,8 +393,13 @@
       const s = R.STROKES[pe.code], dmg = g.strokeDmg(pe.code) * (k || 1), mk = pe.mark;
       const at = (e) => e.live && !e.doomed && e.spawnT <= 0 && e.kind !== 'shield' && !(e.kind === 'boss' && e.shields.length) &&
         Math.abs(e.z - mk.z) <= S.slice + (e.kind === 'boss' ? 1.2 : e.r * 0.5) && (!hyper(g) || Math.abs((e.w || 0) - pe.w) <= H.wSlice + (e.kind === 'boss' ? 0.6 : 0));
-      if (s.dot) { for (const e of g.foes.slice()) if (at(e) && U.dist(e.x, e.y, mk.x, mk.y) <= s.r + e.r) g.hitFoe(e, dmg, { code: pe.code, stagger: s.stagger }); }
-      else for (const e of g.foes.slice()) if (at(e) && window.ZHAN_INPUT.polyDist(e.x, e.y, mk.pts) <= R.STROKE_W / 2 + e.r) g.hitFoe(e, dmg, { code: pe.code, slow: s.slow, push: s.push, big: s.big, stun: s.stun, pull: s.pull });
+      const on = (e) => s.dot ? U.dist(e.x, e.y, mk.x, mk.y) <= s.r + e.r : window.ZHAN_INPUT.polyDist(e.x, e.y, mk.pts) <= R.STROKE_W / 2 + e.r;
+      const opt = s.dot ? { code: pe.code, stagger: s.stagger } : { code: pe.code, slow: s.slow, push: s.push, big: s.big, stun: s.stun, pull: s.pull };
+      // v0.13.16 筆穿過影子：同一張紙上、筆也畫過它，只是不在同一個 w（看得到影子）。只穿過影子、什麼都沒打到的筆連著三筆，ui 說一次「影子筆打不到」
+      const ghost = (e) => hyper(g) && e.live && !e.doomed && e.spawnT <= 0 && e.kind !== 'shield' && !(e.kind === 'boss' && e.shields.length) && Math.abs(e.z - mk.z) <= S.slice + (e.kind === 'boss' ? 1.2 : e.r * 0.5) && SPACE.seen(g, e);
+      let hit = false, thru = false;
+      for (const e of g.foes.slice()) { if (at(e)) { if (on(e)) { g.hitFoe(e, dmg, opt); hit = true; } } else if (ghost(e) && on(e)) thru = true; }
+      if (hit) g.ghostMiss = 0; else if (thru) { g.ghostMiss = (g.ghostMiss || 0) + 1; g.emit('ghostmiss', g.ghostMiss); }
       mk.ghost = false; mk.t = 0; mk.life = 0.9;
     },
     hittable(g, e) { return e.live && !e.doomed && e.spawnT <= 0 && e.kind !== 'shield' && !(e.kind === 'boss' && e.shields.length) && SPACE.inSlice(g, e); },

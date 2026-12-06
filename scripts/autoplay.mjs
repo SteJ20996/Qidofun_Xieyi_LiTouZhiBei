@@ -3,7 +3,7 @@
 //   一維：面向較近的那一邊，照最前面那個字的筆順寫。
 //   二維：躲紅線紅圈墨池飛墨、離開散筆的線、找降維的缺口；眼前有錯字就寫它的字（正字），否則挑打得到最多敵的那一筆；墨多時寫大（識了太就寫太）。
 //   三維：躲飛墨、落雷、火；鑽降維紙與山的洞；寫最近那個敵的字；墨點與露出來的塗就對齊深度用筆打。
-//   四維：同三維；要打墨點或塗時用 Y／U 對齊 w（可以同時前後走）；沿 w 壓過來的降維就躲進金色方盒子。
+//   四維：同三維；要打墨點或塗時用 Y／U 對齊 w（可以同時前後走）；沿 w 壓過來的降維就躲進金色方盒子；沒有寫得到的字就走向最近那一個（v0.13.16，只在四維：w 上太遠先沿 w 走、在身後就退）。
 // 用法：先 `python3 -m http.server 8123`，再 `NODE_PATH=$(npm root -g) node scripts/autoplay.mjs [局數] [難度] [每筆幾息] [寫錯機率] [從第幾維起] [url]`
 // 環境變數 GOD=1：不死，每次挨打後命補滿，只記「該掉多少命」——拿來量難度指數（同一雙手在三種難度下各挨多少傷）。
 import { createRequire } from 'node:module';
@@ -144,7 +144,15 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god,
     const live = g.foes.filter(e => e.live && e.spawnT <= 0 && !e.doomed);
     const melee = live.filter(e => e.kind === 'dot' || (e.kind === 'boss' && !e.shields.length)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z))[0];
     if (!danger && melee) { dz = U.clamp(melee.z - p.z, -1, 1); if (hy) dw = U.clamp((melee.w || 0) - p.w, -1, 1); const d = Math.hypot(melee.x - p.x, melee.y - p.y); if (d > 1.6) { dx += (melee.x - p.x) / d; dy += (melee.y - p.y) / d; } }
-    if (!danger && !melee && !SPACE.targets(g).length && live.some(e => !SPACE.seen(g, e))) dz = 1;   // 水氣裡看不見：往前走
+    if (!danger && !melee && !SPACE.targets(g).length) {   // 沒有寫得到的字
+      // v0.13.16 四維：走向最近那一個——w 上太遠先沿 w 對過去（w 尺上畫著每個敵的 w，人看得到）、在身後就退。v0.13.15 以前只會往前走，
+      // 敵在 w 上太遠就頂著牆空走幾十秒到幾分鐘、被墨點磨死。三維照舊（只在水氣裡看不見時往前走）：三維也走過去的話，慢手的機器人會自己撞進墨點堆
+      const d4 = (e) => Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z, (e.w || 0) - p.w);
+      const o = hy && live.filter(e => e.seq && e.seq.length >= 2).sort((a, b) => d4(a) - d4(b))[0];
+      if (o && Math.abs((o.w || 0) - p.w) > R.HYPER.ghost - 1.5) dw = Math.sign((o.w || 0) - p.w);
+      else if (o && o.z < p.z - 1.5) dz = -1;
+      else if (live.some(e => !SPACE.seen(g, e))) dz = 1;   // 水氣裡看不見：往前走
+    }
     if (fireDz) dz = fireDz;
     // 山：要穿牆就先走到洞口
     if (def.walls && Math.abs(dz) > 0.3) for (const w of def.walls) if ((w.z - p.z) * dz > 0 && Math.abs(w.z - p.z) < 1.5 && !SPACE.inHole(p, w.hole)) { const hx = (w.hole[0] + w.hole[2]) / 2, hy = (w.hole[1] + w.hole[3]) / 2; dx = U.clamp(hx - p.x, -1, 1) * 2; dy = U.clamp(hy - p.y, -1, 1) * 2; }

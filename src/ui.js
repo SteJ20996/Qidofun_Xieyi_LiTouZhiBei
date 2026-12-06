@@ -457,6 +457,12 @@
   });
   game.on('scatter', () => { if (game.dim >= 2) tip('scatter', T('筆散了：寫不成這一關的字，筆就散掉。照筆順寫成字，筆才落實。', 'Your strokes scattered: they only land when they make one of this level’s characters. Write one in stroke order.', '画が散った：この関の字にならない画は散る。筆順どおり字に書き上げると、画が実になる。', 'Nét bút tan mất: nét chỉ thành thật khi viết thành một chữ của màn này. Hãy viết đúng thứ tự nét.'), 'you'); });
   game.on('solid', () => { if (game.dim >= 2) tip('solid', T('成字了：寫過的筆落實、打出去。字的筆越多，打得越重。', 'A character! Its strokes land for real and strike. The more strokes, the harder they hit.', '字になった：書いた画が実になって打ち出される。画が多い字ほど強い。', 'Thành chữ! Các nét đã viết thành thật và đánh ra. Chữ càng nhiều nét, đánh càng mạnh.'), 'you'); });
+  game.on('ghostmiss', (n) => {   // v0.13.16 連著三筆只穿過影子、什麼都沒打到：說一次為什麼、怎麼辦（教程裡也說：那時正是該懂的時候）
+    if (n < 3) return;
+    const tc = window.TOUCH && TOUCH.on;
+    tip('ghost', tc ? T('影子筆打不到：它在別的 w 上。寫它頭上的字（字飛得過去），或按「w−」「w＋」走到同一個 w 再打。', 'Strokes pass through a ghost: it is at another w. Write the character above it (characters fly across w), or tap w− / w+ to reach its w and strike.', '画は影を素通りする：別の w にいる。頭上の字を書く（字は w を越えて飛ぶ）か、「w−」「w＋」で同じ w まで行ってから打つ。', 'Nét đi xuyên qua bóng: nó ở w khác. Hãy viết chữ trên đầu nó (chữ bay qua được w), hoặc chạm «w−» / «w＋» tới cùng w rồi đánh.')
+      : T('影子筆打不到：它在別的 w 上。寫它頭上的字（字飛得過去），或按 Y／U 走到同一個 w 再打。', 'Strokes pass through a ghost: it is at another w. Write the character above it (characters fly across w), or press Y / U to reach its w and strike.', '画は影を素通りする：別の w にいる。頭上の字を書く（字は w を越えて飛ぶ）か、Y／U で同じ w まで行ってから打つ。', 'Nét đi xuyên qua bóng: nó ở w khác. Hãy viết chữ trên đầu nó (chữ bay qua được w), hoặc nhấn Y / U tới cùng w rồi đánh.'), 'you');
+  });
   game.on('buf', () => renderBrush());
   game.on('ready', (ch) => { ui.readyAt[ch] = performance.now(); ui.lastSig = ''; });   // v0.13.13 條跑完：那一格重畫時閃一下
   game.on('stroke', (c) => flashKey(c, 'hit'));
@@ -1777,7 +1783,8 @@
     const lang = EN.vi ? 'Tiếng Việt' : EN.ja ? '日本語' : EN.on ? 'English' : window.I18N && I18N.hans ? '简体' : '繁體';
     const s = game.state !== 'start' && game.run ? game.homeRun() : null;
     const input = window.TOUCH && TOUCH.on ? T('觸控', 'touch', 'タッチ', 'cảm ứng') + (document.documentElement.classList.contains('rot') ? T('（直拿轉橫）', ' (portrait, turned)', '（縦持ちを横に）', ' (dọc, xoay ngang)') : '') : T('鍵盤', 'keyboard', 'キーボード', 'bàn phím');
-    return '（' + ['力透紙背 v' + R.VERSION + (Game.demo() ? T(' 試玩', ' demo', ' 体験版', ' bản thử') : ''), s ? saveText(s) : T('起始頁', 'start page', 'タイトル画面', 'trang chính'), lang, input, VW() + '×' + VH()].join(' · ') + '）';
+    const tl = window.TUTOR && TUTOR.logText ? TUTOR.logText() : '';   // v0.13.16 這一次開著遊戲時走過的教程：每一步幾秒（只在記憶體裡，送出時才附）
+    return '（' + ['力透紙背 v' + R.VERSION + (Game.demo() ? T(' 試玩', ' demo', ' 体験版', ' bản thử') : ''), s ? saveText(s) : T('起始頁', 'start page', 'タイトル画面', 'trang chính'), lang, input, VW() + '×' + VH()].join(' · ') + '）' + (tl ? '\n' + tl : '');
   }
   XFER.init({
     sayCtx,
@@ -1896,5 +1903,5 @@
   if (params.get('autostart') === '1') begin(false, { prologue: params.get('pro') === '1', tutorial: params.get('tut') === '1' });
   requestAnimationFrame(frame);
 
-  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, pausePage, openCard, openSaves, goHome, begin, drill3, drill4, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
+  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, sayCtx, setPause, pausePage, openCard, openSaves, goHome, begin, drill3, drill4, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
 })();

@@ -199,10 +199,10 @@
   function openSay(anchor) {
     show(T('回饋', 'Feedback', 'ご意見', 'Góp ý'),
       T('卡在哪裡、哪裡好玩、哪裡看不懂，都可以說。照下面三個問題寫幾句就好，不想答的空著。', 'Where you got stuck, what was fun, what was confusing: say anything. A few lines on the questions below is plenty; leave out any you like.', '詰まったところ、面白かったところ、わかりにくかったところ、なんでもどうぞ。下の問いに数行ずつ書けば十分。答えたくないものは空けておいてかまわない。', 'Chỗ bị kẹt, chỗ vui, chỗ khó hiểu — điều gì cũng được. Viết vài dòng theo các câu hỏi dưới đây là đủ; câu nào không muốn trả lời thì để trống.'),
-      T('寫好了按「寫信」，會打開你的郵件程式、寄到 ' + SAY_MAIL + '；在 claude.ai 上也可以按「留言」貼上送出。都用不了的話，按「複製」或「存成檔案」，寄到 ' + SAY_MAIL + '。文末會附上版號、你在哪一關、難度與語言。',
-        'When you are done, press “Email” to open your mail app addressed to ' + SAY_MAIL + '; on claude.ai you can also press “Comment” and paste it in. If neither works, press “Copy” or “Save as file” and send it to ' + SAY_MAIL + '. The version, your level, difficulty and language are added at the end.',
-        '書けたら「メール」を押すと、メールアプリが ' + SAY_MAIL + ' 宛てで開く。claude.ai なら「コメント」で貼り付けて送ることもできる。どちらも使えなければ「コピー」か「ファイルに保存」して ' + SAY_MAIL + ' へ送ってほしい。末尾に版番号・いまの面・難易度・言語が付く。',
-        'Viết xong, nhấn «Gửi thư» để mở ứng dụng thư gửi tới ' + SAY_MAIL + '; trên claude.ai còn có thể nhấn «Bình luận» rồi dán vào. Nếu cả hai đều không được, nhấn «Sao chép» hoặc «Lưu thành tệp» rồi gửi tới ' + SAY_MAIL + '. Cuối thư sẽ kèm phiên bản, màn bạn đang chơi, độ khó và ngôn ngữ.'));
+      T('寫好了按「寫信」，會打開你的郵件程式、寄到 ' + SAY_MAIL + '；在 claude.ai 上也可以按「留言」貼上送出。都用不了的話，按「複製」或「存成檔案」，寄到 ' + SAY_MAIL + '。文末會附上版號、你在哪一關、難度與語言；這次開著遊戲時走過教程的話，也附上每一步花了幾秒（只在你送出時附上，不另外存）。',
+        'When you are done, press “Email” to open your mail app addressed to ' + SAY_MAIL + '; on claude.ai you can also press “Comment” and paste it in. If neither works, press “Copy” or “Save as file” and send it to ' + SAY_MAIL + '. The version, your level, difficulty and language are added at the end; if you went through a tutorial this session, so are the seconds each step took (added only when you send it, never stored).',
+        '書けたら「メール」を押すと、メールアプリが ' + SAY_MAIL + ' 宛てで開く。claude.ai なら「コメント」で貼り付けて送ることもできる。どちらも使えなければ「コピー」か「ファイルに保存」して ' + SAY_MAIL + ' へ送ってほしい。末尾に版番号・いまの面・難易度・言語が付く。今回チュートリアルを通ったなら、各手順にかかった秒数も付く（送るときだけ付け、保存はしない）。',
+        'Viết xong, nhấn «Gửi thư» để mở ứng dụng thư gửi tới ' + SAY_MAIL + '; trên claude.ai còn có thể nhấn «Bình luận» rồi dán vào. Nếu cả hai đều không được, nhấn «Sao chép» hoặc «Lưu thành tệp» rồi gửi tới ' + SAY_MAIL + '. Cuối thư sẽ kèm phiên bản, màn bạn đang chơi, độ khó và ngôn ngữ; nếu lần này bạn đã đi qua phần hướng dẫn thì kèm cả số giây mỗi bước (chỉ kèm khi bạn gửi, không lưu lại).'));
     const tpl0 = SAY_TPL[EN.ja ? 2 : EN.vi ? 3 : EN.on ? 1 : 0], tpl = !EN.on && window.I18N && I18N.t ? I18N.t(tpl0) : tpl0, a = area(tpl, false);   // 選了簡體就給簡體的題目
     a.rows = 9; $('xfer').classList.add('say');   // 手機橫拿時文字框高一點（樣式在 style.css）
     const ctx = api && api.sayCtx ? api.sayCtx() : 'v' + R.VERSION;
