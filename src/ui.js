@@ -1595,7 +1595,7 @@
   // 初見（v0.13.10）：第一次遇到的敵種，頭上掛一張名籤說它會做什麼、怎麼對付；每種只說一次（跟著人，記在 xieyi.zhan.tips 的 meet:種類）。
   // 一維由教程教；三維的塗有「塗來了」那一句，不另說
   const MEET = {
-    dot2: [['墨點', '抖著飄過來，碰到就傷。筆落實時掃得到它。'], ['Ink dot', 'It wobbles in and hurts on contact. Strokes that land sweep it away.'], ['墨点', 'ふらふら寄ってきて、触れると傷を受ける。実になった画で払える。'], ['Chấm mực', 'Lắc lư bay tới, chạm vào là mất máu. Nét đã thành thật quét được nó.']],
+    dot2: [['墨點', '抖著飄過來，咬一口就散。落實的筆掃得到它，斃了它才掉墨。'], ['Ink dot', 'It wobbles in, bites once and splatters. Strokes that land sweep it away; only a dot you strike down drops ink.'], ['墨点', 'ふらふら寄ってきて、一度かむと散る。実になった画で払える。倒したときだけ墨を落とす。'], ['Chấm mực', 'Lắc lư bay tới, cắn một phát rồi tan. Nét đã thành thật quét được nó; chỉ khi bạn hạ nó mới rơi mực.']],   // v0.13.18 咬一口就散
     line2: [['散筆', '只沿自己那條線衝；泛紅、畫出路線時，閃開那條線。'], ['Stray stroke', 'It charges only along its own line. When it turns red and marks its path, step off that line.'], ['散筆', '自分の線に沿ってだけ突っ込む。赤くなって道筋が見えたら、その線からよける。'], ['Nét lạc', 'Chỉ lao theo đường của chính nó. Khi nó đỏ lên và vẽ ra đường lao, hãy tránh khỏi đường đó.']],
     glyph2: [['錯字', '寫出它這個字就正了它，不耗墨。靠近時頭上有筆順。'], ['Wrong character', 'Write the character it shows to correct it — no ink needed. Up close, its stroke order appears above it.'], ['誤字', 'その字を書けば正せる。墨はいらない。近づくと頭上に筆順が出る。'], ['Chữ sai', 'Viết đúng chữ đó là sửa được nó, không tốn mực. Lại gần sẽ thấy thứ tự nét trên đầu nó.']],
     boss2: [['塗', '泛紅蓄勢、要甩墨時露出來，那時打它傷加倍。'], ['塗', 'When it glows red, winding up to fling ink, it is exposed: hits then do double damage.'], ['塗', '赤く溜めて墨を飛ばそうとする時に隙が出る。その時に打つとダメージ二倍。'], ['塗', 'Khi đỏ lên lấy đà hất mực là lúc nó hở ra: đánh lúc đó sát thương gấp đôi.']],

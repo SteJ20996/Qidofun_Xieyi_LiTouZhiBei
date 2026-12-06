@@ -85,7 +85,10 @@
       FOES.bound(g, e);
       // 碰到人（或分身）就傷；衝與撲另算，在各自的狀態裡
       if (!e.ally && d.touch && e.touchCd <= 0 && e.st !== 'charge' && e.st !== 'lunge' && U.dist(e.x, e.y, tg.x, tg.y) < e.r + tg.r) {
-        if (FOES.strike(g, e, tg, d.touch)) e.touchCd = 1;
+        if (FOES.strike(g, e, tg, d.touch)) {
+          e.touchCd = 1;
+          if (d.dim === 0) { e.live = false; g.dropFoe(e); FOES.shatter(g, e); }   // v0.13.18 墨點咬一口就散：不算你斃的、不掉墨、不推字帖的條（三維 v0.13.17 的 SPACE.splat 同一條）
+        }
       }
     },
     // 不出紙、碰土牆；散筆衝進土牆就暈

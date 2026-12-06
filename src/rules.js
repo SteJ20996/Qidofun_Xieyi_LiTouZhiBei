@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.13.17';
+  R.VERSION = '0.13.18';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -246,7 +246,7 @@
   // ---------- 二維：敵 ----------
   // dim：維數（0 點、1 筆、2 字、3 塗）。hp、spd（格／息）、r、touch（碰到的傷）、dmg（招的傷）、ink（死後掉的墨）
   R.FOES = {
-    '丶': { dim: 0, name: '墨點', hp: 14, spd: 3.0, r: 0.3, touch: 6, ink: 3 },
+    '丶': { dim: 0, name: '墨點', hp: 14, spd: 3.0, r: 0.3, touch: 6, ink: 3 },   // v0.13.18 咬一口就散（foes.js 的 update）；斃了才掉墨
     '一': { dim: 1, name: '散筆', axis: 'H', hp: 36, spd: 1.3, r: 0.45, dmg: 14, charge: 11, ink: 5 },
     '丨': { dim: 1, name: '散筆', axis: 'S', hp: 36, spd: 1.3, r: 0.45, dmg: 14, charge: 11, ink: 5 },
     '丿': { dim: 1, name: '散筆', axis: 'P', hp: 36, spd: 1.3, r: 0.45, dmg: 14, charge: 11, ink: 5 },

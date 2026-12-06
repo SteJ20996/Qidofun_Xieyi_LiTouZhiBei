@@ -384,6 +384,14 @@ await run('ghost', async () => {
     ok('v0.13.17 Story/Beginner: a finished character that could still grow (十 → 土) is formed at once when the next stroke cannot extend it; that stroke starts the next character', e.hp < 1000 && g.buf.join('') === 'P' && g.pend.length === 1 && !g.marks.some(m => m.fall), { hp: e.hp, buf: g.buf.join(''), fall: g.marks.filter(m => m.fall).length });
     g.bufWait = 99; g.tryCommit(true); g.run.diff = was0;
   }
+  {   // v0.13.18 二維的墨點也咬一口就散（照三維 v0.13.17）：不算你斃的、不掉墨、不推字帖的條；斃了它照舊掉墨
+    quiet(0); g.marks = []; p.ink = 0; p.jade = 0; p.hp = p.hpMax; p.iframe = 0;
+    const k0 = g.run.kills, dr0 = g.drops.length, bite = put('丶', p.x + 0.3, p.y); bite.hp = bite.hpMax = 1e9;
+    await T.until(() => p.hp < p.hpMax, 1500); const hp1 = p.hp; await sleep(2200);
+    ok('v0.13.18 a 2D ink dot bites once and splatters: one bite, gone, not your kill, no ink dropped', hp1 < p.hpMax && p.hp === hp1 && !bite.live && g.foes.indexOf(bite) < 0 && g.run.kills === k0 && g.drops.length === dr0, [p.hpMax, hp1, p.hp, bite.live, g.run.kills - k0, g.drops.length - dr0]);
+    quiet(0); const dr1 = g.drops.length, kd = put('丶', p.x + 3, p.y); kd.stunT = 1e9; g.killFoe(kd);
+    ok('…a dot you strike down still drops its ink', g.drops.length > dr1, g.drops.length - dr1);
+  }
   const want2 = new Set([...g.run.learned, ...'十人大土口寸干刃子巾夕']);
   ok('v0.13.4 the 2D character list: your spells plus the chapter’s eleven wrong characters', g.levelChars().length === want2.size && g.levelChars().every(c => want2.has(c)), g.levelChars().join(''));
   // 故事、入門寫錯寬容（使用者選乙）：寫到一半、接不上的那一筆只散它自己，前面的留著
