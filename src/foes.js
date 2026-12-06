@@ -189,7 +189,7 @@
           const vert = !g.mob && ph === 3 && (e.sweeps = (e.sweeps || 0) + 1) % 2 === 0;   // 環上只有橫掃（沒有左右的邊可以從頭掃到尾）
           e.sweepT = (ph === 3 ? 9 : 11) / g.foeMul('spd');
           const span = vert ? R.H : R.W, gw = 3.2, g0 = g.mob ? p.x + U.rand(-8, 5) : U.rand(0.5, span - gw - 0.5);
-          g.hz.push({ kind: 'sweep', side: 'foe', axis: vert ? 'v' : 'h', pos: -0.4, speed: vert ? R.W / 4.5 : R.H / 3.4, gap: [g0, g0 + gw], dmg: 30, warn: 1.4, t: 0, hit: new Set(), boom: true });
+          g.hz.push({ kind: 'sweep', side: 'foe', axis: vert ? 'v' : 'h', pos: -0.4, speed: vert ? R.W / 4.5 : R.H / 3.4, gap: [g0, g0 + gw], dmg: 30, warn: 1.4, t: 0, hit: new Set(), boom: true, by: e, cost: e.d.sweepCost || 0 });   // by／cost：躲過了，塗自己淡一層（v0.13.19，game.js 的 updateHazards）
           SFX.sweep();
         }
       }
@@ -205,8 +205,8 @@
         for (let i = 0; i < 2; i++) spots.push([g.clampX(p.x + U.rand(-3, 3), 1), U.clamp(p.y + U.rand(-3, 3), 1, R.H - 1)]);
         for (const [x, y] of spots) g.hz.push({ kind: 'pool', side, x, y, r: 1.3, warn: 1.0, t: 0, life: 5, dmg: 9 * 0.25, tick: 0, hit: new Set(), seed: (Math.random() * 1e9) | 0 });
       } else if (act === 'fling') {   // 甩墨：幾團墨（fling）朝四面飛
-        const a0 = e.flingA !== undefined ? e.flingA : Math.random() * Math.PI, n = e.d.fling || 8;
-        for (let i = 0; i < n; i++) { const a = a0 + i * Math.PI * 2 / n; g.hz.push({ kind: 'blob', side, x: e.x, y: e.y, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5, r: 0.35, range: 16, dmg: 10, warn: 0, t: 0, hit: new Set() }); }
+        const a0 = e.flingA !== undefined ? e.flingA : Math.random() * Math.PI, n = e.d.fling || 8, vol = { hit: false };   // vol：同一次甩的墨最多中一團（v0.13.19：貼著塗時幾團同一幀打中，紅線看得到也閃不掉）
+        for (let i = 0; i < n; i++) { const a = a0 + i * Math.PI * 2 / n; g.hz.push({ kind: 'blob', side, x: e.x, y: e.y, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5, r: 0.35, range: 16, dmg: 10, warn: 0, t: 0, hit: new Set(), vol }); }
         SFX.fling();
       } else if (act === 'spawn') {
         if (g.hostiles().length < 14) for (let i = 0; i < 3; i++) { const a = Math.random() * Math.PI * 2; FOES.spawn(g, U.pick(['一', '丨', '丿', '乀']), g.clampX(e.x + Math.cos(a) * 2.2, 1), U.clamp(e.y + Math.sin(a) * 2.2, 1, R.H - 1), { merged: true }); }

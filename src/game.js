@@ -1009,17 +1009,26 @@
           if (p.noT > 0 && U.dist(h.x, h.y, p.x, p.y) < 1.3) { h.dead = true; continue; }   // 不：碰到的墨抹掉
           for (const s of this.sp) if (s.kind === 'wall' && U.segDist(h.x, h.y, s.ax, s.ay, s.bx, s.by) < h.r + 0.3) h.dead = true;
           if ((!this.mob && (h.x < -1 || h.x > R.W + 1)) || h.y < -1 || h.y > R.H + 1 || h.range <= 0) h.dead = true;
-          if (!h.dead && U.dist(h.x, h.y, p.x, p.y) <= h.r + p.r && this.hurt(h.dmg, 'blob')) h.dead = true;
+          if (!h.dead && !(h.vol && h.vol.hit) && U.dist(h.x, h.y, p.x, p.y) <= h.r + p.r && this.hurt(h.dmg, 'blob')) { h.dead = true; if (h.vol) h.vol.hit = true; }   // 同一次甩的墨最多中一團（v0.13.19）
         } else if (h.kind === 'sweep') {
           h.pos += h.speed * dt;
           const along = h.axis === 'h' ? p.x : p.y, across = h.axis === 'h' ? p.y : p.x;
           const inGap = along >= h.gap[0] && along <= h.gap[1];
           if (!h.hit.has('p') && Math.abs(across - h.pos) < 0.35 + p.r && !inGap) { if (this.hurt(h.dmg, 'sweep')) h.hit.add('p'); }
-          if (h.pos > (h.axis === 'h' ? R.H : h.end || R.W) + 0.5) h.dead = true;
+          if (h.pos > (h.axis === 'h' ? R.H : h.end || R.W) + 0.5) { h.dead = true; if (h.cost && !h.hit.has('p')) this.sweepFade(h); }
         }
         if (h.life !== undefined && h.kind !== 'sweep' && h.kind !== 'blob' && h.t >= h.life) h.dead = true;
       }
       this.hz = this.hz.filter(h => !h.dead);
+    }
+
+    // v0.13.19 塗白掃一遍：降維那一掃沒打到人（躲進缺口、或閃過去），掃過整條紙的墨是從它身上來的，它自己淡一層（R.FOES['塗'].sweepCost）。
+    // 最少留 1：最後一下留給人。死在莫比烏斯環上的不是挨得比較重（每息掉的命跟活下來的一樣），是仗拖得太長（docs/SPEC.md §2.51）
+    sweepFade(h) {
+      const b = h.by; if (!b || !b.live || b !== this.boss || this.state !== 'play' || b.hp <= 1) return;
+      b.hp = Math.max(1, U.r4(b.hp - b.hpMax * h.cost)); b.flash = 0.25;
+      this.text('淡', b.x, b.y - b.r - 0.3, 'gold');
+      if (!b.fadeTold) { b.fadeTold = true; this.emit('toast', { s: '白掃一遍：塗自己淡了一層', k: 'gold', at: { ev: [b.x, b.y] } }); }
     }
 
     // ---------- 二維：人放出去的東西（飛墨、土牆、分身、火）與延時 ----------

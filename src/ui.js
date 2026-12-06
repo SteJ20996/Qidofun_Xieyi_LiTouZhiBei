@@ -818,7 +818,7 @@
         kicker = '第二章 · 第三面'; title = 'メビウスの帯';
         body = '<p>帯を半回転ひねって端をつなぐ：<b>面も縁も一つだけ</b>。この面には左右の端がなく、画面があなたと一緒に巻く。</p>' +
           '<p>一方向に歩き続けると、一周（32 マス）で元の場所に戻るが<b>上下逆さま</b>。反対側から回ってくる敵の字も逆さま。右上の小さな輪が、あなたと塗の位置。</p>' +
-          '<p class="dim small">塗は HP が半分を切ると次元を下げる：墨の線が上から下へ掃き、金色の隙間が一つだけ残る。塗が赤くなって墨を投げる構えのときがむき出しの時：そのとき打てば、ダメージ二倍。</p>';
+          '<p class="dim small">塗は HP が半分を切ると次元を下げる：墨の線が上から下へ掃き、金色の隙間が一つだけ残る。隙間に逃げ込めばその一掃きは空振り、塗が自分で一層薄れる。塗が赤くなって墨を投げる構えのときがむき出しの時：そのとき打てば、ダメージ二倍。</p>';
       } else if (dim === 3 && page === 1) {
         kicker = '第三章 · 超立方体'; title = '八つの胞';
         body = '<p>さっきの立方体は、<b>超立方体</b>（四次元の立方体、正八胞体）の一つの胞だった。立方体が六つの正方形に囲まれるように、超立方体は八つの立方体に囲まれる。</p>' +
@@ -835,7 +835,7 @@
         kicker = 'Chương 2 · Màn 3'; title = 'Dải Möbius';
         body = '<p>Vặn dải giấy nửa vòng rồi nối hai đầu: <b>chỉ còn một mặt, một mép</b>. Màn này không có mép trái phải, màn hình cuộn theo bạn.</p>' +
           '<p>Cứ đi một hướng, hết một vòng (32 ô) bạn về chỗ cũ nhưng <b>lộn ngược</b>; địch vòng từ đầu kia tới, chữ cũng lộn ngược. Vòng nhỏ ở góc trên bên phải cho biết bạn và 塗 đang ở đâu.</p>' +
-          '<p class="dim small">Khi máu còn dưới một nửa, 塗 sẽ hạ chiều: một vệt mực quét từ trên xuống, chỉ chừa một khe vàng. Lúc 塗 đỏ lên lấy đà hất mực là lúc nó lộ ra: đánh lúc ấy, sát thương gấp đôi.</p>';
+          '<p class="dim small">Khi máu còn dưới một nửa, 塗 sẽ hạ chiều: một vệt mực quét từ trên xuống, chỉ chừa một khe vàng. Nấp vào khe thì lượt quét ấy hụt, 塗 tự nhạt đi một lớp. Lúc 塗 đỏ lên lấy đà hất mực là lúc nó lộ ra: đánh lúc ấy, sát thương gấp đôi.</p>';
       } else if (dim === 3 && page === 1) {
         kicker = 'Chương 3 · Siêu lập phương'; title = 'Tám ô';
         body = '<p>Khối lập phương vừa rồi là một ô của <b>siêu lập phương</b> (khối lập phương bốn chiều). Siêu lập phương được bao bởi tám khối lập phương, cũng như khối lập phương được bao bởi sáu hình vuông.</p>' +
@@ -852,7 +852,7 @@
         kicker = 'Chapter 2 · Level 3'; title = 'The Möbius strip';
         body = '<p>Twist a strip half a turn and join its ends: <b>one side, one edge</b>. There is no left or right border here; the view scrolls with you.</p>' +
           '<p>Walk one way and after one lap (32 cells) you are back where you started, but <b>upside down</b>; enemies coming around the loop look upside down too. The little ring at the upper right shows where you and 塗 are.</p>' +
-          '<p class="dim small">Below half HP, 塗 sweeps: a line of ink crosses the strip from top to bottom, leaving one golden gap. When 塗 turns red to wind up a fling, it is exposed: hits land for double damage.</p>';
+          '<p class="dim small">Below half HP, 塗 sweeps: a line of ink crosses the strip from top to bottom, leaving one golden gap. Slip through the gap and the sweep is wasted: 塗 fades a layer. When 塗 turns red to wind up a fling, it is exposed: hits land for double damage.</p>';
       } else if (dim === 3 && page === 1) {
         kicker = 'Chapter 3 · The tesseract'; title = 'Eight cells';
         body = '<p>That cube was one cell of a <b>tesseract</b>, the four-dimensional cube, which is bounded by eight cubes the way a cube is bounded by six squares.</p>' +
@@ -868,7 +868,7 @@
       kicker = '第二章 · 第三關'; title = '莫比烏斯環';
       body = '<p>紙條扭半圈、頭尾接起來：<b>只剩一面、一條邊</b>。這一關沒有左右的邊，畫面跟著你捲。<span class="en" data-noconv>A strip with a half twist: one side, one edge, no left or right border.</span></p>' +
         '<p>往一個方向一直走，走一圈（三十二格）會回到原處，但<b>上下顛倒</b>；從另一頭繞過來的敵，字也是倒的。右上角的小環標著你與塗在哪裡。<span class="en" data-noconv>Walk one lap and you return upside down; enemies coming around the loop appear flipped.</span></p>' +
-        '<p class="dim small">塗命剩一半起會降維：一條墨線從上往下掃，只留一道金色缺口。塗泛紅蓄勢要甩墨時是它露出來的時候：那時打它，傷加倍。</p>';
+        '<p class="dim small">塗命剩一半起會降維：一條墨線從上往下掃，只留一道金色缺口。躲進缺口，那一掃白費，塗自己淡一層。塗泛紅蓄勢要甩墨時是它露出來的時候：那時打它，傷加倍。</p>';
     } else if (dim === 3 && page === 1) {
       kicker = '第三章 · 超正方體'; title = '八個胞';
       body = '<p>剛才那個正方體，是<b>超正方體</b>（四維的正方體，正八胞體）的一個胞。超正方體由八個正方體圍成，就像正方體由六個正方形圍成。<span class="en" data-noconv>That cube was one cell of a tesseract, which is bounded by eight cubes the way a cube is bounded by six squares.</span></p>' +

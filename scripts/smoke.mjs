@@ -515,6 +515,20 @@ await run('foes2d', async () => {
   g.hz = []; p.hp = p.hpMax; p.ink = 0; p.iframe = 0;
   g.hz.push({ kind: 'sweep', side: 'foe', axis: 'h', pos: p.y - 1, speed: 6, gap: [p.x - 1.5, p.x + 1.5], dmg: 30, warn: 0, t: 0, hit: new Set() });
   await until(() => !g.hz.some(h => h.kind === 'sweep'), 4000); ok('in the gap: unharmed', p.hp === p.hpMax);
+  {   // v0.13.19 白掃一遍：躲過的降維讓塗淡一層（R.FOES['塗'].sweepCost）；挨了那一掃不算；最少留 1（最後一下留給人）；同一次甩墨最多中一團
+    const sw = (a, b) => ({ kind: 'sweep', side: 'foe', axis: 'h', pos: p.y - 1, speed: 6, gap: [p.x + a, p.x + b], dmg: 30, warn: 0, t: 0, hit: new Set(), by: B, cost: B.d.sweepCost });
+    const gone = () => until(() => !g.hz.some(h => h.kind === 'sweep'), 4000);
+    g.hz = []; B.atkT = 1e9; B.sweepT = 1e9; B.hp = B.hpMax * 0.45; B.phase = 2; const h0 = B.hp, n0 = T.toasts.length;
+    g.hz.push(sw(-1.5, 1.5)); await gone();
+    ok('v0.13.19 a dodged sweep (you in the gap) costs 塗 3% of its HP, with a 題字 the first time', B.d.sweepCost === 0.03 && Math.abs(h0 - B.hp - B.hpMax * 0.03) < 0.01 && T.toasts.slice(n0).some(s => /^白掃一遍/.test(s)) && g.texts.some(t => t.s === '淡'), [h0, B.hp]);
+    const h1 = B.hp; p.hp = p.hpMax; p.iframe = 0; g.hz.push(sw(5, 8)); await gone();
+    ok('…a sweep that hits you costs 塗 nothing', B.hp === h1 && p.hp < p.hpMax, [h1, B.hp, p.hp]);
+    B.phase = 3; B.hp = 1.5; p.hp = p.hpMax; g.hz.push(sw(-1.5, 1.5)); await gone();
+    ok('…never below 1 HP: the last blow is yours', B.hp === 1 && B.live && g.boss === B, B.hp);
+    let nb = 0; const hurt0 = g.hurt; g.hurt = function (d, k) { const r = hurt0.call(this, d, k); if (r && k === 'blob') nb++; return r; };
+    g.hz = []; p.x = B.x; p.y = B.y; p.iframe = 0; p.hp = p.hpMax; B.touchCd = 1e9; B.flingA = 0; FOES.bossAct(g, B, 'fling'); await sleep(400); delete g.hurt;
+    ok('…one fling hits you at most once, even standing inside 塗 (all six used to land in the same frame)', nb === 1 && g.hz.filter(h => h.kind === 'blob').length >= 4, [nb, g.hz.filter(h => h.kind === 'blob').length]);
+  }
   g.hz = []; for (const f of g.foes.slice()) if (f !== B) { f.live = false; g.dropFoe(f); }
   g.hitFoe(B, 1e7, {});
   await until(() => g.state === 'ascend', 4000);
