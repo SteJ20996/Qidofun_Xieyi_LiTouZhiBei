@@ -674,7 +674,8 @@
     }
     pushBuf(code, pe) {
       // 剛好寫成一個字、這一筆又接不下去：提筆成字，這一筆是下一個字的第一筆（v0.13.4，網站試寫同一個規矩；原本要停一下才成字，接著寫就丟了）
-      if (this.dim >= 2 && this.buf.length) { const t = this.matchTable(), b = this.buf.join(''); if (t.has(b) && ![...t.keys()].some(k => k.length > b.length && k.startsWith(b + code))) this.tryCommit(true); }
+      // v0.13.17 `now`：這個字還接得成更長的字（王 → 玉）時，故事、入門的 extWait 會擋住成字，這一筆接上去整個字就散了（手慢的人寫完「王」接著寫，「王」永遠成不了，§2.49）
+      if (this.dim >= 2 && this.buf.length) { const t = this.matchTable(), b = this.buf.join(''); if (t.has(b) && ![...t.keys()].some(k => k.length > b.length && k.startsWith(b + code))) this.tryCommit(true, true); }
       // v0.13.4 故事、入門寫錯寬容（R.DIFF 的 mercy，使用者選乙）：寫到一半的筆還接得成字、新的這一筆接不上，這一筆先擱著（fork，還是虛影）、
       // 看下一筆：接得上前面的 → 擱著的那一筆是寫錯，散掉，前面寫對的留著；跟擱著的那一筆接得成字 → 是要寫別的字，前面的散掉、從擱著的那一筆接著寫。
       // 寫錯、換字都不吞筆
@@ -728,7 +729,7 @@
       }
       return out;
     }
-    tryCommit(final) {
+    tryCommit(final, now) {   // now：下一筆已經寫下、確定接不成更長的字，不再等 extWait（v0.13.17）
       if (!this.buf.length || this.dim <= 1) return;
       const table = this.matchTable(), keys = [...table.keys()];
       // v0.13.4 再也接不成字的筆先散掉：最前面那幾筆，後面怎麼寫都成不了這一關的哪一個字
@@ -749,7 +750,7 @@
       // v0.13.4 寫好的字還接得成更長的字（十 → 土）：手慢的難度多等幾個空檔再落實（R.DIFF 的 extWait：故事 2、入門 1），才寫得出長的那個；
       // 通透、爐火純青照舊停一下就成字（接著寫下一個字的人不用等）
       const ext = (this.D().extWait || 0) * P.gap;
-      if (final && best && alive && ext > 0 && (this.bufWait || 0) < ext - 1e-6) { this.bufWait = (this.bufWait || 0) + P.gap; this.bufT = P.gap; return; }
+      if (final && best && alive && ext > 0 && !now && (this.bufWait || 0) < ext - 1e-6) { this.bufWait = (this.bufWait || 0) + P.gap; this.bufT = P.gap; return; }
       const bo = best && table.get(best), bch = bo && (bo.spell || bo.ch || (bo.foes[0] && bo.foes[0].t));
       if (best && this.cdLeft(bch) > 0) {   // v0.13.13 這個字的條還沒跑完：寫成的幾筆散掉，指著字帖那一格說
         this.scatter(this.pend.splice(0));

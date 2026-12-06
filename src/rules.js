@@ -5,7 +5,7 @@
   'use strict';
   const R = {};
 
-  R.VERSION = '0.13.16';
+  R.VERSION = '0.13.17';
   R.TITLE = '力透紙背'; R.TITLE_EN = 'Through the Page';
   R.W = 24; R.H = 14;   // 一張紙：寬 24 格、高 14 格（三維時是紙的寬高，深另算）
 
@@ -290,7 +290,7 @@
     chars4x: '毛元尤巴公允幻', chars5x: '兄他去幼世出',   // v0.11 十三筆的字：通透、爐火純青的三維、四維，三成的敵帶這些字（R.EXTRA.share）
     float: { hp: 30, spd: 1.1, side: 1.0, r: 0.55, touch: 6, touchCd: 1.6 },
     shoot: { hp: 40, spd: 1.2, r: 0.6, every: 3.4, orb: 7, dmg: 10 },
-    dot: { hp: 14, spd: 2.0, r: 0.3, touch: 4, touchCd: 1.5 },
+    dot: { hp: 14, spd: 2.0, r: 0.3, touch: 4, touchCd: 1.5 },   // v0.13.17 起咬一口就散（space.js 的 splat()），touchCd 用不到了（留著給舊的說明與資料表）
     spawnGap: 1.8,       // 兩個字之間隔這麼久出場（墨點 0.35 息）
     boss: { hp: 420, shields: 4, every: 4.0, volley: 3, spawn: 10, spawnN: 1, sweep: 12, sweepSpd: 7, hole: 4, regrow: 14 },
     // 八個胞：照走的順序（相鄰的胞共用一個面，所以每一步都走得過去）。cell：在超正方體裡是哪一個（軸與正負）

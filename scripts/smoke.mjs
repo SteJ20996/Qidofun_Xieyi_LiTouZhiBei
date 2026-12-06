@@ -377,6 +377,13 @@ await run('ghost', async () => {
   quiet(0); e = put('丶', p.x + 1.8, p.y); e.hp = e.hpMax = 1000; g.marks = [];
   T.S('H'); T.S('H'); T.S('S'); T.S('T');   // 干（1 1 2）寫好，再一筆接不上：先提筆成字，提是下一個字的第一筆（這裡接不成，就掉）
   ok('v0.13.4 a finished character followed by a stroke that cannot extend it is formed first (干 lands); the extra stroke falls', e.hp < 1000 && !g.buf.length && g.marks.filter(m => m.fall).length === 1);
+  {   // v0.13.17 故事、入門多等 extWait 的字（十 還接得成 土）：接著寫一筆接不上的，照樣先提筆成字。以前 extWait 擋住成字、十整個散掉，手慢的人寫完「王」（還接得成「玉」）接著寫永遠成不了
+    const was0 = g.run.diff; g.run.diff = 'story';
+    quiet(0); e = put('丶', p.x + 1.8, p.y); e.hp = e.hpMax = 1000; g.marks = [];
+    T.S('H'); T.S('S'); T.S('P');   // 十，接著是「人」的撇（接不成土）
+    ok('v0.13.17 Story/Beginner: a finished character that could still grow (十 → 土) is formed at once when the next stroke cannot extend it; that stroke starts the next character', e.hp < 1000 && g.buf.join('') === 'P' && g.pend.length === 1 && !g.marks.some(m => m.fall), { hp: e.hp, buf: g.buf.join(''), fall: g.marks.filter(m => m.fall).length });
+    g.bufWait = 99; g.tryCommit(true); g.run.diff = was0;
+  }
   const want2 = new Set([...g.run.learned, ...'十人大土口寸干刃子巾夕']);
   ok('v0.13.4 the 2D character list: your spells plus the chapter’s eleven wrong characters', g.levelChars().length === want2.size && g.levelChars().every(c => want2.has(c)), g.levelChars().join(''));
   // 故事、入門寫錯寬容（使用者選乙）：寫到一半、接不上的那一筆只散它自己，前面的留著
@@ -588,6 +595,10 @@ await run('space', async () => {
   // 澤
   quietSpace(6); const dot = SPACE.spawn(g, 'dot', { x: p.x - 1, y: p.y - 1, z: p.z, form: 0 }); dot.hp = dot.hpMax = 1000; S('P'); T.land();
   ok('兌: the mirror cell turns 撇 into the other diagonal', dot.hp < 1000);
+  // v0.13.17 墨點咬一口就散（不算你斃的）：以前貼著一直咬
+  quietSpace(0); p.ink = 0; p.jade = 0; p.hp = p.hpMax; const k0 = g.run.kills, bite = SPACE.spawn(g, 'dot', { x: p.x + 0.3, y: p.y, z: p.z, form: 0 }); bite.spawnT = 0; bite.hp = bite.hpMax = 1e9;
+  await until(() => p.hp < p.hpMax, 1500); const hp1 = p.hp; await sleep(2200);
+  ok('v0.13.17 a 3D ink dot bites once and splatters: one bite, gone, not counted as your kill', hp1 < p.hpMax && p.hp === hp1 && !bite.live && g.foes.indexOf(bite) < 0 && g.run.kills === k0, [p.hpMax, hp1, p.hp, bite.live, g.run.kills - k0]);
   // 眼觀六路：交手時六個方向各走滿
   quietSpace(0); g.space.wave = 0; SPACE.spawn(g, 'float', { ch: '中', x: 2, y: 2, z: 12, form: 0 }).hp = 1e9;
   g.run.six = [R.SIX.each - 0.05, R.SIX.each, R.SIX.each, R.SIX.each, R.SIX.each, R.SIX.each]; p.x = 5;

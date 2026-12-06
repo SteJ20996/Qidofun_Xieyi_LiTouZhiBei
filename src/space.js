@@ -232,7 +232,7 @@
           e.x += nx * Math.min(side, Math.hypot(p.x - e.x, p.y - e.y) * 2) * fdt; e.y += ny * Math.min(side, Math.hypot(p.x - e.x, p.y - e.y) * 2) * fdt;
           e.z += Math.sign(p.z - e.z) * Math.min(fwd, Math.abs(p.z - e.z) * 2) * fdt;
         }
-        if (d3 < e.r + p.r + 0.25 && e.touchCd <= 0) { if (g.hurt(B.touch, e.kind)) e.touchCd = B.touchCd; }
+        if (d3 < e.r + p.r + 0.25 && e.touchCd <= 0) { if (g.hurt(B.touch, e.kind)) { e.touchCd = B.touchCd; if (e.kind === 'dot') SPACE.splat(g, e); } }   // v0.13.17 墨點咬一口就散
       } else if (e.kind === 'shoot') {
         const B = S.shoot, fog = g.space.def.fog, want = Math.min(Z - 0.8, p.z + (fog ? fog - 1.2 : 8));   // 水氣裡停在看得見的地方，不然寫不到它
         if (!frozen) {
@@ -424,6 +424,13 @@
         g.text('正', e.x, e.y - 1, 'gold', e.z);
         g.killFoe(e);
       }
+    },
+    // v0.13.17 墨點咬一口就散：撲上來傷你一下就濺開。不算你斃的（不推字帖的條、不記斃敵）。
+    // 以前貼著你一直咬：筆在寫下的地方落實，手慢、又照教程邊走邊寫的人寫完一個字時，筆落在幾息前站的地方，打不到貼身的那一點（§2.49）
+    splat(g, e) {
+      if (!e.live) return;
+      e.live = false; g.dropFoe(e);
+      for (let i = 0; i < 6; i++) { const a = Math.random() * Math.PI * 2, s = U.rand(1.5, 4); g.parts.push({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: U.rand(0.3, 0.6), s: U.rand(0.05, 0.14), k: 'ink' }); }
     },
     shatter(g, e) {
       if (e.kind === 'shield' && e.boss) {
