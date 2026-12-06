@@ -405,6 +405,19 @@ await run('ghost', async () => {
   T.S('S'); T.S('P'); T.S('N');   // 寫了一豎（口、巾的開頭），改寫「人」：撇接不上豎，先擱著；捺跟它接得成「人」→ 舊的那一豎散掉，人照寫
   g.bufWait = 99; g.tryCommit(true);
   ok('…and if the next stroke goes with the one set aside (changing your mind: 撇 then 捺 = 人), the old stroke falls and the new character is written with nothing lost', !g.buf.length && !g.fork && g.marks.filter(m => m.fall).length === 1 && g.marks.filter(m => !m.fall && !m.ghost).length === 2);
+  {   // v0.13.20 擱著的那一筆也可能是新字的第二筆：殘下一橫一豎（木的開頭）再寫「斤」，頭一撇被木接走、第二撇擱著；下一筆跟「撇撇」接得成斤 → 那一撇跟著帶過去。以前全散、又殘下一橫一豎，斤永遠寫不成
+    quietSpace(0); g.run.diff = 'easy'; g.space.chars = ['木', '斤']; g.marks = [];
+    T.S('H'); T.S('S'); T.S('P'); T.S('P');
+    const fk = g.fork && g.fork.code === 'P' && g.buf.join('') === 'HSP';
+    T.S('H');
+    const mid = g.buf.join('') === 'PPH' && g.pend.length === 3 && !g.fork && g.marks.filter(m => m.fall).length === 2;
+    T.S('S');
+    ok('v0.13.20 Story and Beginner: a new character that starts inside leftover strokes still gets written (橫豎 left over, then 斤: the first 撇 is carried over, the 橫豎 fall)', fk && mid && g.cdLeft('斤') > 0 && !g.buf.length, { fk, mid, cd: g.cdLeft('斤'), buf: g.buf.join(''), fork: g.fork });
+    g.cool = {}; g.marks = []; g.buf = []; g.pend = []; g.fork = null;
+    T.S('H'); T.S('S'); T.S('P'); T.S('D'); T.S('N');   // 寫木寫錯一筆（點），再補捺：照舊只散那一點，木照寫
+    ok('…a plain slip is still forgiven the old way (木 with a stray 點: the 點 falls, 木 is written)', g.cdLeft('木') > 0 && g.marks.filter(m => m.fall).length === 1, { cd: g.cdLeft('木'), fall: g.marks.filter(m => m.fall).length, buf: g.buf.join('') });
+    quiet(0);
+  }
   g.run.diff = 'normal'; quiet(0); g.marks = [];
   T.S('H'); T.S('T');
   ok('…on Advanced a wrong stroke breaks the character: both strokes fall', !g.buf.length && g.marks.filter(m => m.fall).length === 2);

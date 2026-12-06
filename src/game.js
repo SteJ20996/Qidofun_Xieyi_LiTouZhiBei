@@ -684,8 +684,14 @@
         if (!keys.includes(b) && live(b)) {
           if (live(b + code)) { if (this.fork) { this.scatter([this.fork.pe]); this.fork = null; } }
           else if (!this.fork) { this.fork = { code, pe }; this.bufT = P.gap + 0.15 * this.boon('心正'); this.bufWait = 0; this.emit('buf'); return; }   // 擱著的時候兩邊都還活著：停筆計時重算（下一筆一定會決定往哪接，不會一直掛著）
-          else if (live(this.fork.code + code)) { this.scatter(this.pend.splice(0)); this.buf = [this.fork.code]; this.pend = [this.fork.pe]; this.fork = null; }
-          else { this.scatter(this.pend.splice(0).concat([this.fork.pe])); this.buf = []; this.fork = null; }
+          else {
+            // 跟擱著的那一筆接得成字 → 換字。v0.13.20 擱著的那一筆也可能是新字的第二筆：前面最後幾筆＋擱著的＋這一筆接得成字的開頭，那幾筆跟著帶過去（取最長的）。
+            // 殘下一橫一豎（「木」的開頭）再寫「斤」：頭一撇被「木」接走、第二撇擱著，以前下一筆一來全散、又殘下一橫一豎，「斤」永遠寫不成（§2.52）
+            const f = this.fork; let j = -1;
+            for (let i = this.buf.length - 1; i >= 0 && j < 0; i--) if (live(b.slice(b.length - i) + f.code + code)) j = i;
+            if (j >= 0) { const keep = Math.min(j, this.pend.length); this.scatter(this.pend.splice(0, this.pend.length - keep)); this.buf = this.buf.slice(this.buf.length - j).concat([f.code]); this.pend.push(f.pe); this.fork = null; }
+            else { this.scatter(this.pend.splice(0).concat([f.pe])); this.buf = []; this.fork = null; }
+          }
         }
       }
       this.buf.push(code); if (pe) this.pend.push(pe);
