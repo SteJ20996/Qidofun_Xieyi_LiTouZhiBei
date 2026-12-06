@@ -24,7 +24,7 @@ const REACH = (sel) => {
 const reach = (p) => { const c = p.click.bind(p); p.click = async (sel, o) => { await p.evaluate(REACH, sel).catch(() => {}); return c(sel, o); }; return p; };
 const browser = await chromium.launch();
 const page = reach(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
-await page.addInitScript(() => { try { if (!sessionStorage.getItem('smoke.lesson')) localStorage.setItem('xieyi.zhan.lesson', 'off'); if (!sessionStorage.getItem('smoke.tut3')) localStorage.setItem('xieyi.zhan.tut3', '1'); } catch (e) {} });   // v0.13.4 每一關開頭的筆順教程：測試裡先關掉（專門測它的那一段再打開）
+await page.addInitScript(() => { try { if (!sessionStorage.getItem('smoke.lesson')) localStorage.setItem('xieyi.zhan.lesson', 'off'); if (!sessionStorage.getItem('smoke.tut3')) localStorage.setItem('xieyi.zhan.tut3', '1'); if (!sessionStorage.getItem('smoke.tut4')) localStorage.setItem('xieyi.zhan.tut4', '1'); } catch (e) {} });   // v0.13.4 每一關開頭的筆順教程：測試裡先關掉（專門測它的那一段再打開）
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
@@ -70,7 +70,7 @@ try {
 // ============ A. 起始頁與規則 ============
 await page.goto(base, { waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 });
-await page.evaluate(() => { localStorage.clear(); localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1'); });   // v0.11：當成教過十三筆的老手（十三筆的教學另外測）
+await page.evaluate(() => { localStorage.clear(); localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); });   // v0.11：當成教過十三筆的老手（十三筆的教學另外測）
 await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.ZHAN, null, { timeout: 15000 });
 await page.waitForTimeout(800);
@@ -87,7 +87,7 @@ merge(await page.evaluate(() => {
   ok('brush: every stroke is a calligraphic outline (head, body, turns, tail; no NaN)', R.STROKE_ORDER.filter(c => !R.STROKES[c].dot).every(c => { const sh = BRUSH.shape(c, R.STROKES[c].path.map(([a, b]) => [a * 100, b * 100]), 20, 1, 3); return sh.polys.length >= (BRUSH.PARTS[c].length > 1 ? 4 : 1) && sh.polys.every(P => P.length > 3 && P.every(q => isFinite(q[0]) && isFinite(q[1]))); }) && BRUSH.shape('H', [[0, 0], [100, 0]], 20).polys.length === 3);
   ok('brush: stroke icons are filled brush shapes, not polylines', ['H', 'Z', 'J', 'N'].every(c => { const h = ZHAN.ui.strokeSvg(c); return /fill="currentColor"/.test(h) && !/polyline/.test(h); }));
   ok('the cube net (one row of four, one above and below) fits on the page', (() => { const N = ZHAN.render.NET(); return N.x0 >= 0 && N.x0 + 4 * N.s <= R.W + 1e-9 && 3 * N.s <= R.H + 1e-9; })());
-  ok('difficulty index: 爐火純青 100, 通透 60–70, 入門 25 (v0.13.11; v0.13.4 was 30), 故事 3 (v0.13.11, was 4; enemy speed ×0.45 since v0.11.1)', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') === 25 && R.diffIndex('story') === 3 && R.DIFF.story.spd === 0.45, [R.diffIndex('story'), R.diffIndex('easy'), R.diffIndex('normal')]);
+  ok('difficulty index: 爐火純青 100, 通透 60–70, 入門 25 (v0.13.11; v0.13.4 was 30), 故事 2 (v0.13.15, was 3; enemy speed ×0.45 since v0.11.1)', R.diffIndex('hard') === 100 && R.diffIndex('normal') >= 60 && R.diffIndex('normal') <= 70 && R.diffIndex('easy') === 25 && R.diffIndex('story') === 2 && R.DIFF.story.spd === 0.45, [R.diffIndex('story'), R.diffIndex('easy'), R.diffIndex('normal')]);
   ok('the four difficulty buttons show the names, and no index number anywhere a player looks', ['story', 'easy', 'normal', 'hard'].every(k => { const b = document.querySelector('[data-diff="' + k + '"]'); return b.textContent.trim() === R.DIFF[k].name && !/\d/.test(R.DIFF[k].desc) && !/Index/.test(R.DIFF[k].descEn); }) && R.DIFF.story.name === '故事' && R.DIFF.easy.name === '入門' && R.DIFF.normal.name === '通透' && R.DIFF.hard.name === '爐火純青');
   ok('chapters: prologue + 1D one level + 2D three (front, back, Möbius) + 3D eight cells', R.DIMS[0].chapter === '序章' && R.PAGES.length === 3 && R.PAGES[1].mirror && R.PAGES[2].mobius && R.SPACE.CELLS.length === 8);
   const C = R.SPACE.CELLS, key = (c) => c.cell[0] + c.cell[1];
@@ -624,16 +624,16 @@ await run('hyper', async () => {
   await until(() => g.state === 'play' && g.dim === 4, 7000);
   ok('第四章 begins inside the hypersolid, at the middle of w, with its card', g.dim === 4 && Math.abs(g.p.w - H.N / 2) < 0.01 && !document.getElementById('dimcard').classList.contains('hidden') && /Y/.test(document.getElementById('dimcard-body').textContent) && /U/.test(document.getElementById('dimcard-body').textContent));
   T.quietHyper();
-  // v0.13.14 四維的玩法跟三維接近：暫停面板「再看一次教學」在四維也是第三章的教程，連看兩次、每次教完場上與 w 原樣放回；末句說回到這一關
-  { const a = SPACE.spawn(g, 'float', { ch: '中', x: 4, y: 5, z: 8, w: g.p.w, form: 0 }), keep = [g.p.x, g.p.z, g.p.w]; let n = 0, tx = '';
+  // v0.13.14 暫停面板「再看一次教學」在四維連看兩次、每次教完場上與 w 原樣放回；末句說回到這一關。v0.13.15 起四維是第四章的教程（從 w 正中練起）
+  { g.p.w = 3; const a = SPACE.spawn(g, 'float', { ch: '中', x: 4, y: 5, z: 8, w: g.p.w, form: 0 }), keep = [g.p.x, g.p.z, g.p.w]; let n = 0, tx = '';
     for (let k = 0; k < 2; k++) {
       ZHAN.ui.replayTeach(); await sleep(40);
-      if (g.tutor && g.tutor.kind === 't3' && g.tutor.replay && !g.foes.length && Math.abs(g.p.w - keep[2]) < 1e-9) n++;
-      if (k) { while (g.tutor && g.tutor.step.id !== 't3go') TUTOR.next(g); await sleep(40); tx = document.getElementById('coach-zh').textContent; TUTOR.advance(g); } else TUTOR.skip(g);
+      if (g.tutor && g.tutor.kind === 't4' && g.tutor.replay && !g.foes.length && g.p.w === H.N / 2) n++;
+      if (k) { while (g.tutor && g.tutor.step.id !== 't4go') TUTOR.next(g); await sleep(40); tx = document.getElementById('coach-zh').textContent; TUTOR.advance(g); } else TUTOR.skip(g);
       await sleep(40);
       if (!g.tutor && g.foes.length === 1 && g.foes[0] === a && g.p.x === keep[0] && g.p.z === keep[1] && g.p.w === keep[2]) n++;
     }
-    ok('v0.13.14 4D: pause → 再看一次教學 is the chapter-3 tutorial too, as many times as you like; each time the field and your w come back, and it ends “back to the level”', n === 4 && /回到這一關接著打/.test(tx), [n, tx]);
+    ok('v0.13.15 4D: pause → 再看一次教學 is the chapter-4 tutorial (from the middle of w), as many times as you like; each time the field and your w come back, and it ends “back to the level”', n === 4 && /回到這一關接著打/.test(tx) && /w 尺/.test(tx), [n, tx]);
     T.quietHyper(); }
   const p = g.p, z0 = p.z, w0 = p.w;
   g.keyDown('KeyU'); await sleep(400); g.keyUp('KeyU');
@@ -858,7 +858,7 @@ await run('thirteen', async () => {
   ok('…and it is not taught again', !g.tutor);
   localStorage.removeItem('xieyi.zhan.x13'); g.run.diff = 'easy'; g.diff = 'easy'; g.enterLevel(0); await sleep(50);
   ok('Beginner never gets the lesson', !g.tutor);
-  localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1');
+  localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1');
   g.run.diff = was; g.diff = was; quietSpace(0);
   return T.checks.splice(0);
 });
@@ -914,7 +914,7 @@ await run('tut3', async () => {
   ok('…and it is not taught again', !g.tutor);
   localStorage.removeItem('xieyi.zhan.tut3'); g.enterLevel(1); await sleep(50);
   ok('…only the first cell starts it', !g.tutor);
-  localStorage.setItem('xieyi.zhan.tut3', '1');
+  localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1');
   // 再看一次教學：三維打到一半，場上的東西收起來，教完放回
   quietSpace(0); const a = SPACE.spawn(g, 'float', { ch: '中', x: 4, y: 5, z: 8, form: 0 }); g.p.x = 3; g.p.y = 4; g.p.z = 5; g.cool = { '中': 2 };
   ZHAN.ui.replayTeach(); await sleep(60);
@@ -925,8 +925,75 @@ await run('tut3', async () => {
   localStorage.removeItem('xieyi.zhan.tut3');
   const g2 = new Game(); let t2 = 'x'; Game.sandbox(() => { g2.newRun('easy', { prologue: false, tutorial: false }); g2.enterDim(3); t2 = g2.tutor; });
   ok('the attract demo (sandbox) never starts it', !t2 && localStorage.getItem('xieyi.zhan.tut3') === null);
-  localStorage.setItem('xieyi.zhan.tut3', '1');
+  localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1');
   g.run.diff = was; g.diff = was; quietSpace(0);
+  return T.checks.splice(0);
+});
+// v0.13.15 第四章的教程（使用者：「四維練習也要補」）：w 上走、影子、太遠的、前後與 w 一起走、沿 w 的降維、邊走邊寫
+await run('tut4', async () => {
+  const { g, R, ok, sleep, until, toasts } = T;
+  const was = g.run.diff; g.run.diff = 'easy'; g.diff = 'easy';
+  localStorage.removeItem('xieyi.zhan.tut4');
+  g.tutor = null; g.dim = 4; g.run.dim = 4; g.enterLevel(0); ZHAN.ui.closePanel(); g.state = 'play'; await sleep(150);
+  const coach = () => document.getElementById('coach-zh').textContent, vis = () => document.getElementById('coach-vis').textContent, id = () => g.tutor && g.tutor.step && g.tutor.step.id;
+  const live = () => g.foes.filter(e => e.live && !e.doomed && e.tut), N = R.HYPER.N;
+  ok('v0.13.15 first time in 4D (入): the chapter-4 tutorial starts and holds the level, from the middle of w', g.tutor && g.tutor.kind === 't4' && g.space.wave === -1 && !document.getElementById('coach').classList.contains('hidden') && /第四章/.test(document.getElementById('coach-step').textContent) && g.p.w === N / 2 && g.invuln() && g.tutor.steps.length >= 9, [g.tutor && g.tutor.kind, g.p.w]);
+  TUTOR.advance(g); await sleep(60);
+  let o = g.tutor.goal;
+  ok('…then: hold U up the w ruler to a gold line; the coach shows the key and what it does', id() === 't4u' && o && o.wOnly && Math.abs(o.w - (g.p.w + 4)) < 0.01 && /U/.test(vis()) && /w 大/.test(vis()), [id(), o]);
+  ok('…the guide line points at that gold line on the w ruler', (() => { const a = ZHAN.ui.aimSpec(); return !!(a && a.pt && ZHAN.render.wr && Math.abs(a.pt[1] - document.getElementById('world').getBoundingClientRect().top - ZHAN.render.wr.at(o.w)) < 2); })());
+  const walk = async (keys, ms) => { for (const k of keys) g.keyDown(k); const at = id(); await until(() => g.tutor && g.tutor.wait !== 'reach', ms || 4000); for (const k of keys) g.keyUp(k); await until(() => id() !== at, 1500); };
+  await walk(['KeyU']);
+  ok('…reaching it moves on to Y: down past the middle', id() === 't4y' && g.tutor.goal.w < g.p.w - 8 && /Y/.test(vis()), [id(), g.p.w]);
+  await walk(['KeyY']);
+  const write = async (ch) => { for (const c of R.SEQ[ch]) { g.p.strokeCd = 0; g.stroke(c); await sleep(20); } g.tryCommit(true); };
+  let f = live()[0]; await until(() => f && f.spawnT <= 0, 2000);
+  const w0 = f.w; await sleep(300);
+  ok('…then a ghost: at another w — seen, writable, but strokes cannot hit it — and it stays put on w', id() === 't4g' && f.still && Math.abs(f.w - g.p.w) > R.HYPER.wSlice && SPACE.seen(g, f) && !SPACE.hittable(g, f) && SPACE.targets(g).indexOf(f) >= 0 && f.w === w0, [id(), f.w, g.p.w]);
+  await write(f.t); await until(() => id() === 't4far', 3000);
+  f = live()[0];
+  ok('…writing it counts; then one too far along w: no ghost and nothing to write, but its dot on the w ruler is ringed and pointed at', id() === 't4far' && f && Math.abs(f.w - g.p.w) > R.HYPER.ghost && !SPACE.seen(g, f) && SPACE.targets(g).indexOf(f) < 0 && !!(ZHAN.ui.aimSpec() || {}).pt, [id(), f && f.w, g.p.w]);
+  { const k = f.w > g.p.w ? 'KeyU' : 'KeyY'; g.keyDown(k); await until(() => SPACE.targets(g).indexOf(f) >= 0, 4000); g.keyUp(k); }
+  ok('…walking toward it along w brings its ghost back, and now it can be written', SPACE.seen(g, f) && SPACE.targets(g).indexOf(f) >= 0);
+  await until(() => f.spawnT <= 0, 2000); await write(f.t); await until(() => id() === 't4qy', 3000);
+  o = g.tutor.goal;
+  ok('…then Q and Y together: a gold ring ahead and at smaller w', id() === 't4qy' && o.zw && o.z > g.p.z + 3 && o.w < g.p.w - 3 && /Q/.test(vis()) && /Y/.test(vis()), [id(), o, g.p.z, g.p.w]);
+  await walk(['KeyQ', 'KeyY']);
+  ok('…holding both straight through reaches it', id() === 't4s', [id(), g.p.z, g.p.w, o]);
+  const s1 = g.tutor.sheet; toasts.length = 0;
+  ok('…then a sweep along w: the gold box, the sweep line on the w ruler (no hurt while it teaches)', !!s1 && s1.axis === 'w' && s1.tut && g.space.sheets.indexOf(s1) >= 0 && g.tutor.goal.box && !SPACE.inHole(g.p, s1.hole), [!!s1]);
+  await until(() => toasts.indexOf('沒躲進金盒子：再來一次') >= 0, 9000);
+  const hp0 = g.p.hp;
+  ok('…standing outside when it passes: it says so, no hurt, and another one comes', toasts.indexOf('沒躲進金盒子：再來一次') >= 0 && id() === 't4s' && g.p.hp === hp0, [toasts]);
+  await until(() => g.tutor.sheet && g.tutor.sheet !== s1, 3000);
+  { const b = g.tutor.goal, keys = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyQ', 'KeyE'];
+    for (let i = 0; i < 400 && id() === 't4s'; i++) { const p = g.p, want = [b.x - p.x < -0.3 ? 'KeyA' : b.x - p.x > 0.3 ? 'KeyD' : '', b.y - p.y < -0.3 ? 'KeyW' : b.y - p.y > 0.3 ? 'KeyS' : '', b.z - p.z > 0.3 ? 'KeyQ' : b.z - p.z < -0.3 ? 'KeyE' : '']; for (const k of keys) if (want.indexOf(k) >= 0) g.keyDown(k); else g.keyUp(k); await sleep(25); }
+    for (const k of keys) g.keyUp(k); }
+  ok('…standing in the gold box when it passes moves on', id() === 't4m', [id()]);
+  await until(() => live().length === 2, 1500);
+  ok('…last: two at once, one at your w and one a ghost, and it wants you on the move', id() === 't4m' && live().length === 2 && live().some(e => Math.abs(e.w - g.p.w) > R.HYPER.wSlice) && g.tutor.step.move);
+  g.tutor.moved = 0; g.keyDown('KeyU'); await sleep(450); g.keyUp('KeyU');
+  ok('…walking along w counts as walking', g.tutor.moved > 1.5, [g.tutor.moved]);
+  ok('…every step in four languages, and the steps naming Y, U or Q have a touch wording (w−, w＋, 前)', TUTOR.T4.every(s => s.en && s.ja && s.vi) && TUTOR.T4.filter(s => /[YUQ]/.test(s.zh)).every(s => s.touch && s.touch.ja && s.touch.vi && !/[YUQ]/.test(s.touch.zh.replace(/w/g, ''))) && TUTOR.T4_END.drill.vi && TUTOR.T4_END.replay.ja);
+  document.getElementById('coach-skip').click(); await sleep(80);
+  ok('skipping ends it: remembered in xieyi.zhan.tut4, coach hidden, the practice enemies and sweep gone', !g.tutor && localStorage.getItem('xieyi.zhan.tut4') === '1' && document.getElementById('coach').classList.contains('hidden') && !g.foes.some(e => e.tut) && !g.space.sheets.some(s => s.tut));
+  await until(() => g.space.wave >= 0, 4000);
+  ok('…and the level begins', g.space.wave >= 0);
+  g.enterLevel(0); await sleep(50);
+  ok('…and it is not taught again', !g.tutor);
+  localStorage.removeItem('xieyi.zhan.tut4'); g.enterLevel(1); await sleep(50);
+  ok('…only the first part (入) starts it', !g.tutor);
+  // 通透、爐火純青還沒教過十三筆：第四章的教程走完接著教那三筆
+  localStorage.removeItem('xieyi.zhan.x13'); g.run.diff = 'normal'; g.diff = 'normal'; g.enterLevel(0); await sleep(50);
+  const k1 = g.tutor && g.tutor.kind; TUTOR.skip(g); await sleep(30);
+  ok('…on Advanced without the thirteen strokes taught, the chapter-4 tutorial comes first and the three strokes right after', k1 === 't4' && g.tutor && g.tutor.kind === 'x13', [k1, g.tutor && g.tutor.kind]);
+  TUTOR.skip(g); await sleep(30);
+  localStorage.removeItem('xieyi.zhan.tut4');
+  const g2 = new Game(); let t2 = 'x'; Game.sandbox(() => { g2.newRun('easy', { prologue: false, tutorial: false }); g2.enterDim(4); t2 = g2.tutor; });
+  ok('the attract demo (sandbox) never starts it', !t2 && localStorage.getItem('xieyi.zhan.tut4') === null);
+  ok('export carries it (me.tut4) and import adds it', (() => { localStorage.setItem('xieyi.zhan.tut4', '1'); const a = Game.meOut().tut4 === true; localStorage.removeItem('xieyi.zhan.tut4'); Game.meIn({ tut4: true }); return a && localStorage.getItem('xieyi.zhan.tut4') === '1'; })());
+  localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1');
+  g.run.diff = was; g.diff = was; T.quietSpace(0);
   return T.checks.splice(0);
 });
 // P 不再暫停（給了豎折）；Esc 照舊
@@ -1287,7 +1354,7 @@ merge(await page.evaluate(() => {
   ok('practice list: the 89 characters in seven stroke-count groups, then the thirteen-stroke group once taught', PRACTICE.ORDER.length === 89 && new Set(PRACTICE.ORDER).size === 89 && G.map(g => g.n).join(',') === '1,2,3,4,5,6,7,13' && G.slice(0, 7).every(g => g.chars.every(ch => R.SEQ[ch].length === g.n)) && G[7].x && G[7].chars.join('') === R.EXTRA_CHARS.join(''));
   localStorage.removeItem('xieyi.zhan.x13');
   ok('…before the thirteen strokes are taught, practice lists only the 89 and will not open their characters', PRACTICE.groups().length === 7 && (PRACTICE.pick('元'), (PRACTICE.view() || {}).ch !== '元'));
-  localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1');
+  localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1');
   return c;
 }));
 const runBefore = await page.evaluate(() => localStorage.getItem('xieyi.zhan.run'));
@@ -1459,7 +1526,7 @@ ok('…Esc closes it, back on the start page', await page.evaluate(() => documen
 // v0.13.12 起始頁照《墨畫蒼生》v0.9.190：左邊一張紙（字標、故事、一直排的選單），右邊露出三相戰鬥示範；
 // 「新的一局」攤開一張卡（難度頁籤直排、說明、落筆）；最下一行文字與聲音；回饋泡泡在右上
 await page.evaluate(() => ZHAN.ui.openCard(true)); await page.waitForTimeout(400);   // 朱色短槓淡入 0.2 息
-ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the left holds the logo, the story and one vertical menu — 續卷 (only with a save), 新的一局, 存檔, 序章 習字, 筆陣圖 三維教程 (v0.13.14), 成就 四維樣板 — the picked item marked by a short red bar; 新的一局 opens a card with the four difficulties as vertical tabs and 落筆 a brush stroke; 文字 and 聲音 on the bottom row; 回饋 a bubble at the top right; the battle demo shows on the right', await page.evaluate(() => {
+ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the left holds the logo, the story and one vertical menu — 續卷 (only with a save), 新的一局, 存檔, 序章 習字, 筆陣圖 成就, 三維教程 四維教程 (v0.13.14, v0.13.15), 四維樣板 — the picked item marked by a short red bar; 新的一局 opens a card with the four difficulties as vertical tabs and 落筆 a brush stroke; 文字 and 聲音 on the bottom row; 回饋 a bubble at the top right; the battle demo shows on the right', await page.evaluate(() => {
   const items = [...document.querySelectorAll('#start .st-menu .st-item')], ids = items.map(b => b.id).join();
   const cover = document.getElementById('st-cover').getBoundingClientRect(), menu = document.querySelector('#start .st-menu').getBoundingClientRect(), logo = document.querySelector('#start h1.logo').getBoundingClientRect();
   const card = document.getElementById('st-card').getBoundingClientRect(), tabs = [...document.querySelectorAll('#st-card .difftabrow .tab')].map(b => b.getBoundingClientRect());
@@ -1467,7 +1534,7 @@ ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the lef
   const nw = document.getElementById('st-new'), bar = getComputedStyle(nw, '::before'), red = bar.backgroundColor.match(/\d+/g).map(Number);
   const say = document.getElementById('btn-say'), sr = say.getBoundingClientRect(), foot = document.querySelector('#start .footrow');
   const at = document.getElementById('attract'), A = window.ATTRACT;
-  return ids === 'btn-cont,st-new,btn-saves,btn-pro,btn-practice,btn-help,btn-t3,btn-ach,btn-4d'
+  return ids === 'btn-cont,st-new,btn-saves,btn-pro,btn-practice,btn-help,btn-ach,btn-t3,btn-t4,btn-4d'
     && cover.left <= 1 && menu.right <= cover.right + 1 && logo.right <= cover.right && logo.top < menu.top
     && card.left >= cover.right - 40 && tabs.length === 4 && tabs.every((r, i) => !i || (r.top >= tabs[i - 1].bottom - 1 && Math.abs(r.left - tabs[0].left) < 2))
     && /url/.test(mask) && nw.classList.contains('on') && nw.getAttribute('aria-expanded') === 'true' && +bar.opacity > .9 && red[0] > red[1] + 80
@@ -1483,12 +1550,12 @@ ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the lef
     const vis = () => { ZHAN.ui.goHome(); const b = document.getElementById('btn-t3'); return !b.classList.contains('hidden') && b.getBoundingClientRect().height > 0; };
     localStorage.clear(); const a = !vis() && !Game.drillOk();
     localStorage.setItem('xieyi.zhan.run2', run({ dim: 4, skip: true })); const b = !vis();
-    localStorage.clear(); localStorage.setItem('xieyi.zhan.tut3', '1'); const c = vis();
+    localStorage.clear(); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); const c = vis();
     localStorage.clear(); localStorage.setItem('xieyi.zhan.ach', JSON.stringify({ 由面及體: { t: 1, diff: 'normal' } })); const d = vis();
     localStorage.clear(); localStorage.setItem('xieyi.zhan.run3', run({ dim: 3, page: 2 })); const e = vis();
     return a && b && c && d && e ? true : [a, b, c, d, e];
   }));
-  await page.evaluate((o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); localStorage.setItem('xieyi.zhan.tut3', '1'); ZHAN.game.setSlot(1); ZHAN.ui.goHome(); }, keep);
+  await page.evaluate((o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); ZHAN.game.setSlot(1); ZHAN.ui.goHome(); }, keep);
   const s0 = await snap();
   await page.click('#btn-t3'); await page.waitForTimeout(500);
   ok('…clicking it walks the chapter-3 tutorial right away, in 3D, in a run held only in memory: no chapter card, no level card, no lesson', await page.evaluate(() => { const g = ZHAN.game, hid = (id) => document.getElementById(id).classList.contains('hidden'); return g.drill && g.dim === 3 && g.state === 'play' && g.tutor && g.tutor.kind === 't3' && g.tutor.drill && g.tutor.i === 0 && hid('start') && hid('dimcard') && hid('lesson') && !hid('coach') && !ZHAN.ui.state.panel; }));
@@ -1508,7 +1575,41 @@ ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the lef
   ok('…walked to the end it says this drill is not saved and points back to 三維教程; Enter goes home; still nothing written, and 續卷 is where it was', /這一趟不寫存檔/.test(endTx) && /三維教程/.test(endTx) && !/這一關開打/.test(endTx) && await page.evaluate(() => ZHAN.game.state === 'start' && !ZHAN.game.drill) && (await snap()) === s0, [endTx]);
   const names = [];
   for (const lang of ['en', 'ja', 'vi', 'hant']) { await page.click(lang === 'hant' ? '[data-lang="hant"]' : '[data-enlang="' + lang + '"]'); await page.waitForTimeout(150); names.push(await page.evaluate(() => document.getElementById('btn-t3').textContent.trim())); }
-  ok('…its name in four languages', names.join('|') === '3D tutorial|三次元チュートリアル|Hướng dẫn 3 chiều|三維教程', names);
+  ok('…its name in four languages', names.join('|') === '3D tutorial|三次元の練習|Hướng dẫn 3 chiều|三維教程', names);
+  // v0.13.15 起始頁的「四維教程」：同一個做法，到過四維以後才出現
+  ok('v0.13.15 4D tutorial on the start page: hidden on a clean slate, after only a 4D-prototype run, and with only the 3D one unlocked; shown once chapter 4 is reached — the chapter-4 tutorial walked or skipped, 耳聽八方 earned, or a slot holding a run in 4D', await page.evaluate(() => {
+    const run = (o) => JSON.stringify(Object.assign({ v: 3, diff: 'normal', loop: 0, dim: 1, page: 0, learned: ['大'], boons: {}, kills: 0, casts: 0, zheng: 0, time: 0, hp: 100, seen: [] }, o));
+    const vis = () => { ZHAN.ui.goHome(); const b = document.getElementById('btn-t4'); return !b.classList.contains('hidden') && b.getBoundingClientRect().height > 0; };
+    const row = () => document.querySelector('#start .st-drills').getBoundingClientRect().height;
+    localStorage.clear(); const a = !vis() && !Game.drill4Ok() && row() === 0;
+    localStorage.setItem('xieyi.zhan.run2', run({ dim: 4, skip: true })); const b = !vis();
+    localStorage.clear(); localStorage.setItem('xieyi.zhan.tut3', '1'); const c = !vis() && row() > 0;
+    localStorage.clear(); localStorage.setItem('xieyi.zhan.tut4', '1'); const d = vis();
+    localStorage.clear(); localStorage.setItem('xieyi.zhan.ach', JSON.stringify({ 耳聽八方: { t: 1, diff: 'normal' } })); const e = vis();
+    localStorage.clear(); localStorage.setItem('xieyi.zhan.run3', run({ dim: 4, page: 1 })); const f = vis();
+    return a && b && c && d && e && f ? true : [a, b, c, d, e, f];
+  }));
+  await page.evaluate((o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); ZHAN.game.setSlot(1); ZHAN.ui.goHome(); }, keep);
+  const s1 = await snap();
+  await page.click('#btn-t4'); await page.waitForTimeout(500);
+  ok('…clicking it walks the chapter-4 tutorial right away, in 4D at the middle of w, in a run held only in memory: no chapter card, no level card, no lesson', await page.evaluate(() => { const g = ZHAN.game, hid = (id) => document.getElementById(id).classList.contains('hidden'); return g.drill && g.dim === 4 && g.state === 'play' && g.tutor && g.tutor.kind === 't4' && g.tutor.drill && g.tutor.step.id === 't4a' && g.p.w === R.HYPER.N / 2 && hid('dimcard') && hid('lesson') && hid('start') && !hid('coach'); }));
+  await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+  await page.keyboard.down('KeyU'); await page.waitForFunction(() => ZHAN.game.tutor && ZHAN.game.tutor.step.id === 't4y', null, { timeout: 4000 }).catch(() => {}); await page.keyboard.up('KeyU');
+  ok('…it is the real drill: U walks up to the gold line and Y comes next', await page.evaluate(() => ZHAN.game.tutor && ZHAN.game.tutor.step.id === 't4y'));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  ok('…Esc pauses with only 設定 to pick', await page.evaluate(() => { const p = document.getElementById('pause'), on = (k) => document.querySelector('#pnav [data-pg="' + k + '"]').getBoundingClientRect().height > 0; return !p.classList.contains('hidden') && p.classList.contains('drill') && on('set') && !on('diff') && !on('save'); }));
+  await page.click('#pause-home'); await page.waitForTimeout(400);
+  ok('…回到主頁 leaves it with nothing written', await page.evaluate(() => ZHAN.game.state === 'start' && !ZHAN.game.drill) && (await snap()) === s1);
+  await page.click('#btn-t4'); await page.waitForTimeout(400); await page.click('#coach-skip'); await page.waitForTimeout(300);
+  ok('…open it again: 跳過教程 goes home, nothing written', await page.evaluate(() => ZHAN.game.state === 'start' && !ZHAN.game.drill && !document.getElementById('btn-t4').classList.contains('hidden')) && (await snap()) === s1);
+  await page.click('#btn-t4'); await page.waitForTimeout(400);
+  await page.evaluate(() => { const g = ZHAN.game; while (g.tutor && g.tutor.step.id !== 't4go') TUTOR.next(g); }); await page.waitForTimeout(100);
+  const end4 = await page.evaluate(() => document.getElementById('coach-zh').textContent);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  ok('…walked to the end it says this drill is not saved and points back to 四維教程; Enter goes home; still nothing written', /這一趟不寫存檔/.test(end4) && /四維教程/.test(end4) && !/這一關開打/.test(end4) && await page.evaluate(() => ZHAN.game.state === 'start' && !ZHAN.game.drill) && (await snap()) === s1, [end4]);
+  const names4 = [], fit = [];
+  for (const lang of ['en', 'ja', 'vi', 'hant']) { await page.click(lang === 'hant' ? '[data-lang="hant"]' : '[data-enlang="' + lang + '"]'); await page.waitForTimeout(150); names4.push(await page.evaluate(() => document.getElementById('btn-t4').textContent.trim())); fit.push(await page.evaluate(() => { const c = document.getElementById('st-cover').getBoundingClientRect(), a = document.getElementById('btn-t3').getBoundingClientRect(), b = document.getElementById('btn-t4').getBoundingClientRect(); return b.right <= c.right && Math.abs(a.top - b.top) < 2 && b.left >= a.right; })); }
+  ok('…its name in four languages, side by side with 三維教程 inside the paper in each', names4.join('|') === '4D tutorial|四次元の練習|Hướng dẫn 4 chiều|四維教程' && fit.every(Boolean), [names4, fit]);
 }
 ok('v0.13.12 新的一局 folds: with a save in the picked slot the card starts folded (續卷 is the way in); 新的一局 opens it, again closes it, Esc closes it; with the picked slot empty it starts open', await page.evaluate(() => {
   const cardOpen = () => document.getElementById('st-card').classList.contains('open') && getComputedStyle(document.getElementById('st-card')).display !== 'none';
@@ -1813,7 +1914,7 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(150);
 ok('…and no “teach me again” in the prologue (it is the lesson)', await page.evaluate(() => document.getElementById('pause-teach').classList.contains('hidden')));
 await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 await page.setViewportSize({ width: 390, height: 844 });
-await page.evaluate(() => { sessionStorage.removeItem('smoke.lesson'); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); });
+await page.evaluate(() => { sessionStorage.removeItem('smoke.lesson'); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); });
 
 // ============ R. 觸控（v0.13，src/touch.js）：橫拿左手搖桿、右手撥號式筆盤；v0.13.3 起直拿只蓋一面「把手機橫過來」 ============
 ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no Dash; the stroke bar stays a row on top', await page.evaluate(() => !document.documentElement.classList.contains('touch') && getComputedStyle(document.getElementById('tleft')).display === 'none' && getComputedStyle(document.getElementById('tdash')).display === 'none' && !TOUCH.on));
@@ -1823,7 +1924,7 @@ ok('touch (v0.13): a desktop page (mouse, keyboard) shows no stick, no pad, no D
     const ctx = await browser.newContext({ ...devs[dev], locale: 'zh-TW' }), p = reach(await ctx.newPage()), errs = [];
     p.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
     if (lang) await p.addInitScript((l) => localStorage.setItem('xieyi.lang', l), lang);
-    await p.addInitScript(() => { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); });
+    await p.addInitScript(() => { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); });
     await p.addInitScript(() => { window.__toasts = []; new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.textContent) window.__toasts.push(n.textContent); }).observe(document, { childList: true, subtree: true }); });
     await p.goto(base + q, { waitUntil: 'load' }); await p.waitForTimeout(1200);
     await p.evaluate(() => { const g = ZHAN.game; g.tutor = null; ZHAN.ui.closePanel(); document.getElementById('coach').classList.add('hidden'); g.foes = []; g.hz = []; if (g.space) g.space.introT = 1e9; if (g.line) { g.line.introT = 1e9; g.line.queue = []; } g.introT = 1e9; g.spawnT = 1e9; g.waveT = 1e9; if (g.p) g.p.hp = g.p.hpMax; });
@@ -1955,7 +2056,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
 // 字級不小於 13 點、說明卡裝不下就分頁、搖桿浮動中心＋扇區＋遲滯、暫停面板的聲音開關、上面那一排不相壓、手機橫拿的起始頁一屏放得下
 {
   const devs8 = pw.devices;
-  const INIT8 = (l) => { try { localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tips', JSON.stringify({ scatter: 1, solid: 1, ink: 1, spent: 1, hp: 1 })); } catch (e) {} };
+  const INIT8 = (l) => { try { localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tips', JSON.stringify({ scatter: 1, solid: 1, ink: 1, spent: 1, hp: 1 })); } catch (e) {} };
   const SAVES8 = (god) => { const s = { v: 3, diff: 'hard', loop: 0, dim: 2, page: 1, learned: ['大', '口', '寸'], boons: {}, kills: 3, casts: 1, zheng: 2, time: 100, hp: 100, seen: [], uses: {} }; for (const k of ['xieyi.zhan.run', 'xieyi.zhan.run2', 'xieyi.zhan.run3']) localStorage.setItem(k, JSON.stringify(s)); if (god) localStorage.setItem('xieyi.zhan.run4', JSON.stringify(Object.assign({}, s, { god: true }))); };
   async function page8(opts, lang, q) {
     const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, opts)), p = reach(await ctx.newPage()), errs = [];
@@ -2218,10 +2319,10 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW' }), d = reach(await ctx.newPage()), derr = [];
   d.on('pageerror', e => derr.push(e.message)); d.on('console', m => { if (m.type() === 'error') derr.push(m.text()); });
-  await d.addInitScript(() => { try { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); } catch (e) {} });
+  await d.addInitScript(() => { try { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); } catch (e) {} });
   await d.goto(base + '?demo=1&dim=3', { waitUntil: 'load' });
   await d.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 }); await d.waitForTimeout(500);
-  ok('demo: the start page carries a 試玩 note and hides the 4D prototype link (and the 3D tutorial, v0.13.14)', await d.evaluate(() => Game.demo() && !document.getElementById('demo-note').classList.contains('hidden') && /試玩/.test(document.getElementById('demo-note').textContent) && document.getElementById('btn-4d').classList.contains('hidden') && document.getElementById('btn-t3').classList.contains('hidden')));   // v0.13.14 三維教程：試玩走不到三維
+  ok('demo: the start page carries a 試玩 note and hides the 4D prototype link (and the 3D and 4D tutorials, v0.13.14, v0.13.15)', await d.evaluate(() => Game.demo() && !document.getElementById('demo-note').classList.contains('hidden') && /試玩/.test(document.getElementById('demo-note').textContent) && document.getElementById('btn-4d').classList.contains('hidden') && document.getElementById('btn-t3').classList.contains('hidden') && document.getElementById('btn-t4').classList.contains('hidden')));   // v0.13.14 三維教程、v0.13.15 四維教程：試玩走不到
   await d.click('#btn-new'); await d.waitForTimeout(400);
   ok('demo: ?dim=3 in the address is ignored (no jumping past the demo)', await d.evaluate(() => ZHAN.game.dim <= 1 && !ZHAN.game.run.skip), await d.evaluate(() => ZHAN.game.dim));
   await d.evaluate(() => { const g = ZHAN.game; g.tutor = null; g.enterDim(2, { page: 0, tutorial: false }); ZHAN.ui.closePanel(); g.introT = 0.05; });
@@ -2268,7 +2369,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     o = o || {};
     const ctx = await xb.newContext(Object.assign({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW', acceptDownloads: true }, o.ctx || {})), p = reach(await ctx.newPage());
     p.on('pageerror', (e) => xerr.push(lang + ' pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') xerr.push(lang + ' console: ' + m.text()); });
-    await p.addInitScript(([l, run, seed]) => { try { if (sessionStorage.getItem('x.init')) return; sessionStorage.setItem('x.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1');
+    await p.addInitScript(([l, run, seed]) => { try { if (sessionStorage.getItem('x.init')) return; sessionStorage.setItem('x.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1');
       if (seed) { localStorage.setItem('xieyi.zhan.run', JSON.stringify(run)); localStorage.setItem('xieyi.zhan.ach', JSON.stringify({ '由點及線': { t: 1, diff: 'hard' } })); localStorage.setItem('xieyi.zhan.taught', JSON.stringify(['大'])); localStorage.setItem('xieyi.zhan.copy', JSON.stringify({ '大': 2 })); } } catch (e) {} }, [lang, RUN, o.seed !== false]);
     if (o.claude) await p.addInitScript(CLAUDE);
     if (o.claudeNull) await p.addInitScript(() => { window.__dlNull = true; });
@@ -2501,7 +2602,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   async function tpage(dev, lang) {
     const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, dev === 'phone' ? pw.devices['iPhone 13 landscape'] : { viewport: { width: 1280, height: 720 } })), p = reach(await ctx.newPage());
     p.on('pageerror', (e) => terr.push(dev + '/' + lang + ' pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') terr.push(dev + '/' + lang + ' console: ' + m.text()); });
-    await p.addInitScript((l) => { try { if (sessionStorage.getItem('t.init')) return; sessionStorage.setItem('t.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); } catch (e) {} }, lang);
+    await p.addInitScript((l) => { try { if (sessionStorage.getItem('t.init')) return; sessionStorage.setItem('t.init', '1'); localStorage.clear(); localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); } catch (e) {} }, lang);
     await p.goto(base + '?autostart=1&dim=2&diff=normal' + (dev === 'phone' ? '&touch=1' : ''), { waitUntil: 'load' });
     await p.waitForFunction(() => window.ZHAN && window.ZHAN.game && window.ZHAN.game.state === 'play', null, { timeout: 15000 }); await p.waitForTimeout(500);
     await p.evaluate(HELPERS); await p.evaluate(TAGKIT);
@@ -2678,7 +2779,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   async function ypage(device, q, lang, init) {
     const ctx = await browser.newContext({ ...device, locale: 'zh-TW' }), p = reach(await ctx.newPage());
     p.on('pageerror', (e) => yerr.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') yerr.push('console: ' + m.text()); });
-    await p.addInitScript((l) => { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); if (l) localStorage.setItem('xieyi.lang', l); }, lang || '');
+    await p.addInitScript((l) => { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); if (l) localStorage.setItem('xieyi.lang', l); }, lang || '');
     if (init) await p.addInitScript(init);
     await p.goto(base + q, { waitUntil: 'load' }); await p.waitForTimeout(1200);
     if (/autostart/.test(q)) { await p.evaluate(() => { const g = ZHAN.game; g.tutor = null; ZHAN.ui.closePanel(); document.getElementById('coach').classList.add('hidden'); g.foes = []; g.hz = []; if (g.space) g.space.introT = 1e9; if (g.line) g.line.spawnT = 1e9; if (g.page) g.page.spawnT = 1e9; if (g.paused) ZHAN.game.paused = false; }); await p.waitForTimeout(250); }
@@ -2802,11 +2903,11 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   }
   await t.p.evaluate(() => EN.set(''));
   await t.ctx.close();
-  // ---- 難度（使用者：入門 30 → 25、故事 4 → 3）：說明照新的數寫 ----
+  // ---- 難度（使用者：入門 30 → 25、故事 4 → 3；v0.13.15「起始難度 2/100」故事 3 → 2）：說明照新的數寫 ----
   t = await ypage({ viewport: { width: 1280, height: 720 } }, '');
-  ok('v0.13.11 difficulty: Beginner 25 and Story 3, and the descriptions say the new numbers in all four languages', await t.p.evaluate(() => R.diffIndex('easy') === 25 && R.diffIndex('story') === 3 &&
+  ok('v0.13.11 difficulty: Beginner 25; v0.13.15 Story 2 (HP ×0.35, damage ×0.3); the descriptions say the new numbers in all four languages', await t.p.evaluate(() => R.diffIndex('easy') === 25 && R.diffIndex('story') === 2 &&
     /命七成、傷七成/.test(R.DIFF.easy.desc) && /70% HP, deal 70%/.test(R.DIFF.easy.descEn) && /七割、ダメージ七割/.test(R.DIFF.easy.descJa) && /70% máu, 70%/.test(R.DIFF.easy.descVi) &&
-    /命四成、傷三成五/.test(R.DIFF.story.desc) && /40% HP, deal 35%/.test(R.DIFF.story.descEn) && /四割、ダメージ三割五分/.test(R.DIFF.story.descJa) && /40% máu, 35%/.test(R.DIFF.story.descVi)));
+    /命三成五、傷三成、/.test(R.DIFF.story.desc) && /35% HP, deal 30%/.test(R.DIFF.story.descEn) && /三割五分、ダメージ三割、/.test(R.DIFF.story.descJa) && /35% máu, 30%/.test(R.DIFF.story.descVi)));
   await t.ctx.close();
   ok('v0.13.11: no page errors (portrait turn, feedback, enemies met)', yerr.length === 0, yerr.slice(0, 5));
 }

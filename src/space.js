@@ -155,7 +155,7 @@
     update(g, dt) {
       const sp = g.space, def = sp.def, p = g.p;
       // 人：上下左右照舊，Q 向前、E 後退；水裡走得慢，風把人吹偏，山的牆擋住前後
-      const t3 = !!(g.tutor && g.tutor.kind === 't3');   // v0.13.13 第三章的教程：練走的時候這一關的水、風、山、雷火先停（再看一次時也是）
+      const t3 = !!(g.tutor && (g.tutor.kind === 't3' || g.tutor.kind === 't4'));   // v0.13.13 第三章的教程：練走的時候這一關的水、風、山、雷火先停（再看一次時也是；v0.13.15 第四章的教程也是）
       const [ix, iy] = g.inputDir(), iz = g.inputDepth(), iw = g.inputW(), slow = t3 ? 1 : def.slow || 1, z0 = p.z, x0 = p.x, y0 = p.y;
       if (ix || iy) { const n = U.norm(ix, iy); p.fx = n[0]; p.fy = n[1]; }
       if (p.dashT > 0) { p.dashT -= dt; p.x += p.dashDir[0] * S.dashSpd * dt; p.y += p.dashDir[1] * S.dashSpd * dt; p.z += p.dashDir[2] * S.dashSpd * dt; if (hyper(g)) p.w += (p.dashDir[3] || 0) * S.dashSpd * dt; }
@@ -223,7 +223,7 @@
       const slow = (e.slowT > 0 ? 0.6 : 1) * K, frozen = e.stunT > 0 || e.rootT > 0;
       if (e.kind === 'float' || e.kind === 'dot') {
         const B = S[e.kind], d3 = dist4(g, e);
-        if (!frozen && hyper(g)) { const ww = dw(g, e); e.w -= Math.sign(ww) * Math.min(H[e.kind].wspd * slow, Math.abs(ww) * 2) * fdt; }   // 四維：也沿 w 靠過來
+        if (!frozen && !e.still && hyper(g)) { const ww = dw(g, e); e.w -= Math.sign(ww) * Math.min(H[e.kind].wspd * slow, Math.abs(ww) * 2) * fdt; }   // 四維：也沿 w 靠過來（教程的靶不動，連 w 也不動：v0.13.15）
         if (!frozen && !e.still && d3 > 0.9) {
           const wob = e.kind === 'dot' ? Math.sin(g.t * 3 + e.wob) * 0.8 : 0;
           const [nx, ny] = U.norm(p.x - e.x + wob, p.y - e.y - wob);
@@ -315,6 +315,7 @@
           const w0 = s.w; s.w += s.dir * s.speed * dt;
           if (!s.hit && (w0 - p.w) * (s.w - p.w) <= 0) {
             const inBox = SPACE.inHole(p, s.hole) && p.z > s.z0 && p.z < s.z1;
+            s.inBox = inBox;   // 第四章的教程看這個（v0.13.15）
             if (!inBox && g.hurt(s.dmg, 'sweep')) s.hit = true;
             if (inBox) g.text('過', p.x, p.y - 1, 'gold', p.z);
             s.passed = true;
@@ -650,6 +651,7 @@
     },
     // v0.13.13 第三章的教程：要走去的金圈。那一張紙畫一道金色虛框（你的紙是紅框：兩框疊在一起就是前後對準了），圈立在那一層、慢慢呼吸
     drawGoal(r, g, o, cam) {
+      if (o.wOnly || o.box) return;   // v0.13.15 第四章：只在 w 上的金線畫在 w 尺上；躲降維的金盒子由降維自己畫
       const ctx = r.ctx, now = g.t || 0, q = cam.rect(o.z, 0, 0, X, Y);
       if (q) { ctx.strokeStyle = 'rgba(' + GOLD + ',0.75)'; ctx.lineWidth = 2; ctx.setLineDash([9, 7]); tracePoly(ctx, q); ctx.stroke(); ctx.setLineDash([]); }
       const c = cam.proj(o.x, o.y, o.z); if (!c) return;
@@ -658,6 +660,7 @@
       if (ring) { tracePoly(ctx, ring); ctx.fill(); ctx.stroke(); }
       else { ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(8, o.r * c[2]), 0, 7); ctx.fill(); ctx.stroke(); }
       ctx.fillStyle = 'rgba(' + GOLD + ',0.9)'; ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(3, 0.1 * c[2]), 0, 7); ctx.fill();
+      if (o.zw && hyper(g)) { const ow = o.w - g.p.w; if (Math.abs(ow) >= 0.6) r.glyph(ctx, 'w' + (ow > 0 ? '+' : '−') + Math.abs(ow).toFixed(0), c[0] + Math.max(12, o.r * c[2]) + 14, c[1], 13, 'rgba(' + (ow < 0 ? RED : WATER) + ',0.95)'); }   // 金圈也在別的 w 上：差幾格、往哪邊（紅是 w 小、藍是 w 大）
     },
     drawPlayer(r, g, cam) {
       const p = g.p, al = p.iframe > 0 && p.dashT <= 0 ? 0.55 : 1, col = p.hurtT > 0 ? RED : INK;
@@ -715,6 +718,9 @@
       if (!(window.TOUCH && TOUCH.on)) { r.glyph(ctx, 'U', x + 6, y + 19, 13, 'rgba(' + WATER + ',0.85)'); r.glyph(ctx, 'Y', x + 6, y + h - 21, 13, 'rgba(' + RED + ',0.85)'); }   // 哪一鍵往哪一頭（觸控是左手的 w−、w＋ 鈕，不寫鍵名）
       ctx.fillStyle = 'rgba(' + RED + ',0.35)'; ctx.fillRect(x + 4, Wy(p.w + R.HYPER.wSlice), 34, Math.max(3, Wy(p.w - R.HYPER.wSlice) - Wy(p.w + R.HYPER.wSlice)));
       if (sp) for (const s of sp.sheets) if (s.axis === 'w') { ctx.strokeStyle = 'rgba(' + GOLD + ',0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, Wy(s.w)); ctx.lineTo(x + 40, Wy(s.w)); ctx.stroke(); }
+      const tg = g.tutor && g.tutor.goal; if (tg && tg.w !== undefined) { const yy = Wy(tg.w), k = 0.7 + 0.3 * Math.sin((g.t || 0) * 5); ctx.strokeStyle = 'rgba(' + GOLD + ',' + k + ')'; ctx.lineWidth = 3; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(x + 1, yy); ctx.lineTo(x + 41, yy); ctx.stroke(); ctx.setLineDash([]); }   // v0.13.15 第四章的教程：要走到的那一層
+      for (const e of g.foes) if (e.live && e.tut && g.tutor && !e.doomed) { ctx.strokeStyle = 'rgba(' + GOLD + ',0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + 28, Wy(e.w || 0), 7, 0, 7); ctx.stroke(); }   // 練習的敵：尺上圈起來
+      r.wr = { x, y, h, at: Wy };   // 引路指 w 尺用
       for (const e of g.foes) if (e.live) { ctx.fillStyle = e.kind === 'boss' ? 'rgba(' + FOE + ',0.95)' : e.kind === 'shield' ? 'rgba(120,40,30,0.85)' : 'rgba(' + FOE + ',0.7)'; ctx.beginPath(); ctx.arc(x + (e.kind === 'boss' ? 12 : e.kind === 'dot' ? 32 : 28), Wy(e.w || 0), e.kind === 'boss' ? 4.5 : e.kind === 'dot' ? 1.8 : 2.8, 0, 7); ctx.fill(); }
       ctx.fillStyle = 'rgba(' + RED + ',1)'; ctx.beginPath(); ctx.moveTo(x + 2, Wy(p.w)); ctx.lineTo(x + 10, Wy(p.w) - 5); ctx.lineTo(x + 10, Wy(p.w) + 5); ctx.closePath(); ctx.fill();
       const wv = p.w.toFixed(1); r.glyph(ctx, EN.vi ? wv.replace('.', ',') : wv, x + 21, y + h - 7, 13, 'rgba(' + INK + ',0.7)');
@@ -738,7 +744,7 @@
         for (const s of sp.sheets) { ctx.strokeStyle = 'rgba(' + FOE + ',0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, ZZ(s.z)); ctx.lineTo(x0 + W, ZZ(s.z)); ctx.stroke(); }
       }
       for (const e of g.foes) if (e.live && SPACE.seen(g, e)) { ctx.fillStyle = e.kind === 'boss' ? 'rgba(' + FOE + ',0.9)' : e.kind === 'shield' ? 'rgba(120,40,30,0.8)' : 'rgba(' + FOE + ',0.7)'; ctx.beginPath(); ctx.arc(XX(e.x), ZZ(e.z), e.kind === 'boss' ? 5 : e.kind === 'dot' ? 1.6 : 2.6, 0, 7); ctx.fill(); }
-      { const o = g.tutor && g.tutor.goal; if (o) { ctx.strokeStyle = 'rgba(' + GOLD + ',0.95)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x0, ZZ(o.z)); ctx.lineTo(x0 + W, ZZ(o.z)); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(XX(o.x), ZZ(o.z), 4, 0, 7); ctx.stroke(); } }   // v0.13.13 第三章的教程：金圈在哪一層
+      { const o = g.tutor && g.tutor.goal; if (o && !o.wOnly) { ctx.strokeStyle = 'rgba(' + GOLD + ',0.95)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x0, ZZ(o.z)); ctx.lineTo(x0 + W, ZZ(o.z)); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(XX(o.x), ZZ(o.z), 4, 0, 7); ctx.stroke(); } }   // v0.13.13 第三章的教程：金圈在哪一層
       ctx.fillStyle = 'rgba(' + RED + ',1)'; ctx.beginPath(); ctx.arc(XX(p.x), ZZ(p.z), 3.5, 0, 7); ctx.fill();
       if (hyper(g)) { SPACE.wRuler(r, g, bx - 50, y0 - 18, H + 24); return; }
       // 超正方體：寫過一個胞以後才出現；寫完的胞填上金色（觸控時上面擺不下就不畫，第幾胞右上的狀態框有寫）

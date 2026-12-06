@@ -63,9 +63,9 @@
   // 第一次進三維（第一個胞）這一關開打前走一遍，可以跳過；教過記 xieyi.zhan.tut3。暫停面板「再看一次教學」在三維、四維也是這一套（場上的東西先收起來，教完原樣放回）。
   // 先練走（金圈：Q 向前、E 後退、WASD 斜走、三個方向一起），再練右手（站著寫一個、寫兩個），最後邊走邊寫（身後的要先退過它、衝過來的要讓開、前後各一）。
   // wait：'reach' 走進金圈（go 是從這一步開頭人站的地方挪幾格：x、y、z；zOnly 只看前後對準了沒有；斜走那兩步照斜走的快慢擺，一起按住剛好穿過圈心；一開始人在正中、startZ，再看一次時先放回這裡）；move：寫成的那一刻之前要走過一格半，不然不算、再來一個
-  const SX = R.SPACE.X, SY = R.SPACE.Y, SZ = R.SPACE.Z;
+  const SX = R.SPACE.X, SY = R.SPACE.Y, SZ = R.SPACE.Z, HN = R.HYPER.N;
   const pick3 = (g, k) => { const a = (g.space && g.space.p4) || R.SPACE.chars4; return a[k % a.length]; };
-  const foe3 = (g, k, o) => { const p = g.p, e = SPACE.spawn(g, 'float', { ch: pick3(g, k), x: U.clamp(p.x + (o.dx || 0), 1.5, SX - 1.5), y: U.clamp(p.y + (o.dy || 0), 1.5, SY - 1.5), z: U.clamp(p.z + o.dz, 0.4, SZ - 0.6), w: p.w || 0, form: 0.35, still: !!o.still, tut: true }); if (g.tutor && g.tutor.mine) g.tutor.mine.push(e); return e; };   // 記在這一步的名下：倒了（正字或筆打）才算數
+  const foe3 = (g, k, o) => { const p = g.p, e = SPACE.spawn(g, 'float', { ch: pick3(g, k), x: U.clamp(p.x + (o.dx || 0), 1.5, SX - 1.5), y: U.clamp(p.y + (o.dy || 0), 1.5, SY - 1.5), z: U.clamp(p.z + o.dz, 0.4, SZ - 0.6), w: o.w !== undefined ? o.w : U.clamp((p.w || 0) + (o.dw || 0), 0.4, HN - 0.4), form: 0.35, still: !!o.still, tut: true }); if (g.tutor && g.tutor.mine) g.tutor.mine.push(e); return e; };   // 記在這一步的名下：倒了（正字或筆打）才算數
   const T3 = [
     { id: 't3a', zh: '第三章起，敵從上下左右前後六個方向來。先練一下手：左手走、右手寫。不想練，按「跳過教程」。', en: 'From Chapter 3 on, enemies come from six directions: up, down, left, right, front and back. Warm up first: left hand moves, right hand writes. To skip it, press Skip tutorial.', ja: '第三章からは、敵が上下左右前後の六方向から来る。まず手ならし：左手で歩き、右手で書く。練習しないなら「チュートリアルを飛ばす」。', vi: 'Từ chương 3, địch tới từ sáu hướng: trên, dưới, trái, phải, trước, sau. Khởi động tay trước đã: tay trái đi, tay phải viết. Không muốn tập thì nhấn «Bỏ qua hướng dẫn».', vis: { glyph: '體' }, wait: 'next' },
     { id: 't3q', zh: '左手放在 WASD 上。W 的左邊是 Q：向前。按住 Q，走進前面那個金圈。金色虛框是它那一張紙，紅框是你的：兩框疊在一起，前後就對準了。', en: 'Left hand on WASD. Q, left of W, moves forward. Hold Q and walk into the gold ring ahead. The dashed gold frame is its sheet, the red frame is yours: when they line up, you are at the right depth.', ja: '左手を WASD に。W の左の Q が前進。Q を押したまま、前の金の輪へ入る。金の点線の枠が輪のある紙、赤い枠が自分の紙：二つが重なれば前後がそろう。', vi: 'Đặt tay trái lên WASD. Q ở bên trái W là tiến. Giữ Q, đi vào vòng vàng phía trước. Khung vàng nét đứt là trang của vòng, khung đỏ là của bạn: hai khung trùng nhau là đúng độ sâu.', vis: { move: 'Q' }, wait: 'reach', go: [1.8, -1.2, 4.5], zOnly: true },
@@ -89,11 +89,43 @@
   // 最後一步的末句看是怎麼開的（v0.13.14）：第一次進坤是「這一關開打」；暫停面板再看一次是回到這一關；起始頁的三維教程是回主頁
   const T3_END = {
     replay: { zh: '練完了。真打起來別站著不動：左手一直走、右手一直寫。回到這一關接著打。', en: 'Warm-up done. In a real fight, never stand still: keep moving with the left hand and writing with the right. Back to the level.', ja: '練習おしまい。本番では立ち止まらない：左手は歩き続け、右手は書き続ける。この関に戻って続ける。', vi: 'Khởi động xong. Khi đánh thật đừng đứng yên: tay trái cứ đi, tay phải cứ viết. Quay lại màn này đánh tiếp.' },
-    drill: { zh: '練完了。真打起來別站著不動：左手一直走、右手一直寫。這一趟不寫存檔；想再練，主頁的「三維教程」隨時開得了。', en: 'Warm-up done. In a real fight, never stand still: keep moving with the left hand and writing with the right. Nothing from this drill is saved; open 3D tutorial on the start page whenever you want another round.', ja: '練習おしまい。本番では立ち止まらない：左手は歩き続け、右手は書き続ける。この練習はセーブに残らない。また練習したければ、トップの「三次元チュートリアル」からいつでも。', vi: 'Khởi động xong. Khi đánh thật đừng đứng yên: tay trái cứ đi, tay phải cứ viết. Lượt tập này không được lưu; muốn tập nữa thì mở «Hướng dẫn 3 chiều» ở trang chính bất cứ lúc nào.' },
+    drill: { zh: '練完了。真打起來別站著不動：左手一直走、右手一直寫。這一趟不寫存檔；想再練，主頁的「三維教程」隨時開得了。', en: 'Warm-up done. In a real fight, never stand still: keep moving with the left hand and writing with the right. Nothing from this drill is saved; open 3D tutorial on the start page whenever you want another round.', ja: '練習おしまい。本番では立ち止まらない：左手は歩き続け、右手は書き続ける。この練習はセーブに残らない。また練習したければ、トップの「三次元の練習」からいつでも。', vi: 'Khởi động xong. Khi đánh thật đừng đứng yên: tay trái cứ đi, tay phải cứ viết. Lượt tập này không được lưu; muốn tập nữa thì mở «Hướng dẫn 3 chiều» ở trang chính bất cứ lúc nào.' },
   };
   for (const k in T3_END) if (!['zh', 'en', 'ja', 'vi'].every(l => T3_END[k][l])) throw new Error('第三章的教程末句缺四語：' + k);
   // 走得不夠就寫成了：那一個不算，再來一個
   const NOMOVE = '要邊走邊寫：左手按著走，右手同時寫';
+
+  // v0.13.15 第四章的教程（使用者：「四維練習也要補」）：第一次進四維（入那一段，四維樣板鈕開的也算）開打前走一遍，可以跳過；教過記 xieyi.zhan.tut4。
+  // 先練 w 上走（Y、U，w 尺上的金線），再練影子（筆打不到、字寫得到）、太遠連影子都沒有的（看 w 尺、先走過去）、前後與 w 一起走、躲沿 w 的降維，最後邊走邊寫。
+  // go 照第三章；gw 是 w 上挪幾格（從這一步開頭人站的 w 算），wOnly 只看 w、zw 看前後與 w；sweep 是躲降維（tutor.sheet 壓過時人在金盒子裡才算）
+  const T4 = [
+    { id: 't4a', zh: '第四章多一個方向：w。你看得清的，只是你所在那一層的三維切面；別的 w 上的東西只剩影子，紅影在 w 小那邊、藍影在 w 大那邊。先練一下：Y 往 w 小、U 往 w 大。不想練，按「跳過教程」。', en: 'Chapter 4 adds one more direction: w. What you see clearly is only the 3D slice at your own w; anything at another w is just a ghost, red toward smaller w, blue toward larger w. Warm up first: Y moves toward smaller w, U toward larger w. To skip it, press Skip tutorial.', ja: '第四章では方向がもう一つ増える：w。はっきり見えるのは、自分のいる w の三次元の切り口だけ。ほかの w にあるものは影だけで、赤い影は w の小さい側、青い影は大きい側。まず手ならし：Y で w を小さく、U で大きく。練習しないなら「チュートリアルを飛ばす」。', vi: 'Chương 4 có thêm một hướng: w. Thứ bạn thấy rõ chỉ là lát cắt ba chiều ở đúng w của bạn; những gì ở w khác chỉ còn là bóng: bóng đỏ ở phía w nhỏ, bóng xanh ở phía w lớn. Khởi động trước đã: Y đi về phía w nhỏ, U về phía w lớn. Không muốn tập thì nhấn «Bỏ qua hướng dẫn».', vis: { move: 'YU' }, wait: 'next' },
+    { id: 't4u', zh: '俯視圖左邊那一條是 w 尺：紅帶是你，上面 w 大、下面 w 小。按住 U，往 w 大走到尺上的金線。', en: 'The strip left of the top view is the w ruler: the red band is you, larger w above, smaller w below. Hold U and move toward larger w until you reach the gold line on it.', ja: '俯瞰図の左の縦の帯が w 尺：赤い帯が自分、上が w 大、下が w 小。U を押したまま、w の大きい側へ、尺の金の線まで進む。', vi: 'Dải dọc bên trái hình nhìn từ trên là thước w: dải đỏ là bạn, trên là w lớn, dưới là w nhỏ. Giữ U, đi về phía w lớn tới vạch vàng trên thước.', vis: { move: 'U' }, wait: 'reach', gw: 4, wOnly: true },
+    { id: 't4y', zh: '按住 Y，往 w 小走，走到下面那道金線。', en: 'Hold Y and move toward smaller w, down to the gold line.', ja: 'Y を押したまま、w の小さい側へ、下の金の線まで進む。', vi: 'Giữ Y, đi về phía w nhỏ, xuống tới vạch vàng.', vis: { move: 'Y' }, wait: 'reach', gw: -9, wOnly: true },
+    { id: 't4g', zh: '前面那個淡淡的字是影子：它不在你這一層的 w 上（旁邊寫著差幾格）。筆打不到影子，但字寫得到：照它頭上的筆順寫，字照樣飛過去正了它。', en: 'The faint character ahead is a ghost: it is not at your w (the label beside it says how far). Strokes cannot hit a ghost, but you can still write it: follow the stroke order above it, and the character flies over and corrects it.', ja: '前の淡い字は影：自分と同じ w にいない（横に何目離れているか書いてある）。画は影に当たらないが、字は書ける：頭上の筆順どおりに書けば、字は飛んでいって正す。', vi: 'Chữ mờ phía trước là bóng: nó không ở cùng w với bạn (bên cạnh ghi cách mấy ô). Nét không đánh trúng bóng, nhưng chữ thì viết được: viết theo thứ tự nét trên đầu nó, chữ vẫn bay tới và sửa đúng nó.', wait: 'zheng',
+      setup(g) { const p = g.p, e = foe3(g, 0, { dx: 1.2, dy: -0.8, dz: 5, dw: p.w + 3 <= HN - 0.5 ? 3 : -3, still: true }); this.vis = { ch: e.t }; } },
+    { id: 't4far', zh: 'w 尺上金圈圈著的那一點也是一個字，畫面上卻看不到：它在 w 上離你超過七格，連影子都沒有，也寫不到。按 Y 或 U 往它那一頭走，影子出來了就寫它。', en: 'The dot circled in gold on the w ruler is a character too, yet you cannot see it: it is more than 7 away along w, so it has no ghost and cannot be written. Press Y or U to head its way; once its ghost shows, write it.', ja: 'w 尺の上で金の輪に囲まれた点も一つの字だが、画面には見えない：w で七目より離れていると影すら出ず、書けない。Y か U でそちらへ進み、影が出たら書く。', vi: 'Chấm được khoanh vàng trên thước w cũng là một chữ, nhưng trên màn hình không thấy: nó cách bạn hơn 7 ô theo w nên không có cả bóng, cũng không viết tới được. Nhấn Y hoặc U đi về phía nó; bóng hiện ra thì viết.', wait: 'zheng',
+      setup(g) { const p = g.p, e = foe3(g, 1, { dx: -1.5, dy: 0.5, dz: 6, w: p.w <= HN / 2 ? HN - 0.4 : 0.4, still: true }); this.vis = { ch: e.t, move: e.w > p.w ? 'U' : 'Y' }; } },
+    { id: 't4qy', zh: 'Q、E 是前後，可以跟 Y、U 一起按。同時按住 Q 和 Y：往前、往 w 小，走進金圈。金框對準你的紅框，w 尺上對準金線。', en: 'Q and E (forward, back) work together with Y and U. Hold Q and Y at once to go forward and toward smaller w into the gold ring: gold frame on your red frame, and your band on the gold line of the w ruler.', ja: 'Q・E（前後）は Y・U といっしょに押せる。Q と Y を同時に押して、前へ、w の小さい側へ進み、金の輪に入る：金の枠を自分の赤い枠に、w 尺は金の線に合わせる。', vi: 'Q, E (tiến, lùi) nhấn cùng Y, U được. Giữ cùng lúc Q và Y để tiến lên và về phía w nhỏ, vào vòng vàng: khung vàng trùng khung đỏ của bạn, trên thước w thì trùng vạch vàng.', vis: { move: 'QY' }, wait: 'reach', go: [1.8, -1.2, 4.5], gw: -4.05, zw: true },
+    { id: 't4s', zh: '沿 w 也有降維：一整個立體從 w 的一頭壓過來（w 尺上那道金線）。只有那個金色方盒子是空的：上下左右前後都對準，走進去，等它壓過。', en: 'Sweeps come along w too: a whole solid presses in from one end of w (the gold line on the w ruler). Only the gold box is empty: line up left-right, up-down and front-back, step inside and let it pass.', ja: 'w に沿った次元下げもある：立体がまるごと w の端から押し寄せる（w 尺の金の線）。空いているのは金色の箱だけ：上下左右前後を合わせて中に入り、通り過ぎるのを待つ。', vi: 'Theo w cũng có hạ chiều: cả một khối ba chiều ép tới từ một đầu của w (vạch vàng trên thước w). Chỉ có chiếc hộp vàng là trống: canh đúng trên dưới, trái phải, trước sau, bước vào và chờ nó ép qua.', vis: { glyph: '過' }, wait: 'sweep',
+      setup(g) {
+        const p = g.p, h = 4, cx = U.clamp(p.x + (p.x < SX / 2 ? 3 : -3), h / 2 + 0.6, SX - h / 2 - 0.6), cy = U.clamp(p.y + (p.y < SY / 2 ? 2 : -2), h / 2 + 0.6, SY - h / 2 - 0.6), z0 = U.clamp(p.z + 1, 0, SZ - 2 - h), from = p.w < HN / 2 ? -0.5 : HN + 0.5;   // 練習的從近的那一頭來（等得短）
+        const s = { axis: 'w', w: from, dir: from > p.w ? -1 : 1, speed: 2.5, hole: [cx - h / 2, cy - h / 2, cx + h / 2, cy + h / 2], z0, z1: z0 + h, warn: 3, dmg: 0, hit: false, tut: true };
+        g.space.sheets.push(s); g.tutor.sheet = s; g.tutor.goal = { x: cx, y: cy, z: z0 + h / 2, r: h / 2, box: true }; SFX.sweep();
+      } },
+    { id: 't4m', zh: '最後一個練習：兩個字一起逼近，一個在你這一層、一個是影子。左手別停（前後、上下左右、w 都算走），右手一直寫，兩個都寫掉。', en: 'Last drill: two characters close in, one at your w and one a ghost. Keep the left hand moving (forward-back, up-down, left-right and w all count) and the right hand writing until both are gone.', ja: '最後の練習：二つの字が迫ってくる。一つは自分の w に、一つは影。左手は止めず（前後・上下左右・w どれでも歩いたうちに入る）、右手は書き続けて、二つとも片づける。', vi: 'Bài tập cuối: hai chữ cùng áp sát, một con ở cùng w với bạn, một con là bóng. Tay trái đừng dừng (trước sau, trên dưới, trái phải hay w đều tính là đi), tay phải cứ viết, xử lý cả hai.', wait: 'zheng2', move: true,
+      setup(g) { const p = g.p, a = foe3(g, 2, { dx: 2.5, dy: -1, dz: 6.5 }), b = foe3(g, 3, { dx: -2.5, dy: 1, dz: 5, dw: p.w + 3 <= HN - 0.5 ? 3 : -3 }); this.vis = { chs: [a.t, b.t] }; } },
+    { id: 't4go', zh: '練完了。記得：淡淡的是影子，字照樣寫得到；w 尺上的點離得太遠，就先走過去。這一關開打。', en: 'Warm-up done. Remember: a faint character is a ghost, and you can still write it; if a dot on the w ruler is too far, go to it first. The level begins.', ja: '練習おしまい。覚えておく：淡い字は影で、字は書ける。w 尺の点が遠すぎたら、まずそちらへ。この関が始まる。', vi: 'Khởi động xong. Nhớ nhé: chữ mờ là bóng, vẫn viết tới được; chấm trên thước w mà quá xa thì đi tới đó trước. Màn này bắt đầu.', vis: { glyph: '會' }, wait: 'next' },
+  ];
+  for (const s of T4) if (!s.zh || !s.en || !s.ja || !s.vi) throw new Error('第四章的教程缺四語：' + s.id);
+  for (const s of T4) s.aim = s.wOnly ? 'wgoal' : s.id === 't4far' ? 'wfoe' : s.go || s.wait === 'sweep' ? 'goal' : s.id === 't4a' ? 'player' : s.wait === 'next' ? null : 'tfoe';
+  const T4_END = {
+    replay: { zh: '練完了。記得：淡淡的是影子，字照樣寫得到；w 尺上的點離得太遠，就先走過去。回到這一關接著打。', en: 'Warm-up done. Remember: a faint character is a ghost, and you can still write it; if a dot on the w ruler is too far, go to it first. Back to the level.', ja: '練習おしまい。覚えておく：淡い字は影で、字は書ける。w 尺の点が遠すぎたら、まずそちらへ。この関に戻って続ける。', vi: 'Khởi động xong. Nhớ nhé: chữ mờ là bóng, vẫn viết tới được; chấm trên thước w mà quá xa thì đi tới đó trước. Quay lại màn này đánh tiếp.' },
+    drill: { zh: '練完了。記得：淡淡的是影子，字照樣寫得到；w 尺上的點離得太遠，就先走過去。這一趟不寫存檔；想再練，主頁的「四維教程」隨時開得了。', en: 'Warm-up done. Remember: a faint character is a ghost, and you can still write it; if a dot on the w ruler is too far, go to it first. Nothing from this drill is saved; open 4D tutorial on the start page whenever you want another round.', ja: '練習おしまい。覚えておく：淡い字は影で、字は書ける。w 尺の点が遠すぎたら、まずそちらへ。この練習はセーブに残らない。また練習したければ、トップの「四次元の練習」からいつでも。', vi: 'Khởi động xong. Nhớ nhé: chữ mờ là bóng, vẫn viết tới được; chấm trên thước w mà quá xa thì đi tới đó trước. Lượt tập này không được lưu; muốn tập nữa thì mở «Hướng dẫn 4 chiều» ở trang chính bất cứ lúc nào.' },
+  };
+  for (const k in T4_END) if (!['zh', 'en', 'ja', 'vi'].every(l => T4_END[k][l])) throw new Error('第四章的教程末句缺四語：' + k);
+  // 降維壓過時沒在金盒子裡：再來一次
+  const SWEEP_MISS = '沒躲進金盒子：再來一次';
 
   // 觸控（v0.13）：講到鍵盤的幾步，觸控時換這一份（src/touch.js 開著時 ui.js 的 renderCoach 用 s.touch）
   const TOUCH_TXT = {
@@ -108,13 +140,19 @@
     t3w1: { zh: '換右手：筆盤。站著別動，照前面那個字頭上的筆順寫它。寫成了，字就飛過去正了它。', en: 'Now the right thumb on the pad. Stand still and write the character ahead, following the stroke order above it. Once written, it flies over and corrects it.', ja: '今度は右手で筆盤。立ち止まったまま、前の字の頭上にある筆順どおりに書く。書き上がれば字が飛んでいって正す。', vi: 'Giờ tới tay phải trên bàn phím nét. Đứng yên, viết chữ phía trước theo thứ tự nét trên đầu nó. Viết xong, chữ bay tới và sửa đúng nó.' },
     t3b: { zh: '這一個在你身後：身後的字寫不到。按住「後」退過它，它到了你前面，右手就寫得到。', en: 'This one is behind you, and you cannot write enemies behind you. Hold Back to pass it; once it is in front, write it.', ja: 'これは後ろにいる：後ろの字は書けない。「後」で下がって追い越し、前に来たら右手で書く。', vi: 'Con này ở sau lưng bạn: chữ ở sau lưng thì không viết tới. Giữ «Lùi» lùi qua nó; khi nó ở phía trước, tay phải viết được.' },
     t3m: { zh: '這一個會衝過來。左手把搖桿往旁邊推、讓開，右手同時寫它的字：邊走邊寫。', en: 'This one charges at you. Push the stick sideways to step aside while your right thumb writes it: write on the move.', ja: 'これは突っ込んでくる。左手でスティックを横へ倒してよけながら、右手で書く：歩きながら書く。', vi: 'Con này lao tới. Tay trái đẩy cần sang bên để né, tay phải đồng thời viết chữ của nó: vừa đi vừa viết.' },
+    t4a: { zh: '第四章多一個方向：w。你看得清的，只是你所在那一層的三維切面；別的 w 上的東西只剩影子，紅影在 w 小那邊、藍影在 w 大那邊。先練一下：「w−」往 w 小、「w＋」往 w 大。不想練，按「跳過教程」。', en: 'Chapter 4 adds one more direction: w. What you see clearly is only the 3D slice at your own w; anything at another w is just a ghost, red toward smaller w, blue toward larger w. Warm up first: w− moves toward smaller w, w+ toward larger w. To skip it, tap Skip tutorial.', ja: '第四章では方向がもう一つ増える：w。はっきり見えるのは、自分のいる w の三次元の切り口だけ。ほかの w にあるものは影だけで、赤い影は w の小さい側、青い影は大きい側。まず手ならし：「w−」で w を小さく、「w＋」で大きく。練習しないなら「チュートリアルを飛ばす」。', vi: 'Chương 4 có thêm một hướng: w. Thứ bạn thấy rõ chỉ là lát cắt ba chiều ở đúng w của bạn; những gì ở w khác chỉ còn là bóng: bóng đỏ ở phía w nhỏ, bóng xanh ở phía w lớn. Khởi động trước đã: «w−» đi về phía w nhỏ, «w＋» về phía w lớn. Không muốn tập thì chạm «Bỏ qua hướng dẫn».' },
+    t4u: { zh: '俯視圖左邊那一條是 w 尺：紅帶是你，上面 w 大、下面 w 小。按住「w＋」，往 w 大走到尺上的金線。', en: 'The strip left of the top view is the w ruler: the red band is you, larger w above, smaller w below. Hold w+ and move toward larger w until you reach the gold line on it.', ja: '俯瞰図の左の縦の帯が w 尺：赤い帯が自分、上が w 大、下が w 小。「w＋」を押したまま、w の大きい側へ、尺の金の線まで進む。', vi: 'Dải dọc bên trái hình nhìn từ trên là thước w: dải đỏ là bạn, trên là w lớn, dưới là w nhỏ. Giữ «w＋», đi về phía w lớn tới vạch vàng trên thước.' },
+    t4y: { zh: '按住「w−」，往 w 小走，走到下面那道金線。', en: 'Hold w− and move toward smaller w, down to the gold line.', ja: '「w−」を押したまま、w の小さい側へ、下の金の線まで進む。', vi: 'Giữ «w−», đi về phía w nhỏ, xuống tới vạch vàng.' },
+    t4far: { zh: 'w 尺上金圈圈著的那一點也是一個字，畫面上卻看不到：它在 w 上離你超過七格，連影子都沒有，也寫不到。按「w−」或「w＋」往它那一頭走，影子出來了就寫它。', en: 'The dot circled in gold on the w ruler is a character too, yet you cannot see it: it is more than 7 away along w, so it has no ghost and cannot be written. Tap w− or w+ to head its way; once its ghost shows, write it.', ja: 'w 尺の上で金の輪に囲まれた点も一つの字だが、画面には見えない：w で七目より離れていると影すら出ず、書けない。「w−」か「w＋」でそちらへ進み、影が出たら書く。', vi: 'Chấm được khoanh vàng trên thước w cũng là một chữ, nhưng trên màn hình không thấy: nó cách bạn hơn 7 ô theo w nên không có cả bóng, cũng không viết tới được. Chạm «w−» hoặc «w＋» đi về phía nó; bóng hiện ra thì viết.' },
+    t4qy: { zh: '「前」「後」跟「w−」「w＋」可以一起用（分開按也行）：按「前」、再按「w−」，走進金圈。金框對準你的紅框，w 尺上對準金線。', en: 'Fwd/Back and w−/w+ work together (one after the other is fine too): use Fwd and w− to reach the gold ring. Gold frame on your red frame, and your band on the gold line of the w ruler.', ja: '「前」「後」と「w−」「w＋」はいっしょに使える（順に押してもいい）：「前」と「w−」で金の輪に入る。金の枠を自分の赤い枠に、w 尺は金の線に合わせる。', vi: '«Tiến», «Lùi» dùng cùng «w−», «w＋» được (nhấn lần lượt cũng được): dùng «Tiến» và «w−» để vào vòng vàng. Khung vàng trùng khung đỏ của bạn, trên thước w thì trùng vạch vàng.' },
     x0: { zh: '通透、爐火純青從三維起，筆盤多三筆：I、O、P（紅框那三顆）。', en: 'On Advanced and Mastery, from 3D on, the pad gains three strokes: I, O and P (the three red-edged keys).', ja: '上級と達人では、三次元から筆盤に画が三つ増える：I・O・P（赤い枠の三つ）。', vi: 'Ở mức Thông thấu và Lô hỏa thuần thanh, từ ba chiều trở đi bàn phím nét có thêm ba nét: I, O, P (ba phím viền đỏ).' },
   };
-  for (const s of STEPS.concat(X_STEPS, T3)) if (TOUCH_TXT[s.id]) s.touch = TOUCH_TXT[s.id];
+  for (const s of STEPS.concat(X_STEPS, T3, T4)) if (TOUCH_TXT[s.id]) s.touch = TOUCH_TXT[s.id];
   for (const id in TOUCH_TXT) if (!['zh', 'en', 'ja', 'vi'].every(k => TOUCH_TXT[id][k])) throw new Error('觸控的教程缺四語：' + id);
 
+  const SP = (T) => T.kind === 't3' || T.kind === 't4';   // 三維、四維的教程（第三章、第四章）：共用走金圈、數倒下的練習敵
   const TUTOR = {
-    STEPS, X_STEPS, T3, T3_END, NOMOVE,
+    STEPS, X_STEPS, T3, T3_END, NOMOVE, T4, T4_END, SWEEP_MISS,
     attach(g) {
       g.on('stroke', (c) => TUTOR.event(g, 'stroke', c));
       g.on('zheng', (c) => TUTOR.event(g, 'zheng', c));
@@ -123,6 +161,7 @@
     // 暫停面板「再看一次教學」（v0.13.7，使用者要的「丁」）：一維打到一半再走一遍，連按鍵那幾步也教。
     // 場上的敵與筆先收起來（線在教的時候本來就不出陣、不倒數），教完或跳過原樣放回；不像開局那樣清場、跳下一陣
     replay(g) {
+      if (g.dim === 4) return TUTOR.replay4(g);   // v0.13.15 四維：第四章的教程
       if (g.dim >= 3) return TUTOR.replay3(g);
       if (g.dim !== 1 || !g.line || g.tutor) return false;
       const stash = { foes: g.foes, buf: g.buf, pend: g.pend, killed: g.line.killed };
@@ -133,15 +172,19 @@
     // v0.13.13 第三章的教程
     start3(g, drill) { g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps: T3, kind: 't3', moved: 0, drill: !!drill }; TUTOR.next(g); },   // drill：起始頁的三維教程（v0.13.14），走完或跳過回主頁
     // 三維、四維打到一半再走一遍：場上的敵、塗、飛墨、降維、雷火與寫到一半的筆先收起來，人放回正中，教完原樣放回
-    replay3(g) {
+    replay3(g, four) {
       if (g.dim < 3 || !g.space || g.tutor || g.state !== 'play') return false;
       const sp = g.space, p = g.p;
       const stash = { foes: g.foes, boss: g.boss, buf: g.buf, pend: g.pend, cool: g.cool, orbs: sp.orbs, sheets: sp.sheets, bolts: sp.bolts, fires: sp.fires, pos: [p.x, p.y, p.z, p.w] };
       g.foes = []; g.boss = null; g.buf = []; g.pend = []; g.cool = {}; sp.orbs = []; sp.sheets = []; sp.bolts = []; sp.fires = [];
       p.x = SX / 2; p.y = SY / 2; p.z = R.SPACE.startZ; p.dashT = 0; p.leap = null; p.rush = null;
-      g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps: T3, kind: 't3', moved: 0, replay: stash }; TUTOR.next(g);
+      if (four) p.w = HN / 2;   // 第四章的教程從 w 正中練起（w 上的金線照這裡擺）
+      g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps: four ? T4 : T3, kind: four ? 't4' : 't3', moved: 0, replay: stash }; TUTOR.next(g);
       return true;
     },
+    // v0.13.15 第四章的教程：第一次進四維開打前（drill：起始頁的四維教程）；打到一半再看一次照第三章那樣收起、放回
+    start4(g, drill) { g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps: T4, kind: 't4', moved: 0, drill: !!drill }; TUTOR.next(g); },
+    replay4(g) { return g.dim === 4 ? TUTOR.replay3(g, true) : false; },
     startX(g) { g.tutor = { i: -1, safe: true, point: null, wait: null, count: 0, steps: X_STEPS, kind: 'x13' }; TUTOR.next(g); },
     next(g) {
       const T = g.tutor; if (!T) return;
@@ -150,37 +193,47 @@
       if (!st) { TUTOR.finish(g); return; }
       T.step = st; T.point = st.point || null; T.wait = st.wait;
       const p = g.p, go = st.go;
-      T.goal = go && p ? { x: U.clamp(p.x + go[0], 1.5, SX - 1.5), y: U.clamp(p.y + go[1], 1.5, SY - 1.5), z: U.clamp(p.z + go[2], 0.6, SZ - 2.4), r: 0.9, zOnly: !!st.zOnly } : null; T.moved = 0; T.mv = null; T.mine = [];
-      if (T.kind === 't3') { g.cool = {}; g.foes = g.foes.filter(e => !e.tut || e.doomed || !e.live); }   // 練習的字一個接一個：每一步開頭冷卻歸零；上一步多擺的練習敵收掉
+      T.goal = go && p ? { x: U.clamp(p.x + go[0], 1.5, SX - 1.5), y: U.clamp(p.y + go[1], 1.5, SY - 1.5), z: U.clamp(p.z + go[2], 0.6, SZ - 2.4), r: 0.9, zOnly: !!st.zOnly } : null; T.moved = 0; T.mv = null; T.mine = []; T.sheet = null; T.again = 0;
+      if (p && st.gw !== undefined) {   // 第四章：w 上的金線（wOnly 只看 w；zw 前後與 w 都要對上）
+        const w = U.clamp(p.w + st.gw, 0.5, HN - 0.5);
+        T.goal = st.wOnly ? { w, wOnly: true } : Object.assign(T.goal || { x: p.x, y: p.y, z: p.z, r: 0.9 }, { w, zw: !!st.zw });
+      }
+      if (SP(T)) { g.cool = {}; g.foes = g.foes.filter(e => !e.tut || e.doomed || !e.live); }   // 練習的字一個接一個：每一步開頭冷卻歸零；上一步多擺的練習敵收掉
       if (st.setup) st.setup(g);
       g.emit('tutor', TUTOR.view(g));
     },
     view(g) {
       const T = g.tutor; if (!T || !T.step) return null;
-      const end = T.kind === 't3' && T.step.id === 't3go' && (T.drill ? T3_END.drill : T.replay ? T3_END.replay : null);
+      const E = T.kind === 't3' && T.step.id === 't3go' ? T3_END : T.kind === 't4' && T.step.id === 't4go' ? T4_END : null, end = E && (T.drill ? E.drill : T.replay ? E.replay : null);
       return { i: T.i, n: T.steps.length, step: end ? Object.assign({}, T.step, end) : T.step, canNext: T.wait === 'next' };
     },
     advance(g) { if (g.tutor && g.tutor.wait === 'next') { SFX.learn(); TUTOR.next(g); } },
     event(g, kind, v) {
       const T = g.tutor; if (!T || !T.wait) return;
       if (kind === 'stroke' && T.wait === 'stroke:' + v) { setTimeout(() => { if (g.tutor === T) TUTOR.next(g); }, 250); T.wait = null; }
-      if (T.kind === 't3') return;   // 第三章的教程不聽「正字」：退過身後那一個時它就在你這張紙上，筆先落實就打倒了它、字不用飛，照樣算（update 看練習的敵倒了沒）
+      if (SP(T)) return;   // 第三、四章的教程不聽「正字」：退過身後那一個時它就在你這張紙上，筆先落實就打倒了它、字不用飛，照樣算（update 看練習的敵倒了沒）
       if (kind === 'zheng' && T.wait === 'zheng') { T.wait = null; setTimeout(() => { if (g.tutor === T) TUTOR.next(g); }, 500); }
       if (kind === 'zheng' && T.wait === 'zheng2' && ++T.count >= 2) { T.wait = null; setTimeout(() => { if (g.tutor === T) TUTOR.next(g); }, 500); }
     },
-    update(g) {
+    update(g, dt) {
       // 練習用的敵若被擠掉（例如錯筆衝到身邊），這一步還是要有敵可寫
       const T = g.tutor; if (!T || !T.step) return;
-      if (T.kind === 't3' && g.p) {   // 走了多遠（邊走邊寫的那幾步要看）；走進金圈就下一步
-        const p = g.p, m = T.mv || (T.mv = [p.x, p.y, p.z]);
-        T.moved += Math.hypot(p.x - m[0], p.y - m[1], p.z - m[2]); T.mv = [p.x, p.y, p.z];
+      if (SP(T) && g.p) {   // 走了多遠（邊走邊寫的那幾步要看；四維連 w 上走的也算）；走進金圈就下一步
+        const p = g.p, pw = T.kind === 't4' ? p.w || 0 : 0, m = T.mv || (T.mv = [p.x, p.y, p.z, pw]);
+        T.moved += Math.hypot(p.x - m[0], p.y - m[1], p.z - m[2], pw - m[3]); T.mv = [p.x, p.y, p.z, pw];
         const o = T.goal;
-        if (o && T.wait === 'reach' && (o.zOnly ? Math.abs(p.z - o.z) < 0.45 : Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < o.r)) {   // 前後那兩步只看深度（圈擺在旁邊，免得身後看時被「人」擋住）
+        if (o && T.wait === 'reach' && (o.wOnly ? Math.abs(p.w - o.w) < 0.45 : o.zw ? Math.abs(p.z - o.z) < 0.6 && Math.abs(p.w - o.w) < 0.6 : o.zOnly ? Math.abs(p.z - o.z) < 0.45 : Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < o.r)) {   // 前後那兩步只看深度（圈擺在旁邊，免得身後看時被「人」擋住）
           T.wait = null; T.goal = null; SFX.learn(); g.emit('tutorReach', o);
           setTimeout(() => { if (g.tutor === T) TUTOR.next(g); }, 350);
         }
       }
-      if (T.kind === 't3' && (T.wait === 'zheng' || T.wait === 'zheng2')) {   // 這一步擺的練習敵：正了（字在飛）或被筆打倒都算一個；邊走邊寫的那幾步，倒下前沒走夠一格半不算，再來一個
+      if (T.wait === 'sweep' && T.sheet && T.sheet.passed) {   // 第四章：沿 w 的降維壓過了。人在金盒子裡就下一步，不然再壓一次
+        const ok = !!T.sheet.inBox; T.sheet = null; T.goal = null;
+        if (ok) { T.wait = null; SFX.learn(); setTimeout(() => { if (g.tutor === T) TUTOR.next(g); }, 600); return; }
+        g.emit('toast', { s: SWEEP_MISS, k: 'red', at: 'you' }); T.again = 1.2;
+      }
+      if (T.wait === 'sweep' && !T.sheet && T.again > 0 && (T.again -= dt || 1 / 60) <= 0 && T.step.setup) T.step.setup(g);
+      if (SP(T) && (T.wait === 'zheng' || T.wait === 'zheng2')) {   // 這一步擺的練習敵：正了（字在飛）或被筆打倒都算一個；邊走邊寫的那幾步，倒下前沒走夠一格半不算，再來一個
         for (const e of T.mine || []) {
           if (e.counted || (e.live && !e.doomed)) continue;
           e.counted = true;
@@ -190,8 +243,8 @@
         }
         if (T.count >= (T.wait === 'zheng2' ? 2 : 1)) { T.wait = null; setTimeout(() => { if (g.tutor === T) TUTOR.next(g); }, 500); return; }
       }
-      const none = T.kind === 't3' ? !g.foes.some(e => e.live && !e.doomed) : !g.foes.length;   // 三維：正了的字還在飛，不等它到
-      if ((T.wait === 'zheng' || T.wait === 'zheng2') && none && T.step.setup) { if (T.kind === 't3') g.cool = {}; T.step.setup(g); }   // 再擺一個：第三章的練習字照舊是同一個，冷卻歸零免得乾等
+      const none = SP(T) ? !g.foes.some(e => e.live && !e.doomed) : !g.foes.length;   // 三維、四維：正了的字還在飛，不等它到
+      if ((T.wait === 'zheng' || T.wait === 'zheng2') && none && T.step.setup) { if (SP(T)) g.cool = {}; T.step.setup(g); }   // 再擺一個：第三章的練習字照舊是同一個，冷卻歸零免得乾等
     },
     finish(g) {
       const rp = g.tutor && g.tutor.replay;
@@ -199,7 +252,7 @@
         g.tutor = null; g.foes = []; g.buf = []; g.pend = []; g.cool = {};
         g.emit('tutor', null); g.emit('drillEnd'); return;
       }
-      if (rp && g.tutor.kind === 't3') {   // 第三章的教程再看一次：原樣放回（人、敵、塗、飛墨、冷卻）
+      if (rp && SP(g.tutor)) {   // 第三、四章的教程再看一次：原樣放回（人、敵、塗、飛墨、冷卻）
         const sp = g.space, p = g.p;
         g.tutor = null; if (g.scatter && g.pend) g.scatter(g.pend);
         g.foes = rp.foes; g.boss = rp.boss; g.buf = rp.buf || []; g.pend = rp.pend || []; g.cool = rp.cool || {};
@@ -212,9 +265,10 @@
         g.foes = rp.foes; g.buf = rp.buf || []; g.pend = rp.pend || []; if (g.line) { g.line.k = 0; g.line.target = null; g.line.killed = rp.killed; }   // 教的時候正的字不算這一段的進度
         g.emit('buf'); g.emit('tutor', null); return;
       }
-      const x13 = g.tutor && g.tutor.kind === 'x13', t3 = g.tutor && g.tutor.kind === 't3';
+      const x13 = g.tutor && g.tutor.kind === 'x13', t3 = g.tutor && SP(g.tutor);
       if (t3) {   // 第三章的教程走完（或跳過）：記下來、清掉練習的敵，這一關照舊開打；通透、爐火純青還沒教過十三筆的，接著教
-        Game.setTut3Done();
+        if (g.tutor.kind === 't4') Game.setTut4Done(); else Game.setTut3Done();
+        if (g.space) g.space.sheets = g.space.sheets.filter(s => !s.tut);   // 練習的降維收掉
         g.tutor = null; g.foes = []; if (g.scatter && g.pend) g.scatter(g.pend); g.buf = []; g.pend = []; g.cool = {};
         if (g.space) g.space.introT = Math.max(g.space.introT, 1.0);
         if (g.extraOn && g.extraOn() && !Game.x13Done()) { TUTOR.startX(g); return; }

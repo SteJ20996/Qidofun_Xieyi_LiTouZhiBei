@@ -167,7 +167,7 @@ const result = await page.evaluate(async ({ runs, diff, gap, err, startDim, god,
 
   for (let r = 0; r < runs; r++) {
     localStorage.removeItem('xieyi.zhan.run');
-    localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1');   // v0.11：機器人當成教過十三筆（不然通透、爐火純青進三維先停在教學）
+    localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1');   // v0.11：機器人當成教過十三筆（不然通透、爐火純青進三維先停在教學）；v0.13.13、v0.13.15 也當成走過第三、四章的教程
     g.newRun(diff, { prologue: false, tutorial: false });
     if (startDim > 1) g.enterDim(startDim, { tutorial: false });
     const dims = []; let dt0 = 0, hurtHp = 0, steps = 0, loopT = 0;

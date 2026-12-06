@@ -172,7 +172,7 @@
     // 試玩（v0.13.6）：故事底下一枚小籤寫試玩到哪裡；四維樣板收起來
     const demo = Game.demo();
     show('demo-note', demo); show('btn-4d', !demo);
-    show('btn-t3', !demo && Game.drillOk());   // v0.13.14 三維教程：到過三維以後一直在（試玩走不到三維）
+    show('btn-t3', !demo && Game.drillOk()); show('btn-t4', !demo && Game.drill4Ok());   // v0.13.14 三維教程：到過三維以後一直在（試玩走不到三維）
     if (demo) { $('demo-note').textContent = T('試玩版 · 序章到第二章的正面', 'Demo · prologue to the front of chapter 2', '体験版 · 序章から第二章の表まで', 'Bản chơi thử · mở đầu đến mặt trước chương 2'); $('demo-note').toggleAttribute('data-noconv', EN.on); }
     $('best').textContent = bestText(Game.best()); $('best').toggleAttribute('data-noconv', EN.on);
     document.querySelector('#start .st-menu').setAttribute('aria-label', T('主選單', 'Main menu', 'メインメニュー', 'Menu chính'));
@@ -190,7 +190,7 @@
   // v0.13.12 起始頁照《墨畫蒼生》v0.9.190（src/look.js 的 fitStart）：照 1920×1080 設計，整面照視窗縮放（#start 的 --stz：
   // 高 ÷ 1080 與寬 ÷ 1920 取小的，夾在 0.8–1.8）；設計裡最小的字 17 點，縮到 0.8 還有 13.6。裝不下（多了續卷那幾行、外文長）
   // 再往下縮，最小 13 ÷ 17；再不行就讓那一面捲。手機橫拿的矮螢幕不縮放（縮了字會小於 13），左右兩欄，裝不下就一層一層收（fit1…fit5）
-  const FIT_STEPS = ['fit1', 'fit2', 'fit3', 'fit4', 'fit5'];   // 手機：1 開局提醒、2 副題與最遠、3 故事、4 系列名與外文標題、5 續卷那一行只留一行
+  const FIT_STEPS = ['fit1', 'fit2', 'fit3', 'fit4', 'fit5', 'fit6'];   // 手機：1 開局提醒、2 副題與最遠、3 故事、4 系列名與外文標題、5 續卷那一行只留一行、6 選單每一行矮一點（v0.13.15）
   const DFIT_STEPS = ['dfit1', 'dfit2'];   // 電腦縮到最小還裝不下：1 副題與最遠、2 故事
   const phoneStart = () => document.documentElement.classList.contains('touch-land') && VH() <= 560;   // 手機橫拿的矮螢幕（v0.13.11 起照畫面的高，直拿轉橫也算）
   const narrowStart = () => !phoneStart() && (VW() < 900 || VH() < 540);   // 窄的視窗（電腦上拉窄、直的平板）：一欄、可以捲
@@ -369,6 +369,15 @@
     game.drill3(); ui.lessonDue = false;
     ui.bufSig = ''; ui.lastSig = ''; ui.barSig = ''; ui.proSig = ''; buildStrokebar(); renderBrush(); renderCopybook();
   }
+  // v0.13.15 起始頁的「四維教程」：同一個做法，直接進四維（入）走第四章的教程
+  function drill4() {
+    if (Game.demo() || !Game.drill4Ok()) return;
+    SFX.init();
+    ['start', 'dead', 'win', 'demoend', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
+    ui.cardSeen = { 4: true, 'L4.0': true }; ui.lessonSeen = {}; if (ui.panel) show(ui.panel, false); ui.panel = null;
+    game.drill4(); ui.lessonDue = false;
+    ui.bufSig = ''; ui.lastSig = ''; ui.barSig = ''; ui.proSig = ''; buildStrokebar(); renderBrush(); renderCopybook();
+  }
   game.on('drillEnd', () => setTimeout(() => { if (game.drill) goHome(); }, 0));   // 走完、跳過：回主頁（等 tutor.js 這一輪做完）
 
   // ---------- 十筆列 ----------
@@ -523,10 +532,10 @@
   $('demoend-out').addEventListener('click', () => XFER.openExport(game.slot));   // v0.13.9：試玩寫完先存成檔案，完整版讀得進去
   // ---------- 再看一次教學（v0.13.7，使用者照《墨畫蒼生》暫停面板的「引路」要的「丁」）----------
   // 一維：在線上把教程（連按鍵那幾步）再走一遍，場上的敵先收起來、教完原樣放回（tutor.js 的 replay）；
-  // 二維：再開這一關的說明卡（沒有說明卡的關開這一章的章卡），這一關的字併在卡裡；三維、四維（v0.13.13）：第三章的教程
+  // 二維：再開這一關的說明卡（沒有說明卡的關開這一章的章卡），這一關的字併在卡裡；三維（v0.13.13）：第三章的教程；四維（v0.13.15）：第四章的教程
   function replayTeach() {
     if (game.state !== 'play' || game.dim < 1 || !game.run || game.tutor) return;
-    if (game.dim === 1 || game.dim >= 3) { TUTOR.replay(game); return; }   // v0.13.13：三維、四維再走一遍第三章的教程（先練走、再練寫）
+    if (game.dim === 1 || game.dim >= 3) { TUTOR.replay(game); return; }   // v0.13.13：三維再走一遍第三章的教程（先練走、再練寫）；v0.13.15 四維走第四章的
     ui.lessonDue = false;
     if (!showLevelCard(game.dim, game.run.page)) showDimCard(game.dim);
     mergeLesson(true);
@@ -544,14 +553,14 @@
 
   // ---------- 教程框 ----------
   // 第三章的教程講到的左手鍵：名字（觸控時換成搖桿的方向與「前」「後」）
-  const MOVE_NAME = { Q: () => T('向前', 'forward', '前へ', 'tiến'), E: () => T('後退', 'back', '後ろへ', 'lùi'), W: () => T('上', 'up', '上', 'lên'), A: () => T('左', 'left', '左', 'trái'), S: () => T('下', 'down', '下', 'xuống'), D: () => T('右', 'right', '右', 'phải') };
-  const MOVE_TOUCH = { Q: () => T('前', 'Fwd', '前', 'Tiến'), E: () => T('後', 'Back', '後', 'Lùi'), W: () => '▲', A: () => '◀', S: () => '▼', D: () => '▶' };
+  const MOVE_NAME = { Q: () => T('向前', 'forward', '前へ', 'tiến'), E: () => T('後退', 'back', '後ろへ', 'lùi'), W: () => T('上', 'up', '上', 'lên'), A: () => T('左', 'left', '左', 'trái'), S: () => T('下', 'down', '下', 'xuống'), D: () => T('右', 'right', '右', 'phải'), Y: () => T('w 小', 'w down', 'w 小', 'w nhỏ'), U: () => T('w 大', 'w up', 'w 大', 'w lớn') };   // Y、U：第四章的教程（v0.13.15）
+  const MOVE_TOUCH = { Q: () => T('前', 'Fwd', '前', 'Tiến'), E: () => T('後', 'Back', '後', 'Lùi'), W: () => '▲', A: () => '◀', S: () => '▼', D: () => '▶', Y: () => 'w−', U: () => 'w＋' };
   function renderCoach(v) {
     if (!v) { show('coach', false); ui.barSig = ''; return; }
     show('coach', true);
     const st = TOUCH.on && v.step.touch ? Object.assign({}, v.step, v.step.touch) : v.step, vis = st.vis || {};   // 觸控：講到鍵盤的那幾步換觸控的說法（v0.13）
     const kd = game.tutor && game.tutor.kind;
-    $('coach-step').textContent = (kd === 'x13' ? T('十三筆 ', 'Thirteen strokes ', '十三画 ', 'Mười ba nét ') : kd === 't3' ? T('第三章 ', 'Chapter 3 ', '第三章 ', 'Chương 3 ') : T('教程 ', 'Tutorial ', 'チュートリアル ', 'Hướng dẫn ')) + (v.i + 1) + '／' + v.n;
+    $('coach-step').textContent = (kd === 'x13' ? T('十三筆 ', 'Thirteen strokes ', '十三画 ', 'Mười ba nét ') : kd === 't3' ? T('第三章 ', 'Chapter 3 ', '第三章 ', 'Chương 3 ') : kd === 't4' ? T('第四章 ', 'Chapter 4 ', '第四章 ', 'Chương 4 ') : T('教程 ', 'Tutorial ', 'チュートリアル ', 'Hướng dẫn ')) + (v.i + 1) + '／' + v.n;
     $('coach-zh').textContent = st.zh; $('coach-en').textContent = EN.ja ? st.ja : EN.vi ? st.vi || st.en : st.en;
     let h = '';
     if (vis.glyph) h = '<span class="bigch">' + vis.glyph + '</span>';
@@ -1337,6 +1346,9 @@
     if (a === 'player') return at(render.you);
     if (a === 'goal') { const o = tu.goal, q = o && render.proj(game, [o.x, o.y, o.z]); return q ? at([q[0], q[1], Math.max(14, o.r * q[2])]) : null; }   // v0.13.13 第三章的教程：要走去的金圈
     if (a === 'tfoe') { const f = game.foes.find(e => e.live && e.tut && !e.doomed && e.scr); return f ? at(f.scr) : null; }   // 練習的那一個敵
+    // v0.13.15 第四章的教程：w 尺上的金線；太遠的那一個先指尺上的點，影子出來了改指影子
+    if (a === 'wgoal') { const o = tu.goal, w = render.wr; return o && w && o.w !== undefined ? at([w.x + 21, w.at(o.w), 12]) : null; }
+    if (a === 'wfoe') { const f = game.foes.find(e => e.live && e.tut && !e.doomed), w = render.wr; if (!f) return null; if (SPACE.seen(game, f) && f.scr && f.scrF >= render.frameN - 1) return at(f.scr); return w ? at([w.x + 28, w.at(f.w || 0), 10]) : null; }
     if (a === 'bar') return { box, el: $('strokebar') };
     if (a === 'wei') return { box, el: $('wei-bar') };
     if (a === 'extra') return { box, els: R.STROKE_EXTRA.map(keyEl).filter(Boolean) };
@@ -1718,6 +1730,7 @@
   $('btn-pro').addEventListener('click', () => begin(false, { prologue: true }));
   $('btn-4d').addEventListener('click', () => begin(false, { prologue: false, dim: 4 }));
   $('btn-t3').addEventListener('click', () => drill3());
+  $('btn-t4').addEventListener('click', () => drill4());
   $('pro-skip').addEventListener('click', () => PROLOGUE.skip(game));
   $('pro-next').addEventListener('click', () => PROLOGUE.advance(game));
   $('btn-help').addEventListener('click', () => { renderHelp(); openPanel('help'); });
@@ -1883,5 +1896,5 @@
   if (params.get('autostart') === '1') begin(false, { prologue: params.get('pro') === '1', tutorial: params.get('tut') === '1' });
   requestAnimationFrame(frame);
 
-  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, pausePage, openCard, openSaves, goHome, begin, drill3, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
+  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, setPause, pausePage, openCard, openSaves, goHome, begin, drill3, drill4, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
 })();
