@@ -416,6 +416,32 @@ await run('ghost', async () => {
     g.cool = {}; g.marks = []; g.buf = []; g.pend = []; g.fork = null;
     T.S('H'); T.S('S'); T.S('P'); T.S('D'); T.S('N');   // 寫木寫錯一筆（點），再補捺：照舊只散那一點，木照寫
     ok('…a plain slip is still forgiven the old way (木 with a stray 點: the 點 falls, 木 is written)', g.cdLeft('木') > 0 && g.marks.filter(m => m.fall).length === 1, { cd: g.cdLeft('木'), fall: g.marks.filter(m => m.fall).length, buf: g.buf.join('') });
+    // v0.13.21 下一筆同時接得上前面的、也接得上擱著的：兩種讀法都留著，等下一筆（§2.53）
+    g.space.chars = ['方', '牛']; g.cool = {}; g.marks = []; g.buf = []; g.pend = []; g.fork = null;
+    T.S('P'); T.S('D'); T.S('H');   // 殘下一撇（牛的開頭），寫「方」：點擱著，橫來了「撇橫」「點橫」都接得上
+    const two = g.buf.join('') === 'PH' && g.rival() && g.rival().join('') === 'DH' && !g.marks.some(m => m.fall);
+    T.S('J');   // 橫折鉤只接得上「點橫」：改照方，那一撇散掉
+    const took = g.buf.join('') === 'DHJ' && !g.fork && g.marks.filter(m => m.fall).length === 1;
+    T.S('P');
+    ok('v0.13.21 Story and Beginner: when the next stroke fits both the strokes before and the one set aside, both readings stay until a stroke decides (撇 left over, then 方: 點 waits, 橫 fits 撇橫 and 點橫, 橫折鉤 picks 方 and the 撇 falls)', two && took && g.cdLeft('方') > 0 && !g.buf.length, { two, took, cd: g.cdLeft('方'), buf: g.buf.join('') });
+    g.cool = {}; g.marks = []; g.buf = []; g.pend = []; g.fork = null;
+    T.S('P'); T.S('D'); T.S('H'); T.S('H'); T.S('S');   // 寫「牛」寫錯一筆（點）：點橫也接得成方的開頭，可是下一橫只接得上撇橫
+    ok('…and a plain slip still goes the old way when the next stroke decides it (牛 with a stray 點: 橫 fits both, the second 橫 only fits 牛, the 點 falls, 牛 is written)', g.cdLeft('牛') > 0 && g.cdLeft('方') === 0 && g.marks.filter(m => m.fall).length === 1, { cd: g.cdLeft('牛'), fall: g.marks.filter(m => m.fall).length });
+    g.space.chars = ['左', '牛']; g.cool = {}; g.marks = []; g.buf = []; g.pend = []; g.fork = null;
+    T.S('H'); T.S('P'); T.S('H'); T.S('H'); T.S('S');   // 殘下一橫，寫「牛」：撇橫接成「左」的開頭，第二橫擱著，豎讓「橫撇橫豎」（左）與「撇橫橫豎」（牛）都活著
+    const pair = g.buf.join('') === 'HPHS' && g.rival() && g.rival().join('') === 'PHHS';
+    g.tryCommit(true); const waited = g.cdLeft('牛') === 0 && g.buf.length === 4;   // 入門停了筆多等一個空檔（跟寫好的字還接得成更長的字一樣）
+    g.tryCommit(true);
+    ok('…and when the pen stops and only the other reading is a whole character, it is written after the same extra wait (橫 left over, then 牛: 左 is still half-written, 牛 is whole)', pair && waited && g.cdLeft('牛') > 0 && g.cdLeft('左') === 0 && !g.buf.length && !g.fork, { pair, waited, cd: g.cdLeft('牛'), buf: g.buf.join('') });
+    g.cool = {}; g.marks = []; g.buf = []; g.pend = []; g.fork = null;
+    T.S('H'); T.S('P'); T.S('H'); T.S('H'); T.S('S'); T.S('P');   // 不停筆接著寫下一個字：下一筆兩種都接不上，牛先成字、這一撇是下一個字的第一筆
+    ok('…and without stopping, the next stroke that fits neither writes 牛 first and starts the next character', g.cdLeft('牛') > 0 && g.buf.join('') === 'P', { cd: g.cdLeft('牛'), buf: g.buf.join('') });
+    // 另一種讀法丟掉照常讀法前面兩筆以上：下一筆兩種都接不上時不搶先成字，照常的接著擱下一筆（殘下撇點橫，寫「本」：頭兩筆被讀成「干」，以前「干」先成字、「本」永遠寫不成）
+    g.space.chars = ['合', '干', '本']; g.cool = {}; g.marks = []; g.buf = []; g.pend = []; g.fork = null;
+    T.S('P'); T.S('N'); T.S('H'); T.S('H'); T.S('S');
+    const wide = g.buf.join('') === 'PNHS' && g.rival() && g.rival().join('') === 'HHS';
+    T.S('P'); T.S('N'); T.S('H'); g.tryCommit(true); g.tryCommit(true);
+    ok('…and when the other reading would throw away two or more strokes of the usual one, it does not jump ahead on a stroke that fits neither (撇 捺 橫 left over, then 本: its first two strokes read as 干, but 本 is written)', wide && g.cdLeft('本') > 0 && g.cdLeft('干') === 0, { wide, rv: g.rival() && g.rival().join(''), cdBen: g.cdLeft('本'), cdGan: g.cdLeft('干'), buf: g.buf.join('') });
     quiet(0);
   }
   g.run.diff = 'normal'; quiet(0); g.marks = [];

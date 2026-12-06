@@ -672,30 +672,62 @@
       } else if (this.dim >= 3 && this.space && this.space.chars) for (const c of this.space.chars) add(c);
       return out;
     }
+    // v0.13.21 寬容的兩種讀法（§2.53）：擱著的那一筆（fork）有了 at 就是「兩種都還活著」——
+    // 照常的讀法是 buf（擱著的那一筆算寫錯）；另一種是 buf[from..at) ＋擱著的那一筆＋buf[at..)（擱著的那一筆是新字的一筆，前面殘的散掉）。
+    // 兩種讀法共用 buf 尾巴那幾筆，只有擱著的那一筆是另一種讀法獨有的
+    rival() { const f = this.fork; return f && f.at !== undefined ? this.buf.slice(f.from, f.at).concat([f.code], this.buf.slice(f.at)) : null; }
+    dropRival() { if (this.fork) this.scatter([this.fork.pe]); this.fork = null; }
+    takeRival() {   // 改照另一種讀法：buf[from] 以前的筆散掉，擱著的那一筆插回它的位置
+      const f = this.fork, off = this.buf.length - this.pend.length, a = Math.max(0, f.from - off), c = Math.max(0, f.at - off);
+      this.scatter(this.pend.slice(0, a));
+      this.buf = this.rival(); this.pend = this.pend.slice(a, c).concat([f.pe], this.pend.slice(c)); this.fork = null;
+    }
     pushBuf(code, pe) {
+      // v0.13.21 兩種讀法都還活著：這一筆兩種都接得上 → 照舊兩種都留著；只有一種接得上 → 留那一種（照常的已經寫成字就先成它）；
+      // 都接不上 → 另一種已經寫成字、照常的還沒、而且另一種最多只丟掉照常的頭一筆，才成那一個字，不然照常的
+      let both = false;
+      if (this.rival()) {
+        const tab = this.matchTable(), keys = [...tab.keys()], live = (x) => keys.some(k => k.startsWith(x)), m = this.buf.join(''), r = this.rival().join('');
+        const mc = live(m + code), rc = live(r + code);
+        if (mc && rc) both = true;
+        else if (rc && !tab.has(m)) this.takeRival();
+        else if (mc) this.dropRival();
+        // 「最多丟一筆」：另一種讀法丟掉的筆越多，越不像是人要寫的。二維的字表有兩三筆的短字（干十人），殘筆最後一橫＋「本」的頭兩筆會被讀成「干」，
+        // 丟掉照常讀法前面兩筆；這時照舊散掉另一種、讓照常的接著擱下一筆（v0.13.20 帶筆的規矩照舊救得回「本」），不然「本」永遠寫不成（§2.53）
+        else if (tab.has(r) && !tab.has(m) && this.fork.from <= 1) this.takeRival();
+        else this.dropRival();   // 照常的那一種已經寫成字（例如還接得成更長的字、在等）：照提筆成字，先成它（寫錯一筆的「月」接著寫下一個字，不會被另一種讀法搶走）
+      }
       // 剛好寫成一個字、這一筆又接不下去：提筆成字，這一筆是下一個字的第一筆（v0.13.4，網站試寫同一個規矩；原本要停一下才成字，接著寫就丟了）
       // v0.13.17 `now`：這個字還接得成更長的字（王 → 玉）時，故事、入門的 extWait 會擋住成字，這一筆接上去整個字就散了（手慢的人寫完「王」接著寫，「王」永遠成不了，§2.49）
-      if (this.dim >= 2 && this.buf.length) { const t = this.matchTable(), b = this.buf.join(''); if (t.has(b) && ![...t.keys()].some(k => k.length > b.length && k.startsWith(b + code))) this.tryCommit(true, true); }
+      if (!both && this.dim >= 2 && this.buf.length) { const t = this.matchTable(), b = this.buf.join(''); if (t.has(b) && ![...t.keys()].some(k => k.length > b.length && k.startsWith(b + code))) this.tryCommit(true, true); }
       // v0.13.4 故事、入門寫錯寬容（R.DIFF 的 mercy，使用者選乙）：寫到一半的筆還接得成字、新的這一筆接不上，這一筆先擱著（fork，還是虛影）、
       // 看下一筆：接得上前面的 → 擱著的那一筆是寫錯，散掉，前面寫對的留著；跟擱著的那一筆接得成字 → 是要寫別的字，前面的散掉、從擱著的那一筆接著寫。
       // 寫錯、換字都不吞筆
-      if (this.dim >= 2 && pe && this.D().mercy && this.buf.length) {
+      if (!both && this.dim >= 2 && pe && this.D().mercy && this.buf.length) {
         const keys = [...this.matchTable().keys()], b = this.buf.join(''), live = (x) => keys.some(k => k.startsWith(x));
+        // 前面最後幾筆＋擱著的＋這一筆接得成字的開頭，取最長的（v0.13.20）
+        const carry = (f) => { for (let i = this.buf.length - 1; i >= 0; i--) if (live(b.slice(b.length - i) + f.code + code)) return i; return -1; };
         if (!keys.includes(b) && live(b)) {
-          if (live(b + code)) { if (this.fork) { this.scatter([this.fork.pe]); this.fork = null; } }
+          if (live(b + code)) {
+            // v0.13.21 接得上前面的、可是擱著的那一筆也跟這一筆接得成字的開頭：分不出是寫錯一筆還是換字，兩種都留著，等下一筆
+            // （殘下一撇再寫「方」：點擱著，橫來了「撇橫」「點橫」都接得上；以前點當寫錯散掉，「方」寫不成、寫到最後一撇又殘下一撇，§2.53）
+            if (this.fork) { const j = carry(this.fork); if (j >= 0 && this.pend.length === this.buf.length) { this.fork.from = this.buf.length - j; this.fork.at = this.buf.length; } else this.dropRival(); }
+          }
           else if (!this.fork) { this.fork = { code, pe }; this.bufT = P.gap + 0.15 * this.boon('心正'); this.bufWait = 0; this.emit('buf'); return; }   // 擱著的時候兩邊都還活著：停筆計時重算（下一筆一定會決定往哪接，不會一直掛著）
           else {
             // 跟擱著的那一筆接得成字 → 換字。v0.13.20 擱著的那一筆也可能是新字的第二筆：前面最後幾筆＋擱著的＋這一筆接得成字的開頭，那幾筆跟著帶過去（取最長的）。
             // 殘下一橫一豎（「木」的開頭）再寫「斤」：頭一撇被「木」接走、第二撇擱著，以前下一筆一來全散、又殘下一橫一豎，「斤」永遠寫不成（§2.52）
-            const f = this.fork; let j = -1;
-            for (let i = this.buf.length - 1; i >= 0 && j < 0; i--) if (live(b.slice(b.length - i) + f.code + code)) j = i;
+            const f = this.fork, j = carry(f);
             if (j >= 0) { const keep = Math.min(j, this.pend.length); this.scatter(this.pend.splice(0, this.pend.length - keep)); this.buf = this.buf.slice(this.buf.length - j).concat([f.code]); this.pend.push(f.pe); this.fork = null; }
             else { this.scatter(this.pend.splice(0).concat([f.pe])); this.buf = []; this.fork = null; }
           }
         }
       }
       this.buf.push(code); if (pe) this.pend.push(pe);
-      if (this.buf.length > P.bufMax) { this.buf.shift(); if (this.pend.length > this.buf.length) this.scatter(this.pend.splice(0, this.pend.length - this.buf.length)); }
+      if (this.buf.length > P.bufMax) {
+        this.buf.shift(); if (this.pend.length > this.buf.length) this.scatter(this.pend.splice(0, this.pend.length - this.buf.length));
+        if (this.rival()) { if (this.fork.from > 0) { this.fork.from--; this.fork.at--; } else this.dropRival(); }   // 另一種讀法的第一筆被擠掉了就不算
+      }
       this.bufT = P.gap + 0.15 * this.boon('心正'); this.bufWait = 0;
       for (const c of this.candidates()) if (c.k > this.tried) this.tried = c.k;
       this.tryCommit(false);
@@ -738,6 +770,18 @@
     tryCommit(final, now) {   // now：下一筆已經寫下、確定接不成更長的字，不再等 extWait（v0.13.17）
       if (!this.buf.length || this.dim <= 1) return;
       const table = this.matchTable(), keys = [...table.keys()];
+      // v0.13.21 兩種讀法都還活著（§2.53）：死了的那一種先收掉；停了筆、另一種寫成了字而照常的還沒，
+      // 跟「寫好的字還接得成更長的字」一樣，手慢的難度多等 extWait 個空檔再改照另一種成字（手慢的人寫到一半停一下，不會被另一種搶先）
+      if (this.rival()) {
+        const lv = (x) => keys.some(k => k.startsWith(x)), m = this.buf.join(''), r = this.rival().join('');
+        if (!lv(r)) this.dropRival();
+        else if (!lv(m)) this.takeRival();
+        else if (final && table.has(r) && !table.has(m)) {
+          const ext = (this.D().extWait || 0) * P.gap;
+          if (!now && (this.bufWait || 0) < ext - 1e-6) { this.bufWait = (this.bufWait || 0) + P.gap; this.bufT = P.gap; return; }
+          this.takeRival();
+        }
+      }
       // v0.13.4 再也接不成字的筆先散掉：最前面那幾筆，後面怎麼寫都成不了這一關的哪一個字
       let i0 = 0; const b0 = this.buf.join('');
       while (i0 < b0.length && !keys.some(k => k.startsWith(b0.slice(i0)))) i0++;
