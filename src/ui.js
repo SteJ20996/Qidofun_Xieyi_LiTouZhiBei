@@ -1119,7 +1119,7 @@
     if (cands.length > 10) cands = cands.slice(0, 10);
     const ink = game.p.ink, xin = game.boon('心正');
     const sig = game.dim + '|' + EN.on + '|' + cands.map(c => c.ch + c.k + (c.facing ? 'f' : '') + (c.spell && ink < R.cost(c.seq, xin) ? 'p' : '') + (game.cdLeft(c.ch) > 0 ? 'c' : '')).join('');
-    if (sig === ui.lastSig) { syncCool(); return; }
+    if (sig === ui.lastSig) { syncCool(); if (ui.bookFit !== bookKey()) fitBook(); return; }
     ui.lastSig = sig;
     const box = $('copybook'); box.innerHTML = '';
     box.classList.toggle('nokey', game.dim === 4);   // 四維只顯示字和筆順，不寫鍵號（v0.13.5 使用者定）
@@ -1134,7 +1134,24 @@
       e.title = c.spell ? T(R.CHARS[c.ch].desc + '（耗墨 ' + R.cost(c.seq, xin) + '；寫過要等這一格的條跑完）' + (c.foe ? '；眼前也有這個錯字' : ''), EN.chEn(c.ch) + ': ' + R.CHARS[c.ch].descEn + ' (costs ' + R.cost(c.seq, xin) + ' ink; once written, wait for this cell’s bar)' + (c.foe ? '; a wrong ' + c.ch + ' is also in reach' : ''), EN.chEn(c.ch) + '：' + R.CHARS[c.ch].descJa + '（墨 ' + R.cost(c.seq, xin) + '。書いたらこの枠のバーが満ちるまで待つ）' + (c.foe ? '。近くに同じ誤字もいる' : ''), EN.chEn(c.ch) + ': ' + R.CHARS[c.ch].descVi + ' (tốn ' + R.cost(c.seq, xin) + ' mực; viết xong phải chờ thanh của ô này đầy)' + (c.foe ? '; gần đây cũng có một chữ ' + c.ch + ' viết sai' : '')) : T('寫出這個字，就正了這個敵', 'Write ' + EN.chEn(c.ch) + ' to correct this enemy', EN.chEn(c.ch) + ' を書けば、この敵を正せる', 'Viết ' + EN.chEn(c.ch) + ' để sửa đúng con địch này');
       box.appendChild(e);
     }
-    syncCool();
+    syncCool(); fitBook();
+  }
+  // v0.13.22 字帖擺不下一排時平均分排，不折成「九格加一格」：照樣式表的寬排出幾排，再找排得下同樣幾排的最窄寬，寫進 --cbw（#copybook.even）。
+  // 量的是真的排出來幾排（每一格寬不一樣：外語的字義、筆順長短），不換算座標，縮放、轉向都不用管；只管電腦，觸控橫拿字帖是一排可捲
+  const bookKey = () => VW() + 'x' + VH() + '|' + EN.lang;
+  function fitBook() {
+    const box = $('copybook');
+    ui.bookFit = bookKey();
+    box.classList.remove('even'); box.style.removeProperty('--cbw');
+    const cells = [...box.children].filter(e => e.classList.contains('cb'));
+    if (TOUCH.on || cells.length < 3 || !box.offsetParent) return;
+    const rowsAt = () => new Set(cells.map(e => e.offsetTop)).size;
+    const rows = rowsAt(); if (rows < 2) return;
+    let lo = 0, hi = Math.ceil(parseFloat(getComputedStyle(box).maxWidth) || box.offsetWidth);
+    box.classList.add('even'); box.style.setProperty('--cbw', hi + 'px');
+    if (rowsAt() > rows) { box.classList.remove('even'); box.style.removeProperty('--cbw'); return; }   // 量不準就照舊
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; box.style.setProperty('--cbw', mid + 'px'); if (rowsAt() > rows) lo = mid; else hi = mid; }
+    box.style.setProperty('--cbw', hi + 'px');
   }
   // v0.13.13 字帖每一格的進度條：每一幀照 game.cdLeft 畫（格子不重畫，只改寬）；跑完時那一格閃一下（game 送 'ready'）
   function syncCool() {
@@ -1283,7 +1300,7 @@
     }
     if ((render.topMin || 0) !== topMin) { render.topMin = topMin; render.layout(); }
   }
-  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { ui.fitSig = ''; ui.startSig = ''; });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { ui.fitSig = ''; ui.startSig = ''; ui.bookFit = ''; });
 
   // ---------- HUD（每幀；只改有變的） ----------
   const setP = (el, v) => { const s = String(U.clamp(v, 0, 1).toFixed(4)); if (el._p !== s) { el._p = s; el.style.setProperty('--p', s); } };

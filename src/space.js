@@ -724,7 +724,7 @@
     // w 尺：直的一條，上是 w 大、下是 w 小；紅帶是你（筆打得到的那一段 w），點是敵，金線是正壓過來的降維
     wRuler(r, g, x, y, h) {
       const ctx = r.ctx, p = g.p, N = R.HYPER.N, Wy = (w) => y + h - 14 - (w / N) * (h - 28), sp = g.space;
-      ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x, y, 42, h);
+      r.slip(ctx, x, y, 42, h);   // v0.13.22 紙籤的框
       const gr = ctx.createLinearGradient(0, Wy(0), 0, Wy(N)); gr.addColorStop(0, 'rgba(' + RED + ',0.35)'); gr.addColorStop(1, 'rgba(' + WATER + ',0.35)');
       ctx.fillStyle = gr; ctx.fillRect(x + 18, Wy(N), 6, Wy(0) - Wy(N));
       r.glyph(ctx, 'w', x + 21, y + 7, 13, 'rgba(' + INK + ',0.7)');
@@ -747,7 +747,7 @@
       }
       const bw = Math.max(W + 8, tw), bx = Math.min(x0 + W / 2 - bw / 2, r.w - bw - 4);   // 標題 13 點（v0.13.8），比圖寬就撐開框
       const XX = (x) => x0 + x / X * W, ZZ = (z) => y0 + H - z / Z * H, sp = g.space;
-      ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(bx, y0 - 18, bw, H + 24);
+      r.slip(ctx, bx, y0 - 18, bw, H + 24);   // v0.13.22 紙籤的框；圖本身照舊一道墨線
       ctx.strokeStyle = 'rgba(' + INK + ',0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
       r.glyph(ctx, tl, bx + bw / 2, y0 - 9, 13, 'rgba(' + INK + ',0.55)');
       ctx.fillStyle = 'rgba(' + RED + ',0.25)'; ctx.fillRect(x0, ZZ(p.z + S.slice), W, Math.max(2, (2 * S.slice) / Z * H));
@@ -767,7 +767,7 @@
         const ty = y0 - 92, done = Array.from({ length: i }, (_, k) => k);
         const tt = EN.tr('超正方體 · 第' + (i + 1) + '胞', 'tesseract · cell ' + (i + 1), '超立方体 · 第' + (i + 1) + '胞', 'siêu lập phương · ô ' + (i + 1));
         const tb = Math.max(W + 8, Math.ceil(r.textW(ctx, tt, 13)) + 10), tx = Math.min(x0 + W / 2 - tb / 2, r.w - tb - 4);
-        ctx.fillStyle = 'rgba(239,229,207,0.85)'; ctx.fillRect(tx, ty - 20, tb, 88);
+        r.slip(ctx, tx, ty - 20, tb, 88);
         r.glyph(ctx, tt, tx + tb / 2, ty - 8, 13, 'rgba(' + INK + ',0.55)');
         TESS.draw(r, ctx, x0 + W / 2, ty + 32, 19, g.tessM || TESS.orient(Math.min(i, S.CELLS.length - 1)), { cur: i, done, spin: performance.now() / 4000, fill: true });
       }

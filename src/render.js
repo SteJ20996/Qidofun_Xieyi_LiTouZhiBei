@@ -38,6 +38,13 @@
       this.T = Math.max(14, Math.min((this.w - side * 2) / R.W, (this.h - top - bottom) / R.H));
       this.ox = (this.w - R.W * this.T) / 2; this.oy = top + Math.max(0, (this.h - top - bottom - R.H * this.T) / 2);
     }
+    // v0.13.22 角上小圖的框：跟介面的紙籤同一套（紙色底、0.3 的墨線、框外一圈 3 點的絹、往下淡淡的影），style.css 的 --slip／--sline／--silk
+    slip(ctx, x, y, w, h) {
+      ctx.save(); ctx.shadowColor = 'rgba(60,45,20,0.12)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+      ctx.fillStyle = 'rgba(200,205,189,0.55)'; ctx.fillRect(x - 3, y - 3, w + 6, h + 6); ctx.restore();
+      ctx.fillStyle = 'rgba(246,239,223,0.93)'; ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = 'rgba(' + INK + ',0.3)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    }
     // 角上的小圖（展開圖、莫比烏斯小環、三維俯視圖）放哪：平常是右邊；觸控時右邊是筆盤，改放 touch.js 給的那一塊（this.mini = { x, y, w, h }）
     miniAt(W, H, x0, y0) {
       const m = this.mini; if (!m) return [x0, y0];
@@ -210,8 +217,7 @@
     netMini(ctx, g) {
       const lit = this.netLit(g), s = 15, tl = EN.tr('展開圖 ' + lit + '／6', 'net ' + lit + '/6', '展開図 ' + lit + '／6', 'khai triển ' + lit + '/6');
       const W = Math.max(4 * s + 26, Math.ceil(this.textW(ctx, tl, 13)) + 14), H = 3 * s + 37, [x0, y0] = this.miniAt(W, H, this.w - W - 16, Math.max(this.oy + 120, this.h - H - 170));
-      ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
-      ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
+      this.slip(ctx, x0, y0, W, H);
       this.glyph(ctx, tl, x0 + W / 2, y0 + 12, 13, 'rgba(' + INK + ',0.6)');
       const N = this.NET(), bx = x0 + (W - 4 * s) / 2, by = y0 + 25;
       NET_ORDER.forEach((k, i) => {
@@ -724,8 +730,7 @@
     // 莫比烏斯環上，右上角畫一個小環：你（紅）與塗（墨）在環上的哪裡
     mobiusMini(ctx, g, now) {
       const W = 150, H = 96, [x0, y0] = this.miniAt(W, H, this.w - W - 16, Math.max(108, this.oy - 4));
-      ctx.fillStyle = 'rgba(239,229,207,0.88)'; ctx.fillRect(x0, y0, W, H);
-      ctx.strokeStyle = 'rgba(' + INK + ',0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, W, H);
+      this.slip(ctx, x0, y0, W, H);
       this.glyph(ctx, EN.tr('莫比烏斯環', 'Möbius strip', 'メビウスの帯', 'Dải Möbius'), x0 + W / 2, y0 + 12, 13, 'rgba(' + INK + ',0.6)');
       const dots = [];
       if (g.boss) dots.push({ x: g.boss.x, y: g.boss.y, col: FOE, r: 4 });

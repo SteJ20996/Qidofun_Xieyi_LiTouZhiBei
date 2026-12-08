@@ -2325,7 +2325,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     ok('sound: no page errors', t.errs.length === 0, t.errs.slice(0, 3));
     await t.ctx.close();
   }
-  // ---- 面板的框（border-image）、字帖讓出左下的按鍵說明 ----
+  // ---- 面板的框（v0.13.22 起是絹裱：12 點絹色的邊、裡頭一道墨線，不再用 border-image）、字帖讓出左下的按鍵說明、字帖擺不下一排時平均分排 ----
   const cbHit = [];
   for (const [w, h] of [[1280, 720], [1100, 700]]) {
     const t = await page8({ viewport: { width: w, height: h } }, 'en', '?autostart=1&dim=2&diff=normal');
@@ -2333,12 +2333,23 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     const r = await t.p.evaluate(() => {
       const k = document.getElementById('keys').getBoundingClientRect(), cbs = [...document.querySelectorAll('#copybook .cb')].map(e => e.getBoundingClientRect());
       const cs = getComputedStyle(document.querySelector('#pause .panel'));
-      return { n: cbs.length, keys: k.width > 0, hit: cbs.filter(c => c.left < k.right && c.right > k.left && c.top < k.bottom && c.bottom > k.top).length, frame: /url\(/.test(cs.borderImageSource) && parseFloat(cs.borderTopWidth) >= 6 };
+      return { n: cbs.length, keys: k.width > 0, hit: cbs.filter(c => c.left < k.right && c.right > k.left && c.top < k.bottom && c.bottom > k.top).length, frame: cs.borderImageSource === 'none' && parseFloat(cs.borderTopWidth) >= 8 && cs.borderTopColor === 'rgb(200, 205, 189)' };
     });
     if (!r.frame || !r.keys || r.n < 3 || r.hit) cbHit.push(w + 'x' + h + ' ' + JSON.stringify(r));
+    // v0.13.22 字帖十格擺不下一排：每排差不到一格（不折成「九格加一格」），而且還是讓得開左下的按鍵說明
+    const b = await t.p.evaluate(() => new Promise(res => {
+      const g = ZHAN.game; g.run.learned = Object.keys(R.CHARS).slice(0, 12); g.foes.length = 0;
+      setTimeout(() => {
+        const box = document.getElementById('copybook'), cells = [...box.querySelectorAll('.cb')], k = document.getElementById('keys').getBoundingClientRect(), rows = {};
+        for (const c of cells) { const q = c.getBoundingClientRect(), y = Math.round(q.top); rows[y] = (rows[y] || 0) + 1; }
+        const n = Object.values(rows);
+        res({ n: cells.length, rows: n, ok: cells.length === 10 && (n.length === 1 || Math.max(...n) - Math.min(...n) <= 1), hit: cells.filter(c => { const q = c.getBoundingClientRect(); return q.left < k.right && q.right > k.left && q.top < k.bottom && q.bottom > k.top; }).length });
+      }, 400);
+    }));
+    if (!b.ok || b.hit) cbHit.push(w + 'x' + h + ' book ' + JSON.stringify(b));
     await t.ctx.close();
   }
-  ok('v0.13.8 panels wear the ink frame (border-image); the copybook row keeps clear of the key list at lower left (1280 and 1100 wide)', cbHit.length === 0, cbHit);
+  ok('v0.13.8／v0.13.22 panels wear the silk mount (12px silk border, no border-image); the copybook keeps clear of the key list at lower left, and ten cells that do not fit one row split into rows that differ by at most one (1280 and 1100 wide)', cbHit.length === 0, cbHit);
   // ---- 手機橫拿的起始頁：四格都有存檔，五種文字都不用捲（裝不下就一層一層收）；v0.13.12 左欄字標與選單、右欄「新的一局」的卡一直攤開 ----
   const fit = [];
   for (const dev of ['iPhone 13 landscape', 'Pixel 9 landscape', 'iPhone 13 Mini landscape']) for (const lang of ['hant', 'hans', 'en', 'ja', 'vi']) {

@@ -1,9 +1,11 @@
 /* 力透紙背 —— 介面樣式：宣紙、墨、硃砂印（色票與面板沿用「寫意」系列） */
 :root {
-  --paper: #efe5cf; --paper-2: #e6d9bd; --ink: #1c1a17; --ink-2: #4a4238; --dim: #8a7f6c; --red: #b4392a; --red-2: #8f2c20; --gold: #c49634;
+  --paper: #efe5cf; --paper-2: #e6d9bd; --ink: #1c1a17; --ink-2: #4a4238; --dim: #6f6553; --red: #b4392a; --red-2: #8f2c20; --gold: #c49634;
   --font: "LXGW WenKai TC", "BiauKai", "DFKai-SB", "標楷體", "Kaiti TC", "Noto Serif TC", "WenQuanYi Zen Hei", serif;
-  /* v0.13.8 面板的框（照《墨畫蒼生》v0.9.139）：外框 2 點、離外緣 7 點一道淡內框，都畫在 8 點的邊框裡；內容在框裡捲，不會捲過內框 */
-  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17'%3E%3Crect x='1' y='1' width='15' height='15' fill='none' stroke='%231c1a17' stroke-width='2'/%3E%3Crect x='7.5' y='7.5' width='2' height='2' fill='none' stroke='%231c1a17' stroke-opacity='.35'/%3E%3C/svg%3E");
+  /* v0.13.22 戰鬥介面一套紙籤（照《墨畫蒼生》v0.9.190 的細墨線紙籤）：白一點的紙底、1 點墨三成的線、外面一圈淡絹、柔影；
+     格與格的分隔（筆鍵、字帖、三選一）用墨五成：對紙約 3.2 : 1，過 WCAG 2.1 第 1.4.11 條的 3 : 1。v0.13.8 的黑雙線框 --frame 拿掉了，面板改裱淡絹 */
+  --slip: rgba(246,239,223,.93); --sline: rgba(28,26,23,.3); --scell: rgba(28,26,23,.5); --silk: rgba(200,205,189,.55);
+  --sring: 0 0 0 3px var(--silk); --sshade: 0 4px 12px rgba(60,45,20,.12);
   --ui: "Noto Serif TC", "Noto Serif CJK TC", "PingFang TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", serif;
 }
 html.hans { --font: "LXGW WenKai TC", "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Noto Serif SC", serif; --ui: "Noto Serif SC", "Noto Serif CJK SC", "PingFang SC", "Microsoft YaHei", "Noto Serif TC", serif; }
@@ -33,36 +35,40 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 #seal span:nth-child(4) { grid-column: 1; grid-row: 2; }
 
 /* 命、墨、維：三條橫條 */
-#bars { position: absolute; left: calc(94px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 5px; }
+#bars { position: absolute; left: calc(94px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 5px;
+  padding: 5px 11px 6px 9px; background: var(--slip); border: 1px solid var(--sline); border-radius: 3px; box-shadow: 0 0 0 4px var(--silk), 0 8px 20px rgba(60,45,20,.16); }   /* v0.13.22 三條收進一張籤 */
 .hbar { display: flex; align-items: center; gap: 8px; font: 16px/1 var(--font); }
 .hbar b { font-weight: normal; width: 1.2em; }
-.hbar .track { position: relative; width: min(180px, 16vw); height: 14px; border: 1.5px solid rgba(28,26,23,.7); border-radius: 8px; background: rgba(239,229,207,.6); overflow: hidden; }
+.hbar .track { position: relative; width: min(180px, 16vw); height: 10px; border: 1px solid rgba(28,26,23,.42); border-radius: 2px; background: rgba(255,251,242,.95); overflow: hidden; }
+.hbar .track::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(251,246,234,.95) calc(25% - 1px) 25%); }   /* 四分刻度 */
 .hbar .fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p, 1) * 100%); transition: width .12s linear; }
-.hbar.hp .fill { background: linear-gradient(180deg, #d0533f, #8f2c20); }
-.hbar.ink .fill { background: linear-gradient(180deg, #4a4540, #141210); }
+.hbar.hp .fill { background: linear-gradient(180deg, #c4412e, #9a2f22); }   /* 礦物色：命朱、墨黑、維金 */
+.hbar.ink .fill { background: linear-gradient(180deg, #45403a, #161412); }
 .hbar.ink .jade { position: absolute; right: 0; top: 0; bottom: 0; width: calc(var(--p, 0) * 100%); background: rgba(90,150,120,.75); }
-.hbar.wei .fill { background: linear-gradient(180deg, #e2c066, #a87a1c); }
+.hbar.wei .fill { background: linear-gradient(180deg, #c9a24a, #8f6f1d); }
 .hbar span { font: 13px var(--ui); color: var(--ink-2); min-width: 4.2em; white-space: nowrap; }   /* v0.13.8 字不小於 13 點（照《墨畫蒼生》）；最小寬照舊約 54 點 */
 .hbar.wei.full .track { animation: wei-pulse 1s ease-in-out infinite; }
 @keyframes wei-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(196,150,52,0); } 50% { box-shadow: 0 0 0 3px rgba(196,150,52,.6), 0 0 12px 3px rgba(196,150,52,.45); } }
 
 #topright { position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-#status { font: 16px var(--font); color: var(--ink-2); background: rgba(239,229,207,.8); padding: 5px 12px; border: 1px solid rgba(28,26,23,.35); border-radius: 4px; text-align: right; }
+#status { font: 16px var(--font); color: var(--ink-2); background: var(--slip); padding: 5px 12px; border: 1px solid var(--sline); border-radius: 2px; box-shadow: var(--sring), var(--sshade); text-align: right; }
 #status b { font-size: 19px; color: var(--ink); font-weight: normal; }
 #status .waves i { font-style: normal; color: var(--dim); } #status .waves i.on { color: var(--red); }
-.hudbtns { display: flex; gap: 6px; }
-.hudbtns button { font: 14px var(--font); padding: 4px 12px; border: 1.5px solid var(--ink); background: rgba(239,229,207,.85); color: var(--ink); border-radius: 3px; cursor: pointer; }
-.hudbtns button:hover { background: var(--ink); color: var(--paper); }
+.hudbtns { display: flex; gap: 0; background: var(--slip); border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.14); overflow: hidden; }   /* v0.13.22 併成一條分段鈕 */
+.hudbtns button { font: 14px var(--font); padding: 4px 12px; border: 0; background: none; color: var(--ink); border-radius: 0; cursor: pointer; }
+.hudbtns button:not(.hidden) ~ button { border-left: 1px solid rgba(28,26,23,.18); }
+.hudbtns #btn-pause { color: var(--red-2); }
+.hudbtns button:hover { background: rgba(180,57,42,.08); color: var(--red-2); }
 
-#bossbar { position: absolute; left: 50%; top: 100px; transform: translateX(-50%); background: rgba(239,229,207,.8); padding: 3px 10px; border-radius: 4px; display: flex; align-items: center; gap: 10px; font: 24px/1 var(--font); color: var(--red-2); }
+#bossbar { position: absolute; left: 50%; top: 100px; transform: translateX(-50%); background: var(--slip); padding: 5px 14px; border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.16); display: flex; align-items: center; gap: 10px; font: 24px/1 var(--font); color: var(--red-2); }
 #bossbar b { font-weight: normal; }
-#bossbar .track { width: min(380px, 34vw); height: 12px; border: 1.5px solid rgba(28,26,23,.75); border-radius: 6px; overflow: hidden; background: rgba(239,229,207,.6); position: relative; }
+#bossbar .track { width: min(380px, 34vw); height: 12px; border: 1px solid rgba(28,26,23,.5); border-radius: 2px; overflow: hidden; background: rgba(255,251,242,.95); position: relative; }
 #bossbar .fill { position: absolute; inset: 0; width: calc(var(--p, 1) * 100%); background: linear-gradient(180deg, #4a2a24, #1c0f0c); }
 #bossbar .track::after { content: ''; position: absolute; inset: 0; pointer-events: none;   /* 一半、四分之一兩道：塗到這裡會換招 */
   background-image: linear-gradient(var(--red), var(--red)), linear-gradient(var(--red), var(--red)); background-size: 1.5px 100%; background-repeat: no-repeat; background-position: 50% 0, 25% 0; }
 
 #toasts { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none !important; }
-.toast { font: 18px var(--font); color: var(--ink); background: rgba(239,229,207,.88); border: 1px solid rgba(28,26,23,.3); padding: 3px 14px; border-radius: 4px; animation: toast 1.8s ease forwards; white-space: nowrap; }
+.toast { font: 18px var(--font); color: var(--ink); background: var(--slip); border: 1px solid var(--sline); box-shadow: var(--sring), var(--sshade); padding: 3px 14px; border-radius: 2px; animation: toast 1.8s ease forwards; white-space: nowrap; }
 .toast.red { color: var(--red-2); border-color: rgba(180,57,42,.5); }
 .toast.gold { color: #8a6414; border-color: rgba(196,150,52,.7); }
 .toast.dim { color: var(--dim); }
@@ -77,31 +83,37 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 /* 下方：筆跡欄與字帖 */
 #bottom { position: absolute; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px; pointer-events: none !important; }
 #bottom > * { pointer-events: auto; }
-#brush { display: flex; gap: 6px; align-items: center; min-height: 46px; padding: 3px 10px; border-radius: 6px; background: rgba(239,229,207,.75); border: 1px dashed rgba(74,66,56,.4); position: relative; }
-#brush .sk { width: 40px; height: 40px; display: grid; place-items: center; font: 30px/1 var(--font); border: 1px solid rgba(28,26,23,.35); background: rgba(255,250,238,.8); border-radius: 3px; }
+#brush { display: flex; gap: 6px; align-items: center; min-height: 46px; padding: 3px 10px; border-radius: 3px; background: var(--slip); border: 1px solid var(--sline); box-shadow: var(--sring), var(--sshade); position: relative; }
+#brush .sk { width: 40px; height: 40px; display: grid; place-items: center; font: 30px/1 var(--font); border: 1px solid rgba(28,26,23,.22); background: rgba(255,251,242,.96); border-radius: 2px; }
 #brush .sk.empty { color: rgba(138,127,108,.5); font-size: 15px; border-style: dashed; }
 #brush .gapbar { position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: var(--red); transform-origin: left; transform: scaleX(var(--p, 0)); }
-#copybook { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: max(600px, min(980px, calc(100vw - 460px))); }   /* v0.13.8 兩邊各讓出左下按鍵說明的寬（10–210 點），第一格不再壓在說明底下；窗太窄時至少 600 點 */
-.cb { display: flex; align-items: center; gap: 3px; padding: 2px 7px 2px 5px; border-radius: 4px; background: rgba(239,229,207,.8); border: 1px solid rgba(28,26,23,.28); font: 13px var(--font); color: var(--dim); }
+#copybook { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: max(600px, min(1040px, calc(100vw - 460px))); padding: 3px;
+  background: rgba(246,239,223,.9); border: 1px solid rgba(28,26,23,.24); border-radius: 3px; box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.14); }
+/* v0.13.8 兩邊各讓出左下按鍵說明的寬（10–210 點），第一格不壓在說明底下；v0.13.22 上限 980 → 1040，1920 寬十格擺得下一排；
+   擺不下時 ui.js 的 fitBook() 照一排擺得下幾格平均分排（--cbw 是算好的寬），不會折成「九格加一格」 */
+#copybook.even { max-width: var(--cbw, none); }
+#copybook:empty { display: none; }
+.cb { display: flex; align-items: center; gap: 3px; padding: 2px 7px 2px 5px; border-radius: 2px; background: rgba(255,251,242,.92); border: 1px solid var(--scell); font: 13px var(--font); color: var(--dim); }
 .cb .c { font: 22px/1 var(--font); color: var(--ink); }
 .cb .s i { font-style: normal; } .cb .s i.on { color: var(--red); }
-.cb.live { border-color: var(--red); background: rgba(255,248,234,.95); }
-.cb.done { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(196,150,52,.5); }
+.cb.live { border-color: var(--red); background: #fffaf0; box-shadow: inset 0 -2px 0 rgba(180,57,42,.55); }
+.cb.done { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(196,150,52,.45); }
 .cb.poor .c { color: var(--dim); }
 /* v0.13.13 寫過的字：格子底下一條從空跑到滿，跑完才能再寫（取代 v0.6 的「還剩幾次」）；跑完那一下閃一次 */
 .cb { position: relative; }
 .cb.cd { padding-bottom: 7px; }   /* 條在字與鍵號底下，不壓字 */
 .cb .cool { display: none; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 4px; border-radius: 2px; background: rgba(28,26,23,.14); overflow: hidden; pointer-events: none; }
 .cb .cool i { display: block; height: 100%; width: 0; background: var(--red-2); border-radius: 2px; }
-.cb.cooling { background: rgba(226,214,190,.85); } .cb.cooling .cool { display: block; } .cb.cooling .c, .cb.cooling .seq { opacity: .45; }
+.cb.cooling { background: rgba(232,222,200,.9); } .cb.cooling .cool { display: block; } .cb.cooling .c, .cb.cooling .seq { opacity: .45; }
 .cb.ready { animation: cb-ready .5s ease-out; }
 @keyframes cb-ready { 0% { box-shadow: 0 0 0 0 rgba(180,57,42,.7); } 100% { box-shadow: 0 0 0 7px rgba(180,57,42,0); } }
-#keys { position: absolute; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); font: 13px/1.6 var(--ui); max-width: 200px; background: rgba(239,229,207,.6); padding: 4px 8px; border-radius: 4px; }
+#keys { position: absolute; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); font: 13px/1.6 var(--ui); max-width: 200px; background: var(--slip); padding: 4px 8px; border: 1px solid var(--sline); border-radius: 2px; box-shadow: var(--sring), var(--sshade); }
 
 /* 面板 */
-.overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(239,229,207,.55); backdrop-filter: blur(3px); z-index: 10; }
+.overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(48,38,24,.26); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); z-index: 10; }
 #help, #book, #practice, #savepanel { z-index: 12; }   /* 從起始頁或暫停面板打開時要蓋在上面（原本被起始頁壓在底下） */
-.panel { background: var(--paper); border: 8px solid var(--ink); border-image: var(--frame) 8; box-shadow: 8px 8px 0 rgba(28,26,23,.12), 0 20px 50px rgba(0,0,0,.2); padding: 20px 28px; max-width: 860px; width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; position: relative; }
+.panel { background: #f7f1e3; border: 12px solid #c8cdbd; border-radius: 1px; box-shadow: inset 0 0 0 1px rgba(28,26,23,.5), 0 24px 60px rgba(20,16,10,.32); padding: 20px 28px; max-width: 860px; width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; position: relative; }
+@media (max-height: 560px) { .panel { border-width: 8px; } }   /* v0.13.22 矮的畫面（手機橫拿）：淡絹邊照舊 8 點寬，裡面擺得下的跟原本一樣多 */
 .panel h1 { margin: 0; font: 84px/1 var(--font); letter-spacing: .1em; display: flex; gap: .15em; }
 .panel h1 span:first-child { color: var(--red); }
 .panel h2 { margin: 0 0 10px; font: 34px/1.2 var(--font); }
@@ -189,7 +201,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .rewardpanel { max-width: 860px; }
 #reward-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 10px; }
 @media (max-width: 720px) { #reward-cards { grid-template-columns: 1fr; } }
-.card { border: 2px solid rgba(28,26,23,.6); background: rgba(255,250,238,.85); padding: 14px 14px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: transform .12s, border-color .12s; position: relative; }
+.card { border: 1px solid var(--scell); background: rgba(255,251,242,.95); box-shadow: var(--sring), var(--sshade); padding: 14px 14px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: transform .12s, border-color .12s; position: relative; }
 .card:hover, .card.on { transform: translateY(-3px); border-color: var(--red); }
 .card .kind { font: 13px var(--font); color: var(--red-2); letter-spacing: .1em; }
 .card .big { font: 64px/1 var(--font); text-align: center; margin: 4px 0; }
@@ -241,7 +253,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 @keyframes aim-march { to { stroke-dashoffset: -20; } }
 /* v0.13.7 第一次發生時的小紙籤：從那一處浮起、幾息後淡掉，點不到、不擋遊戲 */
 #slips { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
-.slip { position: absolute; max-width: min(300px, calc(100vw - 24px)); padding: 7px 12px 8px; background: rgba(255,250,238,.97); color: var(--ink); border: 1.5px solid var(--ink); border-left: 4px solid var(--red); box-shadow: 4px 4px 0 rgba(28,26,23,.14); font: 15px/1.55 var(--ui); animation: slip-in .38s cubic-bezier(.2,.9,.3,1.15) both; transition: opacity .55s, transform .55s; }
+.slip { position: absolute; max-width: min(300px, calc(100vw - 24px)); padding: 7px 12px 8px; background: rgba(246,239,223,.97); color: var(--ink); border: 1px solid var(--sline); border-left: 4px solid var(--red); box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.16); font: 15px/1.55 var(--ui); animation: slip-in .38s cubic-bezier(.2,.9,.3,1.15) both; transition: opacity .55s, transform .55s; }
 .slip.out { opacity: 0; transform: translateY(-8px); }
 @keyframes slip-in { from { opacity: 0; transform: translateY(12px) rotate(-1.5deg); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .slip, #aim .aim-ring { animation: none; } .slip { transition: opacity .3s; } }
@@ -252,36 +264,35 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .tag.wait { visibility: hidden; }
 .tag.on { animation: tag-fade var(--life, 2s) linear both; }
 .tag.lost { visibility: hidden; }
-.tag.you, .tag.bar, .tag.meet { padding: 2px 9px 3px; background: rgba(255,250,238,.96); border: 1px solid rgba(28,26,23,.45); box-shadow: 2px 2px 0 rgba(28,26,23,.12); }
+.tag.you, .tag.bar, .tag.meet { padding: 2px 9px 3px; background: rgba(246,239,223,.97); border: 1px solid var(--sline); box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.16); }
 .tag.you { border-radius: 2px; }
 .tag.you.on { animation-name: tag-rise; }
-.tag.bar { border-color: rgba(180,57,42,.6); }
 .tag.meet { border-radius: 3px; }
 .tag.red { color: var(--red-2); }
 .tag.gold { color: #8a6414; }
 .tag.dim { color: var(--ink-2); }
 /* v0.13.12 照示意圖 E2：題字是一張紙條，前面一方小朱印（正、文、抹、降、成）、尖角指著事發處、那一處畫一圈朱色虛線；
    貼條左邊一道朱、小紙籤左邊一道灰；貼條說的那一條（墨條、字帖那一格）跟著閃紅框 */
-.tag.ev { display: flex; align-items: center; gap: 7px; font-size: 18px; padding: 3px 11px 3px 4px; background: rgba(255,250,238,.96); border: 1px solid rgba(28,26,23,.45); border-radius: 2px; box-shadow: 2px 2px 0 rgba(28,26,23,.12); }
+.tag.ev { display: flex; align-items: center; gap: 7px; font-size: 18px; padding: 3px 11px 3px 4px; background: rgba(246,239,223,.97); border: 1px solid var(--sline); border-radius: 2px; box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.16); }
 .tag.ev.gold { color: var(--ink); }
 .tag.ev .tseal { display: grid; place-items: center; flex: none; width: 24px; height: 24px; font: 17px/1 var(--font); font-style: normal; color: #f7efe0; background: var(--red); border-radius: 3px 2px 4px 2px; box-shadow: inset 0 0 0 1.5px var(--red), inset 0 0 0 2.5px rgba(247,239,224,.75); transform: rotate(-4deg); }
 .tag.ev::before { content: ""; position: absolute; left: calc(var(--rx, -9999px) - var(--rr, 18px)); top: calc(var(--ry, -9999px) - var(--rr, 18px)); width: calc(2 * var(--rr, 18px)); height: calc(2 * var(--rr, 18px)); box-sizing: border-box; border: 2px dashed var(--red); border-radius: 50%; animation: tag-ring .45s ease-out both; }
 @keyframes tag-ring { from { opacity: 0; transform: scale(1.6); } to { opacity: .9; transform: none; } }
 .tag.bar { border-left: 3px solid var(--red); }
-.tag.you { border-left: 3px solid rgba(28,26,23,.45); }
+.tag.you { border-left: 3px solid var(--sline); }
 .tflash { outline: 2px solid var(--red); outline-offset: 2px; animation: tflash .5s ease-in-out 4 alternate; }
 @keyframes tflash { from { outline-color: rgba(180,57,42,1); } to { outline-color: rgba(180,57,42,.12); } }
 @media (prefers-reduced-motion: reduce) { .tflash { animation: none; } .tag.ev::before { animation: none; } }
 .tag.ev.on { animation-name: tag-stamp; }
-.tag.meet.first { white-space: normal; max-width: min(290px, calc(100vw - 24px)); font: 14px/1.5 var(--ui); padding: 5px 11px 6px; border: 1.5px solid var(--ink); border-left: 4px solid var(--red); }
+.tag.meet.first { white-space: normal; max-width: min(290px, calc(100vw - 24px)); font: 14px/1.5 var(--ui); padding: 5px 11px 6px; border: 1px solid var(--sline); border-left: 4px solid var(--red); }
 .tag.meet.first b { font: 16px/1.3 var(--font); color: var(--red-2); margin-right: 6px; }
 /* 小尖角：照擺在錨點的哪一側（data-side），對著 --ax／--ay（錨點中心離框左上多遠） */
-.tag.meet::after, .tag.bar::after, .tag.ev::after { content: ""; position: absolute; width: 8px; height: 8px; background: rgba(255,250,238,.96); border: 0 solid; border-color: inherit; transform: rotate(45deg); }
+.tag.meet::after, .tag.bar::after, .tag.ev::after { content: ""; position: absolute; width: 8px; height: 8px; background: rgba(246,239,223,.97); border: 0 solid; border-color: inherit; transform: rotate(45deg); }
 .tag.meet[data-side="up"]::after, .tag.bar[data-side="up"]::after, .tag.ev[data-side="up"]::after { left: calc(var(--ax, 50%) - 5px); bottom: -5px; border-width: 0 1px 1px 0; }
 .tag.meet[data-side="down"]::after, .tag.bar[data-side="down"]::after, .tag.ev[data-side="down"]::after { left: calc(var(--ax, 50%) - 5px); top: -5px; border-width: 1px 0 0 1px; }
 .tag.meet[data-side="right"]::after, .tag.bar[data-side="right"]::after, .tag.ev[data-side="right"]::after { top: calc(var(--ay, 50%) - 5px); left: -5px; border-width: 0 0 1px 1px; }
 .tag.meet[data-side="left"]::after, .tag.bar[data-side="left"]::after, .tag.ev[data-side="left"]::after { top: calc(var(--ay, 50%) - 5px); right: -5px; border-width: 1px 1px 0 0; }
-.tag.meet.first::after { border-color: var(--ink); }
+.tag.meet.first::after { border-color: var(--sline); }
 @keyframes tag-fade { 0% { opacity: 0; } 8% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes tag-rise { 0% { opacity: 0; transform: translateY(8px) rotate(-1.5deg); } 10% { opacity: 1; transform: rotate(-1deg); } 82% { opacity: 1; transform: translateY(-2px) rotate(-1deg); } 100% { opacity: 0; transform: translateY(-9px) rotate(-1deg); } }
 @keyframes tag-stamp { 0% { opacity: 0; transform: scale(1.5) rotate(-5deg); } 9% { opacity: 1; transform: scale(.94) rotate(0); } 15% { transform: none; } 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
@@ -314,7 +325,7 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 
 /* 十筆列：頂上一排，1–0 */
 #strokebar { position: absolute; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(calc(-50% + var(--sbx, 0px))); margin-top: var(--sby, 0px); display: flex; gap: 4px; }   /* --sbx／--sby：ui.js 的 fitTop() 量到壓著右上的鈕時往左讓、再不行往下讓（v0.13.8） */
-#strokebar .sk { position: relative; width: 50px; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; border: 1.5px solid rgba(28,26,23,.55); border-radius: 5px; background: rgba(255,250,238,.88); color: var(--ink); cursor: pointer; font-family: var(--font); }
+#strokebar .sk { position: relative; width: 50px; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; border: 1px solid var(--scell); border-radius: 3px; background: rgba(255,251,242,.95); box-shadow: 0 0 0 2px var(--silk), 0 2px 0 rgba(28,26,23,.1); color: var(--ink); cursor: pointer; font-family: var(--font); }
 #strokebar .sk .k { position: absolute; left: 4px; top: 1px; font: 13px/1 var(--ui); color: var(--dim); }
 #strokebar .sk .sv { width: 26px; height: 26px; }
 #strokebar .sk .n { font-size: 13px; line-height: 1; white-space: nowrap; }
@@ -361,7 +372,7 @@ html.touch .seq i b { display: none; }   /* v0.13.8 觸控：筆順提示只畫�
 .nm { font: 20px var(--font); margin-left: 8px; vertical-align: middle; } .nm small { display: block; font: 13px var(--ui); color: var(--dim); font-style: italic; }
 
 /* 教程框 */
-#coach { position: absolute; left: 50%; top: calc(84px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); background: rgba(255,250,238,.95); border: 2px solid var(--ink); box-shadow: 6px 6px 0 rgba(28,26,23,.12); padding: 10px 16px 12px; z-index: 5; }
+#coach { position: absolute; left: 50%; top: calc(84px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); background: rgba(246,239,223,.97); border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), 0 8px 20px rgba(60,45,20,.16); padding: 10px 16px 12px; z-index: 5; }
 #coach .coach-top { display: flex; justify-content: space-between; align-items: center; }
 #coach button { font: 15px var(--font); padding: 4px 14px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 3px; cursor: pointer; }
 #coach button.ghost { background: transparent; color: var(--ink-2); border-color: rgba(28,26,23,.4); font-size: 13px; }
@@ -397,7 +408,7 @@ html.touch .seq i b { display: none; }   /* v0.13.8 觸控：筆順提示只畫�
 @media (prefers-reduced-motion: reduce) { #strokebar .sk.next, #strokebar.guide .sk.next, #ascend button, .kc.lit, .pg .next { animation: none; } }
 #book-list { display: block; }
 /* 序章（零維）：一步一步教十筆、變體、筆順 */
-#prologue { position: absolute; left: 50%; top: calc(110px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); background: rgba(255,250,238,.96); border: 2px solid var(--ink); box-shadow: 6px 6px 0 rgba(28,26,23,.12); padding: 10px 18px 14px; z-index: 5; }
+#prologue { position: absolute; left: 50%; top: calc(110px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); background: rgba(246,239,223,.97); border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), 0 8px 20px rgba(60,45,20,.16); padding: 10px 18px 14px; z-index: 5; }
 #prologue .coach-top { display: flex; gap: 12px; align-items: center; }
 #prologue .coach-top #pro-title { flex: 1; color: var(--red-2); font-family: var(--font); }
 #prologue button { font: 15px var(--font); padding: 4px 14px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 3px; cursor: pointer; }
@@ -452,7 +463,7 @@ html.touch .seq i b { display: none; }   /* v0.13.8 觸控：筆順提示只畫�
 @media (max-width: 1099px) { #prologue { top: auto; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); } }
 
 /* 成就 */
-#achpop { position: absolute; right: 18px; top: calc(140px + env(safe-area-inset-top, 0px)); display: flex; gap: 12px; align-items: center; background: rgba(255,250,238,.97); border: 2px solid var(--red); padding: 10px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.15); z-index: 6; animation: achpop 3.6s ease forwards; pointer-events: none !important; max-width: 340px; }
+#achpop { position: absolute; right: 18px; top: calc(140px + env(safe-area-inset-top, 0px)); display: flex; gap: 12px; align-items: center; background: var(--slip); border: 1px solid rgba(180,57,42,.55); border-left: 4px solid var(--red); padding: 10px 14px; box-shadow: var(--sring), 0 10px 30px rgba(60,45,20,.18); z-index: 6; animation: achpop 3.6s ease forwards; pointer-events: none !important; max-width: 340px; }
 @keyframes achpop { 0% { opacity: 0; transform: translateY(-10px); } 10% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
 .achseal { font: 22px/1.1 var(--font); color: #fffaf0; background: var(--red); padding: 8px 6px; writing-mode: vertical-rl; letter-spacing: .1em; border-radius: 3px; }
 /* 成就清單（v0.10：起始頁只留一顆「成就 n／15」鈕，點開才是這張清單） */
@@ -746,7 +757,7 @@ html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal, html.lang-vi #
 @media (max-width: 720px) { #start .title-text { margin-right: 0; } #start .xieyi-seal { --seal-h: 26px; left: calc(100% + 6px); bottom: 10px; } }
 @media (prefers-reduced-motion: reduce) { #start .xieyi-seal, #start .title-text { animation: none; } }
 /* 暫停後看四周（v0.9.5）：面板收起來，底下一條說明與兩顆鈕 */
-#lookbar { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 11; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 16px; background: rgba(255,250,238,.95); border: 2px solid var(--ink); box-shadow: 6px 6px 0 rgba(28,26,23,.12); font-size: 15px; }
+#lookbar { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 11; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 16px; background: var(--slip); border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), 0 8px 20px rgba(60,45,20,.16); font-size: 15px; }
 #lookbar button { font: 15px var(--font); padding: 4px 14px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 3px; cursor: pointer; }
 #lookbar button.ghost { background: transparent; color: var(--ink); }
 #lookbar button:hover { background: var(--red); border-color: var(--red); color: var(--paper); }
@@ -774,7 +785,7 @@ html.lang-en #start .xieyi-seal, html.lang-ja #start .xieyi-seal, html.lang-vi #
 #xfer-note.ok { color: var(--ink); }
 /* v0.13.12 暫停面板照《墨畫蒼生》v0.9.190 的「中卡分頁」：左欄（暫停、繼續、設定／難度／存檔三頁、看看四周、筆陣圖、再看一次教學、回到主頁），
    右邊放選中的那一頁（ui.js 的 pausePage()），頁首寫「Esc 回到遊戲」；那一頁裝不下就自己捲 */
-#pause > .panel.title { display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); width: min(840px, calc(100vw - 40px)); max-width: none; height: min(540px, calc(100vh - 40px)); max-height: none; padding: 0; overflow: hidden; }   /* 框照 .panel 的 --frame（墨畫蒼生同樣不另蓋） */
+#pause > .panel.title { display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); width: min(840px, calc(100vw - 40px)); max-width: none; height: min(540px, calc(100vh - 40px)); max-height: none; padding: 0; overflow: hidden; }   /* 框照 .panel 的絹裱（v0.13.22；墨畫蒼生同樣不另蓋） */
 #prail { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 16px 10px 12px 14px; background: rgba(230,217,189,.4); border-right: 1px solid rgba(28,26,23,.12); }
 #prail > h1 { margin: 2px 0 0 4px; font: 26px/1.1 var(--font); letter-spacing: .16em; gap: .1em; }
 html:is(.lang-en, .lang-vi) #prail > h1 { letter-spacing: .02em; }
@@ -850,26 +861,26 @@ html.touch #keys, html.touch #start .keys { display: none !important; }
 html.touch #hud, html.touch #hud * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html.touch #strokebar .sk, html.touch #tleft, html.touch #tleft *, html.touch #tdash, html.touch #hud button { touch-action: none; -webkit-tap-highlight-color: transparent; }
 html.touch #strokebar { display: grid; gap: 5px; transform: none; top: auto; }
-html.touch #strokebar .sk { width: auto; height: auto; margin: 0 !important; border-radius: 9px; box-shadow: 0 2px 0 rgba(28,26,23,.16); }
+html.touch #strokebar .sk { width: auto; height: auto; margin: 0 !important; border-radius: 6px; box-shadow: 0 0 0 2px var(--silk), 0 2px 0 rgba(28,26,23,.12); }
 html.touch #strokebar .sk .n { display: none; }
 html.touch #strokebar .sk .k { font-size: 13px; left: 5px; top: 2px; }
 html.touch #strokebar .sk .sv { width: 26px; height: 26px; }
 html.touch #strokebar .sk:active, html.touch #strokebar .sk.hit { background: var(--ink); color: var(--paper); }
-html.touch #strokebar .sk:hover { border-color: rgba(28,26,23,.55); }
+html.touch #strokebar .sk:hover { border-color: var(--scell); }
 html.touch #strokebar .sk.next { border-color: var(--red); }
 html.touch #strokebar.x13 .sk.x { border-color: rgba(180,57,42,.7); }
 html.touch #tleft { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 html.touch #tleft .trow { display: flex; gap: 6px; }
 html.touch:not([data-tdim="3"]):not([data-tdim="4"]) #tleft .tz, html.touch:not([data-tdim="4"]) #tleft .tw { display: none; }
 html.touch[data-tdim="0"] #tleft, html.touch[data-tdim="0"] #tdash { display: none; }
-html.touch #tleft .tb, html.touch #tdash { display: grid; place-items: center; min-width: 50px; height: 42px; padding: 0 8px; font: 16px/1 var(--font); color: var(--ink); background: rgba(255,250,238,.93); border: 1.5px solid rgba(28,26,23,.55); border-radius: 8px; box-shadow: 0 2px 0 rgba(28,26,23,.16); cursor: pointer; }
+html.touch #tleft .tb, html.touch #tdash { display: grid; place-items: center; min-width: 50px; height: 42px; padding: 0 8px; font: 16px/1 var(--font); color: var(--ink); background: rgba(255,251,242,.95); border: 1px solid var(--scell); border-radius: 6px; box-shadow: 0 0 0 2px var(--silk), 0 2px 0 rgba(28,26,23,.12); cursor: pointer; }
 html.touch #tleft .tb.on, html.touch #tdash.on { background: var(--ink); color: var(--paper); }
 html.touch #tleft .tb.w0 { color: #a8392c; border-color: rgba(168,57,44,.6); } html.touch #tleft .tb.w1 { color: #2f5f8a; border-color: rgba(47,95,138,.6); }   /* 紅 w 小、藍 w 大，跟影子同色 */
 html.touch #tleft .tb.w0.on { background: #a8392c; color: #fff8ea; } html.touch #tleft .tb.w1.on { background: #2f5f8a; color: #fff8ea; }
 html.touch #tdash { position: absolute; border-radius: 50%; min-width: 0; width: 46px; height: 46px; padding: 0; border-color: rgba(180,57,42,.65); color: var(--red-2); font-size: 17px; }
 html.touch #tdash.on { background: var(--red); border-color: var(--red); color: #fff8ea; }
 #tjoy { position: relative; width: 124px; height: 124px; touch-action: none; }
-#tjoy .ring { position: absolute; inset: 8px; border-radius: 50%; border: 2px solid rgba(28,26,23,.32); background: rgba(255,250,238,.5); }
+#tjoy .ring { position: absolute; inset: 8px; border-radius: 50%; border: 1px solid var(--sline); background: rgba(246,239,223,.6); box-shadow: var(--sring); }
 #tjoy .knob, #tfloat .knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(28,26,23,.72); box-shadow: 0 2px 6px rgba(28,26,23,.25); pointer-events: none; }
 html.touch #tfloat { display: block; position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px dashed rgba(28,26,23,.35); background: rgba(255,250,238,.3); pointer-events: none !important; }
 html.touch #tfloat.hidden { display: none; }
@@ -880,7 +891,7 @@ html.touch .hudbtns button { padding: 6px 12px; }
 
 /* ---- 橫式：上方一排、左下搖桿、右下撥號式筆盤 ---- */
 html.touch-land #seal { width: 42px; height: 42px; font-size: 19px; left: calc(10px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); padding: 0 2px 4px; }
-html.touch-land #bars { left: calc(62px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); gap: 2px; }
+html.touch-land #bars { left: calc(62px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); gap: 2px; padding: 0; background: none; border: 0; box-shadow: none; }   /* v0.13.22 手機只換條的樣子，不加那張籤：紙的大小不變 */
 html.touch-land .hbar { font-size: 13px; gap: 5px; }
 html.touch-land .hbar .track { width: min(130px, 17vw); height: 9px; }
 html.touch-land .hbar span { font-size: 13px; min-width: 3.4em; line-height: 1.1; }   /* v0.13.8：字 13 點，行高收一點，三條加起來不比原本高 */
