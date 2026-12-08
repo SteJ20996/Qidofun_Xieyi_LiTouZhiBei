@@ -1516,9 +1516,16 @@
     let x = side === 'up' || side === 'down' ? cx - w / 2 : side === 'right' ? A.r + gap : A.l - gap - w;
     let y = side === 'left' || side === 'right' ? cy - h / 2 : side === 'up' ? A.t - gap - h : A.b + gap;
     // 這一側擋著介面（命墨維三條、筆鍵列、右上那一欄……）或人：沿同一個方向推過它（墨不足往下擺時跳過「維」那一條）
+    const hard = (b) => obs.find(q => (q.k === 4 || q.k === 10) && overlap(b, q) > 0);
     for (let n = 0; n < 3; n++) {
-      const b = { l: x, t: y, r: x + w, b: y + h }, o = obs.find(q => (q.k === 4 || q.k === 10) && overlap(b, q) > 0);
+      const o = hard({ l: x, t: y, r: x + w, b: y + h });
       if (!o) break;
+      // v0.13.22 往上、往下擺撞到的東西，先試左右挪開（還對著錨點至少 16 點），讓得開就不跳過它：
+      // 字帖平均分排以後，中間那幾格的貼條往上擺會撞到正上方的筆跡欄，原本一跳就跳到筆跡欄上面、離那一格六十幾點
+      if (side === 'up' || side === 'down') {
+        const lo = A.l - w + 16, hi = A.r - 16, xs = [o.l - gap - w, o.r + gap].filter(x1 => x1 >= lo && x1 <= hi && x1 >= 6 && x1 + w <= VW() - 6 && !hard({ l: x1, t: y, r: x1 + w, b: y + h }));
+        if (xs.length) { x = xs.sort((a, c) => Math.abs(a - x) - Math.abs(c - x))[0]; break; }
+      }
       if (side === 'down') y = o.b + gap; else if (side === 'up') y = o.t - gap - h; else if (side === 'right') x = o.r + gap; else x = o.l - gap - w;
     }
     x = U.clamp(x, 6, Math.max(6, VW() - w - 6)); y = U.clamp(y, 6, Math.max(6, VH() - h - 6));
