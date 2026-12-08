@@ -901,11 +901,15 @@ await run('thirteen', async () => {
   // 字池：開了三成換成十三筆的字；沒開一個都不出
   const share = R.EXTRA.share; R.EXTRA.share = 1;
   const a = [...Array(20)].map(() => SPACE.pickChar(g, SS.chars4)).join(''), b = [...Array(20)].map(() => SPACE.pickChar(g, SS.chars5)).join('');
+  // v0.13.22 十三筆那一池的字都在場上了就換另一池挑：四面字盾都抽十三筆那一池（三成換成十成），字照樣不重複（以前第三面起一定重複，字帖的條又擋著它）
+  const sp0 = g.space, keepF = g.foes, keepX = sp0.p5x, x2 = SS.chars5x.slice(0, 2); g.foes = []; sp0.p5x = x2;   // 這一關的十三筆五筆字只有兩個（照 SPACE.start）
+  const four = [...Array(4)].map(() => { const ch = SPACE.pickChar(g, SS.chars5); g.foes.push({ live: true, t: ch }); return ch; }); g.foes = keepF; sp0.p5x = keepX;
   g.run.diff = 'story'; g.diff = 'story';
   const c = [...Array(40)].map(() => SPACE.pickChar(g, SS.chars4) + SPACE.pickChar(g, SS.chars5)).join('');
   R.EXTRA.share = share;
   ok('pools: on Mastery the 4-/5-stroke pools draw from chars4x/chars5x; on Story never', [...a].every(ch => SS.chars4x.indexOf(ch) >= 0) && [...b].every(ch => SS.chars5x.indexOf(ch) >= 0) && ![...c].some(ch => R.EXTRA_CHARS.indexOf(ch) >= 0));
   ok('share is three in ten', R.EXTRA.share === 0.3);
+  ok('v0.13.22 four shields drawn while the 13-stroke pool is all on the field still carry four different characters', new Set(four).size === 4 && four.slice(0, 2).every(c => x2.indexOf(c) >= 0) && four.slice(2).every(c => sp0.p5.indexOf(c) >= 0), four);
   // 寫一個帶十三筆的字：元＝1 1 3 I
   g.run.diff = 'normal'; g.diff = 'normal'; quietSpace(0); g.tutor = null;
   const p = g.p, e = SPACE.spawn(g, 'float', { ch: '元', x: p.x + 1.5, y: p.y, z: p.z + 5, form: 0 });
@@ -1993,7 +1997,8 @@ await page.evaluate(() => { document.getElementById('slips').innerHTML = ''; ZHA
 ok('…the second time it stays quiet', await page.evaluate(() => !document.querySelector('#slips .slip[data-tip="scatter"]')));
 await page.evaluate(() => { const g = ZHAN.game; g.p.ink = 0; g.emit('toast', { s: '墨不足，「大」寫不成', k: 'red' }); });
 await page.waitForTimeout(200);
-ok('…first time ink runs short: the slip sits right by the ink bar without covering it', await page.evaluate(() => { const s = document.querySelector('#slips .slip[data-tip="ink"]'), b = document.getElementById('ink-bar').getBoundingClientRect(); if (!s) return false; const r = s.getBoundingClientRect(); const apart = r.left >= b.right || r.right <= b.left || r.top >= b.bottom || r.bottom <= b.top; return apart && Math.max(r.left - b.right, b.left - r.right, r.top - b.bottom, b.top - r.bottom) < 30 && /墨/.test(s.textContent); }), await page.evaluate(() => ({ tips: localStorage.getItem('xieyi.zhan.tips'), slips: [...document.querySelectorAll('#slips .slip')].map(x => x.dataset.tip + ':' + x.style.left + ',' + x.style.top), ink: document.getElementById('ink-bar').getBoundingClientRect().right, panel: ZHAN.ui.state.panel })));
+// v0.13.22 命墨維收進一張籤：小紙籤照舊擺在墨條右邊、被筆鍵列擋住就擺到它底下（擺法沒動），墨條往上挪了 8 點，離墨條那一行 26 → 34 點；改量那張籤——貼著它、一處都不蓋
+ok('…first time ink runs short: the slip sits right by the ink bar without covering it (v0.13.22: by the slip holding 命墨維, covering none of it)', await page.evaluate(() => { const s = document.querySelector('#slips .slip[data-tip="ink"]'), b = document.getElementById('bars').getBoundingClientRect(); if (!s) return false; const r = s.getBoundingClientRect(); const apart = r.left >= b.right || r.right <= b.left || r.top >= b.bottom || r.bottom <= b.top; return apart && Math.max(r.left - b.right, b.left - r.right, r.top - b.bottom, b.top - r.bottom) < 30 && /墨/.test(s.textContent); }), await page.evaluate(() => ({ tips: localStorage.getItem('xieyi.zhan.tips'), slips: [...document.querySelectorAll('#slips .slip')].map(x => x.dataset.tip + ':' + x.style.left + ',' + x.style.top), ink: document.getElementById('ink-bar').getBoundingClientRect().right, bars: (q => [q.left, q.top, q.right, q.bottom].map(Math.round))(document.getElementById('bars').getBoundingClientRect()), panel: ZHAN.ui.state.panel })));
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 await page.click('#pause-teach'); await page.waitForTimeout(500);
 ok('v0.13.7 丁: from 2D on, “Teach me again” reopens this level’s card with its characters, and the game waits', await page.evaluate(() => ZHAN.ui.state.panel === 'dimcard' && document.querySelectorAll('#dimcard .cardchars .lcard').length === ZHAN.game.levelChars().length && ZHAN.game.paused));
@@ -2325,7 +2330,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     ok('sound: no page errors', t.errs.length === 0, t.errs.slice(0, 3));
     await t.ctx.close();
   }
-  // ---- 面板的框（v0.13.22 起是絹裱：12 點絹色的邊、裡頭一道墨線，不再用 border-image）、字帖讓出左下的按鍵說明、字帖擺不下一排時平均分排 ----
+  // ---- 面板的框（v0.13.22 起是絹裱：8 點絹色的邊、外面 4 點絹圈（box-shadow，不佔位）、裡頭一道墨線，不再用 border-image）、字帖讓出左下的按鍵說明、字帖擺不下一排時平均分排 ----
   const cbHit = [];
   for (const [w, h] of [[1280, 720], [1100, 700]]) {
     const t = await page8({ viewport: { width: w, height: h } }, 'en', '?autostart=1&dim=2&diff=normal');
@@ -2333,7 +2338,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     const r = await t.p.evaluate(() => {
       const k = document.getElementById('keys').getBoundingClientRect(), cbs = [...document.querySelectorAll('#copybook .cb')].map(e => e.getBoundingClientRect());
       const cs = getComputedStyle(document.querySelector('#pause .panel'));
-      return { n: cbs.length, keys: k.width > 0, hit: cbs.filter(c => c.left < k.right && c.right > k.left && c.top < k.bottom && c.bottom > k.top).length, frame: cs.borderImageSource === 'none' && parseFloat(cs.borderTopWidth) >= 8 && cs.borderTopColor === 'rgb(200, 205, 189)' };
+      return { n: cbs.length, keys: k.width > 0, hit: cbs.filter(c => c.left < k.right && c.right > k.left && c.top < k.bottom && c.bottom > k.top).length, frame: cs.borderImageSource === 'none' && parseFloat(cs.borderTopWidth) >= 8 && cs.borderTopColor === 'rgb(200, 205, 189)' && /^rgb\(200, 205, 189\) 0px 0px 0px 4px/.test(cs.boxShadow) };
     });
     if (!r.frame || !r.keys || r.n < 3 || r.hit) cbHit.push(w + 'x' + h + ' ' + JSON.stringify(r));
     // v0.13.22 字帖十格擺不下一排：每排差不到一格（不折成「九格加一格」），而且還是讓得開左下的按鍵說明
@@ -2349,7 +2354,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     if (!b.ok || b.hit) cbHit.push(w + 'x' + h + ' book ' + JSON.stringify(b));
     await t.ctx.close();
   }
-  ok('v0.13.8／v0.13.22 panels wear the silk mount (12px silk border, no border-image); the copybook keeps clear of the key list at lower left, and ten cells that do not fit one row split into rows that differ by at most one (1280 and 1100 wide)', cbHit.length === 0, cbHit);
+  ok('v0.13.8／v0.13.22 panels wear the silk mount (8px silk border plus a 4px silk ring, no border-image); the copybook keeps clear of the key list at lower left, and ten cells that do not fit one row split into rows that differ by at most one (1280 and 1100 wide)', cbHit.length === 0, cbHit);
   // ---- 手機橫拿的起始頁：四格都有存檔，五種文字都不用捲（裝不下就一層一層收）；v0.13.12 左欄字標與選單、右欄「新的一局」的卡一直攤開 ----
   const fit = [];
   for (const dev of ['iPhone 13 landscape', 'Pixel 9 landscape', 'iPhone 13 Mini landscape']) for (const lang of ['hant', 'hans', 'en', 'ja', 'vi']) {

@@ -145,11 +145,14 @@
     pickChar(g, pool) {   // 同時在場的字不重複，免得一筆同時正兩個
       // v0.11 十三筆：通透、爐火純青的三維、四維，三成的字換成帶 I O P 筆的字（四筆、五筆各有一池）
       const sp = g.space, four = pool === S.chars4, five = pool === S.chars5;
-      if (g.extraOn && g.extraOn()) { const x = four ? (sp && sp.p4x) || S.chars4x : five ? (sp && sp.p5x) || S.chars5x : ''; if (x && Math.random() < R.EXTRA.share) pool = x; }
-      if (pool === S.chars4 && sp && sp.p4) pool = sp.p4; else if (pool === S.chars5 && sp && sp.p5) pool = sp.p5;   // v0.13.4 只從這一關挑好的那一組出
-      const used = new Set(g.foes.filter(f => f.live).map(f => f.t));
-      let ch = pick(pool); for (let i = 0; i < 16 && used.has(ch); i++) ch = pick(pool);
-      return ch;
+      const base = four && sp && sp.p4 ? sp.p4 : five && sp && sp.p5 ? sp.p5 : pool;   // v0.13.4 只從這一關挑好的那一組出
+      let use = base;
+      if (g.extraOn && g.extraOn()) { const x = four ? (sp && sp.p4x) || S.chars4x : five ? (sp && sp.p5x) || S.chars5x : ''; if (x && Math.random() < R.EXTRA.share) use = x; }
+      // v0.13.22 挑的那一池的字都在場上了，換另一池挑：十三筆那一池每關只有兩個字，四維三面字盾都抽到它時第三面一定重複（通透 2.4%、三維乾四面 8.3%），
+      // 字帖的條又擋著重複的那一面、要等條跑完（冒煙測試抓到）；兩池都用完才照舊重複
+      const used = new Set(g.foes.filter(f => f.live).map(f => f.t)), free = (q) => [...q].filter(c => !used.has(c));
+      const f = free(use), alt = use === base ? [] : free(base);
+      return f.length ? pick(f) : alt.length ? pick(alt) : pick(use);
     },
 
     // ---------- 每幀 ----------
