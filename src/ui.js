@@ -1438,9 +1438,11 @@
     if (!el) { const cv = bcr($('world')), y = render.you || [cv.width / 2, cv.height / 2, 20]; r = { left: cv.left + y[0] - y[2], right: cv.left + y[0] + y[2], top: cv.top + y[1] - y[2], bottom: cv.top + y[1] + y[2] }; }
     else r = bcr(el);
     const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+    // v0.13.22 命墨維收進一張籤（#bars）：擺在那張籤的右邊、讓開它 3 點的絹圈，高度照舊對著那一條（照墨條擺的話 1920 寬時離籤邊只剩 4 點，兩圈絹疊在一起）
+    const box = el && el.closest ? el.closest('#bars') : null, rb = box ? bcr(box) : r;
     let x, y;
-    if (el && r.right < W * 0.35) { x = r.right + 12; y = cy - h / 2; }                 // 左邊的命條、墨條：擺在右邊
-    else if (el && r.bottom < H * 0.3) { x = Math.min(r.right, W) - w; y = r.bottom + 10; }   // 頂上的鈕：擺在底下
+    if (el && r.right < W * 0.35) { x = rb.right + 12; y = cy - h / 2; }                 // 左邊的命條、墨條：擺在右邊
+    else if (el && r.bottom < H * 0.3) { x = Math.min(rb.right, W) - w; y = rb.bottom + 10; }   // 頂上的鈕：擺在底下（命墨維擺在整張底下：手機橫拿照墨條擺會蓋住下面的維條，v0.13.7 起就這樣）
     else { x = cx - w / 2; y = r.top - h - 14; if (y < 8) y = r.bottom + 14; }
     x = U.clamp(x, 8, W - w - 8);
     const sb = $('strokebar');   // v0.13.8：別蓋在筆鍵列上（往下挪了的筆鍵列、觸控的筆盤）：先試它底下，放不下試它上面

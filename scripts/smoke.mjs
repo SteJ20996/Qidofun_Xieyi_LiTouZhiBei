@@ -1997,8 +1997,8 @@ await page.evaluate(() => { document.getElementById('slips').innerHTML = ''; ZHA
 ok('…the second time it stays quiet', await page.evaluate(() => !document.querySelector('#slips .slip[data-tip="scatter"]')));
 await page.evaluate(() => { const g = ZHAN.game; g.p.ink = 0; g.emit('toast', { s: '墨不足，「大」寫不成', k: 'red' }); });
 await page.waitForTimeout(200);
-// v0.13.22 命墨維收進一張籤：小紙籤照舊擺在墨條右邊、被筆鍵列擋住就擺到它底下（擺法沒動），墨條往上挪了 8 點，離墨條那一行 26 → 34 點；改量那張籤——貼著它、一處都不蓋
-ok('…first time ink runs short: the slip sits right by the ink bar without covering it (v0.13.22: by the slip holding 命墨維, covering none of it)', await page.evaluate(() => { const s = document.querySelector('#slips .slip[data-tip="ink"]'), b = document.getElementById('bars').getBoundingClientRect(); if (!s) return false; const r = s.getBoundingClientRect(); const apart = r.left >= b.right || r.right <= b.left || r.top >= b.bottom || r.bottom <= b.top; return apart && Math.max(r.left - b.right, b.left - r.right, r.top - b.bottom, b.top - r.bottom) < 30 && /墨/.test(s.textContent); }), await page.evaluate(() => ({ tips: localStorage.getItem('xieyi.zhan.tips'), slips: [...document.querySelectorAll('#slips .slip')].map(x => x.dataset.tip + ':' + x.style.left + ',' + x.style.top), ink: document.getElementById('ink-bar').getBoundingClientRect().right, bars: (q => [q.left, q.top, q.right, q.bottom].map(Math.round))(document.getElementById('bars').getBoundingClientRect()), panel: ZHAN.ui.state.panel })));
+// v0.13.22 命墨維收進一張籤：小紙籤改擺在那張籤的右邊（讓開它 3 點的絹圈）、被筆鍵列擋住照舊擺到它底下；改量那張籤——離它 6–30 點、一處都不蓋（墨條往上挪了 8 點，離墨條那一行 27 → 35 點）
+ok('…first time ink runs short: the slip sits right by the ink bar without covering it (v0.13.22: by the slip holding 命墨維, covering none of it)', await page.evaluate(() => { const s = document.querySelector('#slips .slip[data-tip="ink"]'), b = document.getElementById('bars').getBoundingClientRect(); if (!s) return false; const r = s.getBoundingClientRect(); const apart = r.left >= b.right || r.right <= b.left || r.top >= b.bottom || r.bottom <= b.top; const gap = Math.max(r.left - b.right, b.left - r.right, r.top - b.bottom, b.top - r.bottom); return apart && gap >= 6 && gap < 30 && /墨/.test(s.textContent); }), await page.evaluate(() => ({ tips: localStorage.getItem('xieyi.zhan.tips'), slips: [...document.querySelectorAll('#slips .slip')].map(x => x.dataset.tip + ':' + x.style.left + ',' + x.style.top), ink: document.getElementById('ink-bar').getBoundingClientRect().right, bars: (q => [q.left, q.top, q.right, q.bottom].map(Math.round))(document.getElementById('bars').getBoundingClientRect()), panel: ZHAN.ui.state.panel })));
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 await page.click('#pause-teach'); await page.waitForTimeout(500);
 ok('v0.13.7 丁: from 2D on, “Teach me again” reopens this level’s card with its characters, and the game waits', await page.evaluate(() => ZHAN.ui.state.panel === 'dimcard' && document.querySelectorAll('#dimcard .cardchars .lcard').length === ZHAN.game.levelChars().length && ZHAN.game.paused));
@@ -2355,6 +2355,26 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     await t.ctx.close();
   }
   ok('v0.13.8／v0.13.22 panels wear the silk mount (8px silk border plus a 4px silk ring, no border-image); the copybook keeps clear of the key list at lower left, and ten cells that do not fit one row split into rows that differ by at most one (1280 and 1100 wide)', cbHit.length === 0, cbHit);
+  // ---- v0.13.22 第一次墨不夠、命不多的小紙籤讓開命墨維那張籤：1920 寬（照墨條擺的話離籤邊只剩 4 點，兩圈 3 點的絹疊在一起）、手機橫拿（照墨條擺會蓋住下面的維條，v0.13.7 起就這樣） ----
+  const tipHit = [];
+  for (const [dev, q] of [[{ viewport: { width: 1920, height: 1080 } }, '?autostart=1&dim=2&diff=normal'], [pw.devices['iPhone 13 landscape'], '?autostart=1&dim=2&diff=normal&touch=1']]) {
+    const t = await page8(dev, 'hant', q);
+    await t.p.waitForTimeout(1200); await t.p.evaluate(() => { ZHAN.ui.closePanel(); ZHAN.game.introT = 0.01; }); await t.p.waitForTimeout(600);
+    for (const kind of ['ink', 'hp']) {
+      await t.p.evaluate((kind) => { const g = ZHAN.game; localStorage.setItem('xieyi.zhan.tips', '{}'); document.getElementById('slips').innerHTML = ''; if (kind === 'ink') { g.p.ink = 0; g.emit('toast', { s: '墨不足，「大」寫不成', k: 'red' }); } else g.p.hp = g.p.hpMax * 0.2; }, kind);
+      await t.p.waitForTimeout(400);
+      const r = await t.p.evaluate((kind) => {
+        const s = document.querySelector('#slips .slip[data-tip="' + kind + '"]'); if (!s) return { kind, none: true };
+        const q = s.getBoundingClientRect(), b = document.getElementById('bars').getBoundingClientRect(), sb = document.getElementById('strokebar').getBoundingClientRect();
+        const over = (x) => q.left < x.right && q.right > x.left && q.top < x.bottom && q.bottom > x.top;
+        return { kind, gap: Math.round(Math.max(q.left - b.right, b.left - q.right, q.top - b.bottom, b.top - q.bottom)), keys: over(sb) };
+      }, kind);
+      if (r.none || r.gap < 6 || r.gap >= 30 || r.keys) tipHit.push((dev.viewport && dev.viewport.width === 1920 ? '1920' : 'phone') + ' ' + JSON.stringify(r));
+    }
+    if (t.errs.length) tipHit.push(...t.errs.slice(0, 2));
+    await t.ctx.close();
+  }
+  ok('v0.13.22 the first ink-short and low-HP slips sit beside the slip holding 命墨維 with room for both silk rings (6–30px), covering none of it nor the stroke keys, at 1920 wide and on a phone held sideways', tipHit.length === 0, tipHit);
   // ---- 手機橫拿的起始頁：四格都有存檔，五種文字都不用捲（裝不下就一層一層收）；v0.13.12 左欄字標與選單、右欄「新的一局」的卡一直攤開 ----
   const fit = [];
   for (const dev of ['iPhone 13 landscape', 'Pixel 9 landscape', 'iPhone 13 Mini landscape']) for (const lang of ['hant', 'hans', 'en', 'ja', 'vi']) {
