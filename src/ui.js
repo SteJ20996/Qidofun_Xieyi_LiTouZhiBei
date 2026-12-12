@@ -341,7 +341,7 @@
   }
   function goHome() {
     setPause(false); closePanel();
-    if (game.state === 'play' && !game.drill) game.saveRun(game.homeSave());   // 起始頁的三維教程是練習，回主頁不存（v0.13.14）
+    if (game.state === 'play' && !game.drill) { game.clearNow(); if (game.state === 'play') game.saveRun(game.homeSave()); }   // 起始頁的三維教程是練習，回主頁不存（v0.13.14）；寫完了、還在停那一息蓋印：照寫完存（v0.13.26）
     game.endDrill();
     game.state = 'start'; game.tutor = null; ui.card = null;
     ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue', 'aim'].forEach(id => show(id, false)); $('slips').innerHTML = ''; tagClear(); holdLogo(); show('start', true);

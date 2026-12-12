@@ -196,12 +196,22 @@
         if (sp.spawnT <= 0) { const q = sp.queue.shift(); SPACE.spawn(g, q.kind, { ch: q.kind === 'dot' ? '丶' : SPACE.pickChar(g, q.pool) }); sp.spawnT = q.kind === 'dot' ? 0.35 : S.spawnGap; }
       } else if (sp.wave < def.waves.length - 1) {
         if (g.foes.filter(e => e.live).length <= 2) sp.introT = 1.0;
-      } else if (!sp.done && !g.boss && !g.foes.some(e => e.live)) { sp.done = true; if (hyper(g)) g.hyperClear(); else g.cellClear(); return; }
+      } else if (!sp.done && !g.boss && !g.foes.some(e => e.live)) SPACE.settle(g);
+      if (sp.done) { sp.doneT -= dt; if (sp.doneT <= 0) SPACE.go(g); return; }   // v0.13.26 寫完了：停一息、蓋印，再轉場（胞、段、章都一樣）
       // 維：這一章寫到哪裡（八個胞；四維樣板只有一關）
       let k = (sp.wave + 0.5) / def.waves.length;
       if (g.boss) { const b = g.boss, B = SPACE.boss(g); k = (def.waves.length - 1 + (B.shields - b.shields.length) / (B.shields + 1) * 0.5 + (1 - b.hp / b.hpMax) * 0.5) / def.waves.length; if (!hyper(g)) k = k * def.waves.length; }
       p.wei = Math.min(99, Math.max(p.wei, (sp.i + Math.min(1, k)) / (hyper(g) ? H.levels.length : S.CELLS.length) * 100));
     },
+    // v0.13.26 一胞、一段寫完（使用者：每一處都蓋印）：最後一個敵倒下，停 S.settle 息、在你這一張紙上蓋印（vivid.js），再轉場——同二維一關寫完那一息。
+    // 這一息仗已經打完：射出來的墨在空中散掉（四維別的 w 上的不冒墨花）、降維撤掉、雷與火不再落（同塗倒下那一刻），人不挨打（game.invuln）；
+    // 走、寫照舊（寫了也打不到什麼）。下一關開頭墨補滿、字帖的條歸零，這一息帶不過去
+    settle(g) {
+      const sp = g.space, p = g.p; sp.done = true; sp.doneT = S.settle;
+      for (const o of sp.orbs) if (!hyper(g) || Math.abs((o.w || 0) - p.w) <= H.wSlice) g.parts.push({ x: o.x, y: o.y, z: o.z, vx: 0, vy: -1, t: 0, life: 0.4, s: 0.2, k: 'ink' });
+      sp.orbs = []; sp.sheets = []; sp.bolts = []; sp.fires = [];
+    },
+    go(g) { if (hyper(g)) g.hyperClear(); else g.cellClear(); },
     nextWave(g) {
       const sp = g.space, w = sp.def.waves[++sp.wave], cnt = g.foeMul('count');
       sp.queue = [];

@@ -303,6 +303,12 @@
     diffNow() { return this.dim === 0 || this.state === 'ascend'; }
     // 回到主頁、換難度時記下的位置：這一關的開頭（序章從頭）。v0.10 以前三維、四維記成第一個胞，是 v0.3 加胞時留下的漏洞
     homeSave() { return this.dim === 0 ? { page: 0 } : { reward: false }; }
+    // 最後一個敵倒下、還在停那一息（蓋印）時回主頁：先照寫完算（回命、成就、存到下一關），不然下次又從這一關開頭打（v0.13.26；二維那一息本來也是）
+    clearNow() {
+      if (this.state !== 'play') return;
+      if (this.dim === 2 && this.pageDone) this.pageClear();
+      else if (this.dim >= 3 && this.space && this.space.done) SPACE.go(this);
+    }
     saveRun(over) { if (this.run) { this.run.hp = U.r4(this.p.hp); store.set(Game.runKey(this.slot), Object.assign({}, this.run, over || {})); } }
     // 現在回到主頁會留在這一格的那一份（暫停面板的「匯出存檔」用，v0.13.9）：打著的時候照 goHome 的寫法，只算不寫；等升維時已經存好了
     homeRun() { return this.state === 'play' && this.run && this.p ? Object.assign({}, this.run, { hp: U.r4(this.p.hp) }, this.homeSave()) : Game.savedRun(this.slot); }
@@ -908,7 +914,7 @@
     }
     dropFoe(e) { const i = this.foes.indexOf(e); if (i >= 0) this.foes.splice(i, 1); }
     discHit(x, y, r, dmg, o) { for (const e of this.foes.slice()) if (!e.ally && e.live && U.dist(e.x, e.y, x, y) <= r + e.r) this.hitFoe(e, dmg, Object.assign({}, o)); }
-    invuln() { const p = this.p; return p.iframe > 0 || p.noT > 0 || !!p.leap || !!p.rush || !!(this.tutor && this.tutor.safe); }
+    invuln() { const p = this.p; return p.iframe > 0 || p.noT > 0 || !!p.leap || !!p.rush || !!(this.tutor && this.tutor.safe) || !!(this.dim >= 3 && this.space && this.space.done); }   // 三四維寫完、停那一息蓋印時（v0.13.26）
     hurt(dmg, src) {
       const p = this.p; if (this.state !== 'play' || this.dim === 0 || this.invuln()) return false;
       this.lvHit = true;   // 毫髮無傷：這一關挨過了

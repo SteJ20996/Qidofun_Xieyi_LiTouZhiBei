@@ -47,9 +47,9 @@ const HELPERS = `
     // 一維：清場、凍結出陣
     const quietLine = () => { if (g.dim !== 1) g.enterDim(1, { tutorial: false }); g.tutor = null; g.state = 'play'; g.line.introT = 1e9; g.line.queue = []; g.line.stall = 0; g.line.k = 0; g.line.target = null; g.line.face = 1; reset(); g.p.x = R.W / 2; };
     // 三維：清場、凍結出陣（cell：第幾個胞）
-    const quietSpace = (cell) => { if (g.dim !== 3 || (cell !== undefined && g.space.i !== cell)) { g.dim = 3; g.run.dim = 3; g.enterLevel(cell || 0); } ZHAN.ui.closePanel(); g.state = 'play'; g.space.introT = 1e9; g.space.queue = []; g.space.orbs = []; g.space.sheets = []; g.space.bolts = []; g.space.fires = []; g.space.wind = [0, 0]; g.space.windT = 1e9; g.space.boltT = 1e9; g.space.fireT = 1e9; reset(); g.p.x = R.SPACE.X / 2; g.p.y = R.SPACE.Y / 2; g.p.z = 3; };
+    const quietSpace = (cell) => { if (g.dim !== 3 || (cell !== undefined && g.space.i !== cell)) { g.dim = 3; g.run.dim = 3; g.enterLevel(cell || 0); } ZHAN.ui.closePanel(); g.state = 'play'; g.space.introT = 1e9; g.space.queue = []; g.space.orbs = []; g.space.sheets = []; g.space.bolts = []; g.space.fires = []; g.space.wind = [0, 0]; g.space.windT = 1e9; g.space.boltT = 1e9; g.space.fireT = 1e9; g.space.done = false; reset(); g.p.x = R.SPACE.X / 2; g.p.y = R.SPACE.Y / 2; g.p.z = 3; };
     // 四維：清場、凍結出陣，人在 w 的正中
-    const quietHyper = () => { if (g.dim !== 4) { g.dim = 4; g.run.dim = 4; g.run.page = 0; g.enterLevel(0); } ZHAN.ui.closePanel(); g.state = 'play'; g.space.introT = 1e9; g.space.queue = []; g.space.orbs = []; g.space.sheets = []; g.space.boltT = 1e9; g.space.fireT = 1e9; reset(); g.p.x = R.SPACE.X / 2; g.p.y = R.SPACE.Y / 2; g.p.z = 3; g.p.w = R.HYPER.N / 2; };
+    const quietHyper = () => { if (g.dim !== 4) { g.dim = 4; g.run.dim = 4; g.run.page = 0; g.enterLevel(0); } ZHAN.ui.closePanel(); g.state = 'play'; g.space.introT = 1e9; g.space.queue = []; g.space.orbs = []; g.space.sheets = []; g.space.boltT = 1e9; g.space.fireT = 1e9; g.space.done = false; reset(); g.p.x = R.SPACE.X / 2; g.p.y = R.SPACE.Y / 2; g.p.z = 3; g.p.w = R.HYPER.N / 2; };
     const put = (t, x, y) => { const e = FOES.spawn(g, t, x, y, {}); e.spawnT = 0; return e; };
     const S = (code) => { g.p.strokeCd = 0; g.stroke(code); };
     // v0.13.4 筆先是虛的：測筆的形狀與效果時，寫一筆再直接落實（不加成字的倍數）
@@ -702,15 +702,26 @@ await run('space', async () => {
   await until(() => p.hp < p.hpMax, 2000); ok('an ink orb hurts', p.hp < p.hpMax);
   quietSpace(0); g.space.orbs.push({ x: p.x + 1, y: p.y, z: p.z + 0.5, vx: 0, vy: 0, vz: 0, r: 0.35, dmg: 10, life: 3 }); S('H');
   ok('a stroke erases an orb on your sheet', g.space.orbs.length === 0);
-  // 第一個胞寫完：看出超正方體
+  // 第一個胞寫完：停一息、蓋印（v0.13.26），再看出超正方體
   quietSpace(0); g.space.wave = g.space.def.waves.length - 1; g.space.introT = 0; g.space.done = false;
-  await until(() => g.state === 'shift', 2000);
-  ok('the cube cleared: the tesseract is revealed (a 4D roll to the next cell)', g.state === 'shift' && g.shift.kind === 'tess' && g.shift.page === 1);
+  g.space.orbs.push({ x: p.x, y: p.y, z: p.z + 3, vx: 0, vy: 0, vz: -2, r: 0.35, dmg: 10, life: 5 });
+  await until(() => g.space.done, 1500); const tDone = performance.now(); await sleep(300);
+  { const hp0 = p.hp, hit = g.hurt(10, 'test'), s0 = VIVID.seal;
+    ok('v0.13.26 the cube cleared: it stays on this cell for a breath — 耳聽八方 stamped at a lower corner of your sheet, the ink in flight gone, nothing can hurt you', g.state === 'play' && g.space.done && !!s0 && s0.ch === '耳聽八方' && s0.wz === p.z && s0.wy > SS.Y * 0.8 && g.space.orbs.length === 0 && hit === false && p.hp === hp0, [g.state, s0 && s0.ch, g.space.orbs.length, hit]); }
+  await until(() => g.state === 'shift', 2500); const held = (performance.now() - tDone) / 1000;
+  ok('the cube cleared: after that breath the tesseract is revealed (a 4D roll to the next cell)', g.state === 'shift' && g.shift.kind === 'tess' && g.shift.page === 1 && held > 0.85 && held < 2.2, held);
   await until(() => g.state === 'play' && g.space && g.space.i === 1, 7000);
   ok('…and the second cell 震 begins', g.space.i === 1 && g.space.def.name === '震');
   // 雷
   quietSpace(1); g.space.bolts.push({ x: p.x, y: p.y, r: 1.5, warn: 0.05, t: 0 });
   await until(() => p.hp < p.hpMax, 1500); ok('震: lightning strikes the whole column you stand in', p.hp < p.hpMax);
+  // v0.13.26 寫完震：停一息蓋印；紅圈裡還沒落的雷不落了；接著三選一（三維寫完第二、四、六個胞悟一門筆法）攤在印上面，印照舊在紙上
+  quietSpace(1); g.space.wave = g.space.def.waves.length - 1; g.space.introT = 0; g.space.bolts.push({ x: p.x, y: p.y, r: 1.5, warn: 0.5, t: 0 });
+  await until(() => g.space.done, 1500); const hpB = p.hp; await sleep(700);
+  ok('v0.13.26 寫完震: the red-circled bolt that was still to fall never falls', g.space.bolts.length === 0 && p.hp === hpB);
+  await until(() => g.state === 'reward', 2000); await sleep(100);
+  ok('…after the breath the 三選一 opens over the page, and the seal stays on your sheet beneath it', g.state === 'reward' && !!VIVID.seal && VIVID.seal.ch === '耳聽八方' && !document.getElementById('reward').classList.contains('hidden'));
+  g.offers = null; g.run.reward = false; document.getElementById('reward').classList.add('hidden');
   // 水
   quietSpace(2); const deep = SPACE.spawn(g, 'float', { ch: '中', x: p.x, y: p.y, z: p.z + 8, form: 0 }), close = SPACE.spawn(g, 'float', { ch: '月', x: p.x, y: p.y, z: p.z + 4, form: 0 });
   ok('坎: in the mist you cannot read (or write) far characters', SPACE.targets(g).indexOf(deep) < 0 && SPACE.targets(g).indexOf(close) >= 0);
@@ -786,10 +797,11 @@ await run('space', async () => {
   B.z = p.z + 0.5; B.x = p.x + 1; B.y = p.y; g.buf = []; g.pend = []; S('H'); T.land();
   ok('shields down: strokes hurt 塗', B.hp < hp0);
   g.hitFoe(B, 1e7, {});
-  await until(() => g.state === 'ascend', 4000);
-  { const asc = document.getElementById('ascend'), held = asc.classList.contains('hidden');   // v0.13.25 戊：升維卡等印蓋下去才出
-    await until(() => !asc.classList.contains('hidden'), 3000); const s = VIVID.seal;
-    ok('v0.13.25 戊 乾 cleared: 耳聽八方 is stamped at a lower corner of your sheet, and the ascend card waits for it', held && !!s && s.ch === '耳聽八方' && s.wy > SS.Y * 0.8 && (s.wx > SS.X * 0.8 || s.wx < SS.X * 0.2) && s.wz === p.z && VIVID.settled() && !asc.classList.contains('hidden'), s && [s.wx, s.wy, s.wz, held]); }
+  { const asc = document.getElementById('ascend');   // v0.13.26 戊：塗倒下先停一息蓋印，再升維；升維卡不用再等印
+    await until(() => g.space.done, 2000); await sleep(300); const s = VIVID.seal;
+    ok('v0.13.26 戊 乾 cleared: a breath before the ascent, 耳聽八方 is stamped at a lower corner of your sheet (no ascend card yet)', g.state === 'play' && !!s && s.ch === '耳聽八方' && s.wy > SS.Y * 0.8 && (s.wx > SS.X * 0.8 || s.wx < SS.X * 0.2) && s.wz === p.z && asc.classList.contains('hidden'), s && [s.wx, s.wy, s.wz]);
+    await until(() => g.state === 'ascend', 4000); await until(() => !asc.classList.contains('hidden'), 400);
+    ok('…then the same seal stays for the ascent, and the ascend card shows at once (the seal was already down)', g.state === 'ascend' && VIVID.seal === s && VIVID.settled() && !asc.classList.contains('hidden')); }
   await until(() => g.state === 'win', 4000);
   await until(() => g.state === 'ascend', 4000);
   ok('塗 falls in the last cell: 三維寫完, achievement 耳聽八方, waiting to ascend', g.state === 'ascend' && !!Game.achs()['耳聽八方']);
@@ -870,7 +882,9 @@ await run('hyper', async () => {
   await until(() => p.hp < p.hpMax, 1500); ok('…and hurts you outside it', p.hp < p.hpMax);
   // 四維分三段（v0.10）：入寫完 → 轉場 → 遊、存檔記第二段
   T.quietHyper(); g.space.wave = g.space.def.waves.length - 1; g.space.queue = []; g.space.introT = 0; g.space.done = false; g.foes = [];
-  await until(() => g.state === 'shift', 2000);
+  await until(() => g.space.done, 1500); await sleep(300);
+  ok('v0.13.26 四維 stretch 入 cleared: a breath on this stretch first, 心領神會 stamped on your sheet', g.state === 'play' && !!VIVID.seal && VIVID.seal.ch === '心領神會' && VIVID.seal.wz === g.p.z);
+  await until(() => g.state === 'shift', 2500);
   ok('四維 stretch 入 cleared: a stretch transition (seg) to 遊, saved as stretch 2', g.state === 'shift' && g.shift.kind === 'seg' && g.shift.page === 1 && JSON.parse(localStorage.getItem('xieyi.zhan.run')).page === 1 && R.HYPER.levels.map(l => l.name).join('') === '入遊歸');
   await until(() => g.state === 'play' && g.space && g.space.i === 1, 4000);
   ok('…遊 starts: shooters spread across w, the 維 bar past a third', g.space.i === 1 && g.space.def.waves.some(w => w.shoot) && g.p.wei >= 33, g.p.wei);
@@ -884,10 +898,12 @@ await run('hyper', async () => {
   await until(() => B.shields.length === 0, 3000);
   ok('writing each shield’s character breaks it, whatever its w', B.shields.length === 0);
   g.hitFoe(B, 1e7, {});
+  await until(() => g.space.done, 2000); await sleep(300); const s4 = VIVID.seal;
+  ok('v0.13.26 戊 卷終: 心領神會 is stamped in the breath before 卷終 (still play)', g.state === 'play' && !!s4 && s4.ch === '心領神會' && s4.wy > R.SPACE.Y * 0.8);
   await until(() => g.state === 'win', 4000);
   ok('塗 falls in the hypersolid: 卷終, achievement 心領神會', g.state === 'win' && !!Game.achs()['心領神會']);
   await until(() => !!VIVID.seal && VIVID.settled(), 1500);
-  ok('v0.13.25 戊 卷終: 心領神會 is stamped on your sheet before the 卷終 card shows (it waits 1.2 s anyway)', !!VIVID.seal && VIVID.seal.ch === '心領神會' && VIVID.seal.wy > R.SPACE.Y * 0.8 && document.getElementById('win').classList.contains('hidden'));
+  ok('v0.13.25 戊 卷終: 心領神會 is stamped on your sheet before the 卷終 card shows (it waits 1.2 s anyway)', VIVID.seal === s4 && VIVID.seal.ch === '心領神會' && document.getElementById('win').classList.contains('hidden'));
   ok('卷終 on 通透 all the way (never 故事 or 入門): 登堂入室, but not 入木三分 and not yet 周而復始', g.run.diff === 'normal' && g.run.noEasy && !g.run.hardOnly && !!Game.achs()['登堂入室'] && !Game.achs()['入木三分'] && !Game.achs()['周而復始']);
   ok('九九歸一: the save points at the next 卷, back on the line', (() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); return s.loop === 1 && s.dim === 1; })() && /九九歸一/.test(document.getElementById('win-text').textContent));
   return T.checks.splice(0);
@@ -1400,6 +1416,27 @@ await page.click('[data-enlang]'); await page.waitForTimeout(150);
 ok('简体 → English: simplified is switched off first (English text, no 简 conversion left over)', await page.evaluate(() => EN.on && !I18N.hans && document.getElementById('btn-new').textContent === 'Begin' && localStorage.getItem('xieyi.lang') === 'en'));
 await page.click('[data-lang="hant"]'); await page.waitForTimeout(150);
 ok('English → 繁體: back to Traditional Chinese', await page.evaluate(() => !EN.on && !I18N.hans && document.getElementById('btn-new').textContent === '落筆' && localStorage.getItem('xieyi.lang') === 'hant'));
+
+// v0.13.26 寫完一關、還在停那一息（蓋印）時回主頁：照寫完存——二維存到三選一、三維存到下一個胞（回過命），續卷從那裡接
+await page.evaluate(() => { ZHAN.ui.begin(false, { dim: 2 }); ZHAN.ui.closePanel(); });
+await page.waitForTimeout(300);
+await page.evaluate(HELPERS);
+await run('settle-home', async () => {
+  const { g, ok, until, sleep, quiet, quietSpace } = T;
+  g.tutor = null; quiet(0); g.wave = R.PAGES[0].waves.length - 1; g.introT = 0; g.pageDone = false;
+  await until(() => g.pageDone, 1500); ZHAN.ui.goHome();
+  const s2 = JSON.parse(localStorage.getItem(Game.runKey(g.slot)));
+  ok('v0.13.26 going home in the breath after a 2D page is cleared saves it as cleared (next time the 三選一 comes first)', g.state === 'start' && s2.dim === 2 && s2.page === 0 && s2.reward === true, s2 && [s2.dim, s2.page, s2.reward]);
+  ZHAN.ui.begin(false, { dim: 3 }); ZHAN.ui.closePanel(); g.tutor = null;
+  quietSpace(2); g.p.hp = 40; g.space.wave = g.space.def.waves.length - 1; g.space.introT = 0;
+  await until(() => g.space.done, 1500); ZHAN.ui.goHome();
+  const s3 = JSON.parse(localStorage.getItem(Game.runKey(g.slot)));
+  ok('…and in 3D: 坎 cleared, home within the breath: saved at the next cell 艮, the clear heal included', g.state === 'start' && s3.dim === 3 && s3.page === 3 && s3.hp > 40 && !s3.reward, s3 && [s3.dim, s3.page, s3.hp, s3.reward]);
+  ZHAN.ui.begin(true); ZHAN.ui.closePanel(); await sleep(200);
+  ok('…續卷 picks up at 艮', g.state === 'play' && g.dim === 3 && g.space && g.space.i === 3, [g.state, g.dim, g.space && g.space.i]);
+  ZHAN.ui.goHome();
+  return T.checks.splice(0);
+});
 
 // ============ N. 存檔四格、無敵格、塗露出來傷加倍（v0.6） ============
 await page.evaluate(() => { for (const k of ['xieyi.zhan.run', 'xieyi.zhan.run2', 'xieyi.zhan.run3', 'xieyi.zhan.run4', 'xieyi.zhan.slot']) localStorage.removeItem(k); ZHAN.ui.goHome(); });
