@@ -442,5 +442,6 @@
     try { if (document.fonts && document.fonts.load) document.fonts.load('700 32px "LXGW WenKai TC"', Object.values(SEAL).join('')).catch(() => {}); } catch (e) { /* 沒有就照系統字 */ }
   };
   V.hud = function (dt) { lagTick(Math.min(0.1, dt || 0)); };
-  V.reset = function () { V.key = ''; V.fx.length = 0; V.stains.length = 0; V.seal = null; V.punch = null; };
+  // 全清；記下現在這一關，免得下一幀又當成換了關再清一次（清掉 reset 之後、下一幀之前才寫的字）
+  V.reset = function () { V.fx.length = 0; V.stains.length = 0; V.seal = null; V.punch = null; V.key = V.g ? keyOf(V.g) : ''; };
 })();

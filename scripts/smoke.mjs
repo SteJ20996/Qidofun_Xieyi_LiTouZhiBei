@@ -1597,7 +1597,7 @@ ok('a new run on 爐火純青 starts with both flags set', await page.evaluate((
 await page.evaluate(() => { const g = ZHAN.game; g.tutor = null; ZHAN.ui.closePanel(); if (g.pro) g.enterDim(1, { tutorial: false }); g.state = 'play'; });
 await page.click('#btn-pause'); await page.waitForTimeout(150);
 ok('pause panel: a row of four difficulty buttons, 爐火純青 marked, a hint that this scroll is still all 爐火純青 and that difficulty never changes halfway through a level', await page.evaluate(() => { const b = [...document.querySelectorAll('#pause-diff button')], h = document.getElementById('pause-diff-hint').textContent; return b.length === 4 && b.filter(x => x.classList.contains('on')).map(x => x.dataset.pdiff).join() === 'hard' && /入木三分/.test(h) && /不會在一關打到一半時生效/.test(h) && document.getElementById('pause-diff-pick').classList.contains('hidden'); }));
-ok('v0.13.12 pause panel (after 《墨畫蒼生》’s middle card with pages): a left rail — 暫停, 繼續, the pages 設定 難度 存檔, then 筆陣圖 再看一次教學 回到主頁 — and the picked page on the right; 難度 names the difficulty in the rail; 設定 holds 文字 聲音 回饋 rows; 匯出 and 匯入 side by side on 存檔; Esc 回到遊戲 in the page header', await page.evaluate(() => {
+ok('v0.13.12 pause panel (after 《墨畫蒼生》’s middle card with pages): a left rail — 暫停, 繼續, the pages 設定 難度 存檔, then 筆陣圖 再看一次教學 回到主頁 — and the picked page on the right; 難度 names the difficulty in the rail; 設定 holds 文字 聲音 畫面動態 回饋 rows (畫面動態 since v0.13.24); 匯出 and 匯入 side by side on 存檔; Esc 回到遊戲 in the page header', await page.evaluate(() => {
   const rail = document.getElementById('prail'), ra = rail.getBoundingClientRect(), nav = [...document.querySelectorAll('#pnav [data-pg]')].map(b => b.dataset.pg).join();
   const order = [...rail.querySelectorAll('button')].filter(b => b.offsetParent).map(b => b.id || b.dataset.pg).join();
   const pg = (k) => { ZHAN.ui.pausePage(k); const on = [...document.querySelectorAll('#pause .ppage')].filter(e => e.classList.contains('on')); return on.length === 1 && on[0].id === 'ppg-' + k && document.querySelector('#pnav [data-pg="' + k + '"]').classList.contains('on') && on[0].getBoundingClientRect().left >= ra.right - 1; };
@@ -1605,7 +1605,7 @@ ok('v0.13.12 pause panel (after 《墨畫蒼生》’s middle card with pages): 
   const b = pg('diff') && document.querySelectorAll('#pause-diff button').length === 4 && /通透|爐火純青|入門|故事/.test(document.getElementById('pnav-diff').textContent);
   const c = pg('save'), o = document.getElementById('pause-out').getBoundingClientRect(), n = document.getElementById('pause-in').getBoundingClientRect();
   ZHAN.ui.pausePage('diff');
-  return nav === 'set,diff,save' && /^pause-resume,set,diff,save,.*pause-help,pause-teach,pause-home$/.test(order) && a && labs === '文字,聲音,回饋' && esc && b && c && Math.abs(o.top - n.top) < 3 && n.left > o.right;
+  return nav === 'set,diff,save' && /^pause-resume,set,diff,save,.*pause-help,pause-teach,pause-home$/.test(order) && a && labs === '文字,聲音,畫面動態,回饋' && esc && b && c && Math.abs(o.top - n.top) < 3 && n.left > o.right;
 }));
 await page.click('#pause-diff button[data-pdiff="normal"]'); await page.waitForTimeout(80);
 await shot('26-pause-diff');
