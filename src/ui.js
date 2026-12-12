@@ -69,6 +69,7 @@
   const game = new Game();
   const render = new Renderer($('world'));
   TUTOR.attach(game);
+  VIVID.attach(game, render);   // v0.13.24 畫面更生動（src/vivid.js）：只畫主畫面這一局
   const ui = { keysMan: null, keysLv: '', keysWrote: false, keysSig: '', panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '', fitSig: '', sbBottom: 0, startSig: '', readyAt: {} };
 
   // ---------- 面板 ----------
@@ -85,7 +86,7 @@
     $('pause-teach').classList.toggle('hidden', !(ui.pauseOpen && game.state === 'play' && game.dim >= 1 && !game.tutor && game.run));   // 再看一次教學（v0.13.7）：序章本身就是教學、教程跑著時不給
     $('pause').classList.toggle('drill', !!game.drill);   // 起始頁的三維教程（v0.13.14）：沒有局可換難度、匯出，只留設定
     if (game.drill) ui.ppage = 'set';
-    ui.diffPick = null; if (ui.pauseOpen) { renderPauseDiff(); syncSound(); $('pause-in-warn').classList.add('hidden'); pausePage(ui.ppage); }
+    ui.diffPick = null; if (ui.pauseOpen) { renderPauseDiff(); syncSound(); syncMotion(); $('pause-in-warn').classList.add('hidden'); pausePage(ui.ppage); }
   }
   // v0.13.12 暫停面板照《墨畫蒼生》v0.9.190 的「中卡分頁」：左欄選一頁（設定、難度、存檔），右邊只放那一頁。
   // 打開停在上次那一頁（只記在這一回開著的頁面裡，不寫存檔），第一次是設定
@@ -98,6 +99,10 @@
   // v0.13.12 起始頁右上角也有一個（照《墨畫蒼生》v0.9.137），同一個設定
   function syncSound() { const sg = document.querySelector('#start-sound .seg'); if (sg) sg.setAttribute('aria-label', T('聲音', 'Sound', '音', 'Âm thanh')); document.querySelectorAll('#pause-sound [data-sound], #start-sound [data-sound]').forEach(b => { const on = (b.dataset.sound === 'off') === SFX.muted; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
   document.querySelectorAll('#pause-sound [data-sound], #start-sound [data-sound]').forEach(b => b.addEventListener('click', () => { SFX.set(b.dataset.sound === 'off'); syncSound(); b.blur(); }));
+  // 畫面動態 全開／少動（v0.13.24，src/motion.js）：亮著的是現在照哪一樣（沒選過照系統）；選了就記在 xieyi.zhan.motion
+  function syncMotion() { const less = MOTION.less(); document.querySelectorAll('#pause-motion [data-motion]').forEach(b => { const on = (b.dataset.motion === 'less') === less; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
+  document.querySelectorAll('#pause-motion [data-motion]').forEach(b => b.addEventListener('click', () => { MOTION.set(b.dataset.motion); syncMotion(); b.blur(); }));
+  MOTION.onChange(syncMotion);
   // ---------- 繞著看（v0.9.5，使用者同意的折衷：打仗時 V 換三種視角；要自由看就暫停後繞著看，或打仗時按住拖曳偷看、放開彈回） ----------
   const canOrbit = () => game.dim >= 3 && !!game.p && !!game.space && (game.state === 'play' || game.state === 'ascend');
   // 暫停時收起面板看四周（遊戲照樣停著）：拖曳畫面或方向鍵轉，V 換視角，Esc 或「繼續」接著打，「回暫停」回到面板
@@ -485,7 +490,9 @@
   game.on('ascend', (o) => {
     $('ascend-title').textContent = dimName(o.from) + T(' · 寫完了', ' · complete', ' · 書き終えた', ' · xong');
     $('ascend-sub').textContent = T('升維 → ', 'Ascend → ', '次元を上げる → ', 'Thăng chiều → ') + dimName(o.to) + T(['', '：點拉成一條線', '：圈圍出紙，十種筆畫全開', '：紙摺成正方體，你在裡面', '：八胞合成超正方體，走進它的裡面'], ['', ': the point stretches into a line', ': the circle becomes a page; all ten strokes open', ': the page folds into a cube around you', ': the eight cells close into a tesseract'], ['', '：点が線に伸びる', '：輪が紙を囲み、十画がすべて開く', '：紙が立方体に折れ、あなたはその中に', '：八つの胞が超立方体に閉じ、その内側へ'], ['', ': điểm kéo thành đường', ': vòng tròn thành trang giấy, mở đủ mười nét', ': giấy gấp thành khối lập phương, bạn ở bên trong', ': tám ô khép thành siêu lập phương, bước vào bên trong'])[o.to];
-    show('ascend', true);
+    // v0.13.24 一維卷終：等圈接上、印蓋下去停一下才出升維卡（最多兩息；這中間照樣按空白鍵升維）
+    ui.ascHold = window.VIVID && VIVID.holds(o) ? performance.now() + 2000 : 0;
+    show('ascend', !ui.ascHold);
   });
   const SHIFT_TEXT = {
     arc: ['線捲起來', '一段寫完，線停在這個角度；下一段接著捲，三段捲成一圈。', 'The Line Curls', 'One stretch done: the line holds at this angle, and the next carries on. Three stretches make a full circle.', '線が巻く', '一段を書き終え、線はこの角度で止まる。次の段がまた巻き、三段で一つの輪になる。', 'Đường thẳng cuộn lại', 'Xong một đoạn: đường thẳng dừng ở góc này, đoạn sau cuộn tiếp; ba đoạn thành một vòng tròn.'],   // v0.10
@@ -1051,7 +1058,7 @@
     if (play && !list && !reduceMotion()) lessonEndT = setTimeout(() => { if (ui.panel === 'lesson' && lessonMode === 'auto') $('lesson-go').textContent = T('開打', 'Fight', '始める', 'Vào trận'); }, end * 1000);
     else if (!list) $('lesson-go').textContent = T('開打', 'Fight', '始める', 'Vào trận');
   }
-  const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reduceMotion = () => MOTION.less();   // v0.13.24 暫停面板「畫面動態」選過就照選的（src/motion.js）
   function openLesson(mode) {
     if (!game.run || game.dim < 1) return;
     lessonMode = mode; renderLesson(mode === 'auto'); openPanel('lesson'); teach(game.levelChars());
@@ -1934,6 +1941,8 @@
       if (ui.lessonDue && !ui.panel && !ui.pauseOpen && !game.tutor && game.state === 'play' && game.dim >= 1 && game.run) { ui.lessonDue = false; levelLesson(); }   // v0.13.7：教程（一維、十三筆）跑著時先不跳；只有新字才跳
       if (!demo) render.draw(game);
       hud();
+      VIVID.hud(dt);   // v0.13.24 命墨塗的條扣掉的那一截
+      if (ui.ascHold && (game.state !== 'ascend' || VIVID.settled() || performance.now() > ui.ascHold)) { if (game.state === 'ascend') show('ascend', true); ui.ascHold = 0; }
     }
     catch (e) { if (frameErrs++ < 5) console.error(e); }
     finally { requestAnimationFrame(frame); }

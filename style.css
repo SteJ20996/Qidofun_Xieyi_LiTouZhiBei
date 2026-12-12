@@ -48,6 +48,11 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .hbar.ink .fill { background: linear-gradient(180deg, #45403a, #161412); }
 .hbar.ink .jade { position: absolute; right: 0; top: 0; bottom: 0; width: calc(var(--p, 0) * 100%); background: rgba(90,150,120,.75); }
 .hbar.wei .fill { background: linear-gradient(180deg, #c9a24a, #8f6f1d); }
+/* v0.13.24 庚：命、墨、塗的條扣掉時，扣掉的那一截先留著淡色、停一下再退（src/vivid.js 的 lagTick()，--lag 是退到哪裡）；少動時不往回縮，停一下就淡掉 */
+.hbar .lag, #bossbar .lag { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--lag, 0) * 100%); opacity: 0; transition: opacity .22s; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 5px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 5px), transparent); }
+.hbar.hp .lag { background: linear-gradient(180deg, rgba(230,146,118,.9), rgba(206,108,84,.9)); }
+.hbar.ink .lag { background: linear-gradient(180deg, rgba(134,124,110,.62), rgba(100,92,82,.62)); }
+#bossbar .lag { background: linear-gradient(180deg, rgba(214,88,62,.9), rgba(172,54,38,.9)); }
 .hbar span { font: 13px var(--ui); color: var(--ink-2); min-width: 4.2em; white-space: nowrap; }   /* v0.13.8 字不小於 13 點（照《墨畫蒼生》）；最小寬照舊約 54 點 */
 .hbar.wei.full .track { animation: wei-pulse 1s ease-in-out infinite; }
 @keyframes wei-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(196,150,52,0); } 50% { box-shadow: 0 0 0 3px rgba(196,150,52,.6), 0 0 12px 3px rgba(196,150,52,.45); } }
@@ -350,8 +355,14 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 #strokebar .sk:hover { border-color: var(--red); }
 #strokebar .sk.lock { opacity: .32; cursor: not-allowed; background: rgba(226,214,186,.7); }
 #strokebar .sk.next { border-color: var(--red); box-shadow: 0 0 0 2px rgba(180,57,42,.45); animation: next-pulse 1s ease-in-out infinite; }
-#strokebar .sk.hit { background: var(--ink); color: var(--paper); }
-#strokebar .sk.hit .k { color: var(--paper); }
+/* v0.13.24 庚：按下的筆鍵不再整格翻黑，是一滴墨落在格裡暈開（::after）、筆形往下一沉；少動只淡出、不擴散不沉 */
+#strokebar .sk { overflow: hidden; }
+#strokebar .sk.hit::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 46%, rgba(28,26,23,.66), rgba(28,26,23,.4) 30%, rgba(28,26,23,0) 68%); animation: sk-drop .36s ease-out forwards; }
+#strokebar .sk.hit .sv { animation: sk-sink .18s ease-out; }
+@keyframes sk-drop { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(1.25); } }
+@keyframes sk-sink { from { transform: translateY(2px) scale(.92); } to { transform: none; } }
+@keyframes sk-fade { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #strokebar .sk.hit::after { animation-name: sk-fade; } #strokebar .sk.hit .sv { animation: none; } }
 #strokebar .sk.deny { animation: deny .3s; }
 /* v0.11 十三筆：I O P 三鍵跟十筆隔開一點、框帶點朱色 */
 #strokebar .sk.x { border-color: rgba(180,57,42,.6); }
@@ -369,7 +380,6 @@ html:not(.touch) #strokebar .sk { border: 0; border-radius: 0; background: none;
 html:not(.touch) #strokebar .sk + .sk { border-left: 1px solid var(--scell); }
 html:not(.touch) #strokebar .sk:hover { background: rgba(180,57,42,.07); }
 html:not(.touch) #strokebar .sk.lock { background: rgba(226,214,186,.55); }
-html:not(.touch) #strokebar .sk.hit { background: var(--ink); }
 html:not(.touch) #strokebar .sk.x { background: rgba(180,57,42,.045); }
 html:not(.touch) #strokebar .sk:not(.x) + .sk.x { margin-left: 0; border-left: 2px solid rgba(180,57,42,.5); }
 html:not(.touch) #strokebar .sk.next { z-index: 1; box-shadow: inset 0 0 0 2px var(--red); animation: sk-next 1s ease-in-out infinite; }
@@ -899,7 +909,7 @@ html.touch #strokebar .sk { width: auto; height: auto; margin: 0 !important; bor
 html.touch #strokebar .sk .n { display: none; }
 html.touch #strokebar .sk .k { font-size: 13px; left: 5px; top: 2px; }
 html.touch #strokebar .sk .sv { width: 26px; height: 26px; }
-html.touch #strokebar .sk:active, html.touch #strokebar .sk.hit { background: var(--ink); color: var(--paper); }
+html.touch #strokebar .sk:active { background: #ece1c8; }   /* v0.13.24：按著是紙往下一壓（深一點的紙色），按下的那一滴墨看得見；原本整格翻黑 */
 html.touch #strokebar .sk:hover { border-color: var(--scell); }
 html.touch #strokebar .sk.next { border-color: var(--red); }
 html.touch #strokebar.x13 .sk.x { border-color: rgba(180,57,42,.7); }

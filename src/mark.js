@@ -76,7 +76,8 @@
     M.ready.then(() => {
       if (!M.mounted) return begin();
       M.stop(); ren.classList.remove('land', 'still');
-      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { M.at(T.land + 1); ren.classList.add('still'); return begin(); }
+      if (window.MOTION ? MOTION.less() : window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {   // v0.13.24 照暫停面板「畫面動態」
+        M.at(T.land + 1); ren.classList.add('still'); return begin(); }
       void ren.offsetWidth;   // 讓「人」的落下重新播
       const t0 = performance.now();
       const step = (now) => { const s = (now - t0) / 1000; M.at(s); M.raf = s < T.land + 0.1 ? requestAnimationFrame(step) : 0; };

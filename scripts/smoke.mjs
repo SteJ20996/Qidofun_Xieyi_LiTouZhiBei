@@ -316,7 +316,10 @@ await run('ascend12', async () => {
   ok('承 cleared: on to 合 (stretch 3)', g.line.arc === 2 && JSON.parse(localStorage.getItem('xieyi.zhan.run')).page === 2);
   quietLine(); clearArc();
   await until(() => g.state === 'ascend', 3000);
-  ok('第一章 cleared: 維 full, achievement 由線及面, waiting to ascend', g.state === 'ascend' && g.p.wei === 100 && achs.indexOf('由線及面') >= 0 && !document.getElementById('ascend').classList.contains('hidden'));
+  const held = document.getElementById('ascend').classList.contains('hidden');
+  ok('第一章 cleared: 維 full, achievement 由線及面, waiting to ascend', g.state === 'ascend' && g.p.wei === 100 && achs.indexOf('由線及面') >= 0);
+  await until(() => !document.getElementById('ascend').classList.contains('hidden'), 2600);
+  ok('v0.13.24 落款: the ring closes, the seal 由線及面 lands at its lower right, then the ascend card comes (held till then, at most 2 s)', held && !!VIVID.seal && VIVID.seal.ch === '由線及面' && VIVID.seal.x1 >= 9 && !document.getElementById('ascend').classList.contains('hidden'));
   ok('the save now points at 二維', JSON.parse(localStorage.getItem('xieyi.zhan.run')).dim === 2);
   ok('wrong strokes on the line were counted, so no 一字不差 this time', wrong0 > 0 && achs.indexOf('一字不差') < 0 && !Game.achs()['一字不差'], wrong0);
   return T.checks.splice(0);
@@ -498,6 +501,77 @@ await run('chars2d', async () => {
   g.run.learned = R.START_CHARS.slice();
   return T.checks.splice(0);
 });
+
+// ============ F2. 畫面更生動（v0.13.24，src/vivid.js、src/motion.js）：只畫、不動規則 ============
+await run('vivid', async () => {
+  const { g, R, ok, quiet, put, S, until, sleep, casts, zh } = T, V = VIVID, rd = ZHAN.render, p = g.p, cv = document.getElementById('world');
+  MOTION.set('full');
+  ok('v0.13.24 VIVID hangs on the main game only (the start-page demo games are other Game objects)', V.g === g && V.rd === rd && !rd.bare);
+  // 乙 成字：招字照楷書的中線一筆一筆寫出來，原本的浮字讓給它，寫完交給 look.js 留在紙上
+  quiet(0); casts.length = 0; V.reset(); S('H'); S('P'); S('N'); await until(() => casts.length > 0, 2000);   // 大 還接得成 太：停一下才成字
+  const w = V.fx.find(f => f.k === 'write');
+  ok('v0.13.24 乙 a cast character is written out stroke by stroke (大, three strokes)', casts[0] === '大' && !!w && w.ch === '大' && w.n === 3);
+  const K = rd.keepList(g), b = g.blooms[g.blooms.length - 1];
+  ok('…the plain floating 成字 glyph gives way to it (marked as kept, so look.js does not lay a second one)', !!b && K.seen.has(b));
+  await until(() => w.kept, 3000);
+  ok('…then soaks into the paper: look.js keeps one 大 at that slant', K.list.some(o => o.k === 'cast' && o.ch === '大' && o.rot === w.rot));
+  // 甲 落筆：落實的筆暈開一層、收筆甩出墨點落成斑；打中的敵往打的方向濺
+  ok('v0.13.24 甲 a stroke that lands spreads a halo and flicks droplets that dry into stains', V.stains.some(s => s.k === 'halo') && (V.fx.some(f => f.k === 'drop') || V.stains.some(s => s.k === 'dot')));
+  quiet(0); V.reset(); let e = put('十', p.x + 3, p.y); e.hp = e.hpMax = 1000; g.hitFoe(e, 30, {});
+  ok('v0.13.24 甲 a hit splashes droplets in the enemy colour, 丁 and the enemy recoils', !!e._vh && e._vh.dx > 0 && V.fx.filter(f => f.k === 'drop' && f.kind === 'foe').length >= 4);
+  // 丁 敵有身體：出手前壓低
+  quiet(0); e = put('寸', p.x + 4, p.y); e.st = 'wind'; e.stT = 99; e.cd = 99; await sleep(450);
+  ok('v0.13.24 丁 an enemy winding up crouches (wider, lower)', !!e._vf && !!e._vf.X && e._vf.X.sy < 0.95 && e._vf.X.sx > 1.03, e._vf && e._vf.X);
+  // 丙 正字：字落定、朱圈照筆勢圈上去，畫完才留在紙上
+  quiet(0); zh.length = 0; V.reset(); e = put('刃', p.x + 5, p.y + 3); S('J'); S('P'); S('D');
+  const z = V.fx.find(f => f.k === 'zheng');
+  ok('v0.13.24 丙 a corrected 錯字 lands and gets a red circle', zh[0] === '刃' && !!z && z.ch === '刃' && !e.live);
+  await until(() => z.kept, 3000);
+  ok('…and stays on the paper with that circle', rd.keepList(g).list.some(o => o.k === 'zheng' && o.ch === '刃' && o.a0 === z.a0));
+  // 戊 落款：一關寫完，紙的右下角蓋上這一章的印
+  quiet(0); V.reset(); g.pageDone = true; await until(() => !!V.seal, 1500);
+  ok('v0.13.24 戊 a page cleared stamps the chapter seal 由面及體 at the paper\'s lower right', !!V.seal && V.seal.ch === '由面及體' && V.seal.wx > rd.camX + R.W * 0.8 && V.seal.wy > R.H * 0.8);
+  g.pageDone = false; await sleep(80);
+  ok('…and it goes when the page goes on', !V.seal);
+  // 莫比烏斯環：墨斑照 proj 換到人這一份，上下顛倒（跟敵一樣）
+  quiet(2); V.reset(); await sleep(60);
+  V.stains.push({ k: 'dot', x: p.x + 12, y: 3, r: 0.1, rgb: '28,26,23', w: [1, 1, 1, 1, 1, 1], t0: performance.now() / 1000, life: 9 });
+  p.x -= 8; await sleep(60);
+  const q = rd.proj(g, [V.stains[0].x, V.stains[0].y]);
+  ok('v0.13.24 on the Möbius strip a stain half a loop away is drawn on your side, upside down', !!q && Math.abs(q[1] - rd.sy(R.H - 3)) < 1 && V.stains.length === 1, q);
+  // 少動：不放大、不抖、墨點不飛；印與墨斑照留
+  quiet(0); V.reset(); MOTION.set('less');
+  ok('v0.13.24 Reduced motion: stored as xieyi.zhan.motion, html.less-motion, the renderer goes still', localStorage.getItem('xieyi.zhan.motion') === 'less' && document.documentElement.classList.contains('less-motion') && rd.still === true);
+  casts.length = 0; S('H'); S('P'); S('N'); await until(() => casts.length > 0, 2000); await sleep(80);
+  ok('…a cast does not zoom the page, and the flicked ink lands at once (no flying drops)', cv.style.transform === '' && !V.fx.some(f => f.k === 'drop') && V.stains.some(s => s.k === 'dot'));
+  g.pageDone = true; await until(() => !!V.seal, 1500); ok('…the seal is still stamped', !!V.seal); g.pageDone = false;
+  const sk = document.querySelector('#strokebar .sk'); sk.classList.add('hit'); await sleep(30);
+  const fade = getComputedStyle(sk, '::after').animationName; sk.classList.remove('hit');
+  MOTION.set('full'); sk.classList.add('hit'); await sleep(30);
+  const drop = getComputedStyle(sk, '::after').animationName; sk.classList.remove('hit');
+  ok('v0.13.24 庚 a pressed stroke key drops ink into its cell (reduced motion: it just fades)', drop === 'sk-drop' && fade === 'sk-fade', [drop, fade]);
+  MOTION.set(''); ok('…unset again, it follows the system', localStorage.getItem('xieyi.zhan.motion') === null && MOTION.pref() === '' && !document.documentElement.classList.contains('less-motion'));
+  // 庚 命條：扣掉的那一截停一下再退
+  quiet(0); await sleep(120); p.hp = p.hpMax * 0.5; await sleep(150);
+  const lag = document.getElementById('hp-lag'), a1 = +lag.style.opacity, l1 = parseFloat(lag.style.getPropertyValue('--lag'));
+  await until(() => lag.style.opacity === '0', 2500);
+  ok('v0.13.24 庚 the life bar keeps the lost part pale for a moment, then lets it go', a1 === 1 && l1 > 0.9 && lag.style.opacity === '0', [a1, l1]);
+  quiet(0); V.reset();
+  return T.checks.splice(0);
+});
+// 暫停面板「畫面動態」：四語、按了就換、存著
+merge(await page.evaluate(async () => {
+  const c = [], ok = (n, v, i) => c.push((v ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' ' + JSON.stringify(i) : ''));
+  const row = document.getElementById('pause-motion'), bs = [...row.querySelectorAll('[data-motion]')];
+  ok('v0.13.24 pause panel: 畫面動態 row with 全開 and 少動, labelled in four languages', bs.length === 2 && [row.querySelector('.plab'), ...bs, row.querySelector('.pnote')].every(el => el && el.dataset.en && el.dataset.ja && el.dataset.vi));
+  ZHAN.ui.setPause(true); ZHAN.ui.pausePage('set'); bs[1].click(); await new Promise(r => setTimeout(r, 60));
+  const a = MOTION.less() && bs[1].classList.contains('on') && localStorage.getItem('xieyi.zhan.motion') === 'less';
+  bs[0].click(); await new Promise(r => setTimeout(r, 60));
+  const b = !MOTION.less() && bs[0].classList.contains('on') && localStorage.getItem('xieyi.zhan.motion') === 'full';
+  MOTION.set(''); ZHAN.ui.setPause(false);
+  ok('…clicking switches it and remembers the choice', a && b);
+  return c;
+}));
 
 // ============ G. 二維：敵、合字、紙背、莫比烏斯環、塗 ============
 await run('foes2d', async () => {

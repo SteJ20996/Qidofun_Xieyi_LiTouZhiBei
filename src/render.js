@@ -13,10 +13,10 @@
     constructor(canvas) {
       this.cv = canvas; this.ctx = canvas.getContext('2d'); this.camX = 0;
       this.paper = this.makePaper();
-      this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);   // 少動：不晃畫面
       this.resize();
       window.addEventListener('resize', () => this.resize());
     }
+    get still() { return !!(window.MOTION ? MOTION.less() : window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }   // 少動：不晃畫面（v0.13.24 起照暫停面板「畫面動態」，src/motion.js）
     resize() {
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.w = ROT.W(); this.h = ROT.H();   // v0.13.11 直拿轉橫：畫面的寬高（src/rot.js）

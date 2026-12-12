@@ -52,7 +52,7 @@
   }
 
   const A = { lanes: null, cv: null, ctx: null, ink: null, ictx: null, box: null, on: false, errs: 0, T: 0, acc: 0, n: 0, W: 0, H: 0, cx: 0, cy: 0, k: 1, rot: ROT0, pn: null, divs: [] };
-  const still = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const still = () => (window.MOTION ? MOTION.less() : !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches));   // v0.13.24 照暫停面板「畫面動態」
   A.allowed = () => A.errs < 3 && ROT.W() > 720 && !still() && !(window.TOUCH && TOUCH.on && Math.min(ROT.W(), ROT.H()) < 500);   // v0.13：手機橫過來也寬過 720，但三局示範太吃電，不跑（平板照跑）
   A.LANES = LANES; A.FADE = FADE; A.SPIN = SPIN;
 

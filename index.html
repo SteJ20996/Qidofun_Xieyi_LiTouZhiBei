@@ -7,7 +7,7 @@
 <title>力透紙背 · Through the Page</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&text=%E5%8A%9B%E9%80%8F%E7%B4%99%E8%83%8C%E7%BA%B8&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&text=%E5%8A%9B%E9%80%8F%E7%B4%99%E8%83%8C%E7%BA%B8%E7%94%B1%E7%B7%9A%E5%8F%8A%E9%9D%A2%E9%AB%94&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&family=Noto+Serif+TC:wght@400;700&family=Noto+Serif+JP:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -51,8 +51,8 @@
 <div id="hud" class="hidden">
   <div id="seal" title="力透紙背：紙為陣，筆為兵，墨為甲" data-en-title="Through the Page: paper is the battlefield, the brush the soldier, ink the armor" data-ja-title="紙背に透る：紙は陣、筆は兵、墨は甲" data-vi-title="Lực thấu chỉ bối – nét bút xuyên mặt sau tờ giấy: giấy là trận, bút là binh, mực là giáp"><span>力</span><span>透</span><span>紙</span><span>背</span></div>
   <div id="bars">
-    <div class="hbar hp" title="命：歸零就被降維" data-en-title="HP: at zero you are flattened" data-ja-title="HP：ゼロになると次元を下げられる" data-vi-title="Máu: về không là bị hạ chiều"><b data-en="HP" data-ja="HP" data-vi="Máu">命</b><div class="track"><div class="fill" id="hp-fill"></div></div><span id="hp-num"></span></div>
-    <div class="hbar ink" id="ink-bar" title="墨者鍪甲也：有墨時，傷的六成由墨扛；成字也耗墨（二維起）" data-en-title="Ink is armor: while you have ink it takes 60% of the damage; spells cost ink (from chapter 2)" data-ja-title="墨は鎧：墨があるあいだ、ダメージの六割を墨が受ける。技にも墨を使う（第二章から）" data-vi-title="Mực là giáp: còn mực thì mực gánh 60% sát thương; tung chiêu cũng tốn mực (từ chương 2)"><b data-en="Ink" data-ja="墨" data-vi="Mực">墨</b><div class="track"><div class="fill" id="ink-fill"></div><div class="jade" id="jade-fill"></div></div><span id="ink-num"></span></div>
+    <div class="hbar hp" title="命：歸零就被降維" data-en-title="HP: at zero you are flattened" data-ja-title="HP：ゼロになると次元を下げられる" data-vi-title="Máu: về không là bị hạ chiều"><b data-en="HP" data-ja="HP" data-vi="Máu">命</b><div class="track"><div class="lag" id="hp-lag"></div><div class="fill" id="hp-fill"></div></div><span id="hp-num"></span></div>
+    <div class="hbar ink" id="ink-bar" title="墨者鍪甲也：有墨時，傷的六成由墨扛；成字也耗墨（二維起）" data-en-title="Ink is armor: while you have ink it takes 60% of the damage; spells cost ink (from chapter 2)" data-ja-title="墨は鎧：墨があるあいだ、ダメージの六割を墨が受ける。技にも墨を使う（第二章から）" data-vi-title="Mực là giáp: còn mực thì mực gánh 60% sát thương; tung chiêu cũng tốn mực (từ chương 2)"><b data-en="Ink" data-ja="墨" data-vi="Mực">墨</b><div class="track"><div class="lag" id="ink-lag"></div><div class="fill" id="ink-fill"></div><div class="jade" id="jade-fill"></div></div><span id="ink-num"></span></div>
     <div class="hbar wei" id="wei-bar" title="維：這一章寫到哪裡；滿了按空白鍵升維" data-en-title="Dimension: how far through this chapter you are; when full, press Space to ascend" data-ja-title="次元：この章をどこまで書いたか。満ちたらスペースで次元を上げる" data-vi-title="Chiều: chương này đã viết tới đâu; đầy rồi thì nhấn Space để thăng chiều"><b data-en="Dim" data-ja="次元" data-vi="Chiều">維</b><div class="track"><div class="fill" id="wei-fill"></div></div><span id="wei-num"></span></div>
   </div>
   <div id="strokebar" aria-label="十種筆畫：鍵盤 1 到 0"></div>
@@ -60,7 +60,7 @@
     <div id="status"></div>
     <div class="hudbtns"><button id="btn-view" class="hidden" title="換視角：身後、高處、斜側（V）" data-en-title="Change the view: behind, above, side (V)" data-ja-title="視点を変える：背後・俯瞰・斜め（V）" data-vi-title="Đổi góc nhìn: phía sau, trên cao, chếch bên (V)">視角</button><button id="btn-chars" class="hidden" title="這一關寫得出的字與筆順" data-en-title="Characters for this level, with stroke order" data-ja-title="この関で書ける字と筆順" data-vi-title="Chữ viết được ở màn này và thứ tự nét" data-en="Chars" data-ja="字表" data-vi="Bảng chữ">字表</button><button id="btn-book" title="字帖（Tab）" data-en-title="Copybook (Tab)" data-ja-title="字帖（Tab）" data-vi-title="Thiếp chữ (Tab)" data-en="Copybook" data-ja="字帖" data-vi="Thiếp chữ">字帖</button><button id="btn-pause" title="暫停（Esc）" data-en-title="Pause (Esc)" data-ja-title="一時停止（Esc）" data-vi-title="Tạm dừng (Esc)" data-en="Pause" data-ja="一時停止" data-vi="Tạm dừng">暫停</button></div>
   </div>
-  <div id="bossbar" class="hidden"><b>塗</b><div class="track"><div class="fill" id="boss-fill"></div></div></div>
+  <div id="bossbar" class="hidden"><b>塗</b><div class="track"><div class="lag" id="boss-lag"></div><div class="fill" id="boss-fill"></div></div></div>
   <div id="toasts"></div>
   <div id="banner" class="hidden"><div id="banner-title"></div><div id="banner-lore"></div></div>
   <div id="prologue" class="hidden">
@@ -329,6 +329,7 @@
       <div class="ph"><h2 data-en="Settings" data-ja="設定" data-vi="Cài đặt">設定</h2><span class="esc khint" data-en="&lt;kbd&gt;Esc&lt;/kbd&gt; back to the game" data-ja="&lt;kbd&gt;Esc&lt;/kbd&gt; でゲームに戻る" data-vi="&lt;kbd&gt;Esc&lt;/kbd&gt; quay lại trò chơi"><kbd>Esc</kbd> 回到遊戲</span></div>
       <div class="prow" id="pause-langrow"><span class="plab" data-en="Language" data-ja="言語" data-vi="Ngôn ngữ">文字</span><div class="pctl pause-langs"><button id="pause-lang" class="ghost" data-noconv title="切換繁體／簡體">简体中文</button><button id="pause-en" class="ghost" data-noconv title="English / 中文">English</button><button id="pause-ja" class="ghost" data-noconv title="日本語 / 中文">日本語</button><button id="pause-vi" class="ghost" data-noconv title="Tiếng Việt / 中文" lang="vi">Tiếng Việt</button></div></div>
       <div class="prow soundrow" id="pause-sound"><span class="plab" data-en="Sound" data-ja="音" data-vi="Âm thanh">聲音</span><div class="pctl"><span class="seg"><button type="button" class="ghost" data-sound="on" data-en="On" data-ja="オン" data-vi="Bật">開</button><button type="button" class="ghost" data-sound="off" data-en="Off" data-ja="オフ" data-vi="Tắt">關</button></span><span class="dim small khint" data-en="or press &lt;kbd&gt;N&lt;/kbd&gt; while playing" data-ja="プレイ中は &lt;kbd&gt;N&lt;/kbd&gt; でも切り替え" data-vi="hoặc nhấn &lt;kbd&gt;N&lt;/kbd&gt; khi đang chơi">遊戲裡按 <kbd>N</kbd> 也能開關</span></div></div>
+      <div class="prow soundrow" id="pause-motion"><span class="plab" data-en="Motion" data-ja="画面の動き" data-vi="Chuyển động">畫面動態</span><div class="pctl"><span class="seg"><button type="button" class="ghost" data-motion="full" data-en="Full" data-ja="通常" data-vi="Đầy đủ">全開</button><button type="button" class="ghost" data-motion="less" data-en="Reduced" data-ja="控えめ" data-vi="Giảm bớt">少動</button></span><span class="dim small pnote" data-en="Follows your system until you choose. Reduced: no zoom, shake or jitter; ink stains and seals stay." data-ja="選ぶまではシステムの設定どおり。控えめ：拡大・揺れ・震えなし。墨のしみと印は残る。" data-vi="Theo cài đặt hệ thống cho tới khi bạn chọn. Giảm bớt: không phóng to, rung hay giật; vết mực và con dấu vẫn giữ.">沒選過就照系統的設定。少動：不放大、不晃、不抖；墨斑與印照留。</span></div></div>
       <div class="prow" id="pause-sayrow"><span class="plab" data-en="Feedback" data-ja="ご意見" data-vi="Góp ý">回饋</span><div class="pctl"><button id="pause-say" class="ghost" type="button" title="卡在哪裡、哪裡好玩、哪裡看不懂，說給開發的人聽" data-en-title="Where you got stuck, what was fun, what was confusing: tell the developer" data-ja-title="詰まったところ、面白かったところ、わかりにくかったところを開発者に伝える" data-vi-title="Chỗ bị kẹt, chỗ vui, chỗ khó hiểu: kể cho người làm game" data-en="Tell us where you got stuck" data-ja="詰まったところを伝える" data-vi="Kể chỗ bạn bị kẹt">說說哪裡卡住了</button><span class="dim small pnote" data-en="Your chapter, level, difficulty and language go along with it." data-ja="何章の何面か、難易度、言語が自動で添えられる。" data-vi="Tự kèm theo chương, màn, độ khó và ngôn ngữ.">自動附上第幾章第幾關、難度、語言。</span></div></div>
     </section>
     <section class="ppage" data-pg="diff" id="ppg-diff" role="tabpanel">
@@ -463,6 +464,7 @@
 </div>
 
 <script src="src/rot.js"></script>
+<script src="src/motion.js"></script>
 <script src="src/demo.js"></script>
 <script src="src/util.js"></script>
 <script src="src/rules.js"></script>
@@ -485,6 +487,7 @@
 <script src="src/touch.js"></script>
 <script src="src/xfer.js"></script>
 <script type="text/plain" id="arphicpl" data-src="ARPHICPL.TXT"></script>
+<script src="src/vivid.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/hans.js"></script>
 <script src="src/i18n.js"></script>
