@@ -740,6 +740,38 @@ await run('space', async () => {
   ok('眼觀六路 not yet: one direction is short', !Game.hasAch('眼觀六路'));
   g.keyDown('KeyD'); await sleep(250); g.keyUp('KeyD');
   ok('…walk right while fighting and all six are full: 眼觀六路', Game.hasAch('眼觀六路'));
+  // v0.13.25 畫面更生動也做三維（使用者：「三維四維也照這樣做」）：照鏡頭投影，只畫、不動規則
+  { const V = VIVID, rd = ZHAN.render;
+    quietSpace(0); V.reset(); MOTION.set('full');
+    const e = SPACE.spawn(g, 'float', { ch: '中', x: p.x + 1.5, y: p.y, z: p.z, form: 0 }); e.hp = e.hpMax = 1000; e.still = true;
+    S('H'); T.land();
+    ok('v0.13.25 甲 3D: a landed stroke spreads a halo on its own sheet (z), the hit enemy splashes its colour there and recoils', V.stains.some(s => s.k === 'halo' && s.z === p.z) && V.fx.filter(f => f.k === 'drop' && f.kind === 'foe' && f.z === e.z).length >= 4 && !!e._vh);
+    await until(() => !V.fx.some(f => f.k === 'drop'), 1500);
+    ok('…the drops land as stains on that sheet', V.stains.some(s => s.k === 'dot') && V.stains.filter(s => s.k === 'dot').every(s => s.z === p.z));
+    quietSpace(0); V.reset(); zh.length = 0;
+    const far = SPACE.spawn(g, 'float', { ch: '月', x: p.x - 2, y: p.y - 1, z: p.z + 6, form: 0 }); far.still = true; g.zheng(far);
+    const zf = V.fx.find(f => f.k === 'zheng');
+    ok('v0.13.25 丙 3D: a corrected character lands where it flew (that enemy, six sheets deeper)', !!zf && zf.d3 && zf.ch === '月' && zf.z === far.z && zh[0] === '月');
+    await until(() => zf.arr !== undefined, 1500); const arrived = zf.arr !== undefined;
+    await until(() => V.fx.indexOf(zf) < 0, 2500);
+    ok('…gets its red circle and goes (3D keeps nothing on the paper)', arrived && V.fx.indexOf(zf) < 0 && rd.keepList(g).list.length === 0);
+    quietSpace(0); V.reset();
+    const sh = SPACE.spawn(g, 'shoot', { ch: '天', x: p.x + 2, y: p.y - 1, z: p.z + 4, form: 0 }); sh.hp = sh.hpMax = 1e9;
+    const keep = setInterval(() => { sh.cd = 0.2; }, 15); await sleep(420);
+    const hd = [], H0 = rd.hint; rd.hint = function (ctx) { hd.push(ctx.getTransform().d); return H0.apply(this, arguments); }; await sleep(90); delete rd.hint;
+    clearInterval(keep); const X = sh._vf && sh._vf.X;
+    ok('v0.13.25 丁 3D: a shooter about to fire crouches (wider, lower)', !!X && X.sy < 0.95 && X.sx > 1.03, X);
+    ok('…only its body: the stroke hint above it is drawn square, and the hook is off again', hd.length > 0 && hd.every(d => Math.abs(d - rd.dpr) < 1e-6) && !rd.slabBody, hd.slice(0, 3));
+    // 預兆要跟真的出手對得上：射墨的敵被定住就不射（不抖）；塗被定住照樣甩墨、降維（space.js 的 bossAct 不看 frozen），照樣抖
+    const bs = SPACE.spawn(g, 'boss', {}); bs.spawnT = 0; bs.hp = bs.hpMax = 1e9; bs.x = p.x + 3; bs.y = p.y; bs.z = p.z + 6; for (const s of bs.shields) s.spawnT = 0;
+    const keep2 = setInterval(() => { sh.cd = 0.2; sh.stunT = 0.5; bs.atkT = 0.2; bs.sweepT = 5; bs.stunT = 0.5; }, 15); await sleep(450); clearInterval(keep2);
+    const Xs = sh._vf && sh._vf.X, Xb = bs._vf && bs._vf.X;
+    ok('…a stunned shooter cannot fire, so it does not crouch; 塗 still flings when stunned, so it still crouches', (!Xs || Xs.sy > 0.95) && !!Xb && Xb.sy < 0.95, [Xs && Xs.sy, Xb && Xb.sy]);
+    quietSpace(0); V.reset(); MOTION.set('less');
+    const e2 = SPACE.spawn(g, 'float', { ch: '中', x: p.x + 1.5, y: p.y, z: p.z, form: 0 }); e2.hp = e2.hpMax = 1000; e2.still = true; S('H'); T.land();
+    const flew = V.fx.some(f => f.k === 'drop'), dots = V.stains.filter(s => s.k === 'dot').length; await sleep(450);
+    ok('v0.13.25 Reduced motion in 3D: no flying drops (the ink lands at once), no breathing once the hit is over', !flew && dots > 0 && !!e2._vf && e2._vf.X === null);
+    MOTION.set(''); quietSpace(0); V.reset(); }
   // 乾：塗與四面字盾
   quietSpace(7); g.space.introT = 0.01;
   await until(() => g.boss, 3000);
@@ -754,6 +786,10 @@ await run('space', async () => {
   B.z = p.z + 0.5; B.x = p.x + 1; B.y = p.y; g.buf = []; g.pend = []; S('H'); T.land();
   ok('shields down: strokes hurt 塗', B.hp < hp0);
   g.hitFoe(B, 1e7, {});
+  await until(() => g.state === 'ascend', 4000);
+  { const asc = document.getElementById('ascend'), held = asc.classList.contains('hidden');   // v0.13.25 戊：升維卡等印蓋下去才出
+    await until(() => !asc.classList.contains('hidden'), 3000); const s = VIVID.seal;
+    ok('v0.13.25 戊 乾 cleared: 耳聽八方 is stamped at a lower corner of your sheet, and the ascend card waits for it', held && !!s && s.ch === '耳聽八方' && s.wy > SS.Y * 0.8 && (s.wx > SS.X * 0.8 || s.wx < SS.X * 0.2) && s.wz === p.z && VIVID.settled() && !asc.classList.contains('hidden'), s && [s.wx, s.wy, s.wz, held]); }
   await until(() => g.state === 'win', 4000);
   await until(() => g.state === 'ascend', 4000);
   ok('塗 falls in the last cell: 三維寫完, achievement 耳聽八方, waiting to ascend', g.state === 'ascend' && !!Game.achs()['耳聽八方']);
@@ -819,6 +855,13 @@ await run('hyper', async () => {
     const same2 = SPACE.spawn(g, 'float', { ch: '中', x: p.x + 1.5, y: p.y, z: p.z + 0.4, w: p.w, form: 0 }); same2.spawnT = 0; same2.hp = same2.hpMax = 1000; same2.still = true;
     g.buf = []; g.pend = []; S('H'); T.land();
     ok('…a stroke that hits something resets the count; the slip is said only once (remembered)', g.ghostMiss === 0 && same2.hp < 1000 && !!JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}').ghost); }
+  { T.quietHyper(); const rd = ZHAN.render;   // v0.13.25 影子平常不呼吸（跟這一層的敵分得開），要出手前照樣壓低發抖：它射的墨照樣沿 w 飛過來
+    const gs = SPACE.spawn(g, 'shoot', { ch: '天', x: p.x + 2, y: p.y - 1, z: p.z + 4, w: p.w + 3, form: 0 }); gs.spawnT = 0; gs.hp = gs.hpMax = 1e9;
+    let iv = setInterval(() => { gs.w = p.w + 3; gs.cd = 5; }, 15); await sleep(300);
+    const calm = gs._vf && gs._vf.n === rd.frameN ? gs._vf.X : 'stale';
+    clearInterval(iv); iv = setInterval(() => { gs.w = p.w + 3; gs.cd = 0.2; }, 15); await sleep(420); clearInterval(iv);
+    const Xg = gs._vf && gs._vf.X;
+    ok('v0.13.25 丁 4D: a ghost on another w does not breathe, but crouches before it fires (its ink still flies across w at you)', calm === null && !!Xg && Xg.sy < 0.95 && Xg.sx > 1.03, [calm, Xg && Xg.sy]); }
   T.quietHyper();
   g.space.sheets.push({ axis: 'w', w: p.w + 0.6, dir: -1, speed: 4, hole: [p.x - 1.5, p.y - 1.5, p.x + 1.5, p.y + 1.5], z0: p.z - 1.5, z1: p.z + 1.5, warn: 0, dmg: 30, hit: false });
   await sleep(600); ok('a sweep along w passes you by inside the gold box', p.hp === p.hpMax);
@@ -843,6 +886,8 @@ await run('hyper', async () => {
   g.hitFoe(B, 1e7, {});
   await until(() => g.state === 'win', 4000);
   ok('塗 falls in the hypersolid: 卷終, achievement 心領神會', g.state === 'win' && !!Game.achs()['心領神會']);
+  await until(() => !!VIVID.seal && VIVID.settled(), 1500);
+  ok('v0.13.25 戊 卷終: 心領神會 is stamped on your sheet before the 卷終 card shows (it waits 1.2 s anyway)', !!VIVID.seal && VIVID.seal.ch === '心領神會' && VIVID.seal.wy > R.SPACE.Y * 0.8 && document.getElementById('win').classList.contains('hidden'));
   ok('卷終 on 通透 all the way (never 故事 or 入門): 登堂入室, but not 入木三分 and not yet 周而復始', g.run.diff === 'normal' && g.run.noEasy && !g.run.hardOnly && !!Game.achs()['登堂入室'] && !Game.achs()['入木三分'] && !Game.achs()['周而復始']);
   ok('九九歸一: the save points at the next 卷, back on the line', (() => { const s = JSON.parse(localStorage.getItem('xieyi.zhan.run')); return s.loop === 1 && s.dim === 1; })() && /九九歸一/.test(document.getElementById('win-text').textContent));
   return T.checks.splice(0);

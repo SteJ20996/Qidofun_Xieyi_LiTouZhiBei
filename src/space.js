@@ -563,6 +563,7 @@
       for (const w of def.walls || []) SPACE.drawWall(r, w, cam, fog);
       // 降維的紙：洞是金的（四維的降維另畫：一個金色的方盒子）
       for (const s of sp.sheets) if (s.axis === 'w') SPACE.drawWSweep(r, g, s, cam); else SPACE.drawSheet(r, s, cam, fog);
+      if (SPACE.under) SPACE.under(r, g, cam);   // v0.13.25 vivid.js：紙上的墨斑、正過的字落定、落款——畫在敵、筆順提示、人底下
       // 由遠而近畫：敵、飛墨、人、筆（照離鏡頭多深排；身後看就是照 z 排）
       const items = [], D = cam.dep;
       for (const e of g.foes) if (e.live) items.push({ z: D(e.x, e.y, e.z), f: () => SPACE.drawFoe(r, g, e, cam, fog) });
@@ -600,6 +601,7 @@
           ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + wx * 40, y0 + wy * 40); ctx.stroke();
         }
       }
+      if (SPACE.over) SPACE.over(r, g, cam);   // v0.13.25 vivid.js：飛在空中的墨點（小地圖底下）
       if (!r.bare) SPACE.minimap(r, g);   // 主頁背景的示範局不畫小地圖（v0.11.3）
     },
     // 一個立起來的字：背面幾層深色，正面一層；地上一道影子、一條垂線（看得出它在哪個深度）
@@ -609,8 +611,10 @@
       const sh = P(x, Y, z), ring = cam.tilt && cam.ring(x, Y, z, size * 0.45, true);   // 斜著看：影子是地上的一個圓
       if (sh) { ctx.fillStyle = 'rgba(' + INK + ',' + (ring ? 0.2 : 0.12) * al + ')'; if (ring) tracePoly(ctx, ring); else { ctx.beginPath(); ctx.ellipse(sh[0], sh[1], size * 0.45 * sh[2], size * 0.1 * sh[2], 0, 0, 7); } ctx.fill(); ctx.strokeStyle = 'rgba(' + INK + ',' + 0.12 * al + ')'; ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f[0], f[1] + size * 0.45 * f[2]); ctx.lineTo(sh[0], sh[1]); ctx.stroke(); ctx.setLineDash([]); }
       const gl = (X0, Y0, s, col) => (mirror ? r.glyphM(ctx, ch, X0, Y0, s, col, -1, 1) : r.glyph(ctx, ch, X0, Y0, s, col));
+      const body = r.slabBody; if (body) { ctx.save(); body(ctx, f); }   // v0.13.25 vivid.js：敵的身體（呼吸、蓄勢、挨打）只動字身，地上的影子與垂線不跟著晃
       if (b) for (let i = 3; i >= 1; i--) { const k = i / 3, X0 = U.lerp(f[0], b[0], k), Y0 = U.lerp(f[1], b[1], k), s = U.lerp(f[2], b[2], k); gl(X0, Y0, size * s, 'rgba(' + rgb + ',' + 0.22 * al + ')'); }
       gl(f[0], f[1], size * f[2], 'rgba(' + rgb + ',' + al + ')');
+      if (body) ctx.restore();
       return f;
     },
     drawFoe(r, g, e, cam, fog) {
@@ -646,7 +650,9 @@
       const size = (e.kind === 'boss' ? 3.6 : e.kind === 'shield' ? 1.5 : 1.8) * q[2];
       r.pin(e, q[0], q[1], size * 0.6, e.seq && e.seq.length >= 2 && e.spawnT <= 0 && !e.doomed && e.z >= g.p.z - 1.5 ? [q[0], q[1] - size * 0.62 - 4, Math.max(12, 0.4 * q[2]), e.seq.length, true] : null);   // v0.13.10
       ctx.strokeStyle = 'rgba(' + col + ',' + al * 0.6 + ')'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q[0], q[1], size * 0.6, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      const body = r.slabBody; if (body) { ctx.save(); body(ctx, q); }   // v0.13.25 vivid.js：影子要出手前照樣壓低發抖（它射的墨照樣沿 w 飛過來）；虛線圈、w 標記、筆順提示不動
       r.glyph(ctx, e.t, q[0], q[1], size, 'rgba(' + col + ',' + al + ')');
+      if (body) ctx.restore();
       r.glyph(ctx, 'w' + (ew > 0 ? '+' : '−') + Math.abs(ew).toFixed(0), q[0] + size * 0.62, q[1] + size * 0.5, Math.max(13, 0.32 * q[2]), 'rgba(' + col + ',' + Math.min(1, al + 0.2) + ')');
       if (e.seq && e.seq.length >= 2 && e.spawnT <= 0 && !e.doomed && e.z >= g.p.z - 1.5) r.hint(r.ctx, e.seq, q[0], q[1] - size * 0.62 - 4, Math.max(12, 0.4 * q[2]), g.hintK(e), 0.65, true);
     },
