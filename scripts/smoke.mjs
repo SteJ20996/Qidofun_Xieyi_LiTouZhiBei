@@ -2249,6 +2249,116 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     await t.ctx.close();
   }
   ok('v0.13.8 top row: the stroke bar never overlaps the HP/ink bars, the status box or the buttons at top right (900–1366 wide, en ja vi 繁, 2D and 3D with the 13 strokes); the page starts below it', clash.length === 0, clash);
+  // ---- v0.13.23 第二批：介面照畫面高放大（畫面高 ÷ 830，1 到 1.15）、筆列一條、印章在左下、按鍵說明收成一顆鈕、紙照量到的介面排 ----
+  {
+    const bad = [];
+    for (const [w, h, lang, q] of [[1920, 1080, 'hant', 'dim=2&page=0&diff=normal'], [1920, 1080, 'en', 'dim=3&diff=hard'], [1440, 900, 'ja', 'dim=2&page=0&diff=normal'], [1280, 720, 'vi', 'dim=2&page=0&diff=normal'], [1280, 720, 'hant', 'dim=3&diff=hard'], [1280, 1024, 'hant', 'dim=4&diff=normal'], [1100, 700, 'en', 'dim=1']]) {
+      const t = await page8({ viewport: { width: w, height: h } }, lang, '?autostart=1&' + q);
+      await t.p.waitForTimeout(1100); await t.p.evaluate(() => { ZHAN.ui.closePanel(); if (ZHAN.game.tutor) TUTOR.skip(ZHAN.game); }); await t.p.waitForTimeout(500);
+      const r = await t.p.evaluate(() => {
+        const rect = (id) => { const e = document.getElementById(id); return e && e.getClientRects().length && !e.classList.contains('hidden') ? e.getBoundingClientRect() : null; };
+        const hit = (a, b) => a && b && a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+        const g = ZHAN.game, rd = ZHAN.render, R = ZHAN.R, W = innerWidth, H = innerHeight, out = [];
+        const hz = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hz')), want = Math.min(1.15, Math.max(1, H / 830));
+        if (Math.abs(hz - want) > 0.001) out.push('zoom ' + hz + ' (want ' + want.toFixed(4) + ')');
+        const seal = rect('seal'), kb = rect('keys-btn'), sb = rect('strokebar');
+        if (!seal || seal.left > 40 || H - seal.bottom > 40) out.push('seal not at lower left');
+        if (!kb || kb.bottom > seal.top + 1 || kb.left > 40) out.push('no key-help button above the seal');
+        const ks = [...document.querySelectorAll('#strokebar .sk:not(.hidden)')].map(k => k.getBoundingClientRect());
+        if (ks.some((k, i) => i && k.left - ks[i - 1].right > 1.5)) out.push('gaps between stroke keys');
+        if (getComputedStyle(document.getElementById('strokebar')).backgroundColor === 'rgba(0, 0, 0, 0)') out.push('stroke bar has no slip');
+        // 紙：二維整張、三維四維只要正中那一塊正方形；一維只有中間那條線
+        const T = rd.T, PW = g.dim >= 3 ? R.H : R.W, x0 = rd.ox + (R.W - PW) / 2 * T, paper = { left: x0, right: x0 + PW * T, top: rd.oy, bottom: rd.oy + R.H * T };
+        if (g.dim >= 2) for (const id of ['bars', 'topright', 'seal', 'keys-btn']) if (hit(rect(id), paper)) out.push(id + ' on the paper');
+        if (g.dim >= 2 && sb && paper.top < sb.bottom - 1) out.push('paper under the stroke bar');
+        // 每章第一關：按鍵說明自己攤開，攤開的那張擱在紙左邊那一條空處（紙兩旁空出 160 點以上時）
+        const open = document.getElementById('keys').classList.contains('open'), kl = rect('keys-list');
+        if (g.dim >= 1 && (g.run.page || 0) === 0 && !open) out.push('key help closed in the first level');
+        // 二維的紙比格子左右各多 LOOK.MX 格、上下各多 LOOK.MY 格（v0.13.23 毛氈的紙，連紙邊）；紙左邊空得下最窄的一張（120 設計點）才查
+        const sheet = { left: paper.left - LOOK.MX * T, right: paper.right + LOOK.MX * T, top: paper.top - LOOK.MY * T, bottom: paper.bottom + LOOK.MY * T };
+        if (open && kl && g.dim === 2 && (sheet.left - 10) / (hz || 1) - 14 >= 120 && hit(kl, sheet)) out.push('open key help on the paper sheet');
+        return { out, T: +T.toFixed(1), hz };
+      });
+      if (r.out.length || t.errs.length) bad.push(w + 'x' + h + ' ' + lang + ' ' + q + ': ' + r.out.concat(t.errs.slice(0, 2)).join(', ') + ' (T ' + r.T + ')');
+      await t.ctx.close();
+    }
+    ok('v0.13.23 second batch: the HUD scales with the window height (÷ 830, 1 to 1.15); the stroke keys are one slip with no gaps; the seal sits at lower left with the key-help button above it; the bars, top right, seal and button never sit on the paper (3D and 4D: on the central square); the paper starts below the stroke bar; in a chapter’s first level the key help opens by itself and, opened, keeps off the paper (1100–1920 wide, 繁 en ja vi, 1D to 4D)', bad.length === 0, bad);
+  }
+  {
+    const t = await page8({ viewport: { width: 1280, height: 720 } }, 'hant', '?autostart=1&dim=2&page=0&diff=normal');
+    await t.p.waitForTimeout(1100); await t.p.evaluate(() => ZHAN.ui.closePanel()); await t.p.waitForTimeout(200);
+    const st = () => t.p.evaluate(() => ({ open: document.getElementById('keys').classList.contains('open'), label: document.getElementById('keys-btn').textContent.trim(), aria: document.getElementById('keys-btn').getAttribute('aria-expanded') }));
+    const first = await st();
+    await t.p.evaluate(() => ZHAN.game.emit('solid', {})); await t.p.waitForTimeout(150);
+    const wrote = await st();
+    await t.p.click('#keys-btn'); await t.p.waitForTimeout(100);
+    const clicked = await st();
+    await t.p.evaluate(() => ZHAN.game.emit('zheng', {})); await t.p.waitForTimeout(150);
+    const kept = await st();
+    await t.p.evaluate(() => { const g = ZHAN.game; g.startPage(1); g.state = 'play'; ZHAN.ui.closePanel(); }); await t.p.waitForTimeout(200);
+    const next = await st();
+    const langs = [];
+    for (const [l, want] of [['en', 'Keys'], ['ja', 'キー'], ['vi', 'Phím bấm'], ['hant', '按鍵說明']]) { await t.p.evaluate((l) => EN.set(l === 'hant' ? '' : l), l); await t.p.waitForTimeout(120); const s = await st(); langs.push(s.label.startsWith(want) ? '' : l + ':' + s.label); }
+    ok('v0.13.23 key help: one button (按鍵說明／Keys／キー／Phím bấm) above the seal; open by itself in a chapter’s first level and folds away once you write the first character; a click opens it again and it stays open; the next level starts folded', first.open && first.aria === 'true' && /▾$/.test(first.label) && !wrote.open && /▸$/.test(wrote.label) && clicked.open && kept.open && !next.open && langs.join('') === '', { first, wrote, clicked, kept, next, langs });
+    const narrow = await page8({ viewport: { width: 700, height: 600 } }, 'hant', '?autostart=1&dim=2&page=0&diff=normal');
+    await narrow.p.waitForTimeout(1100); await narrow.p.evaluate(() => ZHAN.ui.closePanel()); await narrow.p.waitForTimeout(200);
+    const nr = await narrow.p.evaluate(() => { const s = document.getElementById('seal').getBoundingClientRect(), k = document.getElementById('keys'); return { sealTop: Math.round(s.top), keys: getComputedStyle(k).display, hz: getComputedStyle(document.documentElement).getPropertyValue('--hz') }; });
+    ok('…700 wide keeps the old layout: the seal at top left, no key help, no zoom', nr.sealTop < 40 && nr.keys === 'none' && parseFloat(nr.hz || '1') === 1, nr);
+    ok('v0.13.23 key help: no page errors', t.errs.length === 0 && narrow.errs.length === 0, t.errs.concat(narrow.errs).slice(0, 3));
+    await narrow.ctx.close(); await t.ctx.close();
+  }
+  // ---- v0.13.23 序章那一格紙（毛氈上只剩這一格）：照點上下的空處放大（電腦 2.4 格、手機照面板縮小），寫的筆照點縮進紅框——寫一筆，紙外的畫面一點都不變；
+  //      紙夾在頂上的筆列與序章面板之間；平板橫拿的序章面板釘在下面往上長，不再從頂撐到底、蓋住那個點 ----
+  {
+    const bad = [], seen = [], errs = [];
+    for (const [name, dev] of [['1280×720', { viewport: { width: 1280, height: 720 } }], ['iPad Mini', pw.devices['iPad Mini landscape']], ['iPhone 13', pw.devices['iPhone 13 landscape']]]) {
+      const t = await page8(dev, 'hant', '?autostart=1&pro=1&diff=normal');
+      await t.p.waitForTimeout(1200);
+      const r = await t.p.evaluate(() => new Promise(res => {
+        const g = ZHAN.game; while (g.pro && g.pro.i < 9) PROLOGUE.next(g); g.pro.auto = 0;   // 第十步：橫折鉤（最寬的幾筆之一）
+        setTimeout(() => {
+          const rd = ZHAN.render, cv = document.getElementById('world'), x = cv.getContext('2d'), d = rd.dpr, T = rd.T, cx = rd.sx(R.W / 2), cy = rd.sy(PROLOGUE.Y), s = rd._c0 * T;
+          const grab = () => x.getImageData(0, 0, cv.width, cv.height).data, a = grab();
+          PROLOGUE.stroke(g, g.pro.steps[g.pro.i].code);
+          setTimeout(() => {
+            const b = grab(), W = cv.width, H = cv.height, lim = 0.82 * s + 0.15 * T;   // 會動的只有寫的那一筆（與點的光暈）：都要在紅框裡（多 0.15 格給筆邊的反鋸齒）
+            let out = 0, inside = 0;
+            for (let py = 0; py < H; py += 2) for (let px = 0; px < W; px += 2) {
+              const i = (py * W + px) * 4; if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) < 24) continue;
+              if (Math.abs(px / d - cx) <= lim && Math.abs(py / d - cy) <= lim) inside++; else out++;
+            }
+            const pr = document.getElementById('prologue').getBoundingClientRect(), sb = document.getElementById('strokebar').getBoundingClientRect(), c = cv.getBoundingClientRect();
+            res({ c0: +rd._c0.toFixed(2), inside, out, sqTop: Math.round(c.top + cy - s), sqBot: Math.round(c.top + cy + s), panelTop: Math.round(pr.top), panelH: Math.round(pr.height), vh: innerHeight, barBot: Math.round(sb.bottom), barOver: sb.left < c.left + cx + s && sb.right > c.left + cx - s });
+          }, 250);
+        }, 1000);
+      }));
+      seen.push(name + ' ' + JSON.stringify(r));
+      if (!r.inside) bad.push(name + ': the stroke drew nothing');
+      if (r.out) bad.push(name + ': ' + r.out + ' pixels changed outside the red frame');
+      if (r.sqBot > r.panelTop) bad.push(name + ': the paper runs under the prologue panel');
+      if (r.barOver && r.sqTop < r.barBot) bad.push(name + ': the paper runs under the stroke bar');
+      if (r.panelH > 0.7 * r.vh) bad.push(name + ': the prologue panel fills the screen');
+      if (name === '1280×720' && r.c0 < 2.3) bad.push(name + ': the paper did not grow');
+      errs.push(...t.errs); await t.ctx.close();
+    }
+    ok('v0.13.23 prologue: the 0D paper grows to the room around the point (2.4 cells on a 1280 window, smaller on a phone), sits between the stroke bar and the prologue panel, and a stroke written there stays inside its red frame (no pixel changes outside it); on a tablet held sideways the prologue panel is pinned at the bottom instead of filling the screen (1280×720, iPad Mini, iPhone 13)', bad.length === 0, bad.length ? bad.concat(seen) : seen);
+    ok('v0.13.23 prologue paper: no page errors', errs.length === 0, errs.slice(0, 3));
+  }
+  // ---- v0.13.23 紙燈籠的光存成一張圖，鏡頭動時整張平移：站著不動一秒半，畫了幾十幀，光最多重畫一兩次（不是每幀重算漸層） ----
+  {
+    const t = await page8({ viewport: { width: 1280, height: 720 } }, 'hant', '?autostart=1&dim=3&page=1&diff=normal');
+    await t.p.waitForTimeout(1500);
+    const r = await t.p.evaluate(() => new Promise(res => {
+      if (ZHAN.ui.closePanel) ZHAN.ui.closePanel();
+      setTimeout(() => {
+        const n0 = LOOK.regen, f0 = ZHAN.render.frameN;
+        setTimeout(() => res({ regen: LOOK.regen - n0, frames: ZHAN.render.frameN - f0, dim: ZHAN.game.dim, state: ZHAN.game.state }), 1500);
+      }, 300);
+    }));
+    ok('v0.13.23 lantern: the 3D light is drawn once and slid with the camera — standing still for 1.5 s draws dozens of frames but redraws the light at most twice', r.dim === 3 && r.frames >= 20 && r.regen <= 2, r);
+    ok('v0.13.23 lantern: no page errors', t.errs.length === 0, t.errs.slice(0, 3));
+    await t.ctx.close();
+  }
   // ---- 說明卡裝不下就分頁（手機橫拿英文、越南文；電腦一頁裝得下照舊） ----
   {
     const t = await page8(devs8['iPhone 13 landscape'], 'vi', '?autostart=1&dim=2&page=0&diff=normal');
@@ -2336,19 +2446,22 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     const t = await page8({ viewport: { width: w, height: h } }, 'en', '?autostart=1&dim=2&diff=normal');
     await t.p.waitForTimeout(1200); await t.p.evaluate(() => { ZHAN.ui.closePanel(); ZHAN.game.introT = 0.01; }); await t.p.waitForTimeout(800);
     const r = await t.p.evaluate(() => {
-      const k = document.getElementById('keys').getBoundingClientRect(), cbs = [...document.querySelectorAll('#copybook .cb')].map(e => e.getBoundingClientRect());
+      // v0.13.23 #keys 是按鍵說明鈕加攤開的那一張：量畫出來的兩塊（連 4 點絹圈），鈕旁邊空著的那一角不算
+      const ks = ['keys-btn', 'keys-list'].map(id => document.getElementById(id)).filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return { left: r.left - 4, top: r.top - 4, right: r.right + 4, bottom: r.bottom + 4 }; });
+      const cbs = [...document.querySelectorAll('#copybook .cb')].map(e => e.getBoundingClientRect());
       const cs = getComputedStyle(document.querySelector('#pause .panel'));
-      return { n: cbs.length, keys: k.width > 0, hit: cbs.filter(c => c.left < k.right && c.right > k.left && c.top < k.bottom && c.bottom > k.top).length, frame: cs.borderImageSource === 'none' && parseFloat(cs.borderTopWidth) >= 8 && cs.borderTopColor === 'rgb(200, 205, 189)' && /^rgb\(200, 205, 189\) 0px 0px 0px 4px/.test(cs.boxShadow) };
+      return { n: cbs.length, keys: ks.length > 0, hit: cbs.filter(c => ks.some(k => c.left < k.right && c.right > k.left && c.top < k.bottom && c.bottom > k.top)).length, frame: cs.borderImageSource === 'none' && parseFloat(cs.borderTopWidth) >= 8 && cs.borderTopColor === 'rgb(200, 205, 189)' && /^rgb\(200, 205, 189\) 0px 0px 0px 4px/.test(cs.boxShadow) };
     });
     if (!r.frame || !r.keys || r.n < 3 || r.hit) cbHit.push(w + 'x' + h + ' ' + JSON.stringify(r));
     // v0.13.22 字帖十格擺不下一排：每排差不到一格（不折成「九格加一格」），而且還是讓得開左下的按鍵說明
     const b = await t.p.evaluate(() => new Promise(res => {
       const g = ZHAN.game; g.run.learned = Object.keys(R.CHARS).slice(0, 12); g.foes.length = 0;
       setTimeout(() => {
-        const box = document.getElementById('copybook'), cells = [...box.querySelectorAll('.cb')], k = document.getElementById('keys').getBoundingClientRect(), rows = {};
+        const box = document.getElementById('copybook'), cells = [...box.querySelectorAll('.cb')], rows = {};
+        const ks = ['keys-btn', 'keys-list'].map(id => document.getElementById(id)).filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return { left: r.left - 4, top: r.top - 4, right: r.right + 4, bottom: r.bottom + 4 }; });
         for (const c of cells) { const q = c.getBoundingClientRect(), y = Math.round(q.top); rows[y] = (rows[y] || 0) + 1; }
         const n = Object.values(rows);
-        res({ n: cells.length, rows: n, ok: cells.length === 10 && (n.length === 1 || Math.max(...n) - Math.min(...n) <= 1), hit: cells.filter(c => { const q = c.getBoundingClientRect(); return q.left < k.right && q.right > k.left && q.top < k.bottom && q.bottom > k.top; }).length });
+        res({ n: cells.length, rows: n, ok: cells.length === 10 && (n.length === 1 || Math.max(...n) - Math.min(...n) <= 1), hit: cells.filter(c => { const q = c.getBoundingClientRect(); return ks.some(k => q.left < k.right && q.right > k.left && q.top < k.bottom && q.bottom > k.top); }).length });
       }, 400);
     }));
     if (!b.ok || b.hit) cbHit.push(w + 'x' + h + ' book ' + JSON.stringify(b));

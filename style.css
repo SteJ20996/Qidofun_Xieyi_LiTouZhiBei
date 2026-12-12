@@ -89,7 +89,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 #brush .sk { width: 40px; height: 40px; display: grid; place-items: center; font: 30px/1 var(--font); border: 1px solid rgba(28,26,23,.22); background: rgba(255,251,242,.96); border-radius: 2px; }
 #brush .sk.empty { color: rgba(138,127,108,.5); font-size: 15px; border-style: dashed; }
 #brush .gapbar { position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: var(--red); transform-origin: left; transform: scaleX(var(--p, 0)); }
-#copybook { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: max(608px, min(1048px, calc(100vw - 452px))); padding: 3px;
+#copybook { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: var(--cbmax, max(608px, min(1048px, calc(100vw - 452px)))); padding: 3px;
   background: rgba(246,239,223,.9); border: 1px solid rgba(28,26,23,.24); border-radius: 3px; box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.14); }
 /* v0.13.8 兩邊各讓出左下按鍵說明的寬（10–210 點），第一格不壓在說明底下；v0.13.22 上限 980 → 1040，1920 寬十格擺得下一排，再加上籤的內距與框 8 點（格子擺得下的寬跟原本一樣）；
    擺不下時 ui.js 的 fitBook() 照一排擺得下幾格平均分排（--cbw 是算好的寬），不會折成「九格加一格」 */
@@ -109,7 +109,22 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .cb.cooling { background: rgba(232,222,200,.9); } .cb.cooling .cool { display: block; } .cb.cooling .c, .cb.cooling .seq { opacity: .45; }
 .cb.ready { animation: cb-ready .5s ease-out; }
 @keyframes cb-ready { 0% { box-shadow: 0 0 0 0 rgba(180,57,42,.7); } 100% { box-shadow: 0 0 0 7px rgba(180,57,42,0); } }
-#keys { position: absolute; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); font: 13px/1.6 var(--ui); max-width: 200px; background: var(--slip); padding: 4px 8px; border: 1px solid var(--sline); border-radius: 2px; box-shadow: var(--sring), var(--sshade); }
+#keys { position: absolute; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; max-width: var(--kw, 220px); }
+/* v0.13.23 第二批第 9 項：按鍵說明收成一顆鈕，點一下往上攤開（序章、教程、每章第一關自己攤開，見 ui.js 的 syncKeys()） */
+#keys-btn { font: 14px/1 var(--font); color: var(--ink); padding: 6px 12px 7px; background: var(--slip); border: 1px solid var(--sline); border-radius: 12px; box-shadow: var(--sring); cursor: pointer; white-space: nowrap; }
+#keys-btn:hover { border-color: var(--red); color: var(--red-2); }
+#keys-list { font: 13px/1.6 var(--ui); background: var(--slip); padding: 4px 8px; border: 1px solid var(--sline); border-radius: 2px; box-shadow: var(--sring), var(--sshade); }
+#keys:not(.open) #keys-list { display: none; }
+#keys-list .kv { display: inline-block; max-width: 100%; word-break: keep-all; overflow-wrap: anywhere; }
+/* 印擱左下當壓角章，左上角讓給命墨維那張籤；按鍵說明那顆鈕擺在印上面（電腦，寬過 720；窄的視窗與觸控照舊）。
+   第 10 項：畫面高過 830 點時，四周常駐的籤一起放大（畫面高 ÷ 830，最多 1.15；ui.js 的 fitHud() 寫 --hz）。照紙擺的（塗的命條、提示、引路的框）不放大：
+   它們的位置是 ui.js 照紙算好寫進 left／top 的，放大會連位置一起乘。字帖的寬也由 fitHud() 算（--cbmax）：放大過的框裡 100vw 會跟著乘 */
+@media (min-width: 721px) {
+  html:not(.touch) :is(#bars, #topright, #strokebar, #bottom, #seal, #keys) { zoom: var(--hz, 1); }
+  html:not(.touch) #seal { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  html:not(.touch) #bars { left: calc(14px + env(safe-area-inset-left, 0px)); }
+  html:not(.touch) #keys { left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+}
 
 /* 面板 */
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(48,38,24,.26); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); z-index: 10; }
@@ -343,10 +358,25 @@ p .en, .panel p .en { display: block; margin-top: 2px; }
 #strokebar .sk:not(.x) + .sk.x { margin-left: 8px; }
 #strokebar.x13 { gap: 3px; }
 #strokebar.x13 .sk { width: 44px; }   /* 十三鍵：窄一點，1280 寬時不壓到左邊的命墨條、右上的關名 */
-@media (max-width: 1359px) and (min-width: 721px) { #strokebar.x13 { top: calc(84px + env(safe-area-inset-top, 0px)); } }   /* 十三鍵在 1360 以下放不進命墨條與關名之間：跟 1100 以下一樣往下挪 */
+/* v0.13.23：十三鍵、十鍵在多寬以下要挪到命墨維底下，改由 ui.js 的 fitTop() 量（介面照畫面高放大，寫死的寬度不準了）；原本 1360、1280 以下往下挪到 84 點 */
 @keyframes next-pulse { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes deny { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-@media (max-width: 1279px) and (min-width: 721px) { #strokebar { top: calc(84px + env(safe-area-inset-top, 0px)); } }   /* v0.13.8：十鍵 536 點寬，1280 以下左緣就壓到命墨條（原本寫 1099，1100–1279 其實已經壓到）；紙照 render.layout 跟著往下讓 */
+/* v0.13.23 第二批第 8 項（電腦）：筆列收成一張籤——筆與筆之間一道墨五成的分隔線（--scell，對比過 3 : 1），每一筆照舊各佔一格、鍵號照舊；
+   十三筆的 I O P 在右端另成一組，前面一道淡朱線；按下的那一筆照舊變黑。觸控的筆盤照舊一顆一顆（「觸控」那一段）。
+   下一筆（一維、序章、教程）不再上下跳（跳出籤外很怪），改成格裡一圈朱線一明一暗；序章與教程只亮下一鍵（guide）照舊放大、外面一圈朱光 */
+html:not(.touch) #strokebar { gap: 0; background: var(--slip); border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), var(--sshade); }
+html:not(.touch) #strokebar .sk { border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:not(.touch) #strokebar .sk + .sk { border-left: 1px solid var(--scell); }
+html:not(.touch) #strokebar .sk:hover { background: rgba(180,57,42,.07); }
+html:not(.touch) #strokebar .sk.lock { background: rgba(226,214,186,.55); }
+html:not(.touch) #strokebar .sk.hit { background: var(--ink); }
+html:not(.touch) #strokebar .sk.x { background: rgba(180,57,42,.045); }
+html:not(.touch) #strokebar .sk:not(.x) + .sk.x { margin-left: 0; border-left: 2px solid rgba(180,57,42,.5); }
+html:not(.touch) #strokebar .sk.next { z-index: 1; box-shadow: inset 0 0 0 2px var(--red); animation: sk-next 1s ease-in-out infinite; }
+html:not(.touch) #strokebar.guide .sk.next { background: #fff0d8; box-shadow: inset 0 0 0 2px var(--red), 0 0 0 3px rgba(180,57,42,.6), 0 0 18px 5px rgba(180,57,42,.35); animation: guide-pulse 1s ease-in-out infinite; }
+html:not(.touch) #strokebar.x13 { gap: 0; }
+@keyframes sk-next { 0%, 100% { box-shadow: inset 0 0 0 2px rgba(180,57,42,.95); } 50% { box-shadow: inset 0 0 0 2px rgba(180,57,42,.4), inset 0 -5px 0 rgba(180,57,42,.22); } }
+@media (prefers-reduced-motion: reduce) { html:not(.touch) #strokebar .sk.next, html:not(.touch) #strokebar.guide .sk.next { animation: none; } }
 
 /* 筆順：一筆一個圖示，底下是鍵號 */
 .seq { display: inline-flex; gap: 2px; align-items: flex-end; }
@@ -895,7 +925,7 @@ html.touch .hudbtns button { padding: 6px 12px; }
 
 /* ---- 橫式：上方一排、左下搖桿、右下撥號式筆盤 ---- */
 html.touch-land #seal { width: 42px; height: 42px; font-size: 19px; left: calc(10px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); padding: 0 2px 4px; }
-html.touch-land #bars { left: calc(62px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); gap: 2px; padding: 0; background: none; border: 0; box-shadow: none; }   /* v0.13.22 手機只換條的樣子，不加那張籤：紙的大小不變 */
+html.touch-land #bars { left: calc(62px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); gap: 2px; padding: 0; border: 0; border-radius: 1px; box-shadow: 0 0 0 4px var(--slip), 0 0 0 5px var(--sline), var(--sshade); }   /* v0.13.22 手機只換條的樣子；v0.13.23 案上是深色毛氈，字不能直接壓在氈上：照樣墊一張籤，籤的邊用 box-shadow 往外撐（不佔位），紙的大小照舊（冒煙測試量） */
 html.touch-land .hbar { font-size: 13px; gap: 5px; }
 html.touch-land .hbar .track { width: min(130px, 17vw); height: 9px; }
 html.touch-land .hbar span { font-size: 13px; min-width: 3.4em; line-height: 1.1; }   /* v0.13.8：字 13 點，行高收一點，三條加起來不比原本高 */
@@ -932,6 +962,8 @@ html.touch-land #copybook::-webkit-scrollbar { display: none; }
 html.touch-land .cb { flex: none; padding: 1px 6px 1px 4px; } html.touch-land .cb .c { font-size: 18px; } html.touch-land .seq i .sv { width: 15px; height: 15px; }
 html.touch-land #coach, html.touch-land #prologue { left: var(--tl, 140px); right: var(--tr, 180px); top: var(--tt, 56px); width: auto; transform: none; max-height: calc(100vh - var(--tt, 56px) - 10px); max-height: calc(100dvh - var(--tt, 56px) - 10px); overflow: auto; padding: 8px 12px 10px; }
 html.touch-land #prologue { left: calc(12px + env(safe-area-inset-left, 0px)); }   /* 序章不走路，左手那一塊空著，面板放寬 */
+/* v0.13.23 平板橫拿（1099 以下、比手機高）：跟窄的電腦視窗一樣釘在下面往上長（bottom: 118px），點與那一格紙露在上面；原本上緣也釘在 --tt，面板從頂撐到底、蓋住序章的點 */
+@media (max-width: 1099px) and (min-height: 561px) { html.touch-land #prologue { top: auto; max-height: calc(100vh - var(--tt, 56px) - 128px - env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - var(--tt, 56px) - 128px - env(safe-area-inset-bottom, 0px)); } }
 html.touch-land #coach-zh, html.touch-land #pro-zh { font-size: 15px; }
 html.touch-land #banner-title { font-size: 30px; } html.touch-land #banner-lore { font-size: 14px; }
 html.touch-land #ascend { top: 50%; padding: 10px 20px; } html.touch-land #ascend-title { font-size: 22px; }

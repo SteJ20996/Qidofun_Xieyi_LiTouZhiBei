@@ -34,9 +34,32 @@
         this.ox = I.l + (W - R.W * this.T) / 2; this.oy = I.t + Math.max(0, (H - R.H * this.T) / 2);
         return;
       }
+      if (this.hudM && !this.bare) { this.layoutHud(this.hudM); return; }
       const top = Math.max(this.w < 720 ? 214 : this.w < 1280 ? 150 : 96, this.topMin || 0), bottom = this.w < 720 ? 150 : 138, side = 16;   // 十筆列在頂上一排擺不下時另起一排，紙往下挪（v0.13.8：1280 以下，跟 style.css 的斷點一起；窄的視窗筆鍵列再往下讓時，ui.js 的 fitTop() 給 topMin）
       this.T = Math.max(14, Math.min((this.w - side * 2) / R.W, (this.h - top - bottom) / R.H));
       this.ox = (this.w - R.W * this.T) / 2; this.oy = top + Math.max(0, (this.h - top - bottom - R.H * this.T) / 2);
+    }
+    // v0.13.23 第二批第 10 項（電腦，寬過 720）：紙照 ui.js 量到的介面排（M = { top, bottom, corners: [{ l, t, r, b, edge }], cube }，都是畫面上的點）。
+    // 中間那排（筆列）一定讓；角上的籤（命墨維、右上那一欄、左下的印與按鍵說明）擺得到紙旁邊就擺旁邊，擺不到才讓（上面的往下讓、下面的往上讓），
+    // 每一種讓法都試，挑紙最大的。三維、四維畫的是中間那一塊正方形（R.H 見方），角上的籤擺在它旁邊就好。塗的命條照紙擺、不算（算進去會跟紙互相推）
+    layoutHud(M) {
+      const w = this.w, h = this.h, side = 16, gap = 10, PW = M.cube ? R.H : R.W, n = M.corners.length;
+      let best = null;
+      for (let m = 0; m < 1 << n; m++) {
+        let top = Math.max(60, M.top + gap), bottom = Math.max(40, h - M.bottom);
+        const beside = [];
+        M.corners.forEach((c, i) => { if (m & (1 << i)) { if (c.edge === 'top') top = Math.max(top, c.b + gap); else bottom = Math.max(bottom, h - c.t + gap); } else beside.push(c); });
+        let T = Math.min((w - side * 2) / R.W, (h - top - bottom) / R.H);
+        for (const c of beside) {
+          const y0 = top + Math.max(0, (h - top - bottom - R.H * T) / 2), y1 = y0 + R.H * T;
+          if (c.b <= y0 || c.t >= y1) continue;   // 上下碰不到紙
+          T = Math.min(T, c.l + c.r < w ? (w - 2 * (c.r + 8)) / PW : (2 * c.l - w - 16) / PW);
+        }
+        T = Math.max(14, T);
+        if (!best || T > best.T + 1e-6) best = { T, top, bottom };
+      }
+      this.T = best.T;
+      this.ox = (w - R.W * this.T) / 2; this.oy = best.top + Math.max(0, (h - best.top - best.bottom - R.H * this.T) / 2);
     }
     // v0.13.22 角上小圖的框：跟介面的紙籤同一套（紙色底、0.3 的墨線、框外一圈 3 點的絹、往下淡淡的影），style.css 的 --slip／--sline／--silk
     slip(ctx, x, y, w, h) {
@@ -151,8 +174,9 @@
     hint(ctx, seq, x, y, s, k, alpha, bare) {
       if (window.TOUCH && TOUCH.on) bare = true;
       const n = seq.length, gap = s * 0.28, w = n * s + (n - 1) * gap, x0 = x - w / 2, al = alpha === undefined ? 1 : alpha;
-      const fs = Math.max(13, Math.round(s * 0.62));
-      ctx.fillStyle = 'rgba(' + PAPER + ',' + 0.82 * al + ')'; ctx.fillRect(x0 - 4, y - s - 3, w + 8, bare ? s + 6 : s + fs + 7);
+      const fs = Math.max(13, Math.round(s * 0.62)), hh = bare ? s + 6 : s + fs + 7;
+      if (this.onFelt(this._g)) this.label(ctx, x0 - 4, y - s - 3, w + 8, hh, al * 3);   // v0.13.23 落在毛氈上：籤不透，淡的提示是淡的筆在白籤上、不是一塊灰
+      else { ctx.fillStyle = 'rgba(' + PAPER + ',' + 0.82 * al + ')'; ctx.fillRect(x0 - 4, y - s - 3, w + 8, hh); }
       for (let i = 0; i < n; i++) {
         const cx = x0 + i * (s + gap) + s / 2, cy = y - s / 2, on = i < k;
         this.miniStroke(ctx, seq[i], cx, cy, s * 0.9, on ? RED : INK, (on ? 1 : 0.85) * al);
@@ -168,9 +192,8 @@
       this.you = null;   // 這一幀「人」畫在畫布的哪裡（v0.13.7：引路的指線、小紙籤、教學框避開人；一維的敵另記在 e.scr）
       this.frameN = (this.frameN || 0) + 1; this.cam = null;   // v0.13.10：第幾幀（敵的 e.scrF 對得上才算這一幀畫到）、三四維這一幀的鏡頭（SPACE.draw 填）
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      if (!this.pattern) this.pattern = ctx.createPattern(this.paper, 'repeat');
-      ctx.fillStyle = this.pattern; ctx.fillRect(0, 0, this.w, this.h);
-      ctx.fillStyle = 'rgba(90,70,40,0.07)'; ctx.fillRect(0, 0, this.w, this.h);   // 桌面比紙暗一點
+      this._g = g;   // 這一幀畫的是哪一局（v0.13.23：底、提示要看是幾維）
+      this.ground(ctx, g);
       const p = g.p;
       if (!p) return;
       this.camX = g.mob && !(g.state === 'shift') ? p.x - R.W / 2 : 0;
@@ -186,9 +209,33 @@
       if (g.tutor && g.tutor.point === 'player' && g.dim === 1) {
         const q = this.lineAt(p.x), x = q[0], y = q[1] - 1.1 * this.T, b = Math.sin(now * 5) * 4;
         ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.beginPath(); ctx.moveTo(x, y + b); ctx.lineTo(x - 9, y - 14 + b); ctx.lineTo(x + 9, y - 14 + b); ctx.closePath(); ctx.fill();
-        this.glyph(ctx, EN.tr('你 · You', 'You', 'あなた', 'Bạn'), x, y - 28 + b, 18, 'rgba(' + RED + ',0.95)');
+        const yt = EN.tr('你 · You', 'You', 'あなた', 'Bạn');
+        if (this.onFelt(g)) { const w = this.textW(ctx, yt, 18) + 16; this.label(ctx, x - w / 2, y - 41 + b, w, 26); }   // v0.13.23 紙條上面是深色毛氈：墊一張籤
+        this.glyph(ctx, yt, x, y - 28 + b, 18, 'rgba(' + RED + ',0.95)');
       }
       if (p.hurtT > 0) { ctx.fillStyle = 'rgba(' + RED + ',' + (p.hurtT * 0.5) + ')'; ctx.fillRect(0, 0, this.w, 6); ctx.fillRect(0, this.h - 6, this.w, 6); ctx.fillRect(0, 0, 6, this.h); ctx.fillRect(this.w - 6, 0, 6, this.h); }
+    }
+    // 整張畫面的底：一張宣紙、比紙暗一點的桌面。v0.13.23 起遊戲裡由 src/look.js 換成毛氈與燈光（主頁背景的示範 bare 照這裡）
+    ground(ctx, g) {
+      if (!this.pattern) this.pattern = ctx.createPattern(this.paper, 'repeat');
+      ctx.fillStyle = this.pattern; ctx.fillRect(0, 0, this.w, this.h);
+      ctx.fillStyle = 'rgba(90,70,40,0.07)'; ctx.fillRect(0, 0, this.w, this.h);   // 桌面比紙暗一點
+    }
+    // 畫在毛氈上的字墊一張不透的籤（v0.13.23：一維的筆順提示、換段的副題、指著人的那一句……；淡進淡出時籤比字先到齊）
+    label(ctx, x, y, w, h, al) {
+      const a = Math.min(1, al === undefined ? 1 : al);
+      ctx.fillStyle = 'rgba(250,244,230,' + 0.96 * a + ')'; ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = 'rgba(43,33,24,' + 0.22 * a + ')'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+    }
+    // 這一處的底是不是毛氈（v0.13.23）：一維、零維、三四維都是，二維的字都裁在紙裡；主頁背景的示範（bare）沒有毛氈
+    onFelt(g) { return !this.bare && !!window.LOOK && !!g && g.dim !== 2; }
+    // 可能落在毛氈上的字（一維紙條外的滯、飄字）：先描一圈紙色的邊再寫，紙上氈上都看得清（v0.13.23）
+    glyphLit(ctx, ch, x, y, size, color, a) {
+      if (this.onFelt(this._g)) {
+        ctx.save(); ctx.font = Math.round(size) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(3, 0.2 * size); ctx.strokeStyle = 'rgba(250,244,230,' + 0.92 * (a === undefined ? 1 : a) + ')'; ctx.strokeText(L(ch), x, y + size * 0.04); ctx.restore();
+      }
+      this.glyph(ctx, ch, x, y, size, color);
     }
     draw2D(ctx, g, now) {
       const T = this.T;
@@ -326,7 +373,7 @@
       this.you = [x, y - 0.05 * T, 0.65 * T];
       const tx = Math.cos(phi) * L.face, ty = -Math.sin(phi) * L.face, nx = -Math.sin(phi), ny = -Math.cos(phi), ax = x + tx * 0.78 * T, ay = y + ty * 0.78 * T;
       ctx.fillStyle = 'rgba(' + RED + ',0.9)'; ctx.beginPath(); ctx.moveTo(ax + tx * 9, ay + ty * 9); ctx.lineTo(ax + nx * 6, ay + ny * 6); ctx.lineTo(ax - nx * 6, ay - ny * 6); ctx.closePath(); ctx.fill();
-      if (L.stall > 0) this.glyph(ctx, EN.word('滯'), x, y - 1.05 * T, Math.max(13, 0.5 * T), 'rgba(' + RED + ',0.8)');
+      if (L.stall > 0) this.glyphLit(ctx, EN.word('滯'), x, y - 1.05 * T, Math.max(13, 0.5 * T), 'rgba(' + RED + ',0.8)');
       this.fxDraw(ctx, g, (a, b) => { const q = this.lineAt(a); return [q[0], q[1] + (b - R.LINE.y) * T]; });
     }
 
@@ -365,7 +412,9 @@
       g0.addColorStop(0, 'rgba(' + PAPER + ',' + 0.9 * al + ')'); g0.addColorStop(0.7, 'rgba(' + PAPER + ',' + 0.55 * al + ')'); g0.addColorStop(1, 'rgba(' + PAPER + ',0)');
       ctx.fillStyle = g0; ctx.beginPath(); ctx.arc(cx, gy, 2.4 * T, 0, 7); ctx.fill();
       this.glyph(ctx, EN.ja ? lv.ja : lv.name, cx, gy, 2.8 * T, 'rgba(' + INK + ',' + 0.9 * al + ')');
-      this.glyph(ctx, sub, cx, cy + 2.0 * T, Math.max(13, 0.48 * T), 'rgba(' + RED + ',' + 0.9 * al + ')');
+      const fs = Math.max(13, 0.48 * T), sy = cy + 2.0 * T;
+      if (this.onFelt(g)) { const w = this.textW(ctx, sub, fs) + fs * 1.6, h = fs * 1.9; this.label(ctx, cx - w / 2, sy - h / 2, w, h, al); }   // v0.13.23 紅字的副題落在紙條底下的毛氈上
+      this.glyph(ctx, sub, cx, sy, fs, 'rgba(' + RED + ',' + 0.9 * al + ')');
     }
     // 零維 → 一維：寫「一」。點落到左邊起筆，一筆由左往右寫過去，筆尖就是那個點
     shiftOne(ctx, g, u, now) {
@@ -628,8 +677,10 @@
       if (land > 0) {   // 這一關的紙、「人」、小環淡進來（幾何上跟攤平的環面疊得剛好；鏡頭照這一關：人在畫面正中）
         const c0 = this.camX; this.camX = man.x - R.W / 2;
         ctx.save(); ctx.globalAlpha = land; this.band(ctx, g, now);
+        this.youUnder(ctx, this.sx(man.x), this.sy(man.y), 1.3 * T, 0, 1);
         this.glyph(ctx, '人', this.sx(man.x), this.sy(man.y), 1.3 * T, 'rgba(' + INK + ',1)');
         this.mobiusMini(ctx, { p: man, boss: null }, now);
+        if (!this.bare) this.netMini(ctx, g);   // v0.13.23 展開圖也一起淡進來：小圖擱在深色毛氈上，少了它最後一幀就不是這一關
         ctx.restore(); this.camX = c0;
       }
     }
@@ -1004,6 +1055,12 @@
     }
 
     // ---------- 人 ----------
+    youShadow() { /* src/look.js 換掉；主頁背景的示範不畫 */ }
+    // 「人」底下那一圈紙色的光暈與影（v0.13.23 抽出來：莫比烏斯環轉場的最後一幀照這一關畫得一模一樣）
+    youUnder(ctx, x, y, size, up, al) {
+      const T = this.T, halo = ctx.createRadialGradient(x, y, 0, x, y, 0.9 * T); halo.addColorStop(0, 'rgba(255,250,238,0.95)'); halo.addColorStop(0.55, 'rgba(255,250,238,0.9)'); halo.addColorStop(1, 'rgba(255,250,238,0)'); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, 0.9 * T, 0, 7); ctx.fill();
+      this.youShadow(ctx, x, y, size, up, al);   // v0.13.23 人立在紙上：src/look.js 往右下落一道軟影（敵是平的墨）
+    }
     playerDraw(ctx, g, now) {
       const p = g.p, T = this.T;
       let x = this.sx(p.x), y = this.sy(p.y), hop = 0;
@@ -1020,7 +1077,7 @@
       if (p.flatT > 0) { ctx.translate(x, y + size * 0.3); ctx.scale(1.3, 0.3); ctx.translate(-x, -(y + size * 0.3)); }
       if (p.dashT > 0) for (let i = 1; i <= 3; i++) this.glyph(ctx, '人', x - p.dashDir[0] * i * 0.4 * T, y - p.dashDir[1] * i * 0.4 * T, size, 'rgba(' + INK + ',0.12)');
       // 墨再濃，人也要看得清：底下一塊紙色（中間實、往外淡），字先描一道紙色的寬邊，再描墨邊加粗
-      { const halo = ctx.createRadialGradient(x, y, 0, x, y, 0.9 * T); halo.addColorStop(0, 'rgba(255,250,238,0.95)'); halo.addColorStop(0.55, 'rgba(255,250,238,0.9)'); halo.addColorStop(1, 'rgba(255,250,238,0)'); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, 0.9 * T, 0, 7); ctx.fill(); }
+      this.youUnder(ctx, x, y, size, up, al);
       const col = p.hurtT > 0 ? 'rgba(' + RED + ',' + al + ')' : 'rgba(' + INK + ',' + al + ')';
       ctx.font = Math.round(size) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       ctx.lineWidth = Math.max(3, 0.16 * T); ctx.strokeStyle = 'rgba(255,250,238,0.95)'; ctx.strokeText(L('人'), x, y + size * 0.04);
@@ -1059,7 +1116,7 @@
       for (const x of g.texts) {
         if (x.z !== undefined) continue;
         const k = x.t / x.life, col = x.k === 'gold' ? GOLD : x.k === 'red' ? RED : x.k === 'green' ? '60,120,80' : INK, q = M(x.x, x.y);
-        this.glyph(ctx, EN.word(x.s), q[0], q[1] - k * 0.8 * T, Math.max(13, 0.55 * T), 'rgba(' + col + ',' + (1 - k) + ')');
+        this.glyphLit(ctx, EN.word(x.s), q[0], q[1] - k * 0.8 * T, Math.max(13, 0.55 * T), 'rgba(' + col + ',' + (1 - k) + ')', 1 - k);
       }
     }
   }

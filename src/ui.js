@@ -69,7 +69,7 @@
   const game = new Game();
   const render = new Renderer($('world'));
   TUTOR.attach(game);
-  const ui = { panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '', fitSig: '', sbBottom: 0, startSig: '', readyAt: {} };
+  const ui = { keysMan: null, keysLv: '', keysWrote: false, keysSig: '', panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '', fitSig: '', sbBottom: 0, startSig: '', readyAt: {} };
 
   // ---------- 面板 ----------
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -1234,25 +1234,49 @@
   }
   function renderKeys(d) {
     renderKeys0(d);
-    if (d >= 3 && game.extraOn()) $('keys').innerHTML = $('keys').innerHTML.replace('<kbd>0</kbd>', '<kbd>0</kbd> <kbd>I</kbd><kbd>O</kbd><kbd>P</kbd>');   // v0.11 十三筆
+    const kl = $('keys-list');
+    if (d >= 3 && game.extraOn()) kl.innerHTML = kl.innerHTML.replace('<kbd>0</kbd>', '<kbd>0</kbd> <kbd>I</kbd><kbd>O</kbd><kbd>P</kbd>');   // v0.11 十三筆
+    // v0.13.23 每一項包成一塊（.kv）：攤開的說明擱在紙左邊那條窄處時整項換行，不把「寫筆」拆成兩行
+    const it = kl.innerHTML.split(' · '), cjk = !EN.on || EN.ja;   // 中文、日文：鍵與說明之間不斷行（英文、越南文照字間的空白斷）
+    kl.innerHTML = it.map((x, i) => '<span class="kv">' + (cjk ? x.replace(/ (?![^<]*>)/g, '\u00a0') : x) + (i < it.length - 1 ? ' ·' : '') + '</span>').join(' ');
+    ui.keysSig = '';
   }
+  // v0.13.23 第二批第 9 項：按鍵說明收成一顆鈕（#keys-btn），點一下攤開（#keys.open）。序章、教程、每章第一關自己攤開
+  // （三維多了 Q、E，四維多了 Y、U：鍵在那一章換了），每章第一關寫成第一個字（正了一個字、成字落實）就自己收起；點過就照點的，換一關放回自動
+  function keysAuto() {
+    if (game.dim === 0 || game.tutor) return true;
+    return !!game.run && (game.run.page || 0) === 0 && !ui.keysWrote;
+  }
+  function syncKeys() {
+    const lv = game.run ? game.run.loop + '.' + game.dim + '.' + (game.run.page || 0) : '';
+    if (ui.keysLv !== lv) { ui.keysLv = lv; ui.keysMan = null; ui.keysWrote = false; }
+    const open = ui.keysMan === null ? keysAuto() : ui.keysMan, sig = open + '|' + EN.lang;
+    if (ui.keysSig === sig) return; ui.keysSig = sig;
+    $('keys').classList.toggle('open', open);
+    const b = $('keys-btn');
+    b.textContent = T('按鍵說明', 'Keys', 'キー', 'Phím bấm') + (open ? ' ▾' : ' ▸');
+    b.setAttribute('aria-expanded', open ? 'true' : 'false'); b.toggleAttribute('data-noconv', EN.on);
+  }
+  $('keys-btn').addEventListener('click', (e) => { ui.keysMan = !$('keys').classList.contains('open'); ui.keysSig = ''; syncKeys(); e.currentTarget.blur(); });
+  game.on('zheng', () => { ui.keysWrote = true; });
+  game.on('solid', () => { ui.keysWrote = true; });
   function renderKeys0(d) {
-    if (EN.ja) { $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>Enter</kbd> 次へ · <kbd>H</kbd> 遊び方 · <kbd>Esc</kbd> 一時停止'
+    if (EN.ja) { $('keys-list').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>Enter</kbd> 次へ · <kbd>H</kbd> 遊び方 · <kbd>Esc</kbd> 一時停止'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> 向きと移動 · <kbd>1</kbd>–<kbd>5</kbd> 書く · <kbd>K</kbd> かわす · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 遊び方'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>J</kbd>＋方向 前の五画 · <kbd>K</kbd> かわす · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 遊び方'
       : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>Q</kbd> 前へ · <kbd>E</kbd> 後ろへ · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>K</kbd> かわす · <kbd>V</kbd> 視点 · <kbd>Tab</kbd> 字帖'
       : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>Q</kbd>／<kbd>E</kbd> 前後 · <kbd>Y</kbd>／<kbd>U</kbd> w 小／大 · <kbd>1</kbd>–<kbd>0</kbd> 書く · <kbd>K</kbd> かわす · <kbd>V</kbd> 視点'; return; }
-    if (EN.vi) { $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>Enter</kbd> tiếp · <kbd>H</kbd> cách chơi · <kbd>Esc</kbd> tạm dừng'
+    if (EN.vi) { $('keys-list').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>Enter</kbd> tiếp · <kbd>H</kbd> cách chơi · <kbd>Esc</kbd> tạm dừng'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> quay và đi · <kbd>1</kbd>–<kbd>5</kbd> viết · <kbd>K</kbd> lướt né · <kbd>Tab</kbd> thiếp chữ · <kbd>H</kbd> cách chơi'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> đi · <kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>J</kbd>+hướng năm nét đầu · <kbd>K</kbd> lướt né · <kbd>Tab</kbd> thiếp chữ · <kbd>H</kbd> cách chơi'
       : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> lên/xuống/trái/phải · <kbd>Q</kbd> tiến · <kbd>E</kbd> lùi · <kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>K</kbd> lướt né · <kbd>V</kbd> góc nhìn · <kbd>Tab</kbd> thiếp chữ'
       : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> lên/xuống/trái/phải · <kbd>Q</kbd>/<kbd>E</kbd> tiến/lùi · <kbd>Y</kbd>/<kbd>U</kbd> w nhỏ/lớn · <kbd>1</kbd>–<kbd>0</kbd> viết · <kbd>K</kbd> lướt né · <kbd>V</kbd> góc nhìn'; return; }
-    if (EN.on) { $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> write · <kbd>Enter</kbd> next · <kbd>H</kbd> help · <kbd>Esc</kbd> pause'
+    if (EN.on) { $('keys-list').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> write · <kbd>Enter</kbd> next · <kbd>H</kbd> help · <kbd>Esc</kbd> pause'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> turn and walk · <kbd>1</kbd>–<kbd>5</kbd> write · <kbd>K</kbd> dash · <kbd>Tab</kbd> copybook · <kbd>H</kbd> help'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>J</kbd>+direction first five strokes · <kbd>K</kbd> dash · <kbd>Tab</kbd> copybook · <kbd>H</kbd> help'
       : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> up/down/left/right · <kbd>Q</kbd> forward · <kbd>E</kbd> back · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>K</kbd> dash · <kbd>V</kbd> view · <kbd>Tab</kbd> copybook'
       : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> up/down/left/right · <kbd>Q</kbd>/<kbd>E</kbd> forward/back · <kbd>Y</kbd>/<kbd>U</kbd> smaller/larger w · <kbd>1</kbd>–<kbd>0</kbd> write · <kbd>K</kbd> dash · <kbd>V</kbd> view'; return; }
-    $('keys').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>Enter</kbd> 繼續 · <kbd>H</kbd> 筆陣圖 · <kbd>Esc</kbd> 暫停'
+    $('keys-list').innerHTML = d === 0 ? '<kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>Enter</kbd> 繼續 · <kbd>H</kbd> 筆陣圖 · <kbd>Esc</kbd> 暫停'
       : d === 1 ? '<kbd>←</kbd><kbd>→</kbd> 轉向與走 · <kbd>1</kbd>–<kbd>5</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
       : d === 2 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>J</kbd>＋方向 前五筆 · <kbd>K</kbd> 閃 · <kbd>Tab</kbd> 字帖 · <kbd>H</kbd> 筆陣圖'
         : d === 3 ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 上下左右 · <kbd>Q</kbd> 向前 · <kbd>E</kbd> 後退 · <kbd>1</kbd>–<kbd>0</kbd> 寫筆 · <kbd>K</kbd> 閃 · <kbd>V</kbd> 視角 · <kbd>Tab</kbd> 字帖'
@@ -1278,27 +1302,63 @@
   // 量實際的框：筆鍵列在頂上一排時，關名框照筆鍵列右邊剩的寬折行（右上的鈕在關名框底下，碰不到）；筆鍵列往下挪了（命墨條底下是空的），
   // 右上那一欄（關名框、鈕）有哪一塊伸進筆鍵列那一帶，筆鍵列整排往左讓；讓到左邊緣還不夠（窄的視窗），整排再往下挪到那一欄底下，紙也跟著往下讓（render.topMin）。
   // 只管電腦（觸控的排法在 touch.js）；hud() 在關名、筆鍵列、視角鈕、語言、視窗大小變了才叫它，字型載完重量一次
+  // v0.13.23 第二批第 10 項：筆列、命墨維、右上那一欄、筆跡欄與字帖、印、按鍵說明放大了 z 倍（CSS 的 zoom）：量到的框是畫面上的點，
+  // 寫回那幾塊的 --sbx／--sby／max-width 要除回它們自己的點數
   function fitTop() {
-    const sb = $('strokebar'), st = $('status'), hb = document.querySelector('#topright .hudbtns');
+    fitHud();
+    const sb = $('strokebar'), st = $('status'), hb = document.querySelector('#topright .hudbtns'), z = ui.hz || 1;
     if (!TOUCH.on) st.style.maxWidth = '';   // 觸控時狀態框多寬由 touch.js 定（三種排法挑紙最大的）
     sb.style.removeProperty('--sbx'); sb.style.removeProperty('--sby'); ui.sbBottom = 0;
     let topMin = 0;
     if (!TOUCH.on && game.p && game.state !== 'start' && sb.getClientRects().length) {
-      const s = bcr(sb), a = bcr(st); ui.sbBottom = s.bottom;
-      if (s.top <= a.top + 4) { if (a.height && a.left < s.right + 7.5) st.style.maxWidth = Math.max(160, Math.floor(a.right - s.right - 8)) + 'px'; }
+      let s = bcr(sb), dy0 = 0; const a = bcr(st), bl = $('bars'), b = bl.getClientRects().length ? bcr(bl) : null;
+      // v0.13.23：電腦上筆列左緣壓到命墨維那張籤就先挪到籤底下（介面放大以後放不放得下看畫面高，不再寫死 1280、1360 寬以下才挪）
+      if (VW() > 720 && b && b.height && s.left < b.right + 8 && s.top < b.bottom + 6) { dy0 = Math.ceil(b.bottom + 6 - s.top); sb.style.setProperty('--sby', (dy0 / z) + 'px'); s = bcr(sb); topMin = Math.ceil(s.bottom + 6); }
+      ui.sbBottom = s.bottom;
+      if (s.top <= a.top + 4) { if (a.height && a.left < s.right + 7.5) st.style.maxWidth = Math.max(160, Math.floor((a.right - s.right - 8) / z)) + 'px'; }
       else {
         const col = [a, hb && hb.getClientRects().length ? bcr(hb) : null].filter(r => r && r.height);
         const xr = Math.min(Infinity, ...col.filter(r => r.top < s.bottom && r.bottom > s.top).map(r => r.left));
         if (xr < s.right + 8) {
-          const dx = Math.floor(Math.max(16 - s.left, xr - 8 - s.right)); sb.style.setProperty('--sbx', dx + 'px');
+          const dx = Math.floor(Math.max(16 - s.left, xr - 8 - s.right)); sb.style.setProperty('--sbx', (dx / z) + 'px');
           if (xr < s.right + dx + 7.5) {   // 讓到左邊緣還壓著：往下挪到右上那一欄底下
             const dy = Math.ceil(Math.max(...col.filter(r => r.left < s.right + dx + 8).map(r => r.bottom)) + 6 - s.top);
-            if (dy > 0) { sb.style.setProperty('--sby', dy + 'px'); ui.sbBottom = s.bottom + dy; topMin = Math.ceil(ui.sbBottom + 6); }
+            if (dy > 0) { sb.style.setProperty('--sby', ((dy0 + dy) / z) + 'px'); ui.sbBottom = s.bottom + dy; topMin = Math.ceil(ui.sbBottom + 6); }
           }
         }
       }
     }
     if ((render.topMin || 0) !== topMin) { render.topMin = topMin; render.layout(); }
+    fitPaper();
+  }
+  // 介面放大幾倍（電腦、寬過 720：畫面高 ÷ 830，最多 1.15），字帖兩邊讓開左下的印與「按鍵說明」鈕（字帖在放大過的框裡，寬寫成它自己的點數）
+  function fitHud() {
+    const desk = !TOUCH.on && VW() > 720, z = desk ? U.clamp(VH() / 830, 1, 1.15) : 1;
+    if (ui.hz !== z) { ui.hz = z; document.documentElement.style.setProperty('--hz', z.toFixed(4)); }
+    syncKeys();
+    const cb = $('copybook');
+    if (!desk) { cb.style.removeProperty('--cbmax'); return; }
+    const rr = Math.max(0, ...['seal', 'keys-btn'].map(id => $(id)).filter(el => el && el.getClientRects().length).map(el => bcr(el).right));
+    cb.style.setProperty('--cbmax', Math.round(Math.max(608, Math.min(1048, (VW() - 2 * (rr + 12)) / z))) + 'px');
+  }
+  // 紙照量到的介面排（render.layoutHud）：中間那排的下緣、角上的籤、筆跡欄（一半壓在紙的下緣，原本就這樣）。觸控、窄的視窗照舊（touch.js、render.layout）。
+  // 攤開的按鍵說明不算：它只在每章第一關攤著，算進去紙會在寫成第一個字時跳一下
+  function fitPaper() {
+    let M = null;
+    if (!TOUCH.on && VW() > 720 && game.p && game.state !== 'start') {
+      const box = (el) => { if (!el || el.classList.contains('hidden') || !el.getClientRects().length) return null; const r = bcr(el); return r.width && r.height ? r : null; };
+      const sb = box($('strokebar')), br = box($('brush')), cb = box($('copybook')), corners = [];
+      const add = (rs, edge) => { rs = rs.filter(Boolean); if (rs.length) corners.push({ l: Math.min(...rs.map(r => r.left)), t: Math.min(...rs.map(r => r.top)), r: Math.max(...rs.map(r => r.right)), b: Math.max(...rs.map(r => r.bottom)), edge }); };
+      add([box($('bars'))], 'top'); add([box($('topright'))], 'top'); add([box($('seal')), box($('keys-btn'))], 'bottom');
+      M = { top: sb ? sb.bottom : 72, bottom: br ? br.top + br.height / 2 : cb ? cb.top - 10 : VH() - 138, corners, cube: game.dim >= 3 };
+    }
+    const sig = M ? [M.top, M.bottom, M.cube].concat(...M.corners.map(c => [c.l, c.t, c.r, c.b, c.edge])).map(v => typeof v === 'number' ? Math.round(v) : v).join(',') : '';
+    if (sig === ui.paperSig) return;
+    ui.paperSig = sig; render.hudM = M; render.layout();
+    // 按鍵說明攤開時擱在紙左邊那一條空處：寬到紙邊前 10 點為止（最窄 120、最寬 220 設計點；窄了就多折幾行，中文一項 120 點裝得下）
+    const ks = $('keys').style;
+    const sheet = render.ox - (game.dim === 2 && window.LOOK ? LOOK.MX * render.T : 0);   // 二維的紙比格子左右各多 0.9 格（look.js 的 lookSheet）
+    if (M && game.dim > 0) ks.setProperty('--kw', Math.round(U.clamp((sheet - 10) / (ui.hz || 1) - 14, 120, 220)) + 'px'); else ks.removeProperty('--kw');   // 序章只有中間一格紙，不必讓
   }
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { ui.fitSig = ''; ui.startSig = ''; ui.bookFit = ''; });
 
@@ -1346,10 +1406,13 @@
     if (game.tutor && VW() >= 1100) { const ct = Math.round(render.sy(R.LINE.y) + 1.1 * render.T) + 'px'; if ($('coach').style.top !== ct) $('coach').style.top = ct; }
     const gb = $('gapbar'); if (gb) setP(gb, game.dim <= 1 ? 0 : game.bufT / (P.gap + 0.15 * game.boon('心正')));
     syncStrokebar();
+    syncKeys();
     syncViewBtn();
     renderCopybook();
     renderBrush();
+    { const k = ui.fitSig + '|' + ui.lastSig + '|' + ui.bookFit + '|' + game.dim; if (ui.paperChk !== k) { ui.paperChk = k; fitPaper(); } }   // v0.13.23 字帖換了、折成兩排：紙照筆跡欄重排
     syncAim();
+    if (game.dim === 0 && game.pro) render.room0 = room0();
     syncTags();
     if (game.state === 'play' && game.dim >= 1 && p.hp < 0.35 * p.hpMax && !game.god() && !game.tutor) tip('hp', game.dim === 1
       ? T('命不多了：別讓敵貼著你，先寫正最前面那一個。寫完這一段會回一些命。', 'HP is low: don’t let enemies reach you. Correct the one in front first. Clearing this stretch restores some HP.', 'HP が少ない：敵に張りつかれないよう、いちばん前の字から正す。この区間を書き終えると HP が少し戻る。', 'Máu đã thấp: đừng để địch áp sát, hãy sửa đúng con đứng đầu trước. Viết xong đoạn này sẽ hồi một ít máu.')
@@ -1384,13 +1447,24 @@
   // 框蓋到人就挪：先放回原位再量，蓋到了照人的上下哪一邊放得下擺過去
   function avoidYou(box) {
     if (!box || box.classList.contains('hidden')) return;
-    if (box.dataset.av) { box.style.top = box.dataset.av0 || ''; delete box.dataset.av; delete box.dataset.av0; }
+    if (box.dataset.av) { box.style.top = box.dataset.av0 || ''; box.style.bottom = ''; delete box.dataset.av; delete box.dataset.av0; }
     if (!render.you) return;
     const cv = bcr($('world')), x = cv.left + render.you[0], y = cv.top + render.you[1], r = render.you[2] + 14, b = bcr(box);
     if (x + r < b.left || x - r > b.right || y + r < b.top || y - r > b.bottom) return;
     const below = y + r + 10, above = y - r - 10 - b.height;
     box.dataset.av0 = box.style.top; box.dataset.av = '1';
-    box.style.top = Math.round(below + b.height <= VH() - 8 ? below : Math.max(8, above)) + 'px';
+    box.style.top = Math.round(below + b.height <= VH() - 8 ? below : Math.max(8, above)) + 'px'; box.style.bottom = 'auto';   // 釘在下面的面板（窄的視窗、平板）挪了上緣也要放開下緣，不然會撐滿
+  }
+  // 序章那一格紙能放多大（v0.13.23 毛氈）：點的上下各空幾格——上面讓開頂上的筆列、右上的鈕，下面讓開序章面板、筆跡欄；look.js 的 cell0() 照它定紙的大小、把寫的筆縮進紅框
+  function room0() {
+    const cv = bcr($('world')), T = render.T, cx = cv.left + render.sx(R.W / 2), cy = cv.top + render.sy(PROLOGUE.Y), half = 2.5 * T;
+    let up = cy - cv.top, dn = cv.bottom - cy;
+    for (const id of ['strokebar', 'topright', 'seal', 'keys', 'prologue', 'brush', 'copybook']) {
+      const el = $(id); if (!el || el.classList.contains('hidden') || !el.getClientRects().length) continue;
+      const r = bcr(el); if (!r.width || !r.height || r.right <= cx - half || r.left >= cx + half) continue;
+      if (r.bottom <= cy) up = Math.min(up, cy - r.bottom); else if (r.top >= cy) dn = Math.min(dn, r.top - cy);
+    }
+    return Math.min(up - 4, dn - 8) / T;
   }
   function syncAim() {
     for (const id of ['coach', 'prologue']) avoidYou($(id));
