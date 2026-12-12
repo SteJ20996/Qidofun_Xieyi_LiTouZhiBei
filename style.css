@@ -895,7 +895,10 @@ html:is(.lang-en, .lang-vi) #pause .diffrow button { letter-spacing: 0; }
   #pause .saverow { margin: 6px 0; } #pause .saverow > button { font-size: 15px; padding: 2px 12px; }
   #pause .pnote, #pause .pnote .dim, #pause .pnote.small { font-size: 13px; line-height: 1.4; }
 }
-@media (max-width: 720px) { #pause > .panel.title { grid-template-columns: 150px minmax(0, 1fr); } #pause .seg button { padding-left: 9px; padding-right: 9px; } #pause .plab { width: auto; flex-basis: 100%; } }
+@media (max-width: 720px) { #pause > .panel.title { grid-template-columns: 150px minmax(0, 1fr); } #pause .seg button { padding-left: 9px; padding-right: 9px; } }
+/* 列名自己佔一行只在真的窄的時候（v0.13.24；原本 720 以下就佔一行）：手機橫拿（iPhone 13 mini 712 寬）頁有 530 寬、比 iPhone 13 的還寬，最小的 iPhone SE（568 寬）列名擺在左邊也放得下，
+   佔一行反而多花一行；多了「畫面動態」那一列以後，佔一行的 mini 與 SE 設定頁要捲 */
+@media (max-width: 480px) { #pause .plab { width: auto; flex-basis: 100%; } }
 html.touch #pause .ph .esc { display: none; }   /* 觸控沒有 Esc */
 
 /* ============ 觸控（v0.13，src/touch.js）：橫拿左手走、右手寫；v0.13.3 起只做橫拿，直拿時蓋上「把手機橫過來」 ============
