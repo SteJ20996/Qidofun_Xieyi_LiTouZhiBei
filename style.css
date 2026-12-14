@@ -560,7 +560,7 @@ html:not(.st-phone):not(.st-narrow) #start .title-text { flex-shrink: 0; }   /* 
 /* 選單：一直排的字，滑過或選著時字前一道朱色短筆（照《墨畫蒼生》） */
 #start .st-menu { grid-area: menu; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 22px 0 0; }
 #start .st-pair { display: flex; align-items: baseline; gap: 6px; }
-#start .st-drills:not(:has(.st-item:not(.hidden))) { display: none; }   /* v0.13.15 三維、四維教程都還沒開：這一列不佔位 */
+#start .st-pair:not(:has(.st-item:not(.hidden))) { display: none; }   /* v0.13.15 三維、四維教程都還沒開：這一列不佔位（v0.14 起每一列都照這條：試玩又是觸控螢幕時，四維樣板與觸控板寫字都藏著） */
 #start .panel .st-item { position: relative; display: inline-flex; align-items: baseline; gap: 14px; width: auto; min-width: 0; margin: 0; padding: 6px 12px 6px 36px; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none;
   font: 27px/1.3 var(--font); letter-spacing: .1em; color: var(--ink); text-align: left; white-space: nowrap; cursor: pointer; }
 #start .panel .st-item.st-big { font-size: 37px; letter-spacing: .12em; }
@@ -743,6 +743,73 @@ html.lang-en .hbar b, html.lang-vi .hbar b { font: 13px var(--ui); width: 2.1em;
 #prac-hint.ok { color: var(--red-2); }
 @media (max-width: 760px) { .pracbody { grid-template-columns: 1fr; } .plist { max-height: 150px; } #prac-vis .pg { width: 180px; height: 180px; } }
 @media (prefers-reduced-motion: reduce) { .panel .pkeys .pk.next { animation: none; } }
+
+/* ---------- v0.14 觸控板寫字（src/hand.js）---------- */
+/* 寫的當下的筆跡：蓋在遊戲畫面、面板上（面板 12、匯出 13），點不到 */
+#hand-ink { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 14; }
+/* 滑著寫還沒鎖住游標：人頭上一句「點一下畫面」（左右置中、底邊對著 hand.js 給的那一點） */
+#hand-lab { position: fixed; z-index: 6; transform: translate(-50%, -100%); max-width: calc(100vw - 24px); padding: 4px 14px 5px; border-radius: 999px; background: rgba(28,26,23,.86); color: var(--paper); font: 15px/1.5 var(--font); white-space: nowrap; pointer-events: none !important; box-shadow: 0 4px 12px rgba(20,16,10,.25); }
+html:is(.lang-en, .lang-vi) #hand-lab { font-family: var(--ui); }
+.hpill { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 16px); padding: 3px 12px 4px; border-radius: 999px; background: rgba(28,26,23,.84); color: var(--paper); font: 14px/1.5 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.hpill.bot { top: auto; bottom: 10px; background: rgba(28,26,23,.6); }
+.pmain { position: relative; }
+html:is(.hand-press, .hand-slide) #world, html:is(.hand-press, .hand-slide) #prac-vis, #hand-pad { cursor: crosshair; }
+html.touch #pause-hand { display: none; }
+#handpanel { z-index: 12; }
+.handpanel { max-width: 920px; }
+.handpanel .coach-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.handpanel .coach-top h2 { margin: 0; }
+.handpanel .hintro { margin: 4px 0 8px; }
+.hset { margin: 0 0 12px; padding: 8px 0 10px; border-top: 1px dashed rgba(28,26,23,.2); border-bottom: 1px dashed rgba(28,26,23,.2); }
+.hrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.hlab { font: 17px/1.3 var(--font); color: var(--ink-2); letter-spacing: .08em; }
+html:is(.lang-en, .lang-vi) .hlab { letter-spacing: 0; }
+#handpanel .seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid rgba(28,26,23,.55); border-radius: 999px; background: #fbf6ea; }
+#handpanel .panel .seg button { min-width: 0; padding: 2px 16px; font: 17px/1.5 var(--font); color: var(--ink); background: transparent; border: 0; border-radius: 999px; transform: none; white-space: nowrap; }
+#handpanel .panel .seg button.on { background: var(--ink); color: var(--paper); }
+#handpanel .panel .seg button:not(.on):hover { background: rgba(180,57,42,.12); color: var(--red-2); transform: none; }
+.panel .hnote { margin: 6px 0 6px; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+.hopts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+.hopt { display: inline-flex; align-items: center; gap: 6px; font: 15px/1.5 var(--font); cursor: pointer; }
+.hopt input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--red); }
+.hgap input[type=range] { width: 150px; accent-color: var(--red); }
+.hgap output { min-width: 4.6em; font: 14px var(--ui); color: var(--dim); }
+.panel .hwarn { margin: 6px 0 0; color: var(--red); font-size: 14px; }
+.hbody { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: start; }
+.hpadbox { position: relative; }
+#hand-pad { display: block; width: min(320px, 42vh); height: auto; aspect-ratio: 1; border: 1px solid rgba(28,26,23,.35); background: #f7f1e3; touch-action: none; user-select: none; -webkit-user-select: none; }
+.htabs { display: flex; flex-wrap: wrap; margin-bottom: 10px; border-bottom: 1.5px solid rgba(28,26,23,.3); }
+.panel .htabs button { margin-bottom: -1.5px; padding: 4px 16px; font: 17px/1.4 var(--font); color: var(--ink-2); background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; transform: none; }
+.panel .htabs button.on { color: var(--red-2); border-bottom-color: var(--red); }
+.panel .htabs button:hover { color: var(--red-2); background: transparent; transform: none; }
+.hres { display: flex; flex-direction: column; gap: 6px; min-height: 96px; }
+.hres .hbig { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font: 26px/1.25 var(--font); }
+.hres .hbig .sv { width: 44px; height: 44px; }
+.hres .hbig kbd { font-size: 15px; }
+.panel .hres .small, .panel .hfix .small, .handpanel .hpane .small { font-size: 14px; line-height: 1.6; }
+.hfix { margin-top: 10px; }
+.hfixrow { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.panel .hfixrow .hfk { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 44px; padding: 3px 5px; font: 13px var(--ui); color: var(--ink); background: transparent; border: 1.5px solid var(--ink-2); border-radius: 3px; }
+.panel .hfixrow .hfk .sv { width: 24px; height: 24px; }
+.panel .hfixrow .hfk b { font-size: 13px; }
+.panel .hfixrow .hfk.on { background: #fff0d8; border-color: var(--red); }
+.panel .hfixrow .hfk:hover { background: var(--red); border-color: var(--red); color: var(--paper); transform: none; }
+.hq .hqcard { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid rgba(180,57,42,.45); background: #fff8e8; }
+.hq .hqcard .sv { flex: none; width: 52px; height: 52px; }
+.hq .hqname { font: 22px/1.35 var(--font); }
+.hq .hqname kbd { font-size: 14px; }
+.panel .hmsg { min-height: 1.6em; color: var(--red-2); }
+.panel .hmrow { margin: 6px 0; }
+.panel .hmrow button { padding: 5px 18px; font-size: 17px; }
+.panel .hmrow button.arm { color: var(--paper); background: var(--red); border-color: var(--red); }
+.hgrid { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.hgrid .hm { display: inline-flex; flex-direction: column; align-items: center; min-width: 42px; padding: 2px 3px; border: 1px solid rgba(28,26,23,.2); }
+.hgrid .hm .sv { width: 22px; height: 22px; }
+.hgrid .hm .k { font: 13px/1.2 var(--ui); color: var(--gold); letter-spacing: -1px; }
+.hgrid .hm.adj { border-color: var(--red); }
+.hgrid .hm.cur { background: #fff0d8; box-shadow: 0 0 0 2px rgba(180,57,42,.5); }
+@media (max-width: 760px) { .hbody { grid-template-columns: 1fr; justify-items: center; } .hside { width: 100%; } #hand-pad { width: min(300px, 70vw, 46vh); } }
+@media (max-height: 640px) { .handpanel .hintro { display: none; } .hset { padding: 4px 0 6px; margin-bottom: 8px; } }
 
 /* 標題（v0.8.1）：力透紙背——筆力透過紙背。重墨（粗體、毛邊）、墨暈滲進紙、紙背透過來的反字、
    身後橫掃一筆帶飛白、「力」落下時濺出硃砂。

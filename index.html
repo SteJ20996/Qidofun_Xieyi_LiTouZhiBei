@@ -47,6 +47,8 @@
   </filter>
 </svg>
 <canvas id="world"></canvas>
+<!-- v0.14 觸控板寫字（src/hand.js）：寫的當下的筆跡，蓋在遊戲畫面與面板上、點不到 -->
+<canvas id="hand-ink" aria-hidden="true"></canvas>
 
 <div id="hud" class="hidden">
   <div id="seal" title="力透紙背：紙為陣，筆為兵，墨為甲" data-en-title="Through the Page: paper is the battlefield, the brush the soldier, ink the armor" data-ja-title="紙背に透る：紙は陣、筆は兵、墨は甲" data-vi-title="Lực thấu chỉ bối – nét bút xuyên mặt sau tờ giấy: giấy là trận, bút là binh, mực là giáp"><span>力</span><span>透</span><span>紙</span><span>背</span></div>
@@ -68,12 +70,15 @@
     <div id="pro-vis"></div>
     <p id="pro-zh"></p>
     <p id="pro-en" class="en" data-noconv></p>
+    <p id="pro-hand" class="dim small hidden"></p>
     <div class="coach-row" id="pro-row"><button id="pro-next" data-en="Next" data-ja="次へ" data-vi="Tiếp">繼續</button><span class="dim small" id="pro-hint">Enter</span></div>
   </div>
   <div id="achpop" class="hidden"><div class="achseal" id="achpop-name"></div><div><div class="dim small" data-en="Achievement" data-ja="実績" data-vi="Thành tựu">成就</div><div id="achpop-desc" class="small"></div><div id="achpop-en" class="en small" data-noconv></div></div></div>
   <!-- v0.13.7 引路的指線（ui.js 的 syncAim）與第一次發生時的小紙籤（slip／tip） -->
   <svg id="aim" class="hidden" aria-hidden="true"><path class="aim-line" d=""/><rect class="aim-ring"/><circle class="aim-dot" r="0"/></svg>
   <div id="slips" aria-live="polite"></div>
+  <!-- v0.14 滑著寫：游標還沒鎖住時，人頭上一句「點一下畫面」（hand.js 的 sync） -->
+  <div id="hand-lab" class="hidden" aria-live="polite"></div>
   <!-- v0.13.10 提示分四種、貼在發生的地方（ui.js 的 tagToast／syncTags）：小紙籤、貼條、名籤、題字 -->
   <div id="tags" aria-live="polite"></div>
   <div id="coach" class="hidden">
@@ -81,6 +86,7 @@
     <div id="coach-vis"></div>
     <p id="coach-zh"></p>
     <p id="coach-en" class="en" data-noconv></p>
+    <p id="coach-hand" class="dim small hidden"></p>
     <div class="coach-row"><button id="coach-next" data-en="Next" data-ja="次へ" data-vi="Tiếp">繼續</button><span class="dim small khint">Enter</span></div>
   </div>
   <div id="ascend" class="hidden">
@@ -139,6 +145,7 @@
       <div id="prac-list" class="plist"></div>
       <div class="pmain">
         <div id="prac-vis"></div>
+        <span id="prac-handlab" class="hpill hidden" aria-live="polite"></span>
         <div id="prac-keys" class="pkeys"></div>
         <p id="prac-hint"></p>
         <div class="row"><button id="prac-again" data-en="Write again" data-ja="もう一度" data-vi="Viết lại">再寫一次</button><button id="prac-prev" class="ghost" title="上一個字" data-en-title="Previous character" data-ja-title="前の字" data-vi-title="Chữ trước">←</button><button id="prac-next" class="ghost" title="下一個字" data-en-title="Next character" data-ja-title="次の字" data-vi-title="Chữ sau">→</button><button id="prac-close" class="ghost" data-en="Back" data-ja="戻る" data-vi="Quay lại">回去</button><span class="dim small" data-en="Enter: write again · ← →: another character · Esc: back" data-ja="Enter もう一度 · ← → 字を変える · Esc 戻る" data-vi="Enter: viết lại · ← →: đổi chữ · Esc: quay lại">Enter 再寫 · ← → 換字 · Esc 回去</span></div>
@@ -146,6 +153,44 @@
     </div>
     <p class="kai-credit dim small"><span data-en="Grid glyphs: Taiwan kaishu forms from AnimCJK (derived from Arphic’s AR PL KaitiM)" data-ja="マス目の字形：AnimCJK の台湾の楷書字形（文鼎 AR PL KaitiM に由来）" data-vi="Mẫu chữ trong ô: chữ khải chuẩn Đài Loan của AnimCJK (dựa trên phông AR PL KaitiM của Arphic)">米字格的字形：AnimCJK 的台灣楷書字形（衍生自文鼎 AR PL KaitiM）</span> · <button id="kai-lic" class="link" type="button" aria-expanded="false" aria-controls="kai-lic-text" data-noconv>Arphic Public License</button></p>
     <pre id="kai-lic-text" class="kai-lic hidden" data-noconv lang="en"></pre>
+  </div>
+</div>
+
+<!-- v0.14 觸控板寫字（src/hand.js）：寫法（按鍵、按著寫、滑著寫）與選項；左邊的格子試寫，右邊是結果、認錯了改正，與「認我的手」。
+     設定與樣本存在 xieyi.zhan.hand（只在這台電腦、不跟存檔匯出）。觸控螢幕不開這一面（那邊有筆盤） -->
+<div id="handpanel" class="overlay hidden">
+  <div class="panel handpanel">
+    <div class="coach-top"><h2 id="hand-title" data-en="Trackpad writing" data-ja="タッチパッドで書く" data-vi="Viết bằng bàn di chuột">觸控板寫字</h2><span id="hand-stat" class="dim small"></span></div>
+    <p class="dim small hintro" data-en="Draw a stroke’s shape on the trackpad (or with a mouse or pen); once it is read, it counts as pressing that key. It runs alongside the keys: number keys keep working, and saves and achievements count as usual. These settings stay on this computer only." data-ja="タッチパッド（またはマウス、ペン）で画の形を書くと、読み取れた画はそのキーを押したのと同じになる。キーと並ぶ書き方で、数字キーもそのまま使え、セーブも実績もいつもどおり。この設定はこのパソコンにだけ残る。" data-vi="Vẽ hình một nét trên bàn di chuột (hoặc bằng chuột, bút); đọc ra nét nào thì giống như nhấn phím đó. Đây là cách viết song song với phím: phím số vẫn dùng được, lưu và thành tựu vẫn tính như thường. Cài đặt này chỉ nằm trên máy tính này.">在觸控板（或滑鼠、繪圖筆）上照筆畫的樣子寫一筆，認出來就等於按了那一鍵。跟按鍵並行：數字鍵照樣能寫，存檔、成就照舊算。這裡的設定只存在這台電腦。</p>
+    <div class="hset">
+      <div class="hrow"><span class="hlab" data-en="Writing" data-ja="書き方" data-vi="Cách viết">寫法</span><span class="seg" role="group"><button type="button" class="ghost" data-hmode="key" data-en="Keys" data-ja="キー" data-vi="Phím">按鍵</button><button type="button" class="ghost" data-hmode="press" data-en="Press &amp; drag" data-ja="押して書く" data-vi="Nhấn rồi kéo">按著寫</button><button type="button" class="ghost" data-hmode="slide" data-en="Glide" data-ja="なぞって書く" data-vi="Lướt">滑著寫</button></span></div>
+      <p id="hand-note" class="small hnote"></p>
+      <div class="hopts">
+        <label id="hand-idle-row" class="hopt" title="按著寫：按著不放、停一下也算寫完一筆，接著動就是下一筆" data-en-title="Press &amp; drag: holding still for a moment also finishes a stroke; moving again starts the next" data-ja-title="押して書く：押したまま少し止めても一画、また動かせば次の画" data-vi-title="Nhấn rồi kéo: giữ yên một chút cũng xong một nét; di tiếp là nét sau"><input type="checkbox" id="hand-idle"> <span data-en="Stop to finish a stroke" data-ja="止めると一画" data-vi="Dừng là xong nét">停筆就收</span></label>
+        <label id="hand-tap-row" class="hopt" title="點一下觸控板（或按下放開、幾乎沒動）就是「點」" data-en-title="A single tap on the trackpad (or a click without moving) writes a dot" data-ja-title="タッチパッドを軽く押す（動かさずにクリック）と「点」" data-vi-title="Chạm nhẹ bàn di chuột (hoặc nhấp mà không di) là nét chấm"><input type="checkbox" id="hand-tap"> <span data-en="Tap = dot" data-ja="タップで点" data-vi="Chạm là chấm">點一下算點</span></label>
+        <label id="hand-gap-row" class="hopt hgap"><span data-en="Pause to finish" data-ja="確定まで止める時間" data-vi="Dừng bao lâu là xong">停多久算收</span> <input type="range" id="hand-gap" min="100" max="320" step="20"> <output id="hand-gap-out" for="hand-gap"></output></label>
+      </div>
+      <p id="hand-taphint" class="small hwarn hidden" data-en="It looks like you write with tap-then-drag, so the first tap became a dot. If you write that way, turn off “Tap = dot”." data-ja="「タップしてからドラッグ」で書いているようで、最初のタップが点になった。その書き方なら「タップで点」を切る。" data-vi="Hình như bạn viết bằng chạm rồi kéo, nên cú chạm đầu thành chấm. Nếu viết như vậy, hãy tắt “Chạm là chấm”.">好像是「點兩下再拖」在寫，第一下被當成了點。這樣寫的話，把「點一下算點」關掉。</p>
+    </div>
+    <div class="hbody">
+      <div class="hpadbox"><canvas id="hand-pad"></canvas><span id="hand-padlab" class="hpill hidden" aria-live="polite"></span></div>
+      <div class="hside">
+        <div class="htabs" role="tablist"><button type="button" class="ghost" data-htab="try" role="tab" data-en="Try" data-ja="試し書き" data-vi="Viết thử">試寫</button><button type="button" class="ghost" data-htab="mine" role="tab" data-en="Learn my hand" data-ja="私の書き方を覚える" data-vi="Học nét tay tôi">認我的手</button></div>
+        <div class="hpane" data-htab="try" role="tabpanel">
+          <div id="hand-res" class="hres" aria-live="polite"></div>
+          <div id="hand-fix" class="hfix hidden"><p class="small" data-en="Misread? Tap the stroke it really was, and this way of writing it is learned:" data-ja="読み違え？本当の画を押すと、この書き方を覚える：" data-vi="Đọc sai? Chạm vào nét đúng, cách viết này sẽ được ghi nhớ:">認錯了？點對的那一筆，照你這樣寫記下來：</p><div id="hand-fixrow" class="hfixrow"></div><p id="hand-fixmsg" class="small"></p></div>
+        </div>
+        <div class="hpane hidden" data-htab="mine" role="tabpanel">
+          <p id="hand-mine-intro" class="small"></p>
+          <div id="hand-mine-q" class="hq"></div>
+          <p id="hand-mine-msg" class="small hmsg" aria-live="polite"></p>
+          <div class="row hmrow"><button type="button" id="hand-mine-go"></button><button type="button" id="hand-mine-skip" class="ghost hidden"></button><button type="button" id="hand-mine-clear" class="ghost hidden"></button></div>
+          <div id="hand-mine-grid" class="hgrid"></div>
+          <p id="hand-mine-stat" class="small dim"></p>
+        </div>
+      </div>
+    </div>
+    <div class="row"><button type="button" id="hand-close" data-en="Back" data-ja="戻る" data-vi="Quay lại">回去</button><span class="dim small khint"><kbd>Esc</kbd></span></div>
   </div>
 </div>
 
@@ -190,7 +235,7 @@
         <h3>第二章 · 二維 · 面</h3>
         <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／方向鍵走，十筆全開。每一筆以你為中心擺開，但寫下去先是虛影：寫成這一關字表裡的字（右上「字表」，每一關開頭也會跳出筆順），寫過的筆才落實、打那條線（或那一折）上的敵，字越多筆打得越重；單寫幾筆不傷敵。寫成已識的字（三筆起）還會出招，耗墨；寫出錯字頭上的字就正了它，不耗墨。寫過一個字（招、錯字、敵身上的字都一樣），字帖那一格會跑一條進度條，跑完才能再寫同一個字：條跑多快看難度（越高越慢），斃敵讓每一條快一截。</p>
         <p>三關：<b>正面</b>；<b>背面</b>——力透紙背，正面的墨透過來，字都是反的，丿看起來成了捺；<b>莫比烏斯環</b>——紙條扭半圈接起來，只剩一面：往一個方向一直走會回到原處、上下顛倒。塗在環上。</p>
-        <p class="dim small"><kbd>J</kbd>＋方向也寫得出前五筆。筆只從鍵來：滑鼠在紙上拖不出筆。</p>
+        <p class="dim small"><kbd>J</kbd>＋方向也寫得出前五筆。滑鼠在紙上點、拖都不寫筆；要在觸控板（或滑鼠、繪圖筆）上照筆畫的樣子寫，到主頁的「觸控板寫字」選「按著寫」或「滑著寫」，數字鍵照樣能寫。</p>
       </div>
       <div>
         <h3>第三章 · 三維 · 體</h3>
@@ -223,7 +268,7 @@
         <h3>Chapter 2 · 2D · The Page</h3>
         <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows move you; all ten strokes are open. Each stroke spreads along its own shape, centered on you, but starts as a shadow: only when you finish a character from this level’s list (the Chars button at the top right; it also pops up with stroke order at the start of each level) do your strokes land and hit along their shapes, harder for characters with more strokes. Loose strokes hurt nothing. Writing a character you know (three strokes or more) also casts a spell and costs ink; writing the character shown above a nearby wrong character corrects it for free. Once you write a character (a spell, a wrong character, one on an enemy), its cell in the copybook runs a bar, and you can write the same character again when the bar fills. The bar runs slower on harder difficulties; each kill speeds every bar up.</p>
         <p>Three levels: the <b>front</b>; the <b>back</b>, where ink from the front bleeds through mirrored (a 丿 now looks like a 捺); and a <b>Möbius strip</b>, one side and one edge: walk all the way around and you come back upside down. 塗 (tú, "smear") waits on the strip.</p>
-        <p class="dim small"><kbd>J</kbd> plus a direction also writes the first five strokes. Strokes come from keys only: dragging on the paper writes nothing.</p>
+        <p class="dim small"><kbd>J</kbd> plus a direction also writes the first five strokes. Clicking or dragging on the paper writes nothing, unless you turn on trackpad writing: in Trackpad writing on the title screen, pick “Press &amp; drag” or “Glide” to draw each stroke’s shape on a trackpad, mouse or pen. Number keys keep working.</p>
       </div>
       <div>
         <h3>Chapter 3 · 3D · The Solid</h3>
@@ -256,7 +301,7 @@
         <h3>第二章 · 二次元 · 面</h3>
         <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／矢印で動き、十画がすべて開く。画はあなたを中心にその形のまま広がるが、書いたときは虚の影。この関の字表の字（右上の「字表」。各関の始めにも筆順が出る）を書き上げると、書いた画が実になり、その線（その折れ）の上の敵を打つ。画数が多い字ほど重い。ばらばらの画は当たらない。知っている字（三画以上）を書けば技になり、墨を使う。近くの誤字の頭にある字を書けば、墨を使わずに正せる。書いた字は（技でも誤字でも敵の字でも）字帖のその枠にバーが走り、満ちるまで同じ字は書けない。バーは難しいほど遅く、敵を倒すたびに早まる。</p>
         <p>三つの面：<b>表</b>。<b>裏</b>——紙背に透る、表の墨が透けて字はみな鏡文字、丿が右払いに見える。<b>メビウスの帯</b>——帯を半回転ひねってつないだ、面が一つだけの帯：一方向に歩き続けると上下逆さまで元の場所に戻る。塗は帯の上にいる。</p>
-        <p class="dim small"><kbd>J</kbd>＋方向でも前の五画が書ける。画はキーからだけ：マウスで紙をなぞっても書けない。</p>
+        <p class="dim small"><kbd>J</kbd>＋方向でも前の五画が書ける。マウスで紙をクリック・ドラッグしても画は出ない。タッチパッド（またはマウス、ペン）で画の形を書くには、タイトル画面の「タッチパッドで書く」で「押して書く」か「なぞって書く」を選ぶ。数字キーもそのまま使える。</p>
       </div>
       <div>
         <h3>第三章 · 三次元 · 立体</h3>
@@ -291,7 +336,7 @@
         <h3>Chương 2 · Hai chiều · Mặt</h3>
         <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hoặc phím mũi tên để đi; mở đủ mười nét. Mỗi nét tỏa ra theo đúng hình dáng của nó, lấy bạn làm tâm, nhưng lúc đầu chỉ là bóng: viết trọn một chữ trong bảng chữ của màn này (nút «Bảng chữ» ở trên bên phải; đầu mỗi màn cũng hiện thứ tự nét) thì các nét mới thành thật, đánh địch nằm trên đường nét ấy; chữ càng nhiều nét đánh càng mạnh. Nét lẻ không gây sát thương. Viết một chữ đã học (từ ba nét) là tung chiêu, tốn mực; viết chữ hiện trên đầu một chữ sai ở gần là sửa đúng nó, không tốn mực. Viết xong một chữ (chiêu, chữ sai hay chữ trên mình địch đều vậy), ô của nó trên hàng thiếp chạy một thanh; thanh đầy mới viết lại chữ đó được. Độ khó càng cao thanh chạy càng chậm; mỗi lần hạ địch, mọi thanh chạy nhanh thêm.</p>
         <p>Ba màn: <b>mặt trước</b>; <b>mặt sau</b> — lực thấu chỉ bối, mực mặt trước thấm qua nên chữ nào cũng bị lật trái phải (丿 trông như 捺); và <b>dải Möbius</b>, chỉ có một mặt, một mép: cứ đi một hướng sẽ về chỗ cũ nhưng lộn ngược. 塗 (<i>đồ</i> – bôi nhòe, chữ “đồ” trong “hồ đồ”) chờ trên dải.</p>
-        <p class="dim small"><kbd>J</kbd> cộng hướng cũng viết được năm nét đầu. Nét chỉ đến từ phím: kéo chuột trên giấy không viết được.</p>
+        <p class="dim small"><kbd>J</kbd> cộng hướng cũng viết được năm nét đầu. Nhấp hay kéo chuột trên giấy không viết được nét, trừ khi bật viết bằng bàn di chuột: ở màn hình chính, vào “Viết bằng bàn di chuột” và chọn “Nhấn rồi kéo” hoặc “Lướt” để vẽ hình từng nét trên bàn di chuột, chuột hay bút. Phím số vẫn dùng được.</p>
       </div>
       <div>
         <h3>Chương 3 · Ba chiều · Khối</h3>
@@ -330,6 +375,7 @@
       <div class="prow" id="pause-langrow"><span class="plab" data-en="Language" data-ja="言語" data-vi="Ngôn ngữ">文字</span><div class="pctl pause-langs"><button id="pause-lang" class="ghost" data-noconv title="切換繁體／簡體">简体中文</button><button id="pause-en" class="ghost" data-noconv title="English / 中文">English</button><button id="pause-ja" class="ghost" data-noconv title="日本語 / 中文">日本語</button><button id="pause-vi" class="ghost" data-noconv title="Tiếng Việt / 中文" lang="vi">Tiếng Việt</button></div></div>
       <div class="prow soundrow" id="pause-sound"><span class="plab" data-en="Sound" data-ja="音" data-vi="Âm thanh">聲音</span><div class="pctl"><span class="seg"><button type="button" class="ghost" data-sound="on" data-en="On" data-ja="オン" data-vi="Bật">開</button><button type="button" class="ghost" data-sound="off" data-en="Off" data-ja="オフ" data-vi="Tắt">關</button></span><span class="dim small khint" data-en="or press &lt;kbd&gt;N&lt;/kbd&gt; while playing" data-ja="プレイ中は &lt;kbd&gt;N&lt;/kbd&gt; でも切り替え" data-vi="hoặc nhấn &lt;kbd&gt;N&lt;/kbd&gt; khi đang chơi">遊戲裡按 <kbd>N</kbd> 也能開關</span></div></div>
       <div class="prow soundrow" id="pause-motion"><span class="plab" data-en="Motion" data-ja="画面の動き" data-vi="Chuyển động">畫面動態</span><div class="pctl"><span class="seg"><button type="button" class="ghost" data-motion="full" data-en="Full" data-ja="通常" data-vi="Đầy đủ">全開</button><button type="button" class="ghost" data-motion="less" data-en="Reduced" data-ja="控えめ" data-vi="Giảm bớt">少動</button></span><span class="dim small pnote" data-en="Follows your system until you choose. Reduced: no zoom, shake or jitter; ink stains and seals stay." data-ja="選ぶまではシステムの設定どおり。控えめ：拡大・揺れ・震えなし。墨のしみと印は残る。" data-vi="Theo cài đặt hệ thống cho tới khi bạn chọn. Giảm bớt: không phóng to, rung hay giật; vết mực và con dấu vẫn giữ.">沒選過就照系統的設定。少動：不放大、不晃、不抖；墨斑與印照留。</span></div></div>
+      <div class="prow" id="pause-hand"><span class="plab" data-en="Writing" data-ja="書き方" data-vi="Cách viết">寫法</span><div class="pctl"><span class="seg" role="group"><button type="button" class="ghost" data-hmode="key" data-en="Keys" data-ja="キー" data-vi="Phím">按鍵</button><button type="button" class="ghost" data-hmode="press" data-en="Press &amp; drag" data-ja="押して書く" data-vi="Nhấn rồi kéo">按著寫</button><button type="button" class="ghost" data-hmode="slide" data-en="Glide" data-ja="なぞって書く" data-vi="Lướt">滑著寫</button></span><button id="pause-handpad" class="ghost" type="button" data-en="Try it, learn my hand" data-ja="試し書き・書き方を覚える" data-vi="Viết thử, học nét tay">試寫、認我的手</button></div></div>
       <div class="prow" id="pause-sayrow"><span class="plab" data-en="Feedback" data-ja="ご意見" data-vi="Góp ý">回饋</span><div class="pctl"><button id="pause-say" class="ghost" type="button" title="卡在哪裡、哪裡好玩、哪裡看不懂，說給開發的人聽" data-en-title="Where you got stuck, what was fun, what was confusing: tell the developer" data-ja-title="詰まったところ、面白かったところ、わかりにくかったところを開発者に伝える" data-vi-title="Chỗ bị kẹt, chỗ vui, chỗ khó hiểu: kể cho người làm game" data-en="Tell us where you got stuck" data-ja="詰まったところを伝える" data-vi="Kể chỗ bạn bị kẹt">說說哪裡卡住了</button><span class="dim small pnote" data-en="Your chapter, level, difficulty and language go along with it." data-ja="何章の何面か、難易度、言語が自動で添えられる。" data-vi="Tự kèm theo chương, màn, độ khó và ngôn ngữ.">自動附上第幾章第幾關、難度、語言。</span></div></div>
     </section>
     <section class="ppage" data-pg="diff" id="ppg-diff" role="tabpanel">
@@ -434,7 +480,7 @@
       <div class="st-pair"><button id="btn-help" class="st-item" title="筆陣圖：十筆、規則、各章怎麼打；遊戲裡按 H 也翻得開" data-en-title="How to play: the strokes, the rules, each chapter; press H in the game to open it too" data-ja-title="遊び方：画、決まり、各章の戦い方。ゲーム中は H でも開ける" data-vi-title="Cách chơi: các nét, luật, từng chương; trong game nhấn H cũng mở được"><span data-en="How to play" data-ja="遊び方" data-vi="Cách chơi">筆陣圖</span></button><button id="btn-ach" class="st-item" title="成就清單：成就跟著人走，哪一格拿到的都算" data-en-title="All achievements: they belong to you, whichever slot you earned them in" data-ja-title="実績の一覧：実績は人についてくる。どの枠で取っても数える" data-vi-title="Tất cả thành tựu: thành tựu đi theo người chơi, đạt ở ô nào cũng tính"><span data-en="Achievements" data-ja="実績" data-vi="Thành tựu">成就</span><small id="ach-n"></small></button></div>
       <!-- v0.13.14／v0.13.15 三維教程、四維教程：到過那一維以後才出現，兩顆都藏著時這一列不佔位 -->
       <div class="st-pair st-drills"><button id="btn-t3" class="st-item hidden" title="再走一遍第三章的教程：先練走，再練另一隻手寫字。不寫存檔、不算成就，走幾次都行" data-en-title="Walk the chapter 3 tutorial again: moving first, then writing with the other hand. Nothing is saved and no achievements count; as often as you like" data-ja-title="第三章のチュートリアルをもう一度：まず歩き、次にもう片方の手で書く。セーブも実績も残らない。何度でも" data-vi-title="Đi lại phần hướng dẫn chương 3: tập đi trước, rồi viết bằng tay kia. Không lưu, không tính thành tựu, bao nhiêu lần cũng được"><span data-en="3D tutorial" data-ja="三次元の練習" data-vi="Hướng dẫn 3 chiều">三維教程</span></button><button id="btn-t4" class="st-item hidden" title="再走一遍第四章的教程：w 上走、影子、太遠的字、沿 w 的降維。不寫存檔、不算成就，走幾次都行" data-en-title="Walk the chapter 4 tutorial again: moving along w, ghosts, characters too far away, sweeps along w. Nothing is saved and no achievements count; as often as you like" data-ja-title="第四章のチュートリアルをもう一度：w に沿った移動、影、遠すぎる字、w に沿った次元下げ。セーブも実績も残らない。何度でも" data-vi-title="Đi lại phần hướng dẫn chương 4: đi theo w, bóng, chữ ở quá xa, hạ chiều theo w. Không lưu, không tính thành tựu, bao nhiêu lần cũng được"><span data-en="4D tutorial" data-ja="四次元の練習" data-vi="Hướng dẫn 4 chiều">四維教程</span></button></div>
-      <div class="st-pair"><button id="btn-4d" class="st-item" title="直接試第四章（四維）的樣板" data-en-title="Try the chapter 4 (4D) prototype" data-ja-title="第四章（四次元）の試作を試す" data-vi-title="Chơi thử bản thử chương 4 (bốn chiều)"><span data-en="4D prototype" data-ja="四次元の試作" data-vi="Bản thử 4 chiều">四維樣板</span></button></div>
+      <div class="st-pair"><button id="btn-4d" class="st-item" title="直接試第四章（四維）的樣板" data-en-title="Try the chapter 4 (4D) prototype" data-ja-title="第四章（四次元）の試作を試す" data-vi-title="Chơi thử bản thử chương 4 (bốn chiều)"><span data-en="4D prototype" data-ja="四次元の試作" data-vi="Bản thử 4 chiều">四維樣板</span></button><button id="btn-hand" class="st-item" type="button" title="在觸控板（或滑鼠、繪圖筆）上照筆畫的樣子寫，跟按鍵並行；試寫、認我的手" data-en-title="Draw strokes on a trackpad (or mouse, pen) alongside the keys; try it and teach it your hand" data-ja-title="タッチパッド（またはマウス、ペン）で画の形を書く。キーと並ぶ書き方。試し書きと書き方の登録" data-vi-title="Vẽ nét trên bàn di chuột (hoặc chuột, bút), song song với phím; viết thử và dạy nét tay"><span data-en="Trackpad writing" data-ja="タッチパッドで書く" data-vi="Viết bằng bàn di chuột">觸控板寫字</span><small id="hand-n"></small></button></div>
       <p id="best" class="dim small"></p>
     </nav>
     <!-- 新的一局（照《墨畫蒼生》那張卡）：難度頁籤直排在左、說明在右，開局的提醒橫過兩欄；底下落筆，旁邊一句寫在第幾格。
@@ -486,6 +532,8 @@
 <script src="src/mark.js"></script>
 <script src="src/touch.js"></script>
 <script src="src/xfer.js"></script>
+<script src="src/gesture.js"></script>
+<script src="src/hand.js"></script>
 <script type="text/plain" id="arphicpl" data-src="ARPHICPL.TXT"></script>
 <script src="src/vivid.js"></script>
 <script src="src/ui.js"></script>

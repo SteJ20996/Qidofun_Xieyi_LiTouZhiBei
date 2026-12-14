@@ -3309,6 +3309,208 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   ok('v0.13.11: no page errors (portrait turn, feedback, enemies met)', yerr.length === 0, yerr.slice(0, 5));
 }
 
+// ============ Z. 觸控板寫字（v0.14，src/gesture.js、src/hand.js）：跟按鍵平行的一種寫法（使用者：「可以，加進遊戲吧」「算作平行的模式」）============
+// 按著寫：按住拖、放開就收；滑著寫：點一下畫面鎖住游標、滑一下就是一筆。數字鍵照樣能寫；觸控螢幕不開（那邊有筆盤）
+{
+  const zerr = [];
+  async function zpage(q, store, init, ctxOpt) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW', ...(ctxOpt || {}) }), p = reach(await ctx.newPage());
+    p.on('pageerror', (e) => zerr.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') zerr.push('console: ' + m.text()); });
+    await p.addInitScript((st) => { localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); for (const k in st) localStorage.setItem(k, st[k]); }, store || {});
+    if (init) await p.addInitScript(init);
+    await p.goto(base + q, { waitUntil: 'load' });
+    await p.waitForFunction(() => window.ZHAN && window.HAND && (!/autostart/.test(location.search) || (ZHAN.game.state === 'play' && ZHAN.game.p)));
+    await p.waitForTimeout(500);
+    return { ctx, p };
+  }
+  // 每一筆照它的樣子拖（畫面座標；h 是半個大小）
+  const SHAPE = {
+    H: (x, y, h) => [[x - h, y + 4], [x - h / 2, y + 2], [x, y], [x + h / 2, y - 2], [x + h, y - 4]],
+    S: (x, y, h) => [[x, y - h], [x, y - h / 2], [x, y], [x, y + h / 2], [x, y + h]],
+    P: (x, y, h) => [[x + h * 0.5, y - h], [x + h * 0.3, y - h * 0.4], [x, y + h * 0.1], [x - h * 0.4, y + h * 0.5], [x - h * 0.8, y + h * 0.75]],
+    N: (x, y, h) => [[x - h * 0.7, y - h * 0.7], [x - h * 0.3, y - h * 0.3], [x, y], [x + h * 0.4, y + h * 0.4], [x + h * 0.8, y + h * 0.6]],
+    T: (x, y, h) => [[x - h * 0.5, y + h * 0.4], [x - h * 0.2, y + h * 0.15], [x + h * 0.1, y - h * 0.1], [x + h * 0.5, y - h * 0.4]],
+    G: (x, y, h) => [[x, y - h], [x, y - h / 2], [x, y], [x, y + h * 0.6], [x, y + h * 0.75], [x - h * 0.25, y + h * 0.55], [x - h * 0.35, y + h * 0.45]],
+    Z: (x, y, h) => [[x - h, y - h * 0.6], [x - h * 0.3, y - h * 0.6], [x + h * 0.5, y - h * 0.6], [x + h * 0.55, y - h * 0.1], [x + h * 0.55, y + h * 0.5]],
+    J: (x, y, h) => [[x - h, y - h * 0.6], [x, y - h * 0.6], [x + h * 0.5, y - h * 0.6], [x + h * 0.55, y], [x + h * 0.55, y + h * 0.6], [x + h * 0.3, y + h * 0.45], [x + h * 0.2, y + h * 0.35]],
+    W: (x, y, h) => [[x - h * 0.4, y - h * 0.6], [x + h * 0.4, y - h * 0.6], [x + h * 0.1, y - h * 0.1], [x - h * 0.3, y + h * 0.4], [x - h * 0.7, y + h * 0.7]],
+  };
+  async function draw(p, c, x, y, h, opt) {
+    if (c === 'D') { await p.mouse.click(x, y, opt); await p.waitForTimeout(150); return; }
+    const pts = SHAPE[c](x, y, h || 70);
+    await p.mouse.move(pts[0][0], pts[0][1]); await p.mouse.down(opt);
+    for (const [a, b] of pts.slice(1)) { await p.mouse.move(a, b, { steps: 5 }); await p.waitForTimeout(10); }
+    await p.mouse.up(opt); await p.waitForTimeout(280);
+  }
+  // 遊戲畫面上沒被蓋住的一點（四周 90 點內點得到的都是 #world）
+  const FREE = () => {
+    const W = innerWidth, H = innerHeight, cv = document.getElementById('world'), at = (x, y) => document.elementFromPoint(x, y) === cv;
+    for (let y = 170; y < H - 130; y += 30) for (let x = 150; x < W - 150; x += 30) if ([[-90, -90], [90, -90], [-90, 90], [90, 90], [0, 0]].every(([dx, dy]) => at(x + dx, y + dy))) return [x, y];
+    return null;
+  };
+  const LISTEN = () => { window.__s = []; ZHAN.game.on('stroke', (c) => window.__s.push(c)); };
+  // 面板裡看得見的字都不小於 13 點（樣式字級×上層的 zoom）
+  const MIN13 = (sel) => {
+    const zoom = (e) => { let z = 1; for (let a = e; a; a = a.parentElement) z *= parseFloat(getComputedStyle(a).zoom) || 1; return z; };
+    const els = [...document.querySelectorAll(sel + ' *')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));
+    return els.length ? Math.min(...els.map(e => parseFloat(getComputedStyle(e).fontSize) * zoom(e))) : 0;
+  };
+
+  // ---- 起始頁：「觸控板寫字」在選單裡；沒選過是按鍵；面板四語、字不小於 13 點；選了按鍵也能在格子裡試寫 ----
+  let z = await zpage('');
+  ok('v0.14 trackpad writing: the title menu has "Trackpad writing" beside the 4D prototype; nothing chosen = Keys, nothing stored', await z.p.evaluate(() => {
+    const b = document.getElementById('btn-hand');
+    return !!b && b.getClientRects().length > 0 && b.closest('.st-pair') === document.getElementById('btn-4d').closest('.st-pair') && HAND.mode === 'key' && !HAND.on && document.getElementById('hand-n').textContent === '' && localStorage.getItem('xieyi.zhan.hand') === null;
+  }));
+  for (const [lang, title, keys, press, slide] of [['', '觸控板寫字', '按鍵', '按著寫', '滑著寫'], ['en', 'Trackpad writing', 'Keys', 'Press & drag', 'Glide'], ['ja', 'タッチパッドで書く', 'キー', '押して書く', 'なぞって書く'], ['vi', 'Viết bằng bàn di chuột', 'Phím', 'Nhấn rồi kéo', 'Lướt']]) {
+    ok('v0.14 the trackpad panel in ' + (lang || 'zh') + ': title, the three ways to write, both tabs; every word at least 13 pt', await z.p.evaluate(([lang, title, keys, press, slide, MIN]) => {
+      EN.set(lang); document.getElementById('btn-hand').click();
+      const min13 = new Function('return (' + MIN + ')')()('#handpanel');
+      const seg = [...document.querySelectorAll('#handpanel .hset [data-hmode]')].map(b => b.textContent);
+      const r = ZHAN.ui.state.panel === 'handpanel' && document.getElementById('hand-title').textContent === title && seg.join('|') === [keys, press, slide].join('|') && document.querySelector('#handpanel [data-hmode="key"]').classList.contains('on') &&
+        document.querySelectorAll('#handpanel button[data-htab]').length === 2 && document.getElementById('hand-res').textContent.trim().length > 0 && min13 >= 13;
+      ZHAN.ui.closePanel(); return r || [ZHAN.ui.state.panel, document.getElementById('hand-title').textContent, seg, min13];
+    }, [lang, title, keys, press, slide, MIN13.toString()]) === true);
+  }
+  await z.p.evaluate(() => EN.set(''));
+  await z.p.click('#btn-hand');
+  let pb = await (await z.p.$('#hand-pad')).boundingBox();
+  await draw(z.p, 'H', pb.x + pb.width / 2, pb.y + pb.height / 2, 80);
+  ok('…with Keys chosen, the box still reads a stroke as "press & drag" (try before choosing): a horizontal drag is 橫, key 1', await z.p.evaluate(() => HAND.last && HAND.last.code === 'H' && HAND.last.sf === 'pad' && /橫/.test(document.getElementById('hand-res').textContent) && /1/.test(document.getElementById('hand-res').textContent)));
+  await draw(z.p, 'G', pb.x + pb.width / 2, pb.y + pb.height / 2, 80);
+  ok('…a straight drop with a flick back up-left is 豎鉤 (G)', await z.p.evaluate(() => HAND.last && HAND.last.code === 'G'), await z.p.evaluate(() => HAND.last && HAND.last.code));
+  await z.p.click('#handpanel [data-hmode="press"]');
+  ok('…choosing Press & drag stores it (xieyi.zhan.hand) and the title menu names it', await z.p.evaluate(() => { const o = JSON.parse(localStorage.getItem('xieyi.zhan.hand') || '{}'); return HAND.mode === 'press' && HAND.on && o.mode === 'press' && document.querySelector('#handpanel [data-hmode="press"]').classList.contains('on'); }));
+  // 認我的手：一輪要寫的筆；寫了一筆往下一筆
+  await z.p.click('#handpanel button[data-htab="mine"]'); await z.p.click('#hand-mine-go'); await z.p.waitForTimeout(150);
+  const q0 = await z.p.textContent('#hand-mine-q');
+  const want0 = await z.p.evaluate(() => HAND._.PAD.cal && HAND._.PAD.cal.run && HAND._.PAD.cal.q[HAND._.PAD.cal.i][0]);
+  pb = await (await z.p.$('#hand-pad')).boundingBox();
+  await draw(z.p, want0, pb.x + pb.width / 2, pb.y + pb.height / 2, 80);
+  ok('…"Learn my hand" runs a round (hooked strokes three times, the rest twice) and moves on after each stroke', await z.p.evaluate(([q0]) => { const C = HAND._.PAD.cal; return /1／\d+|1\/\d+/.test(q0) && C && C.run && C.i === 1 && C.q.length === R.STROKE_ORDER.length * 2 + R.STROKE_ORDER.filter(c => GESTURE.HOOKED.indexOf(c) >= 0).length; }, [q0]), [q0, want0]);
+  await z.p.keyboard.press('Escape'); await z.p.waitForTimeout(150);
+  ok('…Esc closes the panel; the menu item now reads 按著寫', await z.p.evaluate(() => ZHAN.ui.state.panel !== 'handpanel' && document.getElementById('hand-n').textContent === '按著寫'));
+  await z.ctx.close();
+
+  // ---- 按鍵（沒選觸控板）：在紙上拖不寫、什麼都不存 ----
+  z = await zpage('?autostart=1&dim=2');
+  await z.p.evaluate(HELPERS); await z.p.evaluate(() => { T.quiet(0); }); await z.p.evaluate(LISTEN);
+  let f = await z.p.evaluate(FREE);
+  await draw(z.p, 'H', f[0], f[1]); await draw(z.p, 'D', f[0], f[1] + 40);
+  ok('v0.14 with Keys (the default), dragging or clicking on the paper writes nothing and stores nothing', await z.p.evaluate(() => window.__s.length === 0 && !HAND.last && localStorage.getItem('xieyi.zhan.hand') === null && !document.documentElement.classList.contains('hand-press')), await z.p.evaluate(() => window.__s));
+  await z.ctx.close();
+
+  // ---- 按著寫：二維寫一筆、點一下是點、數字鍵照樣能寫、暫停時不寫；三維右鍵拖是偷看、左鍵拖寫 ----
+  const PRESS = { 'xieyi.zhan.hand': JSON.stringify({ mode: 'press' }) };
+  z = await zpage('?autostart=1&dim=2', PRESS);
+  await z.p.evaluate(HELPERS); await z.p.evaluate(() => { T.quiet(0); }); await z.p.evaluate(LISTEN);
+  f = await z.p.evaluate(FREE);
+  await draw(z.p, 'H', f[0], f[1]);
+  await draw(z.p, 'D', f[0], f[1] + 50);
+  await z.p.keyboard.press('Digit2'); await z.p.waitForTimeout(250);
+  ok('v0.14 press & drag in a game: a horizontal drag on the paper is 橫, a tap is 點, and the number keys still write (one way to write beside the other)', await z.p.evaluate(() => window.__s.join('') === 'HDS'), await z.p.evaluate(() => window.__s));
+  ok('…the key guide says how (觸控板 按著寫; CJK keeps it on one line) and the cursor is a crosshair on the paper', await z.p.evaluate(() => /觸控板\s按著寫/.test(document.getElementById('keys-list').textContent) && document.documentElement.classList.contains('hand-press') && getComputedStyle(document.getElementById('world')).cursor === 'crosshair'));
+  ok('…the trail is drawn on its own layer (#hand-ink) above the paper, and does not catch the mouse', await z.p.evaluate(() => { const c = document.getElementById('hand-ink'); return !!c && getComputedStyle(c).pointerEvents === 'none' && getComputedStyle(c).position === 'fixed'; }));
+  // 認不出的一筆：不出筆、跳一張小紙籤（只跳一次）
+  await z.p.evaluate(() => { window.__s = []; });
+  await z.p.mouse.move(f[0] - 60, f[1] - 40); await z.p.mouse.down();
+  for (const [a, b] of [[f[0] + 60, f[1] - 40], [f[0] + 60, f[1] + 40], [f[0] - 60, f[1] + 40], [f[0] - 60, f[1] - 40], [f[0] + 50, f[1] - 30]]) { await z.p.mouse.move(a, b, { steps: 6 }); await z.p.waitForTimeout(10); }
+  await z.p.mouse.up(); await z.p.waitForTimeout(300);
+  ok('…a scribble that is no stroke writes nothing (not a wrong key) and a slip tip says so once', await z.p.evaluate(() => window.__s.length === 0 && HAND.last && HAND.last.code === null && /沒認出來/.test(document.getElementById('slips').textContent) && JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}')['hand-miss']), await z.p.evaluate(() => [window.__s, HAND.last && HAND.last.code, document.getElementById('slips').textContent.slice(0, 40)]));
+  await z.p.keyboard.press('Escape'); await z.p.waitForTimeout(200);
+  ok('…the pause panel has Writing: Keys / Press & drag / Glide with the current one lit, and a button to the try-and-learn panel', await z.p.evaluate(() => { ZHAN.ui.pausePage('set'); const r = document.getElementById('pause-hand'); return ZHAN.ui.state.pauseOpen && r.getClientRects().length > 0 && r.querySelector('[data-hmode="press"]').classList.contains('on') && !!document.getElementById('pause-handpad'); }));
+  await z.p.evaluate(() => { window.__s = []; });
+  await draw(z.p, 'H', 300, 300);
+  ok('…while paused, a drag writes nothing', await z.p.evaluate(() => window.__s.length === 0));
+  await z.p.click('#pause-hand [data-hmode="key"]');
+  ok('…switching to Keys on the pause panel turns it off at once (stored, the key guide drops the line)', await z.p.evaluate(() => !HAND.on && JSON.parse(localStorage.getItem('xieyi.zhan.hand')).mode === 'key' && !/觸控板/.test(document.getElementById('keys-list').textContent)));
+  await z.p.click('#pause-hand [data-hmode="press"]');
+  await z.p.keyboard.press('Escape'); await z.p.waitForTimeout(200);
+  await z.ctx.close();
+
+  z = await zpage('?autostart=1&dim=3', PRESS);
+  await z.p.evaluate(HELPERS); await z.p.evaluate(() => { T.quietSpace(0); window.__orb = 0; const r = ZHAN.render; const f = () => { if (r.orbit) window.__orb = Math.max(window.__orb, Math.abs(r.orbit.yaw)); requestAnimationFrame(f); }; f(); }); await z.p.evaluate(LISTEN);
+  f = await z.p.evaluate(FREE);
+  await draw(z.p, 'H', f[0], f[1], 70, { button: 'right' });
+  ok('v0.14 3D with press & drag: a right-button drag peeks around (as the left button did before) and writes nothing', await z.p.evaluate(() => window.__orb > 0.05 && window.__s.length === 0), await z.p.evaluate(() => [window.__orb, window.__s]));
+  await z.p.waitForTimeout(400);
+  await draw(z.p, 'S', f[0], f[1]);
+  ok('…a left-button drag down writes 豎', await z.p.evaluate(() => window.__s.join('') === 'S'), await z.p.evaluate(() => window.__s));
+  ok('…the key guide adds "right-drag: peek"', await z.p.evaluate(() => /右鍵拖\s偷看/.test(document.getElementById('keys-list').textContent)));
+  await z.ctx.close();
+
+  // ---- 序章、一維教程、習字：該寫的那一筆照它的樣子寫就算；提示多一句（四語） ----
+  for (const [lang, re] of [['', /^觸控板：/], ['en', /^Trackpad: /], ['ja', /^タッチパッド：/], ['vi', /^Bàn di chuột: /]]) {
+    z = await zpage('?autostart=1&pro=1', { ...PRESS, ...(lang ? { 'xieyi.lang': lang } : {}) });
+    for (let n = 0; n < 4 && (await z.p.evaluate(() => { const s = PROLOGUE.step(ZHAN.game); return s && s.wait === 'next'; })); n++) { await z.p.keyboard.press('Enter'); await z.p.waitForTimeout(200); }
+    const st = await z.p.evaluate(() => { const s = PROLOGUE.step(ZHAN.game), h = document.getElementById('pro-hand'); return { i: ZHAN.game.pro.i, wait: s.wait, code: s.code, next: ZHAN.ui.nextStroke(), hand: h.classList.contains('hidden') ? '' : h.textContent, fs: parseFloat(getComputedStyle(h).fontSize) }; });
+    f = await z.p.evaluate(FREE);
+    await draw(z.p, st.next, f[0], f[1]);
+    ok('v0.14 prologue (' + (lang || 'zh') + '): the step that wants a key says the trackpad counts too (13 pt), and drawing the lit stroke passes the step', await z.p.evaluate(([i0]) => ZHAN.game.pro.ok === true && ZHAN.game.pro.i === i0, [st.i]) && st.wait === 'key' && re.test(st.hand) && st.fs >= 13, st);
+    await z.ctx.close();
+  }
+  z = await zpage('?autostart=1&tut=1', PRESS);
+  for (let n = 0; n < 8 && !(await z.p.evaluate(() => ZHAN.game.tutor && /^stroke:/.test(ZHAN.game.tutor.wait || ''))); n++) { await z.p.keyboard.press('Enter'); await z.p.waitForTimeout(250); }
+  const tw = await z.p.evaluate(() => { const t = ZHAN.game.tutor, h = document.getElementById('coach-hand'); return { i: t.i, wait: t.wait, next: ZHAN.ui.nextStroke(), hand: h.classList.contains('hidden') ? '' : h.textContent }; });
+  f = await z.p.evaluate(FREE);
+  await draw(z.p, tw.next, f[0], f[1]);
+  ok('v0.14 the chapter 1 tutorial: the stroke step adds a trackpad line, and drawing the lit stroke moves the lesson on', await z.p.evaluate(([i0]) => ZHAN.game.tutor && ZHAN.game.tutor.i > i0, [tw.i]) && /^觸控板：/.test(tw.hand), tw);
+  await z.ctx.close();
+  z = await zpage('', PRESS);
+  await z.p.click('#btn-practice'); await z.p.waitForTimeout(250);
+  const pv0 = await z.p.evaluate(() => { const v = PRACTICE.view(); return { ch: v.ch, k: v.k, want: v.seq[v.k], hint: document.getElementById('prac-hint').textContent, lab: document.getElementById('prac-handlab').textContent }; });
+  const pg = await (await z.p.$('#prac-vis .pg')).boundingBox();
+  await draw(z.p, pv0.want, pg.x + pg.width / 2, pg.y + pg.height / 2, Math.min(70, pg.width / 3));
+  ok('v0.14 practice: the hint says you can draw in the grid; drawing the lit stroke there writes it', await z.p.evaluate(([k0]) => { const v = PRACTICE.view(); return v.k > k0 || v.ok; }, [pv0.k]) && /米字格/.test(pv0.hint), pv0);
+  await z.ctx.close();
+
+  // ---- 滑著寫：點一下鎖住游標（第一下不寫）、滑一下是一筆、點一下是點、右鍵滑不寫；Esc 放開游標並暫停（瀏覽器多送的那一下 Esc 不算）；開面板自己放開、關了自己鎖回去 ----
+  const LOCK = () => {
+    const fire = (t) => document.dispatchEvent(new Event(t));
+    window.__lock = { el: null, calls: [] };
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => window.__lock.el });
+    Element.prototype.requestPointerLock = function (opt) {
+      const raw = !!(opt && opt.unadjustedMovement); window.__lock.calls.push(raw ? 'raw' : 'plain');
+      if (raw) return Promise.reject(new DOMException('no raw', 'NotSupportedError'));
+      const el = this; return new Promise((res) => setTimeout(() => { window.__lock.el = el; fire('pointerlockchange'); res(); }, 5));
+    };
+    document.exitPointerLock = () => { window.__lock.el = null; setTimeout(() => fire('pointerlockchange'), 0); };
+  };
+  z = await zpage('?autostart=1&dim=2', { 'xieyi.zhan.hand': JSON.stringify({ mode: 'slide' }) }, LOCK);
+  await z.p.evaluate(HELPERS); await z.p.evaluate(() => { T.quiet(0); }); await z.p.evaluate(LISTEN);
+  const lab = () => z.p.evaluate(() => { const l = document.getElementById('hand-lab'); return l.classList.contains('hidden') ? '' : l.textContent; });
+  ok('v0.14 glide: before the pointer is locked, a label over the player says to click the paper', /點一下畫面/.test(await lab()), await lab());
+  f = await z.p.evaluate(FREE);
+  await z.p.mouse.click(f[0], f[1]); await z.p.waitForTimeout(80);
+  ok('…the first click only locks the pointer (asks for raw movement first, falls back to plain) and writes nothing', await z.p.evaluate(() => HAND.locked === 'world' && window.__lock.calls.join(',') === 'raw,plain' && window.__s.length === 0), await z.p.evaluate(() => [HAND.locked, window.__lock.calls, window.__s]));
+  await z.p.evaluate(() => { for (let i = 0; i < 12; i++) document.dispatchEvent(new MouseEvent('mousemove', { movementX: 9, movementY: -0.5, bubbles: true })); });
+  await z.p.waitForTimeout(340);
+  await z.p.mouse.down(); await z.p.mouse.up(); await z.p.waitForTimeout(80);
+  await z.p.mouse.down({ button: 'right' });
+  await z.p.evaluate(() => { for (let i = 0; i < 10; i++) document.dispatchEvent(new MouseEvent('mousemove', { movementX: 9, movementY: 0, buttons: 2, bubbles: true })); });
+  await z.p.mouse.up({ button: 'right' }); await z.p.waitForTimeout(300);
+  ok('…a glide to the right is 橫 (it ends when the finger stops), a tap is 點, a right-button glide writes nothing', await z.p.evaluate(() => window.__s.join('') === 'HD'), await z.p.evaluate(() => window.__s));
+  await z.p.evaluate(() => document.exitPointerLock()); await z.p.waitForTimeout(40);
+  await z.p.keyboard.press('Escape'); await z.p.waitForTimeout(60);
+  ok('…Esc (the browser frees the pointer) pauses the game, and the Esc the browser passes on as well does not close the pause again', await z.p.evaluate(() => ZHAN.ui.state.pauseOpen && !HAND.locked));
+  await z.p.waitForTimeout(400); await z.p.keyboard.press('Escape'); await z.p.waitForTimeout(80);
+  ok('…a later Esc resumes; freed by the player it does not lock again by itself (click the paper)', await z.p.evaluate(() => !ZHAN.ui.state.pauseOpen && !HAND.locked) && /點一下畫面/.test(await lab()));
+  await z.p.mouse.click(f[0], f[1]); await z.p.waitForTimeout(80);
+  await z.p.keyboard.press('Tab'); await z.p.waitForTimeout(80);
+  const bookOpen = await z.p.evaluate(() => [ZHAN.ui.state.panel, HAND.locked]);
+  await z.p.keyboard.press('Tab'); await z.p.waitForTimeout(150);
+  ok('…opening the copybook (Tab) frees the pointer; closing it locks again by itself', bookOpen[0] === 'book' && bookOpen[1] === null && await z.p.evaluate(() => ZHAN.ui.state.panel === null && HAND.locked === 'world'), [bookOpen, await z.p.evaluate(() => [ZHAN.ui.state.panel, HAND.locked])]);
+  await z.p.keyboard.press('Escape'); await z.p.waitForTimeout(80);
+  ok('…Esc while still locked frees it and pauses; the key guide says Esc frees the pointer', await z.p.evaluate(() => ZHAN.ui.state.pauseOpen && !HAND.locked && /滑著寫（Esc\s放開游標）/.test(document.getElementById('keys-list').textContent)));
+  await z.ctx.close();
+
+  // ---- 觸控螢幕：不開（那邊有筆盤），存著的設定也不算 ----
+  z = await zpage('?touch=1', PRESS);
+  ok('v0.14 on a touch screen the trackpad writing is off: no menu item, no Writing row on the pause panel, a stored choice is ignored', await z.p.evaluate(() => TOUCH.on && !HAND.on && HAND.mode === 'key' && !document.getElementById('btn-hand').getClientRects().length && getComputedStyle(document.getElementById('pause-hand')).display === 'none'));
+  await z.ctx.close();
+  ok('v0.14 trackpad writing: no page errors', zerr.length === 0, zerr.slice(0, 5));
+}
+
 } catch (e) { checks.push('FAIL harness stopped: ' + e.message.split('\n')[0]); }
 ok('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();

@@ -28,7 +28,13 @@ body = re.sub(r'src="(img/[^"]+\.png)"',
 demo = '--demo' in sys.argv
 # 試玩：在所有程式之前插一行旗子（src/demo.js 也認網址 ?demo=1，那是開發時用的）
 if demo: body = '<script>window.ZHAN_DEMO = true;</script>\n' + body.strip()
-fragment = ('<title>' + ('力透紙背 · 試玩' if demo else '力透紙背') + '</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n' + font_links +
+# 給 claude.ai 的搜尋：這一頁是什麼、怎麼玩、長什麼樣子（Artifact 的頁面規矩；不寫頁面上沒有的人、地方、用途）
+search = ('力透紙背（Through the Page）是以筆順為招式的漢字戰鬥遊戲，「寫意」系列第二部。'
+          '玩家按數字鍵、或在觸控板上照筆畫的樣子寫，一筆一筆寫出漢字禦敵，從一個點、一條線、一張紙一路升到三維的正方體與四維的超正方體。'
+          '畫面是深色毛氈上鋪的宣紙、毛筆墨跡與朱印；像書法練習、打字遊戲與動作遊戲的結合。'
+          + ('這是試玩版：序章、第一章與第二章正面。' if demo else ''))
+assert '"' not in search and '<' not in search
+fragment = ('<title>' + ('力透紙背 · 試玩' if demo else '力透紙背') + '</title>\n<meta name="claude:search" content="' + search + '">\n<meta name="claude:viewport-fit-sides" content="cover">\n' + font_links +
             '\n<style>\n' + css + '\n</style>\n' + body.strip() + '\n')
 
 out_dir = root / 'dist'; out_dir.mkdir(exist_ok=True)

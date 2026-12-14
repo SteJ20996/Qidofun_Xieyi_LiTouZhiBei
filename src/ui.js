@@ -86,7 +86,7 @@
     $('pause-teach').classList.toggle('hidden', !(ui.pauseOpen && game.state === 'play' && game.dim >= 1 && !game.tutor && game.run));   // 再看一次教學（v0.13.7）：序章本身就是教學、教程跑著時不給
     $('pause').classList.toggle('drill', !!game.drill);   // 起始頁的三維教程（v0.13.14）：沒有局可換難度、匯出，只留設定
     if (game.drill) ui.ppage = 'set';
-    ui.diffPick = null; if (ui.pauseOpen) { renderPauseDiff(); syncSound(); syncMotion(); $('pause-in-warn').classList.add('hidden'); pausePage(ui.ppage); }
+    ui.diffPick = null; if (ui.pauseOpen) { renderPauseDiff(); syncSound(); syncMotion(); HAND.render(); $('pause-in-warn').classList.add('hidden'); pausePage(ui.ppage); }
   }
   // v0.13.12 暫停面板照《墨畫蒼生》v0.9.190 的「中卡分頁」：左欄選一頁（設定、難度、存檔），右邊只放那一頁。
   // 打開停在上次那一頁（只記在這一回開著的頁面裡，不寫存檔），第一次是設定
@@ -176,7 +176,7 @@
     renderSlots();
     // 試玩（v0.13.6）：故事底下一枚小籤寫試玩到哪裡；四維樣板收起來
     const demo = Game.demo();
-    show('demo-note', demo); show('btn-4d', !demo);
+    show('demo-note', demo); show('btn-4d', !demo); syncHandItem();
     show('btn-t3', !demo && Game.drillOk()); show('btn-t4', !demo && Game.drill4Ok());   // v0.13.14 三維教程：到過三維以後一直在（試玩走不到三維）
     if (demo) { $('demo-note').textContent = T('試玩版 · 序章到第二章的正面', 'Demo · prologue to the front of chapter 2', '体験版 · 序章から第二章の表まで', 'Bản chơi thử · mở đầu đến mặt trước chương 2'); $('demo-note').toggleAttribute('data-noconv', EN.on); }
     $('best').textContent = bestText(Game.best()); $('best').toggleAttribute('data-noconv', EN.on);
@@ -406,12 +406,16 @@
   }
   // 鎖（一維只開 1–5）、下一筆提示（一維與教程）、剛寫的那一筆閃一下。
   // 序章與教程是引導：只亮該按的那一鍵，其餘九鍵黯淡（guide），一步一步帶著寫
+  // 該寫的那一筆：教程、序章、一維面前那個字、十三筆的教學寫「元」。筆列只亮它；觸控板寫字（v0.14）認不準時偏向它
+  function nextStroke() {
+    if (game.tutor && game.tutor.wait && game.tutor.wait.indexOf('stroke:') === 0) return game.tutor.wait.slice(7);
+    if (game.dim === 0 && game.pro && PROLOGUE.step(game) && !game.pro.ok) { const st = PROLOGUE.step(game); return st.wait === 'key' ? st.code : st.wait === 'write' ? R.SEQ[st.ch][game.pro.k] : null; }
+    if (game.dim === 1 && game.line && game.line.target) return game.line.target.seq[game.line.k] || null;
+    if (game.tutor && game.tutor.wait === 'zheng' && game.dim >= 3 && game.tutor.step.vis && game.tutor.step.vis.ch) return R.SEQ[game.tutor.step.vis.ch][game.buf.length] || null;   // 十三筆的教學：寫「元」也只亮下一鍵
+    return null;
+  }
   function syncStrokebar() {
-    let next = null;
-    if (game.tutor && game.tutor.wait && game.tutor.wait.indexOf('stroke:') === 0) next = game.tutor.wait.slice(7);
-    else if (game.dim === 0 && game.pro && PROLOGUE.step(game) && !game.pro.ok) { const st = PROLOGUE.step(game); next = st.wait === 'key' ? st.code : st.wait === 'write' ? R.SEQ[st.ch][game.pro.k] : null; }
-    else if (game.dim === 1 && game.line && game.line.target) next = game.line.target.seq[game.line.k] || null;
-    else if (game.tutor && game.tutor.wait === 'zheng' && game.dim >= 3 && game.tutor.step.vis && game.tutor.step.vis.ch) next = R.SEQ[game.tutor.step.vis.ch][game.buf.length] || null;   // 十三筆的教學：寫「元」也只亮下一鍵
+    const next = nextStroke();
     const guide = !!next && game.state === 'play' && (game.dim === 0 || !!game.tutor);
     const xon = game.extraOn();
     const sig = game.dim + '|' + next + '|' + game.state + '|' + guide + '|' + (game.pro ? game.pro.i + '.' + game.pro.k : '') + '|' + xon;
@@ -586,6 +590,10 @@
     if (vis.move) { const mv = [...vis.move].map(k => '<span class="kc big mv"><b>' + (TOUCH.on ? MOVE_TOUCH[k]() : k) + '</b><small>' + MOVE_NAME[k]() + '</small></span>').join('<span class="op">＋</span>'); h = vis.ch ? mv + '<span class="op">　</span>' + h : mv; }
     if (vis.both) h = '<span class="bigch sm">二</span>' + seqHtml(R.SEQ['二']) + '<span class="op">　</span><span class="bigch sm">卜</span>' + seqHtml(R.SEQ['卜']);
     $('coach-vis').innerHTML = h;
+    // v0.14 觸控板寫字：要寫一筆、寫一個字的那幾步多一句（按鍵照舊）
+    const tw = game.tutor && game.tutor.wait, hw = HAND.on && !!tw && (tw.indexOf('stroke:') === 0 || /^zheng/.test(tw)), chd = $('coach-hand');
+    chd.classList.toggle('hidden', !hw);
+    if (hw) { chd.textContent = tw.indexOf('stroke:') === 0 ? T('觸控板：照亮著的那一筆的樣子寫，也等於按了那一鍵。', 'Trackpad: drawing the lit stroke’s shape counts as pressing its key.', 'タッチパッド：光っている画の形を書いても、そのキーを押したことになる。', 'Bàn di chuột: vẽ hình nét đang sáng cũng như nhấn phím đó.') : T('觸控板：照筆順一筆一筆寫出每一筆的樣子，也算數。', 'Trackpad: drawing each stroke’s shape in order counts too.', 'タッチパッド：筆順どおりに一画ずつ形を書いても数える。', 'Bàn di chuột: vẽ hình từng nét theo thứ tự cũng được tính.'); chd.toggleAttribute('data-noconv', EN.on); }
     $('coach').querySelector('.coach-row').classList.toggle('hidden', !v.canNext);
     ui.barSig = '';
   }
@@ -964,6 +972,12 @@
     const nx = !v.ok && (st.wait === 'key' ? st.code : st.wait === 'write' ? R.SEQ[st.ch][v.k] : null);
     ui.proNext = nx || null;   // 引路的指線指著這一鍵（v0.13.7）
     $('pro-hint').textContent = st.wait === 'next' ? (TOUCH.on ? '' : 'Enter') : nx ? T('按亮著的那一鍵 · press the lit key: ', 'press the lit key: ', '光っているキーを押す：', 'nhấn phím đang sáng: ') + R.STROKES[nx].key : '';
+    // v0.14 觸控板寫字：要寫一筆、寫一個字的那幾步多一句（按鍵照舊；上面那一列要寫的時候收著，所以另起一行）
+    const ph = $('pro-hand'), hw = HAND.on && !!nx;
+    ph.classList.toggle('hidden', !hw);
+    if (hw) ph.textContent = st.wait === 'key' ? T('觸控板：照亮著的那一筆的樣子寫，也等於按了那一鍵。', 'Trackpad: drawing the lit stroke’s shape counts as pressing its key.', 'タッチパッド：光っている画の形を書いても、そのキーを押したことになる。', 'Bàn di chuột: vẽ hình nét đang sáng cũng như nhấn phím đó.')
+      : T('觸控板：照筆順一筆一筆寫出每一筆的樣子，也算數。', 'Trackpad: drawing each stroke’s shape in order counts too.', 'タッチパッド：筆順どおりに一画ずつ形を書いても数える。', 'Bàn di chuột: vẽ hình từng nét theo thứ tự cũng được tính.');
+    ph.toggleAttribute('data-noconv', EN.on);
     ui.barSig = '';
   }
 
@@ -1103,6 +1117,8 @@
       ? T('寫好了：「' + v.ch + '」第 ' + v.count + ' 次。Enter 再寫一次，← → 換一個字。', 'Done: ' + v.ch + ', time ' + v.count + '. Enter to write it again, ← → for another character.', '書けた：「' + v.ch + '」' + v.count + ' 回目。Enter でもう一度、← → で別の字。', 'Xong: ' + v.ch + ', lần ' + v.count + '. Enter để viết lại, ← → để đổi chữ.')
       : v.wrong
       ? T('這是' + R.STROKES[v.wrong].name + '（' + R.STROKES[v.wrong].key + '）；「' + v.ch + '」的第' + cn(v.k + 1) + '筆是' + R.STROKES[seq[v.k]].name + '，按亮著的 ' + R.STROKES[seq[v.k]].key, 'That was ' + R.STROKES[v.wrong].en + ' (key ' + R.STROKES[v.wrong].key + '); stroke ' + (v.k + 1) + ' of ' + v.ch + ' is ' + R.STROKES[seq[v.k]].en + ': press the lit key ' + R.STROKES[seq[v.k]].key, 'それは' + R.STROKES[v.wrong].ja + '（' + R.STROKES[v.wrong].key + '）。「' + v.ch + '」の' + (v.k + 1) + '画目は' + R.STROKES[seq[v.k]].ja + '：光っている ' + R.STROKES[seq[v.k]].key + ' を押す', 'Đó là nét ' + R.STROKES[v.wrong].vi + ' (phím ' + R.STROKES[v.wrong].key + '); nét thứ ' + (v.k + 1) + ' của ' + v.ch + ' là nét ' + R.STROKES[seq[v.k]].vi + ': nhấn phím đang sáng ' + R.STROKES[seq[v.k]].key)
+      : HAND.on   // v0.14 觸控板寫字
+      ? T('照筆順按鍵，或在米字格上照亮著的那一筆的樣子寫；寫到第' + cn(v.k + 1) + '筆。', 'Press the keys in stroke order, or draw the lit stroke’s shape on the grid; stroke ' + (v.k + 1) + ' next.', '筆順どおりにキーを押すか、マス目に光っている画の形を書く。次は ' + (v.k + 1) + ' 画目。', 'Nhấn phím theo thứ tự nét, hoặc vẽ hình nét đang sáng lên ô chữ; tiếp theo là nét thứ ' + (v.k + 1) + '.')
       : T('照筆順按鍵，寫到第' + cn(v.k + 1) + '筆。', 'Press the keys in stroke order; stroke ' + (v.k + 1) + ' next.', '筆順どおりにキーを押す。次は ' + (v.k + 1) + ' 画目。', 'Nhấn phím theo thứ tự nét; tiếp theo là nét thứ ' + (v.k + 1) + '.');
     $('prac-count').textContent = T('寫過 ' + PRACTICE.total() + '／' + PRACTICE.ORDER.length + ' 個字', PRACTICE.total() + ' of ' + PRACTICE.ORDER.length + ' characters written', '書いた字 ' + PRACTICE.total() + '／' + PRACTICE.ORDER.length, 'Đã viết ' + PRACTICE.total() + '/' + PRACTICE.ORDER.length + ' chữ');   // 十筆的八十九字（臨池學書照它）
   }
@@ -1243,6 +1259,9 @@
     renderKeys0(d);
     const kl = $('keys-list');
     if (d >= 3 && game.extraOn()) kl.innerHTML = kl.innerHTML.replace('<kbd>0</kbd>', '<kbd>0</kbd> <kbd>I</kbd><kbd>O</kbd><kbd>P</kbd>');   // v0.11 十三筆
+    if (HAND.on) kl.innerHTML += ' · ' + (HAND.mode === 'slide'   // v0.14 觸控板寫字
+      ? T('觸控板 滑著寫（<kbd>Esc</kbd> 放開游標）', 'trackpad: glide to write (<kbd>Esc</kbd> frees the pointer)', 'タッチパッド なぞって書く（<kbd>Esc</kbd> でカーソルを放す）', 'bàn di chuột: lướt để viết (<kbd>Esc</kbd> thả con trỏ)')
+      : T('觸控板 按著寫', 'trackpad: press and drag to write', 'タッチパッド 押して書く', 'bàn di chuột: nhấn rồi kéo để viết') + (d >= 3 ? ' · ' + T('右鍵拖 偷看', 'right-drag: peek', '右ドラッグ 見回す', 'kéo chuột phải: ngó quanh') : ''));
     // v0.13.23 每一項包成一塊（.kv）：攤開的說明擱在紙左邊那條窄處時整項換行，不把「寫筆」拆成兩行
     const it = kl.innerHTML.split(' · '), cjk = !EN.on || EN.ja;   // 中文、日文：鍵與說明之間不斷行（英文、越南文照字間的空白斷）
     kl.innerHTML = it.map((x, i) => '<span class="kv">' + (cjk ? x.replace(/ (?![^<]*>)/g, '\u00a0') : x) + (i < it.length - 1 ? ' ·' : '') + '</span>').join(' ');
@@ -1753,6 +1772,8 @@
   window.addEventListener('keydown', (e) => {
     const c = e.code;
     if (XFER.isOpen()) { if (c === 'Escape') { e.preventDefault(); XFER.close(); } return; }   // v0.13.9 存檔匯出、匯入：鍵都給面板（文字框照常打字）
+    if (c === 'Escape' && HAND.esc()) { e.preventDefault(); return; }   // v0.14 滑著寫鎖著游標：Esc 是放開游標（遊戲畫面上順便暫停）；剛放開的那一下 Esc 不再算
+    if (ui.panel === 'handpanel') { if (c === 'Escape') { e.preventDefault(); closePanel(); } return; }   // v0.14 觸控板寫字：鍵都給面板（勾選、拉桿、Tab 照常），Esc 回去
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].indexOf(c) >= 0) e.preventDefault();
     if (e.target && e.target.tagName === 'INPUT') return;
     SFX.init();
@@ -1799,8 +1820,46 @@
   window.addEventListener('keyup', (e) => game.keyUp(e.code));
   window.addEventListener('blur', () => { game.keys.clear(); if (game.state === 'play' && !ui.panel) setPause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'play' && !ui.panel) setPause(true); });
+  // ---------- 觸控板寫字（v0.14，src/hand.js；使用者：「可以，加進遊戲吧」「算作平行的模式」）----------
+  // 跟按鍵平行的一種寫法：在觸控板（滑鼠、繪圖筆）上照筆畫的樣子寫一筆，認出來就跟按了那一鍵一樣走 game.stroke()。
+  // 寫的面三種：遊戲畫面、觸控板寫字面板的格子、習字的米字格。要在畫布原本的按下事件（偷看、觸控拖著走）之前掛上：
+  // 按著寫的左鍵、滑著寫的點一下由它接走（stopImmediatePropagation），右鍵拖照舊偷看
+  const handYou = () => { const y = render.you; if (!y || !game.p) return null; const r = bcr($('world')); return { x: r.left + y[0], y: r.top + y[1], r: y[2] }; };
+  HAND.init({
+    game, icon: strokeSvg, sName, extraOpen: () => PRACTICE.extraOpen(), openPanel, panel: () => ui.panel, changed: handChanged,
+    world: {
+      can: () => game.state === 'play' && !game.paused && !ui.panel && !ui.pauseOpen && !ui.look && !!game.p && $('start').classList.contains('hidden') && !XFER.isOpen(),
+      next: nextStroke,
+      pause: () => { if ((game.state === 'play' || game.state === 'ascend') && !ui.pauseOpen && !ui.panel) setPause(true); },
+      tip: (id, text) => tip(id, text, 'you'),
+      youAt: handYou,
+      // 「點一下畫面」那一句：人頭上（太靠上就擺在人底下）；底邊對著這一點、左右置中
+      labelAt: () => { const y = handYou(), W = VW(), H = VH(); let x = W / 2, t = H * 0.62; if (y) { x = y.x; t = y.y - y.r - 16; if (t < 64) t = y.y + y.r + 52; } return { x: U.clamp(x, Math.min(W / 2, 170), Math.max(W / 2, W - 170)), y: U.clamp(t, 48, H - 12) }; },
+    },
+    pad: { can: () => ui.panel === 'handpanel' && !XFER.isOpen() },
+    prac: { can: () => ui.panel === 'practice' && !XFER.isOpen(), view: () => PRACTICE.view(), stroke: (code) => { if (R.STROKES[code].extra && !PRACTICE.extraOpen()) return; pracStroke(code); }, miss: pracMiss },
+  });
+  // 寫法變了、觸控板寫字開了或關了：按鍵說明、起始頁那一項後面的小字、序章與教程框、習字的提示跟著換
+  function handChanged() {
+    renderKeys(game.dim); ui.barSig = ''; syncHandItem();
+    if (game.pro && !$('prologue').classList.contains('hidden')) renderPrologue(PROLOGUE.view(game));
+    if (game.tutor && game.tutor.step) renderCoach(TUTOR.view(game));
+    if (ui.panel === 'practice') renderPractice();
+  }
+  // 起始頁「觸控板寫字」：後面小字寫現在的寫法（選了按鍵不寫）；觸控螢幕不給（那邊有筆盤）
+  function syncHandItem() {
+    const n = $('hand-n'), t = HAND.on ? HAND.modeName(HAND.mode) : '';
+    if (n.textContent !== t) n.textContent = t;
+    n.toggleAttribute('data-noconv', EN.on); show('btn-hand', !TOUCH.on);
+  }
+  // 習字：觸控板寫的這一筆沒認出來（不算寫錯，照舊停在這一筆）
+  function pracMiss() {
+    const v = PRACTICE.view(); if (!v || v.ok) return;
+    const s = R.STROKES[v.seq[v.k]], h = $('prac-hint'); h.className = 'wrong';
+    h.textContent = T('這一筆沒認出來：照亮著的那一筆的樣子再寫一次（第' + cn(v.k + 1) + '筆是' + s.name + '）。', 'That stroke wasn’t recognized: draw the lit stroke’s shape again (stroke ' + (v.k + 1) + ' is ' + s.en + ').', 'この画は読み取れなかった：光っている画の形でもう一度（' + (v.k + 1) + ' 画目は' + s.ja + '）。', 'Không nhận ra nét này: vẽ lại theo hình nét đang sáng (nét ' + (v.k + 1) + ' là ' + s.vi + ').');
+  }
   const cv = $('world');
-  // 紙上點、拖都不寫筆（v0.7.1）。三維、四維在畫面上拖曳是繞著看（v0.9.5）：打仗時是偷看，放開就彈回；暫停後「看看四周」時停在拖到的角度。
+  // 紙上點、拖都不寫筆（v0.7.1；v0.14 起選了觸控板寫字時，左鍵按著拖、滑著寫是寫筆，由上面的 HAND 先接走）。三維、四維在畫面上拖曳是繞著看（v0.9.5）：打仗時是偷看，放開就彈回；暫停後「看看四周」時停在拖到的角度。
   // 往右拖，場景跟著往右轉（鏡頭繞到左邊）；往下拖，鏡頭升高、從上往下看
   let drag = null;
   cv.addEventListener('pointerdown', (e) => {
@@ -1808,13 +1867,16 @@
     if (TOUCH.canvasDown(e)) return;   // 觸控（v0.13）：直式、一維二維按住紙面拖就是走（三維四維的橫式照舊是偷看）
     if (!canOrbit() || ui.panel || (ui.pauseOpen && !ui.look)) return;
     const o = render.orbit || { yaw: 0, pitch: 0 };
-    const q = ROT.pt(e.clientX, e.clientY); drag = { id: e.pointerId, x: q.x, y: q.y, yaw: o.yaw, pitch: o.pitch };
+    const q = ROT.pt(e.clientX, e.clientY); drag = { id: e.pointerId, x: q.x, y: q.y, yaw: o.yaw, pitch: o.pitch, mx: 0, my: 0 };
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 舊瀏覽器 */ }
   });
   cv.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     if (!canOrbit()) { drag = null; render.orbit = null; return; }
-    const q = ROT.pt(e.clientX, e.clientY); SPACE.orbitTo(render, game, drag.yaw + (q.x - drag.x) / VW() * R.ORBIT.dragYaw, drag.pitch + (q.y - drag.y) / VH() * R.ORBIT.dragPitch);
+    let q;
+    if (document.pointerLockElement === cv) { drag.mx += e.movementX || 0; drag.my += e.movementY || 0; q = { x: drag.x + drag.mx, y: drag.y + drag.my }; }   // v0.14 滑著寫鎖著游標（右鍵拖偷看）：游標不動，照手指動了多少
+    else q = ROT.pt(e.clientX, e.clientY);
+    SPACE.orbitTo(render, game, drag.yaw + (q.x - drag.x) / VW() * R.ORBIT.dragYaw, drag.pitch + (q.y - drag.y) / VH() * R.ORBIT.dragPitch);
   });
   const endDrag = (e) => { if (!drag || (e && e.pointerId !== drag.id)) return; drag = null; if (!ui.look) render.orbit = null; };
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
@@ -1842,6 +1904,9 @@
   $('st-live-body').addEventListener('click', () => begin(true));
   $('btn-pro').addEventListener('click', () => begin(false, { prologue: true }));
   $('btn-4d').addEventListener('click', () => begin(false, { prologue: false, dim: 4 }));
+  $('btn-hand').addEventListener('click', () => HAND.open());   // v0.14 觸控板寫字
+  $('pause-handpad').addEventListener('click', (e) => { e.currentTarget.blur(); HAND.open(); });
+  $('hand-close').addEventListener('click', closePanel);
   $('btn-t3').addEventListener('click', () => drill3());
   $('btn-t4').addEventListener('click', () => drill4());
   $('pro-skip').addEventListener('click', () => PROLOGUE.skip(game));
@@ -1936,6 +2001,7 @@
       // v0.11.3：起始頁露著時，背後換成示範局（src/attract.js）；那時主畫面被蓋住，不畫
       const demo = ATTRACT.frame(dt, game.state === 'start' && !$('start').classList.contains('hidden'));
       TOUCH.frame();   // 觸控：橫直、章、十三筆變了就重排，量紙能放多大
+      HAND.frame();    // v0.14 觸控板寫字：寫的面不能寫了就收掉寫到一半的一筆、放開游標；又能寫了就鎖回去
       if (game.state === 'start') { const sig = VW() + 'x' + VH() + '|' + document.documentElement.className + '|' + EN.lang; if (ui.startSig !== sig) { ui.startSig = sig; fitStart(); } }
       // v0.13.4 這一關開頭的筆順教程：說明卡、教程框以外沒有別的面板時才跳（勾了「不自動跳出」就只記下、不跳）
       if (ui.lessonDue && !ui.panel && !ui.pauseOpen && !game.tutor && game.state === 'play' && game.dim >= 1 && game.run) { ui.lessonDue = false; levelLesson(); }   // v0.13.7：教程（一維、十三筆）跑著時先不跳；只有新字才跳
@@ -2012,5 +2078,5 @@
   if (params.get('autostart') === '1') begin(false, { prologue: params.get('pro') === '1', tutorial: params.get('tut') === '1' });
   requestAnimationFrame(frame);
 
-  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, sayCtx, setPause, pausePage, openCard, openSaves, goHome, begin, drill3, drill4, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
+  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, nextStroke, sayCtx, setPause, pausePage, openCard, openSaves, goHome, begin, drill3, drill4, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, state: ui }, TUTOR_N: TUTOR.STEPS.length };
 })();
