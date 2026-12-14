@@ -738,7 +738,19 @@ html.lang-en #pro-en, html.lang-en #coach-en, html.lang-ja #pro-en, html.lang-ja
 @font-face { font-family: "Zhan Quotes"; font-weight: 700; unicode-range: U+2018-201F; ascent-override: 100%; descent-override: 25%; line-gap-override: 0%;
   src: local("Georgia Bold"), local("Georgia-Bold"), local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Noto Serif Bold"), local("NotoSerif-Bold"), local("Tinos Bold"), local("Tinos-Bold"),
        local("Liberation Serif Bold"), local("LiberationSerif-Bold"), local("DejaVu Serif Bold"), local("DejaVuSerif-Bold"), local("FreeSerif Bold"), local("FreeSerifBold"), local("Times Bold"), local("Times-Bold"); }
-html.lang-en, html.lang-vi { --ui: "Zhan Quotes", "Noto Serif TC", "Noto Serif CJK TC", "PingFang TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", serif; }
+/* v0.14.4 使用者：「是的」（問的是英文、越南文的省略號「…」要不要也改成跟句點一樣貼著基線）。霞鶩文楷不管前後是什麼、思源宋體 TC 跟在漢字後面時（例如「乃…」），
+   照中文的慣例把「…」的三個點畫在字高中間（離基線 0.32–0.44 em；句點在 0–0.11 em），英文、越南文的句子裡讀起來像「乃⋯」；思源宋體 TC 跟在字母後面時本來就換成
+   貼著基線、約 0.9 em 寬的西文寫法。跟上面的引號同一招，另一組 "Zhan Ellipsis" 只借本機拉丁襯線字型的 U+2026（同一串 local()、同樣固定上下高；它們的「…」跟句點一樣高、
+   1 em 寬），不管前後是什麼都貼著基線。英文、越南文的 --ui 與 --font（霞鶩文楷：橫幅、提示、按鈕都用它）最前面都放它；霞鶩文楷那一套只換「…」、不換引號（它的引號本來就窄，
+   筆形也跟它的拉丁字母配）。中文、日文的「……」照置中的慣例，不載它；畫布上的字不經過這一套（§2.63） */
+@font-face { font-family: "Zhan Ellipsis"; font-weight: 400; unicode-range: U+2026; ascent-override: 100%; descent-override: 25%; line-gap-override: 0%;
+  src: local("Georgia"), local("Times New Roman"), local("TimesNewRomanPSMT"), local("Noto Serif"), local("NotoSerif"), local("NotoSerif-Regular"), local("Tinos"), local("Tinos-Regular"),
+       local("Liberation Serif"), local("LiberationSerif"), local("DejaVu Serif"), local("DejaVuSerif"), local("FreeSerif"), local("Times"), local("Times-Roman"); }
+@font-face { font-family: "Zhan Ellipsis"; font-weight: 700; unicode-range: U+2026; ascent-override: 100%; descent-override: 25%; line-gap-override: 0%;
+  src: local("Georgia Bold"), local("Georgia-Bold"), local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Noto Serif Bold"), local("NotoSerif-Bold"), local("Tinos Bold"), local("Tinos-Bold"),
+       local("Liberation Serif Bold"), local("LiberationSerif-Bold"), local("DejaVu Serif Bold"), local("DejaVuSerif-Bold"), local("FreeSerif Bold"), local("FreeSerifBold"), local("Times Bold"), local("Times-Bold"); }
+html.lang-en, html.lang-vi { --ui: "Zhan Quotes", "Zhan Ellipsis", "Noto Serif TC", "Noto Serif CJK TC", "PingFang TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", serif;
+  --font: "Zhan Ellipsis", "LXGW WenKai TC", "BiauKai", "DFKai-SB", "標楷體", "Kaiti TC", "Noto Serif TC", "WenQuanYi Zen Hei", serif; }
 /* 日文版：假名用霞鶩文楷（它本來就是從日本的 Klee One 改的，假名齊全），介面字型換日文明朝；英文的那段起始頁說明藏起來 */
 html.lang-ja { --ui: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "LXGW WenKai TC", serif; }
 html.lang-ja #start p.en:not(.entitle), html.lang-vi #start p.en:not(.entitle) { display: none; }

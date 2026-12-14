@@ -2727,7 +2727,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
         await document.fonts.ready;
         const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;white-space:pre;font:400 20px var(--ui)'; document.body.appendChild(box);
         const w = (s, wt, fam) => { box.style.fontWeight = wt; box.style.fontFamily = fam || 'var(--ui)'; box.textContent = s; return box.getBoundingClientRect(); };
-        const plain = 'Đại Việt — Write the stroke… 1,5 giây (Đã lưu) 大字';
+        const plain = 'Đại Việt — Write the stroke. 1,5 giây (Đã lưu) 大字';   // 不放「…」：v0.14.4 起它也借拉丁字型（下一段量）
         for (const wt of [400, 700]) { w(plain + '‘’“”', wt); w(plain, wt, OLDUI); }
         await document.fonts.ready; await new Promise(r => setTimeout(r, 300));
         const em = {}; for (const wt of [400, 700]) em[wt] = ['‘', '’', '“', '”', 'a'].map(c => +(w(c, wt).width / 20).toFixed(2));
@@ -2762,6 +2762,128 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       await t.ctx.close();
     }
     ok('v0.14.3 quotes in English and Tiếng Việt are narrow: ‘ ’ under 0.45 em and “ ” under 0.6 em (they were 1 em, the width of a Chinese character, in Noto Serif TC), regular and bold, also every quote on the 回饋 panel; nothing else changes width, a line keeps its height (the quote font’s ascent, descent and line gap are fixed at 100% 25% 0%, below Noto Serif TC’s) and wraps into no more lines; 繁 简 keep full-width quotes and 日本語 keeps Noto Serif JP’s, neither loading the quote font; no page errors', qb.length === 0, qb.length ? qb.slice(0, 6) : seen);
+  }
+  // ---- v0.14.4 外文的省略號（使用者：「是的」——問的是英文、越南文的「…」要不要也改成跟句點一樣貼著基線）：霞鶩文楷一律、思源宋體 TC 跟在漢字後面時（越南文筆陣圖的「乃…」），
+  //      照中文的慣例把三個點畫在字高中間（思源宋體 TC 跟在字母後面時本來就換成貼著基線、約 0.9 em 寬的西文寫法）；
+  //      英文、越南文的 --ui 與 --font 最前面放 "Zhan Ellipsis"（只管 U+2026、借本機的拉丁襯線字型），不管前面是字母還是漢字，三個點都跟句點一樣高。每一處用哪一套字照 CDP 的 getPlatformFontsForNode，
+  //      點多高拿那一套字在畫布上量：兩套字型 × 粗細 × 跟在字母、漢字後面，三維的章卡（介面字型）、一維第三段的橫幅（霞鶩文楷）、越南文筆陣圖那一句。中文、日文的「……」照置中、不載它；
+  //      頁面上有「…」的外文字都排在它後面；行不變高、字不變寬；兩組外文字型堆疊就是中文那兩組前面加上借來的字；畫布不經過這一套，畫字的檔裡外文字串不准有「…」 ----
+  {
+    const LATIN = /^(Georgia|Times New Roman|Times|Noto Serif|Tinos|Liberation Serif|DejaVu Serif|FreeSerif)$/;   // CDP 報的是字型檔裡的名字
+    const eb = [], seen = {}, base0 = {};
+    const cdpOf = async (t) => { const c = await t.ctx.newCDPSession(t.p); await c.send('DOM.enable'); await c.send('CSS.enable'); return c; };
+    // id 那個 span 裡只有一個「…」：哪一套字畫的、三個點的上緣與句點的上緣（em，拿那一套字在畫布上量）
+    const dots = async (t, cdp, id) => {
+      await t.p.evaluate(() => new Promise(r => { void document.body.offsetHeight; requestAnimationFrame(() => requestAnimationFrame(r)); }));
+      const { root } = await cdp.send('DOM.getDocument', { depth: 0 }), q = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#' + id });
+      let f = { fonts: [] };
+      for (let k = 0; k < 6 && q.nodeId && !f.fonts.length; k++) { if (k) await t.p.waitForTimeout(150); f = await cdp.send('CSS.getPlatformFontsForNode', { nodeId: q.nodeId }); }
+      const font = f.fonts.map(x => x.familyName).join(', ');
+      const ink = LATIN.test(font) ? await t.p.evaluate(([id, fam]) => {
+        const c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(document.getElementById(id)).fontWeight + ' 100px "' + fam + '"';
+        const e = c.measureText('…'), d = c.measureText('.'); return { top: +(e.actualBoundingBoxAscent / 100).toFixed(3), dot: +(d.actualBoundingBoxAscent / 100).toFixed(3) };
+      }, [id, font]) : null;
+      return { font, ink };
+    };
+    const onBase = (r) => LATIN.test(r.font) && r.ink && Math.abs(r.ink.top - r.ink.dot) <= 0.03;
+    // 把 root 底下第一個含「…」的字（看得到的）包進 id 的 span
+    const wrap = (t, rootSel, id) => t.p.evaluate(([rootSel, id]) => {
+      const root = document.querySelector(rootSel), tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n; (n = tw.nextNode());) {
+        if (!n.textContent.includes('…') || !n.parentElement.getClientRects().length) continue;
+        const rest = n.splitText(n.textContent.indexOf('…')); rest.splitText(1);
+        const s = document.createElement('span'); s.id = id; rest.parentNode.insertBefore(s, rest); s.appendChild(rest); return true;
+      }
+      return false;
+    }, [rootSel, id]);
+    for (const lang of ['hant', 'hans', 'en', 'ja', 'vi']) {
+      const latin = lang === 'en' || lang === 'vi', t = await page8({ viewport: { width: 1280, height: 720 } }, lang); await t.p.waitForTimeout(600);
+      const cdp = await cdpOf(t);
+      const r = await t.p.evaluate(async () => {
+        await document.fonts.ready;
+        const b = document.createElement('div'); b.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none;white-space:pre';
+        b.innerHTML = ['ui', 'font'].map(v => [400, 700].map(wt => '<div style="font:' + wt + ' 20px var(--' + v + ')">and then<span id="ell-' + v + '-' + wt + '">…</span> you, 乃<span id="ell-' + v + '-' + wt + '-h">…</span> tùy</div>').join('')).join('');
+        document.body.appendChild(b);
+        const root = getComputedStyle(document.documentElement), ui = root.getPropertyValue('--ui').trim(), font = root.getPropertyValue('--font').trim();
+        // 同一行用改前的堆疊（拿掉借來的字）比：別的字一點不變寬、行不變高（行高 normal）；借來的「…」是 1 em，
+        // 思源宋體 TC 在英文、越南文（lang 不是中文）裡跟在字母後面的是約 0.9 em 寬的西文寫法：每個「…」寬出不到 0.2 em
+        const one = document.createElement('div'); one.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none;white-space:pre;font-size:20px'; document.body.appendChild(one);
+        const old = (s) => s.replace(/"Zhan (Quotes|Ellipsis)",\s*/g, ''), S = 'Đang chuẩn bị tệp… and then… you', S0 = S.replace(/…/g, '');
+        const hw = (fam, s) => { one.style.fontFamily = fam; one.textContent = s; const q = one.getBoundingClientRect(); return [q.width, q.height]; };
+        for (const fam of [ui, old(ui), font, old(font)]) hw(fam, S);
+        await document.fonts.ready; await new Promise(r => setTimeout(r, 300));
+        const W = [ui, old(ui), font, old(font)].map(fam => [hw(fam, S), hw(fam, S0)[0]]);   // [[寬, 高], 拿掉「…」的寬]
+        one.remove();
+        const pair = (a, b) => [a, b].map(x => +x.toFixed(3));
+        return { ui, font, dw: pair(W[0][1] - W[1][1], W[2][1] - W[3][1]), dh: pair(W[0][0][1] - W[1][0][1], W[2][0][1] - W[3][0][1]),
+          de: pair(((W[0][0][0] - W[0][1]) - (W[1][0][0] - W[1][1])) / 40, ((W[2][0][0] - W[2][1]) - (W[3][0][0] - W[3][1])) / 40) };
+      });
+      if (lang === 'hant') { base0.ui = r.ui; base0.font = r.font; }
+      const box = {}; for (const v of ['ui', 'font']) for (const wt of [400, 700]) for (const h of ['', '-h']) box[v + wt + h] = await dots(t, cdp, 'ell-' + v + '-' + wt + h);
+      seen[lang] = Object.entries(box).map(([k, x]) => k + ':' + x.font + (x.ink ? ' ' + x.ink.top + '/' + x.ink.dot : '')).join(' · ') + ' · each … ' + r.de.join('/') + ' em wider';
+      if (latin) {
+        for (const [k, x] of Object.entries(box)) if (!onBase(x)) eb.push(lang + ' ' + k + ': … not on the baseline ' + JSON.stringify(x));
+        if (r.ui !== '"Zhan Quotes", "Zhan Ellipsis", ' + base0.ui) eb.push(lang + ': --ui is not 繁’s with the borrowed fonts in front: ' + r.ui);
+        if (r.font !== '"Zhan Ellipsis", ' + base0.font) eb.push(lang + ': --font is not 繁’s with "Zhan Ellipsis" in front: ' + r.font);
+        if (r.dw.some(x => Math.abs(x) > 0.01) || r.dh.some(x => Math.abs(x) > 0.5) || r.de.some(x => x < -0.05 || x > 0.2)) eb.push(lang + ': a line with … changed: letters ' + r.dw + ' px, height ' + r.dh + ' px, each … ' + r.de + ' em');
+        // 頁面上每一句有「…」的外文（先填好橫幅、存檔面板的說明、三維的章卡）：字型堆疊都是 "Zhan Ellipsis" 打頭（引號那組在前面也行）
+        const fam = await t.p.evaluate((lang) => {
+          const R = ZHAN.R; document.getElementById('banner-lore').textContent = R.LINE.arcs[2][lang === 'vi' ? 'loreVi' : 'loreEn'];
+          document.getElementById('xfer-note').textContent = lang === 'vi' ? 'Đang chuẩn bị tệp…' : 'Preparing the file…';
+          ZHAN.ui.showDimCard(3);
+          const bad = [], tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n0 = 0;
+          for (let n; (n = tw.nextNode());) {
+            const el = n.parentElement; if (!n.textContent.includes('…') || !/[A-Za-zÀ-ỹ]/.test(n.textContent) || el.closest('.zh-only, .ja-only, script, style')) continue;
+            n0++; const f = getComputedStyle(el).fontFamily; if (!/^("Zhan Quotes",\s*)?"Zhan Ellipsis"/.test(f)) bad.push((el.id || el.className) + ': ' + f.slice(0, 40));
+          }
+          return { n: n0, bad };
+        }, lang);
+        if (fam.n < (lang === 'vi' ? 5 : 3) || fam.bad.length) eb.push(lang + ': ' + fam.n + ' lines with …, not led by "Zhan Ellipsis": ' + JSON.stringify(fam.bad));
+        // 三維的章卡（真的那一張；裝不下分頁就翻到那一頁）
+        let found = false;
+        for (let k = 0; k < 6 && !(found = await wrap(t, '#dimcard-body', 'ell-card')); k++) { await t.p.evaluate(() => { const b = document.getElementById('dimcard-next'); if (b && !b.classList.contains('hidden')) b.click(); }); await t.p.waitForTimeout(200); }
+        const card = found ? await dots(t, cdp, 'ell-card') : null;
+        if (!card || !onBase(card)) eb.push(lang + ' 3D card: ' + JSON.stringify(card));
+        await t.p.evaluate(() => ZHAN.ui.closePanel());
+        if (lang === 'vi') {   // 筆陣圖裡十三筆以外的那一句
+          await t.p.evaluate(() => document.getElementById('btn-help').click()); await t.p.waitForTimeout(400);
+          const help = (await wrap(t, '#help .vi-only', 'ell-help')) ? await dots(t, cdp, 'ell-help') : null;
+          if (!help || !onBase(help)) eb.push('vi help: ' + JSON.stringify(help));
+        }
+        const faces = await t.p.evaluate(() => { const o = []; document.fonts.forEach(f => { if (f.family.replace(/"/g, '') === 'Zhan Ellipsis') o.push(f.status + ' ' + [f.ascentOverride, f.descentOverride, f.lineGapOverride].join(' ')); }); return o; });
+        if (faces.length !== 2 || !faces.some(s => s.startsWith('loaded')) || faces.some(s => !s.endsWith('100% 25% 0%'))) eb.push(lang + ': "Zhan Ellipsis" faces ' + JSON.stringify(faces));
+      } else {
+        for (const [k, x] of Object.entries(box)) if (!x.font || LATIN.test(x.font)) eb.push(lang + ' ' + k + ': … should stay in a Chinese or Japanese font ' + JSON.stringify(x));
+        if (/Zhan Ellipsis/.test(r.ui + r.font)) eb.push(lang + ': uses "Zhan Ellipsis"');
+        if (lang === 'hant' && (r.dw.some(x => x) || r.dh.some(x => x) || r.de.some(x => x))) eb.push('hant: control line changed ' + r.dw + ' ' + r.dh + ' ' + r.de);
+        const st = await t.p.evaluate(() => { const o = []; document.fonts.forEach(f => { if (f.family.replace(/"/g, '') === 'Zhan Ellipsis') o.push(f.status); }); return o; });
+        if (st.some(s => s !== 'unloaded')) eb.push(lang + ': "Zhan Ellipsis" was loaded ' + st);
+      }
+      if (t.errs.length) eb.push(...t.errs.slice(0, 2));
+      await t.ctx.close();
+    }
+    // 一維第三段開打時的橫幅（霞鶩文楷）：真的跳到那一段、等它出來
+    for (const lang of ['en', 'vi']) {
+      const t = await page8({ viewport: { width: 1280, height: 720 } }, lang, '?autostart=1&dim=1&page=2&diff=normal'), cdp = await cdpOf(t);
+      let found = false; for (let k = 0; k < 30 && !(found = await wrap(t, '#banner-lore', 'ell-banner')); k++) await t.p.waitForTimeout(100);
+      const ban = found ? await dots(t, cdp, 'ell-banner') : null;
+      if (!ban || !onBase(ban)) eb.push(lang + ' banner: ' + JSON.stringify(ban)); else seen[lang + ' banner'] = ban.font + ' ' + ban.ink.top + '/' + ban.ink.dot;
+      if (t.errs.length) eb.push(...t.errs.slice(0, 2));
+      await t.ctx.close();
+    }
+    // 畫布上的字不經過這一套：畫字的檔（render、look、vivid、attract）裡帶拉丁字母的字串不准有「…」；飄字的英文、越南文也不准
+    const dir = new URL('../src/', import.meta.url);
+    for (const f of ['render.js', 'look.js', 'vivid.js', 'attract.js']) fs.readFileSync(new URL(f, dir), 'utf8').split('\n').forEach((ln, i) => {
+      let q = null, cur = '';
+      for (let j = 0; j < ln.length; j++) {
+        const c = ln[j];
+        if (q) { cur += c; if (c === '\\') { cur += ln[++j] || ''; continue; } if (c === q) { if (cur.includes('…') && /[A-Za-zÀ-ỹ]/.test(cur)) eb.push(f + ':' + (i + 1) + ' canvas string with …: ' + cur.slice(0, 60)); q = null; } continue; }
+        if (c === '/' && ln[j + 1] === '/') break;
+        if (c === "'" || c === '"' || c === '`') { q = c; cur = c; }
+      }
+    });
+    fs.readFileSync(new URL('en.js', dir), 'utf8').split('\n').forEach((ln, i) => { if (/^\s*(en|vi): \{ '正'/.test(ln) && ln.includes('…')) eb.push('en.js:' + (i + 1) + ' a floating word (drawn on the canvas) has …'); });
+    ok('v0.14.4 the ellipsis in English and Tiếng Việt sits on the baseline like a period: “…” is drawn by a borrowed Latin serif ("Zhan Ellipsis", only U+2026) in both the interface font and 霞鶩文楷, regular and bold, after a letter or a Han character, on the real 3D chapter card, the third Line stretch’s banner and the 越南文 筆陣圖 (霞鶩文楷 always, and Noto Serif TC after a Han character such as 乃…, put its dots mid-height, 0.32–0.44 em up; after a letter Noto Serif TC already drew a 0.9 em Western one on the baseline); every foreign line with … is led by it; no other letter changes width and no line changes height (each … in the interface font is under 0.2 em wider: the borrowed one is 1 em); both foreign font stacks are 繁’s with the borrowed fonts in front; 繁 简 日本語 keep their centred “……” and never load it; no … in Latin strings drawn on the canvas; no page errors', eb.length === 0, eb.length ? eb.slice(0, 6) : seen);
   }
   // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
   const pz = [];
