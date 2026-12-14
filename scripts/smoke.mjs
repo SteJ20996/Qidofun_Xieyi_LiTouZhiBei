@@ -2716,6 +2716,53 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     await t.ctx.close();
   }
   ok('v0.14.2 phone start page (held sideways, and an iPhone 13 held upright turned sideways): the difficulty description is never squeezed (Tiếng Việt and English at least 202 wide, others at least 180; when the tabs beside it leave less, they go above it and it takes the card’s width; picking another difficulty does not move them); the card never runs under the language and sound row nor covers 落筆; nothing scrolls from 640 wide up (a 568×320 iPhone SE: the card pushes the row down and the page scrolls instead); no text under 13 pt; 繁 English Tiếng Việt, four saves', dsk.length === 0, dsk);
+  // ---- v0.14.3 外文說明的引號（使用者：「要，把外文說明的引號改成窄的」）：英文、越南文用 --ui 的字，彎引號 ‘ ’ “ ” 借本機的拉丁襯線字型（"Zhan Quotes"，只管 U+2018–201F），
+  //      不再是思源宋體 TC 的一整個字寬；別的字一個都不換字型、行不變高（借來的字上下高固定成 1、0.25 em、行距 0）；中文照全形、日文照思源宋體 JP（本來就窄）、都不載它。這台機器有 Liberation Serif、DejaVu Serif（換了機器沒有，就照舊寬、這一條會失敗） ----
+  {
+    const OLDUI = '"Noto Serif TC", "Noto Serif CJK TC", "PingFang TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", serif', qb = [], seen = {};
+    for (const lang of ['hant', 'hans', 'en', 'ja', 'vi']) {
+      const t = await page8({ viewport: { width: 1280, height: 720 } }, lang); await t.p.waitForTimeout(600);
+      await t.p.evaluate(() => XFER.openSay(document.getElementById('btn-say'))); await t.p.waitForTimeout(500);
+      const r = await t.p.evaluate(async (OLDUI) => {
+        await document.fonts.ready;
+        const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;white-space:pre;font:400 20px var(--ui)'; document.body.appendChild(box);
+        const w = (s, wt, fam) => { box.style.fontWeight = wt; box.style.fontFamily = fam || 'var(--ui)'; box.textContent = s; return box.getBoundingClientRect(); };
+        const plain = 'Đại Việt — Write the stroke… 1,5 giây (Đã lưu) 大字';
+        for (const wt of [400, 700]) { w(plain + '‘’“”', wt); w(plain, wt, OLDUI); }
+        await document.fonts.ready; await new Promise(r => setTimeout(r, 300));
+        const em = {}; for (const wt of [400, 700]) em[wt] = ['‘', '’', '“', '”', 'a'].map(c => +(w(c, wt).width / 20).toFixed(2));
+        const same = [400, 700].every(wt => Math.abs(w(plain, wt).width - w(plain, wt, OLDUI).width) < 0.01);
+        const S = '“Write” it — don’t ‘lift’ the pen; “Đại” is not back yet.', line = w(S, 400).height - w(S, 400, OLDUI).height;   // 一行：不變高
+        box.style.whiteSpace = 'normal'; box.style.width = '260px';
+        const wrap = w(S, 400).height - w(S, 400, OLDUI).height;   // 折成幾行：只會少、不會多
+        box.remove();
+        const on = []; const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n; (n = tw.nextNode());) {
+          const el = n.parentElement; if (!el || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+          const re = /[‘’“”]/g, fs = parseFloat(getComputedStyle(el).fontSize); let m;
+          while ((m = re.exec(n.textContent))) { const rg = document.createRange(); rg.setStart(n, m.index); rg.setEnd(n, m.index + 1); const b = rg.getBoundingClientRect(); if (b.width) on.push(+(b.width / fs).toFixed(2)); }
+        }
+        const faces = [], caps = []; document.fonts.forEach(f => { if (f.family.replace(/"/g, '') === 'Zhan Quotes') { faces.push(f.status); caps.push([f.ascentOverride, f.descentOverride, f.lineGapOverride].join(' ')); } });
+        XFER.close();
+        return { lang: document.documentElement.lang, hans: document.documentElement.classList.contains('hans'), em, same, line: +line.toFixed(2), wrap: +wrap.toFixed(2), on, faces, caps };
+      }, OLDUI);
+      seen[lang] = { em: r.em[400].join(' ') + ' / ' + r.em[700].join(' '), onScreen: r.on.length, widest: r.on.length ? Math.max(...r.on) : 0, faces: r.faces.join(' ') };
+      const latin = lang === 'en' || lang === 'vi', narrow = (e) => e[0] <= 0.45 && e[1] <= 0.45 && e[2] <= 0.6 && e[3] <= 0.6;
+      if (latin && !(narrow(r.em[400]) && narrow(r.em[700]))) qb.push(lang + ': quotes still wide ' + JSON.stringify(r.em));
+      if (latin && (!r.on.length || Math.max(...r.on) > 0.6)) qb.push(lang + ': quotes on screen ' + JSON.stringify(r.on));
+      if (latin && !r.faces.includes('loaded')) qb.push(lang + ': "Zhan Quotes" never loaded ' + r.faces);
+      if (r.caps.length !== 2 || r.caps.some(c => c !== '100% 25% 0%')) qb.push(lang + ': the quote font must fix its ascent, descent and line gap at 100% 25% 0% ' + JSON.stringify(r.caps));   // 借到比思源宋體高的字也不撐高 line-height: normal 的行
+      if (!latin && r.faces.some(s => s !== 'unloaded')) qb.push(lang + ': "Zhan Quotes" was used ' + r.faces);
+      if ((lang === 'hant' || lang === 'hans') && !(r.em[400].slice(0, 4).every(x => x >= 0.95) && r.em[700].slice(0, 4).every(x => x >= 0.95))) qb.push(lang + ': Chinese quotes are no longer full width ' + JSON.stringify(r.em));
+      if (lang === 'ja' && !narrow(r.em[400])) qb.push('ja: quotes wide ' + JSON.stringify(r.em));
+      if (lang === 'hans' && !r.hans) qb.push('hans: not simplified');
+      if ((latin || lang === 'hant') && !r.same) qb.push(lang + ': a letter other than the quotes changed width');   // 简体、日文本來就是別的字型堆疊，不比
+      if (latin && (Math.abs(r.line) > 0.5 || r.wrap > 0.5)) qb.push(lang + ': a line with quotes got taller (' + r.line + ') or wrapped into more lines (' + r.wrap + ')');
+      if (t.errs.length) qb.push(...t.errs.slice(0, 2));
+      await t.ctx.close();
+    }
+    ok('v0.14.3 quotes in English and Tiếng Việt are narrow: ‘ ’ under 0.45 em and “ ” under 0.6 em (they were 1 em, the width of a Chinese character, in Noto Serif TC), regular and bold, also every quote on the 回饋 panel; nothing else changes width, a line keeps its height (the quote font’s ascent, descent and line gap are fixed at 100% 25% 0%, below Noto Serif TC’s) and wraps into no more lines; 繁 简 keep full-width quotes and 日本語 keeps Noto Serif JP’s, neither loading the quote font; no page errors', qb.length === 0, qb.length ? qb.slice(0, 6) : seen);
+  }
   // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
   const pz = [];
   for (const dev of ['iPhone 13 landscape', 'iPhone 13 Mini landscape', 'Pixel 9 landscape']) for (const lang of ['hant', 'en', 'ja', 'vi']) {

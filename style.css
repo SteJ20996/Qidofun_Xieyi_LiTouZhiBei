@@ -727,6 +727,18 @@ html:not(.lang-en):not(.lang-ja):not(.lang-vi) .en { display: none; }
 html.lang-en #pause-lang, html.lang-ja #pause-lang, html.lang-vi #pause-lang { display: none; }
 html.lang-en #pro-zh, html.lang-en #coach-zh, html.lang-ja #pro-zh, html.lang-ja #coach-zh, html.lang-vi #pro-zh, html.lang-vi #coach-zh { display: none; }
 html.lang-en #pro-en, html.lang-en #coach-en, html.lang-ja #pro-en, html.lang-ja #coach-en, html.lang-vi #pro-en, html.lang-vi #coach-en { font: 17px/1.55 var(--font); font-style: normal; color: var(--ink); }
+/* v0.14.3 使用者：「要，把外文說明的引號改成窄的」。介面字型思源宋體 TC 把彎引號 ‘ ’ “ ” 畫成一整個漢字寬（1 em；字母 a 才 0.56 em），英文、越南文的 don’t、“Đại” 都空出一大格。
+   這兩組只借本機的拉丁襯線字型畫 U+2018–201F 這八個引號（unicode-range），不帶字型檔、不連網：Windows、Mac、iPhone 有 Georgia、Times New Roman，Android 有 Noto Serif，
+   ChromeOS 有 Tinos，Linux 有 Liberation Serif、DejaVu Serif；一個都沒有就照舊用思源宋體的寬引號。
+   行高寫 normal 的行，Chrome 會把那一行用到的每一套字的上下高都算進去：借來的字要是比思源宋體 TC（上伸 1.15、下伸 0.29 em）高，含引號的那一行就變高。
+   所以上下高固定成 1 與 0.25 em、行距 0（只改排版用的高，字畫在哪裡不變）。日文的思源宋體 JP（0.23–0.46 em）、霞鶩文楷（0.35 em）、畫布上的字本來就窄，中文照全形的慣例，都不動（§2.62） */
+@font-face { font-family: "Zhan Quotes"; font-weight: 400; unicode-range: U+2018-201F; ascent-override: 100%; descent-override: 25%; line-gap-override: 0%;
+  src: local("Georgia"), local("Times New Roman"), local("TimesNewRomanPSMT"), local("Noto Serif"), local("NotoSerif"), local("NotoSerif-Regular"), local("Tinos"), local("Tinos-Regular"),
+       local("Liberation Serif"), local("LiberationSerif"), local("DejaVu Serif"), local("DejaVuSerif"), local("FreeSerif"), local("Times"), local("Times-Roman"); }
+@font-face { font-family: "Zhan Quotes"; font-weight: 700; unicode-range: U+2018-201F; ascent-override: 100%; descent-override: 25%; line-gap-override: 0%;
+  src: local("Georgia Bold"), local("Georgia-Bold"), local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Noto Serif Bold"), local("NotoSerif-Bold"), local("Tinos Bold"), local("Tinos-Bold"),
+       local("Liberation Serif Bold"), local("LiberationSerif-Bold"), local("DejaVu Serif Bold"), local("DejaVuSerif-Bold"), local("FreeSerif Bold"), local("FreeSerifBold"), local("Times Bold"), local("Times-Bold"); }
+html.lang-en, html.lang-vi { --ui: "Zhan Quotes", "Noto Serif TC", "Noto Serif CJK TC", "PingFang TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", serif; }
 /* 日文版：假名用霞鶩文楷（它本來就是從日本的 Klee One 改的，假名齊全），介面字型換日文明朝；英文的那段起始頁說明藏起來 */
 html.lang-ja { --ui: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "LXGW WenKai TC", serif; }
 html.lang-ja #start p.en:not(.entitle), html.lang-vi #start p.en:not(.entitle) { display: none; }
