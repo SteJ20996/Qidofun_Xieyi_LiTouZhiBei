@@ -1103,7 +1103,7 @@ html.touch #dimcard-body p:has(kbd) { display: none; } html.touch #dimcard-body 
 
 /* ---- 手機橫拿的矮螢幕的起始頁（v0.13.3 起左右兩欄；v0.13.12 照《墨畫蒼生》v0.9.190 重排）：html.st-phone 由 ui.js 的 fitStart() 照畫面的高加上（直拿轉橫也算）。
    不縮放（縮了字會小於 13 點）；左欄標題、故事、選單（小的那幾條並排），右欄「新的一局」那張卡一直攤著、底下最下一行；回饋擱在左欄最底下。
-   還裝不下就一層一層收（#start 加 fit1…fit3）：1 收起難度的開局提醒、2 收起兩句副題與最遠、3 收起故事 */
+   還裝不下就一層一層收（#start 加 fit1…fit10）：1 收起難度的開局提醒、2 收起兩句副題與最遠、3 收起故事……（v0.14.2 起先 10 把最下一行排緊，再卡壓到最下一行收卡的 1、7、8、9，左欄撐出面板收左欄的 2–6，見 ui.js 的 FIT_CARD／FIT_LEFT） */
 html.st-phone #st-paper { background: rgba(242,233,214,.95); }
 html.st-phone #st-cover { width: 100%; }
 html.st-phone #start > .panel.title { zoom: 1; padding: 6px 12px 4px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); column-gap: 18px; grid-template-rows: auto auto auto auto 1fr auto;
@@ -1143,6 +1143,10 @@ html.st-phone #start .st-card .diffpane { padding: 0 0 0 10px; }
 html.st-phone #start .st-card #diff-desc { font-size: 13px; line-height: 1.4; } html.st-phone #start .st-card #diff-desc .dname { font-size: 15px; margin: 0 0 1px; }
 html.st-phone #start .st-card #diff-desc .tnote, html.st-phone #start .st-card .diff-hint, html.st-phone #start .st-card .new-hint { font-size: 13px; line-height: 1.35; }
 html.st-phone #start .st-card .diff-hint { margin-top: 4px; }
+/* v0.14.2 並排時難度說明那一欄太窄（越南文、英文窄過 202 點，其他窄過 180 點；ui.js 的 fitStart() 加 #start.dstack）：頁籤排成一兩列在上面、說明換到底下用卡的全寬 */
+html.st-phone #start.dstack .st-card .difftabs { display: flex; flex-wrap: wrap; gap: 2px 6px; }
+html.st-phone #start.dstack .st-card .diffpane { flex: 1 0 100%; margin-top: 3px; padding: 5px 0 0; border-left: 0; border-top: 1px solid rgba(28,26,23,.2); }
+html.st-phone #start.dstack .st-card .diff-hint { flex: 1 0 100%; }
 html.st-phone #start .hint-more { display: none; }   /* 開局提醒只留會得哪個成就；「暫停時可以換」在暫停面板裡看得到 */
 html.st-phone #start .st-card .actrow { margin: 6px 0 0; padding-top: 6px; gap: 4px 10px; }
 html.st-phone #start .panel button.brush { font-size: 19px; padding: 5px 26px 7px 22px; letter-spacing: .2em; }
@@ -1161,6 +1165,17 @@ html.st-phone #start.fit3 .intro p { display: none; }
 html.st-phone #start.fit4 .title-text .series, html.st-phone #start.fit4 .entitle { display: none; }
 html.st-phone #start.fit5 .st-live-body { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.st-phone #start.fit6 .panel .st-item { padding-top: 1px; padding-bottom: 1px; }   /* v0.13.15 三維、四維教程都開了，選單多一行：每一行矮一點 */
+/* v0.14.2 卡還壓到最下一行（文字、聲音）：7 收起卡的標題（選單上的「新的一局」亮著）、頁籤矮一點；8 落筆右邊那句擠到落筆旁邊，不另起一行；
+   9 那句的「落筆寫在第幾格」（選單上「存檔」那一項寫著；無敵格與會蓋掉存檔的紅字留著）。
+   都收了還壓到（iPhone SE 第一代這種 320 點高的）：fitpush 讓卡把最下一行推下去（面板要捲，但不再蓋住落筆），--r5 由 ui.js 的 fitStart() 量了寫 */
+html.st-phone #start.fit7 .panel .st-cardh { display: none; }
+html.st-phone #start.fit7 .panel .st-card .difftabrow button.tab { padding-top: 1px; padding-bottom: 1px; }
+html.st-phone #start.fit8 .st-card .new-hint { flex-basis: 6em; }
+html.st-phone #start.fit9 .st-card .new-hint .nh-slot { display: none; }
+/* v0.14.2 最下一行排緊：兩組之間 10 → 4 點、每顆鈕左右 7 → 5 點（字照舊 13 點），語言與聲音排得下一排就省一列（約 29 點）；什麼都不收，卡壓到或左欄撐出去都先做 */
+html.st-phone #start.fit10 .footrow { column-gap: 4px; }
+html.st-phone #start.fit10 .panel .footrow .seg button { padding: 0 5px; }
+html.st-phone #start.fitpush > .panel.title { grid-template-rows: auto auto auto auto minmax(var(--r5, 0px), 1fr) auto; }
 @media (max-height: 560px) {
   /* 序章：原本 1099 以下把面板釘在下面（bottom: 118px），手機橫拿只剩一百多點高；改照 top 往下長，裡面的圖縮小 */
   html.touch-land #prologue { bottom: auto; padding: 8px 14px; }

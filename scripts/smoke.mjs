@@ -2693,6 +2693,29 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     await t.ctx.close();
   }
   ok('v0.13.8 phone landscape start page (four saves): fits without scrolling in 繁 简 English 日本語 Tiếng Việt on iPhone 13, Pixel 9 (756×308) and iPhone 13 mini; Begin, 續卷 with where slot 1 is up to, every menu item, the languages, the sound switch and 回饋 are on screen (觸控板寫字 stays hidden on a touch screen, v0.14); the title stays left of the card (v0.13.12)', fit.length === 0, fit);
+  // ---- v0.14.2 手機橫拿：難度說明那一欄太窄（越南文、英文窄過 202 點，其他窄過 180 點）就把頁籤排到上面、說明用卡的全寬；換難度時頁籤不跳；
+  //      卡不壓最下一行（文字、聲音）、蓋不到落筆；640 點寬以上不用捲（iPhone SE 第一代 568×320 都收了還裝不下：卡把最下一行推下去、面板捲）。直拿轉橫的 iPhone 13 也量 ----
+  const dsk = [];
+  for (const dev of ['iPhone SE landscape', 'Moto G4 landscape', 'iPhone SE (3rd gen) landscape', 'iPhone 13 Mini landscape', 'iPhone 13 landscape', 'Pixel 9 landscape', 'iPhone 13']) for (const lang of ['hant', 'en', 'vi']) {
+    const t = await page8(devs8[dev], lang); await t.p.evaluate(SAVES8, true); await t.p.reload({ waitUntil: 'load' }); await t.p.waitForFunction(() => window.ZHAN && window.ZHAN.game); await t.p.waitForTimeout(900);
+    const stacks = new Set(), tiny = dev === 'iPhone SE landscape';
+    for (const k of ['story', 'easy', 'normal', 'hard']) {
+      await t.p.evaluate((k) => document.querySelector('#start [data-diff="' + k + '"]').click(), k); await t.p.waitForTimeout(120);
+      const r = await t.p.evaluate(() => {
+        const st = document.getElementById('start'), pn = st.querySelector('.panel'), card = ROT.rect(document.getElementById('st-card')), foot = ROT.rect(st.querySelector('.footrow')), nb = ROT.rect(document.getElementById('btn-new'));
+        const cover = Math.max(0, Math.min(nb.bottom, foot.bottom) - Math.max(nb.top, foot.top)) * Math.max(0, Math.min(nb.right, foot.right) - Math.max(nb.left, foot.left));
+        return { desc: document.getElementById('diff-desc').clientWidth, stack: st.classList.contains('dstack'), over: Math.round(card.bottom - foot.top), cover: Math.round(cover), scroll: pn.scrollHeight - pn.clientHeight,
+          phone: document.documentElement.classList.contains('st-phone'), fit: [...st.classList].filter(c => /^fit/.test(c)).join('+') };
+      });
+      stacks.add(r.stack);
+      if (!r.phone || r.desc < (lang === 'vi' || lang === 'en' ? 202 : 180) || r.over > 1 || r.cover > 0 || (!tiny && r.scroll > 1)) dsk.push(dev + ' ' + lang + ' ' + k + ' ' + JSON.stringify(r));
+    }
+    if (stacks.size > 1) dsk.push(dev + ' ' + lang + ': the tabs moved when another difficulty was picked');
+    const small = await t.p.evaluate(SMALL); if (small.length) dsk.push(dev + ' ' + lang + ' small: ' + small.slice(0, 3).join(' | '));
+    if (t.errs.length) dsk.push(...t.errs.slice(0, 2));
+    await t.ctx.close();
+  }
+  ok('v0.14.2 phone start page (held sideways, and an iPhone 13 held upright turned sideways): the difficulty description is never squeezed (Tiếng Việt and English at least 202 wide, others at least 180; when the tabs beside it leave less, they go above it and it takes the card’s width; picking another difficulty does not move them); the card never runs under the language and sound row nor covers 落筆; nothing scrolls from 640 wide up (a 568×320 iPhone SE: the card pushes the row down and the page scrolls instead); no text under 13 pt; 繁 English Tiếng Việt, four saves', dsk.length === 0, dsk);
   // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
   const pz = [];
   for (const dev of ['iPhone 13 landscape', 'iPhone 13 Mini landscape', 'Pixel 9 landscape']) for (const lang of ['hant', 'en', 'ja', 'vi']) {
@@ -2728,7 +2751,8 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     const bad = [], Ts = [], errs = [];
     for (const [lang, q] of [['hant', 'dim=2'], ['vi', 'dim=2'], ['hant', 'dim=3&diff=hard'], ['vi', 'dim=3&diff=hard'], ['en', 'dim=3&diff=hard'], ['ja', 'dim=4'], ['vi', 'dim=3&page=7&diff=hard'], ['hant', 'dim=2&page=2']]) {
       const t = await page8(devs8['iPhone 13 landscape'], lang, '?autostart=1&touch=1&' + q);
-      await t.p.waitForTimeout(1200); await t.p.evaluate(() => { ZHAN.ui.closePanel(); if (ZHAN.game.tutor) TUTOR.skip(ZHAN.game); ZHAN.game.introT = 0.01; if (ZHAN.game.space) ZHAN.game.space.introT = 0.01; }); await t.p.waitForTimeout(1500);
+      // v0.14.2 只在還沒開打時才縮短倒數：乾、歸只有一陣，等了 1.2 息倒數只剩 0.15 息上下，機器一忙那一陣已經開打，再設就跑過最後一陣（space.js 的 nextWave 讀不到陣）
+      await t.p.waitForTimeout(1200); await t.p.evaluate(() => { ZHAN.ui.closePanel(); if (ZHAN.game.tutor) TUTOR.skip(ZHAN.game); ZHAN.game.introT = 0.01; if (ZHAN.game.space && ZHAN.game.space.wave < 0) ZHAN.game.space.introT = 0.01; }); await t.p.waitForTimeout(1500);
       const r = await t.p.evaluate(() => {
         const R = (id) => { const e = typeof id === 'string' ? document.querySelector(id) : id; return e && !e.classList.contains('hidden') && e.getClientRects().length ? e.getBoundingClientRect() : null; };
         const ins = ZHAN.render.inset, x0 = ins.l, x1 = innerWidth - ins.r, out = [], st = R('#status'), pad = R('#strokebar'), bb = R('#bossbar');

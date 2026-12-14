@@ -158,7 +158,7 @@
     if (live) { const lb = $('st-live-body'); lb.textContent = slotName(game.slot) + ' · ' + saveText(sv) + (sv.god ? T('（不扣血）', ' (no HP loss)', '（HP が減らない）', ' (không mất máu)') : ''); lb.toggleAttribute('data-noconv', EN.on); }
     // 落筆旁邊一句：寫在第幾格；那一格已經有一局，落筆會蓋掉（照《墨畫蒼生》卡片底下那一句）
     const nh = $('new-hint'), over = !!sv && !(god && Game.godFresh(sv));
-    nh.innerHTML = esc(T('落筆寫在' + slotName(game.slot) + '。', 'Begin writes in ' + slotName(game.slot) + '.', '「筆を下ろす」は' + slotName(game.slot) + 'に書く。', '«Hạ bút» sẽ ghi vào ' + slotName(game.slot) + '.')) +
+    nh.innerHTML = '<span class="nh-slot">' + esc(T('落筆寫在' + slotName(game.slot) + '。', 'Begin writes in ' + slotName(game.slot) + '.', '「筆を下ろす」は' + slotName(game.slot) + 'に書く。', '«Hạ bút» sẽ ghi vào ' + slotName(game.slot) + '.')) + '</span>' +
       (god ? ' ' + esc(T('無敵格不扣血、不算成就。', 'It loses no HP and earns no achievements.', '無敵枠は HP が減らず、実績も数えない。', 'Ô Bất tử không mất máu, không tính thành tựu.')) : '') +
       (over ? ' <span class="over">' + esc(T('那一格的存檔會被蓋掉。', 'The save in it will be overwritten.', 'その枠のセーブは上書きされる。', 'Bản lưu trong ô đó sẽ bị ghi đè.')) + '</span>' : '');
     nh.toggleAttribute('data-noconv', EN.on);
@@ -194,8 +194,12 @@
   }
   // v0.13.12 起始頁照《墨畫蒼生》v0.9.190（src/look.js 的 fitStart）：照 1920×1080 設計，整面照視窗縮放（#start 的 --stz：
   // 高 ÷ 1080 與寬 ÷ 1920 取小的，夾在 0.8–1.8）；設計裡最小的字 17 點，縮到 0.8 還有 13.6。裝不下（多了續卷那幾行、外文長）
-  // 再往下縮，最小 13 ÷ 17；再不行就讓那一面捲。手機橫拿的矮螢幕不縮放（縮了字會小於 13），左右兩欄，裝不下就一層一層收（fit1…fit5）
-  const FIT_STEPS = ['fit1', 'fit2', 'fit3', 'fit4', 'fit5', 'fit6'];   // 手機：1 開局提醒、2 副題與最遠、3 故事、4 系列名與外文標題、5 續卷那一行只留一行、6 選單每一行矮一點（v0.13.15）
+  // 再往下縮，最小 13 ÷ 17；再不行就讓那一面捲。手機橫拿的矮螢幕不縮放（縮了字會小於 13），左右兩欄，裝不下就一層一層收（fit1…fit9；v0.14.2 起卡與左欄各收各的）
+  const FIT_STEPS = ['fit1', 'fit2', 'fit3', 'fit4', 'fit5', 'fit6', 'fit7', 'fit8', 'fit9', 'fit10', 'fitpush'];   // 手機：1 開局提醒、2 副題與最遠、3 故事、4 系列名與外文標題、5 續卷那一行只留一行、6 選單每一行矮一點（v0.13.15）、
+  // 7 卡的標題與頁籤矮一點、8 落筆旁邊那句不另起一行、9 那句的「落筆寫在第幾格」（選單上「存檔」寫著；會蓋掉存檔的紅字留著）、
+  // 10 最下一行（文字、聲音）排緊一點、兩排變一排（什麼都不收，所以兩邊壓到都先做）、push 都收了卡還壓到最下一行：讓卡把最下一行推下去（v0.14.2）
+  const FIT_CARD = ['fit1', 'fit7', 'fit8', 'fit9'], FIT_LEFT = ['fit2', 'fit3', 'fit4', 'fit5', 'fit6'];   // v0.14.2 手機也分兩邊收：卡壓到最下一行收卡、左欄把最下一行擠出面板收左欄
+  const PHONE_STACK = { vi: 202, en: 202, all: 180 };   // v0.14.2 手機：並排時難度說明那一欄窄過這麼多點，頁籤就排到上面（#start.dstack）；越南文、英文的說明同寬時行數多五成上下
   const DFIT_STEPS = ['dfit1', 'dfit2', 'dfit3'];   // 電腦縮到最小還裝不下：1 副題與最遠、2 故事、3 上下的空白（v0.14.1）
   const DFIT_LEFT = ['dfit4', 'dfit5'];   // v0.14.1 再裝不下、左欄撐高的：4 選單每一行矮一點與續卷底下只留一行、5 系列名與外文標題、標誌小一點
   const DFIT_CARD = ['dfit6', 'dfit7', 'dfit8'];   // v0.14.1 攤開的卡撐高的：6 卡的標題與頁籤矮一點、7「難度」兩個字、8 開局的提醒
@@ -204,8 +208,9 @@
   const overflows = (pn) => pn.scrollHeight > pn.clientHeight + 1;
   function fitStart() {
     const st = $('start'), pn = st.querySelector('.panel.title'), html = document.documentElement, mk = st.querySelector('.title-head .mark');
-    st.classList.remove(...FIT_STEPS, ...DFIT_STEPS, ...DFIT_LEFT, ...DFIT_CARD);
+    st.classList.remove(...FIT_STEPS, ...DFIT_STEPS, ...DFIT_LEFT, ...DFIT_CARD, 'dstack');
     if (mk) { mk.style.height = ''; mk.style.display = ''; }
+    if (pn) pn.style.removeProperty('--r5');
     const phone = phoneStart(), narrow = narrowStart();
     html.classList.toggle('st-phone', phone); html.classList.toggle('st-narrow', narrow);
     syncCard();
@@ -220,7 +225,26 @@
         const h = Math.floor(Math.min(56, (head.clientWidth - used) * 514 / 760));
         if (h < 30) mk.style.display = 'none'; else if (h < 56) mk.style.height = h + 'px';
       }
-      for (const c of FIT_STEPS) { if (!overflows(pn)) break; st.classList.add(c); }
+      // v0.14.2 難度說明那一欄太窄就改排：頁籤排成一兩列在上面、說明換到底下用卡的全寬（越南文的「Lô hỏa thuần thanh」把頁籤那一欄
+      // 撐到 155 點，iPhone SE 第一代的說明只剩 89 點、一行三四個字）。照並排時那一欄多寬判斷，只看畫面與文字、不看選了哪個難度：換難度時頁籤不跳
+      if ($('diff-desc').clientWidth < (PHONE_STACK[EN.lang] || PHONE_STACK.all)) st.classList.add('dstack');
+      // 一層一層收。v0.14.2 起分兩邊：卡壓到最下一行（文字、聲音）就收卡；左欄把最下一行擠出面板就收左欄（收卡幫不了左欄、收左欄幫不了卡）。
+      // 以前只看面板捲不捲：卡壓到最下一行時面板不捲、量不到，左欄撐高時又先收了卡上的開局提醒
+      const card = $('st-card'), foot = st.querySelector('.footrow');
+      const bottom = () => bcr(pn).top + pn.clientTop + pn.clientHeight - (parseFloat(getComputedStyle(pn).paddingBottom) || 0);
+      const cardOver = () => bcr(card).bottom > bcr(foot).top + 1, leftOver = () => overflows(pn) && bcr(foot).bottom + pn.scrollTop > bottom() + 1;   // 面板捲過了也照捲之前量
+      if (cardOver() || leftOver()) st.classList.add('fit10');   // 先把最下一行排緊（iPhone 13 mini 的英文差 10 點就排成兩排）
+      for (let c = 0, l = 0; ; ) {
+        if (cardOver() && c < FIT_CARD.length) st.classList.add(FIT_CARD[c++]);
+        else if (leftOver() && l < FIT_LEFT.length) st.classList.add(FIT_LEFT[l++]);
+        else break;
+      }
+      // 都收了卡還壓到最下一行（320 點高的手機）：撐高卡底下那一列，讓卡把最下一行推下去。面板要捲，但最下一行不再蓋住落筆
+      if (cardOver()) {
+        const rows = getComputedStyle(pn).gridTemplateRows.split(' ').map(parseFloat);
+        pn.style.setProperty('--r5', Math.ceil((rows[4] || 0) + bcr(card).bottom - bcr(foot).top + 4) + 'px');
+        st.classList.add('fitpush');
+      }
       return;
     }
     let z = U.clamp(Math.min(VH() / 1080, VW() / 1920), 0.8, 1.8);
