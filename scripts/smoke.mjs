@@ -1679,7 +1679,7 @@ ok('a new run on 爐火純青 starts with both flags set', await page.evaluate((
 await page.evaluate(() => { const g = ZHAN.game; g.tutor = null; ZHAN.ui.closePanel(); if (g.pro) g.enterDim(1, { tutorial: false }); g.state = 'play'; });
 await page.click('#btn-pause'); await page.waitForTimeout(150);
 ok('pause panel: a row of four difficulty buttons, 爐火純青 marked, a hint that this scroll is still all 爐火純青 and that difficulty never changes halfway through a level', await page.evaluate(() => { const b = [...document.querySelectorAll('#pause-diff button')], h = document.getElementById('pause-diff-hint').textContent; return b.length === 4 && b.filter(x => x.classList.contains('on')).map(x => x.dataset.pdiff).join() === 'hard' && /入木三分/.test(h) && /不會在一關打到一半時生效/.test(h) && document.getElementById('pause-diff-pick').classList.contains('hidden'); }));
-ok('v0.13.12 pause panel (after 《墨畫蒼生》’s middle card with pages): a left rail — 暫停, 繼續, the pages 設定 難度 存檔, then 筆陣圖 再看一次教學 回到主頁 — and the picked page on the right; 難度 names the difficulty in the rail; 設定 holds 文字 聲音 畫面動態 回饋 rows (畫面動態 since v0.13.24); 匯出 and 匯入 side by side on 存檔; Esc 回到遊戲 in the page header', await page.evaluate(() => {
+ok('v0.13.12 pause panel (after 《墨畫蒼生》’s middle card with pages): a left rail — 暫停, 繼續, the pages 設定 難度 存檔, then 筆陣圖 再看一次教學 回到主頁 — and the picked page on the right; 難度 names the difficulty in the rail; 設定 holds 文字 聲音 畫面動態 寫法 回饋 rows (畫面動態 since v0.13.24, 寫法 since v0.14); 匯出 and 匯入 side by side on 存檔; Esc 回到遊戲 in the page header', await page.evaluate(() => {
   const rail = document.getElementById('prail'), ra = rail.getBoundingClientRect(), nav = [...document.querySelectorAll('#pnav [data-pg]')].map(b => b.dataset.pg).join();
   const order = [...rail.querySelectorAll('button')].filter(b => b.offsetParent).map(b => b.id || b.dataset.pg).join();
   const pg = (k) => { ZHAN.ui.pausePage(k); const on = [...document.querySelectorAll('#pause .ppage')].filter(e => e.classList.contains('on')); return on.length === 1 && on[0].id === 'ppg-' + k && document.querySelector('#pnav [data-pg="' + k + '"]').classList.contains('on') && on[0].getBoundingClientRect().left >= ra.right - 1; };
@@ -1687,7 +1687,7 @@ ok('v0.13.12 pause panel (after 《墨畫蒼生》’s middle card with pages): 
   const b = pg('diff') && document.querySelectorAll('#pause-diff button').length === 4 && /通透|爐火純青|入門|故事/.test(document.getElementById('pnav-diff').textContent);
   const c = pg('save'), o = document.getElementById('pause-out').getBoundingClientRect(), n = document.getElementById('pause-in').getBoundingClientRect();
   ZHAN.ui.pausePage('diff');
-  return nav === 'set,diff,save' && /^pause-resume,set,diff,save,.*pause-help,pause-teach,pause-home$/.test(order) && a && labs === '文字,聲音,畫面動態,回饋' && esc && b && c && Math.abs(o.top - n.top) < 3 && n.left > o.right;
+  return nav === 'set,diff,save' && /^pause-resume,set,diff,save,.*pause-help,pause-teach,pause-home$/.test(order) && a && labs === '文字,聲音,畫面動態,寫法,回饋' && esc && b && c && Math.abs(o.top - n.top) < 3 && n.left > o.right;
 }));
 await page.click('#pause-diff button[data-pdiff="normal"]'); await page.waitForTimeout(80);
 await shot('26-pause-diff');
@@ -1778,7 +1778,7 @@ ok('…Esc closes it, back on the start page', await page.evaluate(() => documen
 // v0.13.12 起始頁照《墨畫蒼生》v0.9.190：左邊一張紙（字標、故事、一直排的選單），右邊露出三相戰鬥示範；
 // 「新的一局」攤開一張卡（難度頁籤直排、說明、落筆）；最下一行文字與聲音；回饋泡泡在右上
 await page.evaluate(() => ZHAN.ui.openCard(true)); await page.waitForTimeout(400);   // 朱色短槓淡入 0.2 息
-ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the left holds the logo, the story and one vertical menu — 續卷 (only with a save), 新的一局, 存檔, 序章 習字, 筆陣圖 成就, 三維教程 四維教程 (v0.13.14, v0.13.15), 四維樣板 — the picked item marked by a short red bar; 新的一局 opens a card with the four difficulties as vertical tabs and 落筆 a brush stroke; 文字 and 聲音 on the bottom row; 回饋 a bubble at the top right; the battle demo shows on the right', await page.evaluate(() => {
+ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the left holds the logo, the story and one vertical menu — 續卷 (only with a save), 新的一局, 存檔, 序章 習字, 筆陣圖 成就, 三維教程 四維教程 (v0.13.14, v0.13.15), 四維樣板 觸控板寫字 (v0.14) — the picked item marked by a short red bar; 新的一局 opens a card with the four difficulties as vertical tabs and 落筆 a brush stroke; 文字 and 聲音 on the bottom row; 回饋 a bubble at the top right; the battle demo shows on the right', await page.evaluate(() => {
   const items = [...document.querySelectorAll('#start .st-menu .st-item')], ids = items.map(b => b.id).join();
   const cover = document.getElementById('st-cover').getBoundingClientRect(), menu = document.querySelector('#start .st-menu').getBoundingClientRect(), logo = document.querySelector('#start h1.logo').getBoundingClientRect();
   const card = document.getElementById('st-card').getBoundingClientRect(), tabs = [...document.querySelectorAll('#st-card .difftabrow .tab')].map(b => b.getBoundingClientRect());
@@ -1786,7 +1786,7 @@ ok('start page (v0.13.12, after 《墨畫蒼生》 v0.9.190): a paper on the lef
   const nw = document.getElementById('st-new'), bar = getComputedStyle(nw, '::before'), red = bar.backgroundColor.match(/\d+/g).map(Number);
   const say = document.getElementById('btn-say'), sr = say.getBoundingClientRect(), foot = document.querySelector('#start .footrow');
   const at = document.getElementById('attract'), A = window.ATTRACT;
-  return ids === 'btn-cont,st-new,btn-saves,btn-pro,btn-practice,btn-help,btn-ach,btn-t3,btn-t4,btn-4d'
+  return ids === 'btn-cont,st-new,btn-saves,btn-pro,btn-practice,btn-help,btn-ach,btn-t3,btn-t4,btn-4d,btn-hand'
     && cover.left <= 1 && menu.right <= cover.right + 1 && logo.right <= cover.right && logo.top < menu.top
     && card.left >= cover.right - 40 && tabs.length === 4 && tabs.every((r, i) => !i || (r.top >= tabs[i - 1].bottom - 1 && Math.abs(r.left - tabs[0].left) < 2))
     && /url/.test(mask) && nw.classList.contains('on') && nw.getAttribute('aria-expanded') === 'true' && +bar.opacity > .9 && red[0] > red[1] + 80
@@ -2651,14 +2651,14 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     const r = await t.p.evaluate(() => {
       const pn = document.querySelector('#start .panel'), inView = (e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1; };
       const card = document.getElementById('st-card').getBoundingClientRect(), mk = document.querySelector('#start .title-head .mark'), tt = document.querySelector('#start .title-text').getBoundingClientRect();
-      return { scroll: pn.scrollHeight - pn.clientHeight, keys: ['btn-new', 'st-live', 'btn-say'].every(id => inView(document.getElementById(id))) && [...document.querySelectorAll('#start .st-menu .st-item')].every(inView) && inView(document.querySelector('#start .langseg')) && inView(document.querySelector('#start-sound')),
+      return { scroll: pn.scrollHeight - pn.clientHeight, keys: ['btn-new', 'st-live', 'btn-say'].every(id => inView(document.getElementById(id))) && [...document.querySelectorAll('#start .st-menu .st-item:not(.hidden)')].every(inView) && document.getElementById('btn-hand').classList.contains('hidden') && inView(document.querySelector('#start .langseg')) && inView(document.querySelector('#start-sound')),
         title: tt.right <= card.left + 1 && (getComputedStyle(mk).display === 'none' || mk.getBoundingClientRect().right <= card.left + 1), live: /1|一/.test(document.getElementById('st-live-body').textContent),
         fit: [...document.getElementById('start').classList].filter(c => /^fit/.test(c)).join('+') };
     });
     if (r.scroll > 1 || !r.keys || !r.title || !r.live) fit.push(dev + ' ' + lang + ' ' + JSON.stringify(r));
     await t.ctx.close();
   }
-  ok('v0.13.8 phone landscape start page (four saves): fits without scrolling in 繁 简 English 日本語 Tiếng Việt on iPhone 13, Pixel 9 (756×308) and iPhone 13 mini; Begin, 續卷 with where slot 1 is up to, every menu item, the languages, the sound switch and 回饋 are on screen; the title stays left of the card (v0.13.12)', fit.length === 0, fit);
+  ok('v0.13.8 phone landscape start page (four saves): fits without scrolling in 繁 简 English 日本語 Tiếng Việt on iPhone 13, Pixel 9 (756×308) and iPhone 13 mini; Begin, 續卷 with where slot 1 is up to, every menu item, the languages, the sound switch and 回饋 are on screen (觸控板寫字 stays hidden on a touch screen, v0.14); the title stays left of the card (v0.13.12)', fit.length === 0, fit);
   // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
   const pz = [];
   for (const dev of ['iPhone 13 landscape', 'iPhone 13 Mini landscape', 'Pixel 9 landscape']) for (const lang of ['hant', 'en', 'ja', 'vi']) {
@@ -3371,6 +3371,24 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
         document.querySelectorAll('#handpanel button[data-htab]').length === 2 && document.getElementById('hand-res').textContent.trim().length > 0 && min13 >= 13;
       ZHAN.ui.closePanel(); return r || [ZHAN.ui.state.panel, document.getElementById('hand-title').textContent, seg, min13];
     }, [lang, title, keys, press, slide, MIN13.toString()]) === true);
+  }
+  // v0.14 選單那一列（四維樣板、觸控板寫字、後面小字寫現在的寫法）四種文字、三種寫法都擱在紙裡、不換行；日文、越南文的項目名縮成「タッチパッド」「Bàn di chuột」才放得下（面板標題照舊寫全）
+  {
+    const zw = await zpage(''), over = [];
+    for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+      await zw.p.setViewportSize({ width: w, height: h });
+      for (const lang of ['', 'en', 'ja', 'vi']) for (const m of ['key', 'press', 'slide']) {
+        await zw.p.evaluate(([lang, m]) => { EN.set(lang); HAND.set('mode', m); }, [lang, m]);
+        await zw.p.waitForTimeout(160);
+        const r = await zw.p.evaluate(() => {
+          const c = document.getElementById('st-cover').getBoundingClientRect(), hb = document.getElementById('btn-hand'), q = hb.getBoundingClientRect(), fd = document.getElementById('btn-4d').getBoundingClientRect();
+          return { gap: Math.round(c.right - q.right), row: Math.abs(q.top - fd.top) < 4, n: document.getElementById('hand-n').textContent, name: hb.querySelector('span').textContent };
+        });
+        if (r.gap < 4 || !r.row || (m !== 'key') !== !!r.n || (lang === 'vi' && r.name !== 'Bàn di chuột') || (lang === 'ja' && r.name !== 'タッチパッド')) over.push(w + 'x' + h + ' ' + (lang || 'zh') + ' ' + m + ' ' + JSON.stringify(r));
+      }
+    }
+    await zw.ctx.close();
+    ok('v0.14 the menu row (4D prototype, Trackpad writing and the chosen way after it) stays on one line inside the paper in all four scripts and all three ways, at 1280×720 and 1920×1080; the item reads "タッチパッド" in Japanese and "Bàn di chuột" in Vietnamese (the panel titles stay whole)', over.length === 0, over);
   }
   await z.p.evaluate(() => EN.set(''));
   await z.p.click('#btn-hand');

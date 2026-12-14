@@ -593,7 +593,7 @@
       },
       put(code) {
         if (code) { game.stroke(code); return; }
-        api.world.tip('hand-miss', T('這一筆沒認出來，沒有出筆。照筆列上那一筆的樣子寫；常認錯的話，到主頁的「觸控板寫字」寫一輪「認我的手」。', 'That stroke wasn’t recognized, so nothing was written. Copy the shape on the stroke bar; if it keeps misreading you, do a round of “Learn my hand” in Trackpad writing on the title screen.', 'この画は読み取れず、出なかった。画の列の形をまねて書く。よく読み違えるなら、タイトル画面の「タッチパッドで書く」で「私の書き方を覚える」を一周。', 'Nét này không nhận ra nên không viết được. Viết theo hình trên thanh nét; nếu hay đọc sai, vào “Viết bằng bàn di chuột” ở màn hình chính làm một vòng “Học nét tay tôi”.'));
+        api.world.tip('hand-miss', T('這一筆沒認出來，沒有出筆。照筆列上那一筆的樣子寫；常認錯的話，到主頁的「觸控板寫字」寫一輪「認我的手」。', 'That stroke wasn’t recognized, so nothing was written. Copy the shape on the stroke bar; if it keeps misreading you, do a round of “Learn my hand” in Trackpad writing on the title screen.', 'この画は読み取れず、出なかった。画の列の形をまねて書く。よく読み違えるなら、タイトル画面の「タッチパッド」で「私の書き方を覚える」を一周。', 'Nét này không nhận ra nên không viết được. Viết theo hình trên thanh nét; nếu hay đọc sai, vào “Bàn di chuột” ở màn hình chính làm một vòng “Học nét tay tôi”.'));
       },
       // 滑著寫的筆跡：人頭上一小塊紙（擺不下就擺在人底下）
       box() {
@@ -604,7 +604,7 @@
         return { x: U.clamp(bx, 8, W - s - 8), y: U.clamp(by, 8, Hh - s - 8), s, paper: true };
       },
       userOff() { if (api.world.can()) api.world.pause(); },   // 使用者按 Esc 放開游標：暫停（跟按鍵的 Esc 一樣）
-      tapDrag() { api.world.tip('hand-tapdrag', T('好像是「點兩下再拖」在寫，第一下被當成了點。可以到主頁的「觸控板寫字」把「點一下算點」關掉。', 'It looks like you write with tap-then-drag, so the first tap became a dot. You can turn off “Tap = dot” in Trackpad writing on the title screen.', '「タップしてからドラッグ」で書いているようで、最初のタップが点になった。タイトル画面の「タッチパッドで書く」で「タップで点」を切れる。', 'Hình như bạn viết bằng chạm rồi kéo, nên cú chạm đầu thành chấm. Có thể tắt “Chạm là chấm” trong “Viết bằng bàn di chuột” ở màn hình chính.')); },
+      tapDrag() { api.world.tip('hand-tapdrag', T('好像是「點兩下再拖」在寫，第一下被當成了點。可以到主頁的「觸控板寫字」把「點一下算點」關掉。', 'It looks like you write with tap-then-drag, so the first tap became a dot. You can turn off “Tap = dot” in Trackpad writing on the title screen.', '「タップしてからドラッグ」で書いているようで、最初のタップが点になった。タイトル画面の「タッチパッド」で「タップで点」を切れる。', 'Hình như bạn viết bằng chạm rồi kéo, nên cú chạm đầu thành chấm. Có thể tắt “Chạm là chấm” trong “Bàn di chuột” ở màn hình chính.')); },
     });
     surface('pad', {
       el: $('hand-pad'), w: 7,
