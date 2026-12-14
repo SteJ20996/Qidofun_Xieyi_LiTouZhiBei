@@ -2357,6 +2357,40 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   { const r = await fontScreens({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true }, 'hant', 'tablet', false); small.push(...r.bad); ferrs.push(...r.errs); }
   ok('v0.13.8 type size: every piece of text on screen is 13 px or more as drawn (font size × the transforms and zoom above it): start page, the export and import panels (v0.13.9), 2D, pause, chapter card, help, 3D on a 1280×720 desktop in 繁 简 English 日本語 Tiếng Việt; start, export, import, 2D, pause, card on a phone (繁, en, vi) and a tablet', small.length === 0, small.slice(0, 8));
   ok('v0.13.8 type size: no page errors while measuring', ferrs.length === 0, ferrs.slice(0, 3));
+  // ---- v0.14.1 矮的電腦視窗（使用者：「順手把越南文主頁要捲的那個也修掉」）：四格都有存檔、三四維教程都開，900×540 到 1366×600
+  //      五種文字、新的一局的卡收著攤開都不用捲，選單、最下一行、回饋、落筆、開局的提醒都在畫面裡，字照舊不小於 13 點；
+  //      說明那一欄不再擠成一兩個字寬（越南文 900 寬原本 22 點）；放得下的不多收一步（1280×720 最多 dfit2，跟 v0.14 一樣） ----
+  {
+    const t = await page8({ viewport: { width: 900, height: 540 } }, 'hant'), p = t.p, bad = [], tiny = [], wide = [], used = {};
+    await p.evaluate(() => localStorage.setItem('xieyi.zhan.hand', JSON.stringify({ mode: 'press' }))); await p.evaluate(SAVES8, true);
+    await p.goto(base, { waitUntil: 'load' }); await p.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 }); await p.waitForTimeout(3400);
+    const look = () => p.evaluate(() => {
+      const st = document.getElementById('start'), pn = st.querySelector('.panel'), card = document.getElementById('st-card'), open = card.classList.contains('open');
+      const inView = (e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5; };
+      const need = [...st.querySelectorAll('.st-menu .st-item:not(.hidden)'), st.querySelector('.footrow'), document.getElementById('btn-say'), ...(open ? ['btn-new', 'diff-hint', 'diff-desc'].map(id => document.getElementById(id)) : [])];
+      return { s: pn.scrollHeight - pn.clientHeight, miss: need.filter(e => !inView(e)).map(e => e.id || e.className.split(' ')[0]), fit: [...st.classList].filter(c => /^dfit/.test(c)).join('+') || '-', desc: open ? document.getElementById('diff-desc').clientWidth : 999 };
+    });
+    for (const [w, h] of [[900, 540], [960, 540], [1024, 576], [1100, 600], [1280, 540], [1366, 600], [1280, 720]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(300);
+      for (const lang of ['hant', 'hans', 'en', 'ja', 'vi']) {
+        await p.click(lang === 'hant' || lang === 'hans' ? '#start [data-lang="' + lang + '"]' : '#start [data-enlang="' + lang + '"]'); await p.waitForTimeout(250);
+        for (const open of [false, true]) {
+          await p.evaluate((o) => ZHAN.ui.openCard(o), open); await p.waitForTimeout(160);
+          const r = await look(), k = w + '×' + h + ' ' + lang + (open ? ' open' : ' shut');
+          if (r.s > 1 || r.miss.length) bad.push(k + ' ' + JSON.stringify(r));
+          if (r.desc < 190) wide.push(k + ' description ' + r.desc);
+          if (w === 1280 && h === 720 && /dfit[3-9]/.test(r.fit)) bad.push(k + ' extra steps at 1280×720: ' + r.fit);
+          used[r.fit] = (used[r.fit] || 0) + 1;
+          for (const x of await p.evaluate(SMALL)) tiny.push(k + ': ' + x);
+        }
+      }
+    }
+    await p.evaluate(() => ZHAN.ui.openCard(false));
+    ok('v0.14.1 short desktop windows (900×540 … 1366×600, four saves, both tutorials): nothing to scroll in 繁 简 English 日本語 Tiếng Việt with 新的一局 folded or open; every menu item, the bottom row, 回饋, 落筆 and the difficulty hint on screen; 1280×720 takes no step past dfit2 (as in v0.14)', bad.length === 0, { bad: bad.slice(0, 6), used });
+    ok('…the difficulty description keeps at least 190 points of width (the long Vietnamese tab name used to leave it 22), and every word is still 13 pt or more', wide.length === 0 && tiny.length === 0, { wide: wide.slice(0, 6), tiny: tiny.slice(0, 6) });
+    ok('…no page errors', t.errs.length === 0, t.errs.slice(0, 3));
+    await t.ctx.close();
+  }
   // ---- 畫布上筆順提示的鍵號：電腦不小於 13 點；觸控不寫鍵號（只有筆形與筆順） ----
   ok('v0.13.8 canvas stroke-order hint: the key digits under the strokes are drawn at 13 px or more even for small hints on a desktop; with touch on, no digits at all', await page.evaluate(() => {
     const c = document.createElement('canvas').getContext('2d'), seen = [], ft = c.fillText.bind(c);

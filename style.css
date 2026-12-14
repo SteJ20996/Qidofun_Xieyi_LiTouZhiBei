@@ -613,6 +613,20 @@ html:is(.lang-en, .lang-vi) #start .panel .st-cardh { letter-spacing: .02em; }
 #start .st-card #diff-desc .tnote { font-size: 17px; }
 #start .st-card .diff-hint { grid-column: 1 / -1; grid-row: 6; max-width: none; margin: 10px 0 0; padding: 0; font-size: 17px; line-height: 1.5; color: var(--dim); text-wrap: pretty; transition: color .2s; }
 #start .st-card .diff-hint.hard { color: #8a6a1f; }   /* 選爐火純青時提醒亮一點 */
+/* v0.14.1 卡窄的時候頁籤排成幾列、說明換到頁籤底下：越南文的「Lô hỏa thuần thanh」最長，頁籤那一欄 306 點，
+   900 寬的視窗說明那一欄只剩 22 點、一個字一行。照卡的內寬判斷（container query：越南文窄過 540、其他窄過 400 才換；
+   1100 寬以上照舊並排，說明那一欄 200 點以上）；手機另有自己的排法，不動 */
+html:not(.st-phone) #start .st-card { container: stcard / inline-size; }
+@container stcard (max-width: 540px) {
+  html.lang-vi:not(.st-phone) #start .st-card .difftabs { display: flex; flex-wrap: wrap; gap: 3px 6px; }
+  html.lang-vi:not(.st-phone) #start .st-card .diffpane { flex: 1 0 100%; margin-top: 6px; padding: 8px 0 2px; border-left: 0; border-top: 1px solid rgba(28,26,23,.2); }
+  html.lang-vi:not(.st-phone) #start .st-card .diff-hint { flex: 1 0 100%; }
+}
+@container stcard (max-width: 400px) {
+  html:not(.st-phone) #start .st-card .difftabs { display: flex; flex-wrap: wrap; gap: 3px 6px; }
+  html:not(.st-phone) #start .st-card .diffpane { flex: 1 0 100%; margin-top: 6px; padding: 8px 0 2px; border-left: 0; border-top: 1px solid rgba(28,26,23,.2); }
+  html:not(.st-phone) #start .st-card .diff-hint { flex: 1 0 100%; }
+}
 #start .st-card .actrow { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin: 18px 0 0; padding-top: 18px; border-top: 1px solid rgba(28,26,23,.18); }
 #start .st-card .new-hint { flex: 1 1 12em; font-size: 17px; line-height: 1.5; color: var(--dim); }
 #start .st-card .new-hint .over { color: var(--red-2); }
@@ -646,6 +660,27 @@ html:is(.lang-en, .lang-vi) #start .panel button.bubble b { letter-spacing: .02e
 /* 縮到最小（13 ÷ 17）還裝不下（矮的視窗、外文長、多了續卷那幾行）：ui.js 的 fitStart() 一層一層收 */
 #start.dfit1 .title-subs, #start.dfit1 #best { display: none; }
 #start.dfit2 .intro p { display: none; }
+/* v0.14.1 矮的電腦視窗（高 600 上下、四格都有存檔、外文長）還裝不下：3 先收上下的空白；再看是左欄還是攤開的卡撐高的，各收各的
+   （ui.js 的 fitStart()）。字一個都不縮（縮到 13 ÷ 17 時最小的字照舊是 13 點）；放得下的版面一步都不加，跟原本一樣 */
+#start.dfit3 > .panel.title { padding-top: 28px; padding-bottom: 12px; }
+#start.dfit3 .intro { margin-top: 0; }
+#start.dfit3 .st-menu { margin-top: 8px; }
+#start.dfit3 .footrow { margin-top: 10px; padding-top: 8px; padding-bottom: 6px; }
+#start.dfit3 .st-card { margin-top: 44px; padding: 18px 24px 20px; border-width: 8px; }   /* 卡的頂照舊在右上「回饋」泡泡底下 */
+#start.dfit3 .panel .st-cardh { margin-bottom: 8px; }
+#start.dfit3 .st-card .actrow { margin-top: 10px; padding-top: 10px; }
+/* 左欄：4 選單每一行矮一點、續卷底下那一行只留一行；5 系列名與外文標題收起、標誌不比標題高 */
+#start.dfit4 .panel .st-item { padding-top: 1px; padding-bottom: 1px; }
+#start.dfit4 .st-live-body { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#start.dfit5 .title-text .series, #start.dfit5 .entitle { display: none; }
+#start.dfit5 .mark { max-height: 110px; }
+html:is(.lang-en, .lang-ja, .lang-vi) #start.dfit5 .xieyi-seal { bottom: 16px; }
+/* 攤開的卡：6 卡的標題收起（選單上「新的一局」那一項已經亮著）、頁籤矮一點；7「難度」兩個字收起；
+   8 開局的提醒收起（暫停面板的難度頁照舊寫）——只有 900 寬、540 高上下的越南文才要收到 7 */
+#start.dfit6 .panel .st-cardh { display: none; }
+#start.dfit6 .panel .st-card .difftabrow button.tab { padding-top: 5px; padding-bottom: 5px; }
+#start.dfit7 .st-card .diffbox > .lab { display: none; }
+#start.dfit8 .st-card .diff-hint { display: none; }
 /* 窄的電腦畫面（900–1199 寬）：左右收一點，卡片那一欄才不會太窄 */
 @media (min-width: 900px) and (max-width: 1199px) { #start > .panel.title { padding-left: 56px; padding-right: 40px; grid-template-columns: 600px minmax(0, 1fr); column-gap: 44px; } #start h1.logo { font-size: 76px; } #start .mark { height: 100px; } #start .footrow { margin-left: -56px; padding-left: 56px; margin-right: -40px; padding-right: 40px; } }
 /* 窄的視窗（html.st-narrow：電腦上拉窄、直的平板）：一欄、可以捲；卡片接在選單底下、回饋排在最後 */

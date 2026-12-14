@@ -196,13 +196,15 @@
   // 高 ÷ 1080 與寬 ÷ 1920 取小的，夾在 0.8–1.8）；設計裡最小的字 17 點，縮到 0.8 還有 13.6。裝不下（多了續卷那幾行、外文長）
   // 再往下縮，最小 13 ÷ 17；再不行就讓那一面捲。手機橫拿的矮螢幕不縮放（縮了字會小於 13），左右兩欄，裝不下就一層一層收（fit1…fit5）
   const FIT_STEPS = ['fit1', 'fit2', 'fit3', 'fit4', 'fit5', 'fit6'];   // 手機：1 開局提醒、2 副題與最遠、3 故事、4 系列名與外文標題、5 續卷那一行只留一行、6 選單每一行矮一點（v0.13.15）
-  const DFIT_STEPS = ['dfit1', 'dfit2'];   // 電腦縮到最小還裝不下：1 副題與最遠、2 故事
+  const DFIT_STEPS = ['dfit1', 'dfit2', 'dfit3'];   // 電腦縮到最小還裝不下：1 副題與最遠、2 故事、3 上下的空白（v0.14.1）
+  const DFIT_LEFT = ['dfit4', 'dfit5'];   // v0.14.1 再裝不下、左欄撐高的：4 選單每一行矮一點與續卷底下只留一行、5 系列名與外文標題、標誌小一點
+  const DFIT_CARD = ['dfit6', 'dfit7', 'dfit8'];   // v0.14.1 攤開的卡撐高的：6 卡的標題與頁籤矮一點、7「難度」兩個字、8 開局的提醒
   const phoneStart = () => document.documentElement.classList.contains('touch-land') && VH() <= 560;   // 手機橫拿的矮螢幕（v0.13.11 起照畫面的高，直拿轉橫也算）
   const narrowStart = () => !phoneStart() && (VW() < 900 || VH() < 540);   // 窄的視窗（電腦上拉窄、直的平板）：一欄、可以捲
   const overflows = (pn) => pn.scrollHeight > pn.clientHeight + 1;
   function fitStart() {
     const st = $('start'), pn = st.querySelector('.panel.title'), html = document.documentElement, mk = st.querySelector('.title-head .mark');
-    st.classList.remove(...FIT_STEPS, ...DFIT_STEPS);
+    st.classList.remove(...FIT_STEPS, ...DFIT_STEPS, ...DFIT_LEFT, ...DFIT_CARD);
     if (mk) { mk.style.height = ''; mk.style.display = ''; }
     const phone = phoneStart(), narrow = narrowStart();
     html.classList.toggle('st-phone', phone); html.classList.toggle('st-narrow', narrow);
@@ -230,6 +232,13 @@
       st.style.setProperty('--stz', z);
     }
     for (const c of DFIT_STEPS) { if (!overflows(pn)) break; st.classList.add(c); }
+    // v0.14.1 還裝不下：卡攤開而且卡底比選單底低，是卡撐高的，收卡；不然收左欄（收左欄幫不了卡、收卡幫不了左欄）。那一邊收完了才收另一邊
+    const card = $('st-card'), menu = st.querySelector('.st-menu');
+    for (let l = 0, c = 0; overflows(pn) && (l < DFIT_LEFT.length || c < DFIT_CARD.length); ) {
+      const cardTall = card.classList.contains('open') && bcr(card).bottom > bcr(menu).bottom + 1;
+      if (c < DFIT_CARD.length && (cardTall || l >= DFIT_LEFT.length)) st.classList.add(DFIT_CARD[c++]);
+      else st.classList.add(DFIT_LEFT[l++]);
+    }
   }
   // 成就（v0.10 使用者：收成一顆鈕，點開才是清單）：起始頁只有「成就 n／15」，清單在 #achpanel。
   // 每一條一方小印（四個字照印章讀法右起直下，得了是朱印、沒得是虛線框）、怎麼得、什麼時候在哪個難度得的
