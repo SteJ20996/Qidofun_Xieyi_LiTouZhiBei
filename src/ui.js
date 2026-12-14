@@ -28,10 +28,12 @@
     if (dim === 4) { const l = R.HYPER.levels[page] || R.HYPER.levels[0]; return T('第' + cn(page + 1) + '段 · ' + l.name + ' · ' + l.nat, 'Stretch ' + (page + 1) + ' · ' + l.en + ' · ' + l.natEn, '第' + cn(page + 1) + '段 · ' + l.ja + ' · ' + l.natJa, 'Đoạn ' + (page + 1) + ' · ' + l.vi + ' · ' + l.natVi); }   // v0.10 四維分三段
     return '';
   }
-  function where(loop, dim, page) {
-    const lv = levelName(dim, page);
-    return T('卷' + cn(loop + 1), 'Scroll ' + (loop + 1), '巻' + cn(loop + 1), 'Quyển ' + (loop + 1)) + ' · ' + dimName(dim) + (lv ? ' · ' + lv : '');
+  // v0.14.5 開場的橫幅把這一串拆成兩行：[卷與章, 這一關的名字]；沒有關名的（序章）是 [卷, 章]。接起來跟原本一字不差
+  function whereParts(loop, dim, page) {
+    const lv = levelName(dim, page), sc = T('卷' + cn(loop + 1), 'Scroll ' + (loop + 1), '巻' + cn(loop + 1), 'Quyển ' + (loop + 1));
+    return lv ? [sc + ' · ' + dimName(dim), lv] : [sc, dimName(dim)];
   }
+  function where(loop, dim, page) { return whereParts(loop, dim, page).join(' · '); }
   // 一關的一句話（橫幅）：外語版從規則表拿那一語的句子
   function loreOf(info) {
     if (!EN.on) return info.lore;
@@ -470,16 +472,100 @@
     setTimeout(() => b.classList.remove(cls), 300);
   }
 
-  // 橫幅（章名與一句話）：標題擠成一行，太長就縮字（「超正方體 · 第二胞 · 震 · 雷」原本會折成兩行壓到畫面）；up 是往上挪（一維）
-  function showBanner(title, lore, ms, up) {
-    const b = $('banner'), t = $('banner-title');
-    t.textContent = title; $('banner-lore').textContent = lore; t.style.fontSize = '';
-    b.classList.toggle('up', !!up);
-    b.classList.add('hidden'); void b.offsetWidth; b.classList.remove('hidden');
-    const maxW = Math.min(VW() - 32, 1100);
-    for (let fs = parseFloat(getComputedStyle(t).fontSize); t.scrollWidth > maxW && fs > 22; fs -= 2) t.style.fontSize = fs + 'px';
-    clearTimeout(ui.bannerT); ui.bannerT = setTimeout(() => b.classList.add('hidden'), ms);
+  // 橫幅（章名與一句話）。v0.14.5 墊一張紙籤、標題拆兩行：kick 是小字那一行（卷與章、轉場的名字），title 是這一關的名字。
+  // 標題擠成一行，太長就縮字（「超正方體 · 第二胞 · 震 · 雷」原本會折成兩行壓到畫面）；縮到底還放不下才折成兩行
+  // （v0.14.4 以前只縮不折：手機上英文第四章的標題縮到 24 點還有 1204 點寬，兩頭都跑出畫面）。擺在哪見 placeBanner()
+  // 先藏著量（.settle：看不見、淡入停在頭上），等介面與人停了才出來，淡入淡出與亮多久照舊從出來那一刻算（bannerGo）
+  function showBanner(title, lore, ms, kick) {
+    const b = $('banner'), k = $('banner-kick');
+    k.textContent = kick || ''; k.classList.toggle('hidden', !kick);
+    $('banner-title').textContent = title; $('banner-lore').textContent = lore;
+    b.classList.add('hidden'); void b.offsetWidth; b.classList.remove('hidden'); b.classList.add('settle');
+    clearTimeout(ui.bannerT); ui.bannerT = 0;
+    ui.banFit = ''; ui.banSig = ''; ui.banMs = ms; ui.banT0 = performance.now(); ui.banCalm = 0;
+    unplaceBanner(); placeBanner();
   }
+  function bannerGo() {
+    const b = $('banner'); b.classList.remove('settle');
+    clearTimeout(ui.bannerT); ui.bannerT = setTimeout(() => b.classList.add('hidden'), ui.banMs || 1700);
+    // 藏著量的時候先出來的小紙籤（指著人的擺好就不再動）：被它蓋到的重擺一次，讓開它
+    const bq = bannerBox(); if (bq) for (const d of [...$('slips').children]) { const q = rectOf(d); if (q && q.l < bq.r && q.r > bq.l && q.t < bq.b && q.b > bq.t) placeSlip(d); }
+  }
+  // v0.14.5 橫幅擺在哪：照紙那一塊（觸控時是搖桿與筆盤中間那一塊）置中，從頂上往下找第一個不壓到介面、也不蓋住人的地方。
+  // 介面（BAN_HUD）是命墨維、筆列、右上那一欄（關名與鈕）、塗的命條、教程框、序章面板、按鍵說明、印、筆跡欄與字帖、觸控的搖桿與筆盤；
+  // 壓到介面最不行，其次是人，再其次是成就卡、看看四周的列、畫布上角的小圖（成就卡疊在橫幅上面、一下就收）；小紙籤與正上方的提示讓開橫幅，不算。
+  // 正中放不下就往旁邊挪（越正中越好、越上面越好）。畫面、語言、介面、人在畫面上的位置變了才重量（hud() 每幀比一次）；出來以後擺好的地方
+  // 還沒壓到介面與人就不動（不追著好位置跳），人走進來、介面長過來才挪開
+  // 右上那一欄分開量狀態框與那排鈕：手機上狀態框排到鈕底下時，整欄的外框把鈕底下、狀態框左邊那一塊空的也框進去，橫幅就上不去了
+  const BAN_HUD = ['bars', 'strokebar', 'status', 'bossbar', 'coach', 'prologue', 'keys', 'seal', 'brush', 'copybook', 'tleft', 'tdash'], BAN_SOFT = ['achpop', 'lookbar'];
+  const banHud = () => BAN_HUD.map(id => rectOf($(id))).concat(rectOf(document.querySelector('#topright .hudbtns'))).filter(Boolean);
+  const BAN_GAP = 11;   // 橫幅外圈 3 點的絹，再空 8 點
+  // 開場頭幾幀介面還在挪（右上的狀態框換字、筆列讓位、三維四維的鏡頭往身後收，人在畫面上要走八十點）：照當下擺，出來以後還得跳一兩下。
+  // 所以先藏著量，介面與人連著 BAN_CALM 幀沒挪（開打的關要等人畫出來）才出來，最多等 BAN_SETTLE 毫秒
+  const BAN_CALM = 3, BAN_SETTLE = 600;
+  function bannerOn() {   // 橫幅亮著（出來了、還沒收、淡出的動畫還沒跑完）
+    const b = $('banner'); if (b.classList.contains('hidden') || b.classList.contains('settle')) return false;
+    const a = b.getAnimations ? b.getAnimations()[0] : null;
+    return !a || a.playState !== 'finished';
+  }
+  function bannerBox() { if (!bannerOn()) return null; const q = bcr($('banner')); return q.width > 0 ? { l: q.left - BAN_GAP, t: q.top - BAN_GAP, r: q.right + BAN_GAP, b: q.bottom + BAN_GAP } : null; }
+  // 寬：電腦最寬 640、觸控 560，都不超過紙那一塊；標題照這個寬縮字（電腦到 28 點、觸控到 20 點），再放不下才折
+  function fitBanner(room) {
+    const b = $('banner'), t = $('banner-title'), maxW = Math.max(160, Math.min(TOUCH.on ? 560 : 640, room.r - room.l));
+    b.style.maxWidth = Math.floor(maxW) + 'px';
+    t.style.fontSize = ''; t.classList.remove('wrap');
+    const cs = getComputedStyle(b), inner = maxW - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+    const floor = TOUCH.on ? 20 : 28;
+    let fs = parseFloat(getComputedStyle(t).fontSize);
+    while (t.scrollWidth > inner + 0.5 && fs > floor) { fs = Math.max(floor, fs - 2); t.style.fontSize = fs + 'px'; }
+    if (t.scrollWidth > inner + 0.5) t.classList.add('wrap');
+  }
+  function placeBanner() {
+    const b = $('banner'); if (b.classList.contains('hidden')) return;
+    const W = VW(), H = VH(), cv = bcr($('world')), I = TOUCH.on ? render.inset : null;
+    const room = { l: cv.left + (I ? I.l : 0) + 8, r: cv.left + (I ? render.w - I.r : W) - 8 };
+    const fsig = W + 'x' + H + '|' + EN.lang + '|' + Math.round(room.l) + ',' + Math.round(room.r) + '|' + TOUCH.on + '|' + $('banner-title').textContent;
+    if (ui.banFit !== fsig) { ui.banFit = fsig; fitBanner(room); }
+    const hard = banHud(), w = b.offsetWidth, h = b.offsetHeight;
+    const y = render.you;
+    // 人畫出來以前擺的那一次不算數，畫出來再擺一次；人在畫面上挪了也再量一次
+    const sig = fsig + '|' + w + 'x' + h + '|' + (y ? Math.round((cv.left + y[0]) / 12) + ',' + Math.round((cv.top + y[1]) / 12) : '-') + '|' + hard.map(r => [r.l, r.t, r.r, r.b].map(Math.round).join(',')).join(';');
+    const settle = b.classList.contains('settle'), late = settle && performance.now() - ui.banT0 > BAN_SETTLE;
+    if (ui.banSig === sig) {
+      if (settle && (late || (++ui.banCalm >= BAN_CALM && (y || game.state !== 'play')))) bannerGo();
+      return;
+    }
+    ui.banSig = sig; ui.banCalm = 0;
+    const you = y ? { l: cv.left + y[0] - y[2] - 8, t: cv.top + y[1] - y[2] - 8, r: cv.left + y[0] + y[2] + 8, b: cv.top + y[1] + y[2] + 8 } : null, G = BAN_GAP;
+    if (!settle && b.classList.contains('placed')) {   // 出來了：還沒壓到介面與人就不挪（藏著量的時候每次都重找）
+      const q0 = bcr(b), q = { l: q0.left - G, t: q0.top - G, r: q0.right + G, b: q0.bottom + G };
+      if (q0.right <= W && q0.left >= 0 && !hard.some(o => overlap(q, o) > 0) && !(you && overlap(q, you) > 0)) return;
+      // 已經在淡出了（最後兩成）：不跳到別處，淡快一點收掉。第一陣在開場 1.6 息出來，塗的命條、右上的狀態框這時候才長過來，
+      // 照舊重找的話半透明的橫幅會在淡掉前跳一下（量過四十八種開場有八種，越南文四維第三段從頂上跳到畫面左下）
+      const a = b.getAnimations ? b.getAnimations()[0] : null, d = a && a.effect ? a.effect.getTiming().duration : 0;
+      if (a && d > 0 && a.currentTime >= d * 0.8) { if (a.playbackRate < 4) a.playbackRate = 4; return; }
+    }
+    // 小紙籤、正上方的提示不算：橫幅出來時它們會讓開（小紙籤擺不開就先藏著），算進來的話橫幅會為了讓「這一關的新字」那張一路退到畫面下半
+    const soft = BAN_SOFT.map(id => rectOf($(id))).filter(Boolean).concat((render.slipBox || []).map(q => ({ l: cv.left + q.l, t: cv.top + q.t, r: cv.left + q.r, b: cv.top + q.b })));
+    const cx = (room.l + room.r) / 2;
+    let best = null;
+    for (let dx = 0; dx <= 320; dx += 16) for (const s of dx ? [-1, 1] : [0]) {
+      const x = U.clamp(cx - w / 2 + s * dx, room.l, Math.max(room.l, room.r - w));
+      for (let top = 8; top <= Math.max(8, H - h - 8); top += 4) {
+        const q = { l: x - G, t: top - G, r: x + w + G, b: top + h + G };
+        let sc = top * 2 + Math.abs(x + w / 2 - cx) * 6;
+        for (const o of hard) sc += 1000 * overlap(q, o);
+        if (you) sc += 200 * overlap(q, you);
+        for (const o of soft) sc += 30 * overlap(q, o);
+        if (!best || sc < best.sc) best = { sc, x, top };
+      }
+    }
+    b.classList.add('placed');
+    b.style.left = Math.round(best.x) + 'px'; b.style.top = Math.round(best.top) + 'px';
+    if (late) bannerGo();
+  }
+  // 新的橫幅（showBanner）從頭量：清掉上一個橫幅擺的位置
+  function unplaceBanner() { const b = $('banner'); b.classList.remove('placed'); b.style.left = ''; b.style.top = ''; }
 
   // ---------- 事件 ----------
   game.on('page', (info) => {
@@ -487,7 +573,7 @@
     show('reward', false);   // 先收三選一：下面那張關卡說明卡一跳就 return，原本收不到，三選一蓋在說明卡上面、按鍵都像沒用（v0.13.5）
     if (start && info.dim >= 1) { const lk = info.loop + '.' + info.dim + '.' + info.page; if (!ui.lessonSeen[lk]) { ui.lessonSeen[lk] = true; ui.lessonDue = true; } }   // v0.13.4 這一關的筆順教程：等說明卡關了再跳
     if (start && !ui.cardSeen['L' + info.dim + '.' + info.page]) { ui.cardSeen['L' + info.dim + '.' + info.page] = true; if (showLevelCard(info.dim, info.page)) { mergeLesson(); return; } }   // 有說明卡的關：字併在卡裡，只停一次（v0.13.7）
-    if (start) showBanner(where(info.loop, info.dim, info.page), loreOf(info), 1700, info.dim === 1);
+    if (start) { const [kick, name] = whereParts(info.loop, info.dim, info.page); showBanner(name, loreOf(info), 1700, kick); }
     else if (info.dim !== 2 && info.wave > 0) toast(T('第' + cn(info.wave + 1) + '陣', 'Wave ' + (info.wave + 1), '第' + cn(info.wave + 1) + '陣', 'Đợt ' + (info.wave + 1)), 'dim');
     ui.lastSig = ''; ui.statSig = ''; renderCopybook();
   });
@@ -542,8 +628,10 @@
   game.on('shift', (sh) => {
     show('ascend', false); show('reward', false);   // 選好了就收起三選一，讓人看見轉場（v0.13.5）
     const st = SHIFT_TEXT[sh.kind], e = EN.ja ? 4 : EN.vi ? 6 : EN.on ? 2 : 0;
-    const tx = sh.kind === 'dim' ? [T('升維 · ', 'Ascend · ', '次元を上げる · ', 'Thăng chiều · ') + dimName(sh.to), TOUCH.on && LORE_TOUCH[sh.to] ? T(...LORE_TOUCH[sh.to]) : T(R.DIMS[sh.to].lore, R.DIMS[sh.to].loreEn, R.DIMS[sh.to].loreJa, R.DIMS[sh.to].loreVi)] : [st[e] + (sh.kind === 'cell' || sh.kind === 'tess' ? ' · ' + levelName(3, sh.page) : sh.kind === 'arc' ? ' · ' + levelName(1, sh.page) : sh.kind === 'seg' ? ' · ' + levelName(4, sh.page) : ''), st[e + 1]];
-    showBanner(tx[0], tx[1], Math.max(2400, sh.T * 1000), false);
+    // v0.14.5 小字那一行是「升維」或轉場的名字，大字是要去的那一章、那一關（翻到紙背、莫比烏斯環只有一行）
+    const lv = sh.kind === 'cell' || sh.kind === 'tess' ? levelName(3, sh.page) : sh.kind === 'arc' ? levelName(1, sh.page) : sh.kind === 'seg' ? levelName(4, sh.page) : '';
+    const tx = sh.kind === 'dim' ? [dimName(sh.to), TOUCH.on && LORE_TOUCH[sh.to] ? T(...LORE_TOUCH[sh.to]) : T(R.DIMS[sh.to].lore, R.DIMS[sh.to].loreEn, R.DIMS[sh.to].loreJa, R.DIMS[sh.to].loreVi), T('升維', 'Ascend', '次元を上げる', 'Thăng chiều')] : [lv || st[e], st[e + 1], lv ? st[e] : ''];
+    showBanner(tx[0], tx[1], Math.max(2400, sh.T * 1000), tx[2]);
   });
   game.on('page', () => renderKeys(game.dim));   // 換難度（下一關起）在關頭套用：十三筆開不開跟著變
   game.on('diff', () => { renderKeys(game.dim); ui.barSig = ''; });
@@ -1458,7 +1546,12 @@
     show('bossbar', !!b);
     if (b) { setP($('boss-fill'), b.hp / b.hpMax); $('bossbar').querySelector('b').textContent = T('塗', '塗 tú', '塗（ト）', '塗 (đồ)') + (b.shields && b.shields.length ? T(' · 盾 ', ' · shields ', ' · 盾 ', ' · khiên ') + b.shields.length : ''); }
     const top0 = Math.max(render.oy, (ui.sbBottom || 0) - 2);   // v0.13.8：筆鍵列往下挪、紙沒跟著挪時（三維十三鍵 1280–1359 寬），塗的命條與提示排在筆鍵列底下
-    const bt = Math.round(top0 + 8) + 'px', tt = Math.round(top0 + (b ? 44 : 10)) + 'px';
+    let ttv = Math.round(top0 + (b ? 44 : 10));
+    { const bn = $('banner'); if (!bn.classList.contains('hidden') && (bn.classList.contains('settle') || bannerOn())) placeBanner(); }   // v0.14.5 開場的橫幅：介面挪了才重擺（淡完了、等收的那一段不量）
+    // v0.14.5 正上方的提示碰得到橫幅就排在它底下（提示疊成好幾條時往下長，量現在有多高；左右錯開的不必讓）
+    const bq = bannerBox();
+    if (bq) { const tb = $('toasts'), th = Math.max(34, tb.offsetHeight), tq = tb.children.length ? bcr(tb) : null; if (bq.t < ttv + th && bq.b > ttv && (!tq || (tq.left < bq.r && tq.right > bq.l))) ttv = Math.round(bq.b); }
+    const bt = Math.round(top0 + 8) + 'px', tt = ttv + 'px';
     if ($('bossbar').style.top !== bt) $('bossbar').style.top = bt;
     if ($('toasts').style.top !== tt) $('toasts').style.top = tt;
     if (game.pro && $('prologue').classList.contains('hidden') === false && VW() >= 1100) { const pt = Math.round(render.sy(5.4)) + 'px'; if ($('prologue').style.top !== pt) $('prologue').style.top = pt; }
@@ -1527,7 +1620,7 @@
   }
   function syncAim() {
     for (const id of ['coach', 'prologue']) avoidYou($(id));
-    for (const d of $('slips').children) if (d._anchor && d._anchor !== 'you') placeSlip(d);
+    for (const d of $('slips').children) if ((d._anchor && d._anchor !== 'you') || d._wait) placeSlip(d);   // 指著人的擺好就不動；在等橫幅淡掉的每幀看一次
     const svg = $('aim'), sp = aimSpec();
     if (!sp) { if (!svg.classList.contains('hidden')) svg.classList.add('hidden'); return; }
     // 目標的框：介面元素照它的外框（I O P 三鍵合起來），畫布上的點照半徑
@@ -1580,8 +1673,27 @@
     x = U.clamp(x, 8, W - w - 8);
     const sb = $('strokebar');   // v0.13.8：別蓋在筆鍵列上（往下挪了的筆鍵列、觸控的筆盤）：先試它底下，放不下試它上面
     if (game.state !== 'start' && sb.getClientRects().length) { const q = bcr(sb); if (x < q.right && x + w > q.left && y < q.bottom && y + h > q.top) { if (q.bottom + 10 + h <= H - 8) y = q.bottom + 10; else if (q.top - 10 - h >= 8) y = q.top - 10 - h; } }
-    const L = Math.round(x) + 'px', T0 = Math.round(U.clamp(y, 8, H - h - 8)) + 'px';
+    // v0.14.5 讓開開場的橫幅：指著人的先試人底下；其餘先試橫幅右邊（指著右上那排鈕的還在鈕底下）、左邊、底下、上面。
+    // 同一張紙籤記住第一次讓開的那一塊，橫幅收了也不跳回去
+    // 橫幅亮著時跟著它現在的位置讓（它開場頭一秒還會挪：人在畫面上挪了、右上那一欄往下長了），收了以後照最後讓開的那一塊。
+    // 讓到的地方要整張在畫面裡、不碰橫幅、也不壓到介面（手機上讓到橫幅上面，會蓋住右上那排鈕）
+    const cur = bannerBox(), bn = cur || d._ban, hit = (yy, xx) => bn && xx < bn.r && xx + w > bn.l && yy < bn.b && yy + h > bn.t;
+    d._wait = false;
+    if (hit(y, x)) {
+      d._ban = bn;
+      const hud = banHud(), free = ([xx, yy]) => xx >= 8 && xx + w <= W - 8 && yy >= 8 && yy + h <= H - 8 && !hit(yy, xx) && !hud.some(o => xx < o.r + 4 && xx + w > o.l - 4 && yy < o.b + 4 && yy + h > o.t - 4);
+      const spot = [!el ? [x, r.bottom + 14] : null, [bn.r, y], [bn.l - w, y], [x, bn.b], [x, bn.t - h]].find(c => c && free(c));
+      if (spot) [x, y] = spot;
+      else if (cur) d._wait = true;   // 哪裡都放不下（手機）：先藏著，等橫幅淡掉（第一次擺的 slip() 收起來晚一點再出，每幀重擺的先藏）
+    } else if (cur) d._ban = null;
+    const L = Math.round(U.clamp(x, 8, W - w - 8)) + 'px', T0 = Math.round(U.clamp(y, 8, H - h - 8)) + 'px';
     if (d.style.left !== L) d.style.left = L; if (d.style.top !== T0) d.style.top = T0;
+    const vis = d._wait ? 'hidden' : '';
+    if (d.style.visibility !== vis) {
+      d.style.visibility = vis;
+      if (d._wait) { clearTimeout(d._t1); clearTimeout(d._t2); d.classList.remove('out'); }   // 藏著的時候不算時間
+      else if (d.isConnected && d._life) { d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; armSlip(d); }   // 出來了：重新滑進來，從頭算多久收
+    }
   }
   // anchor：介面元素、'you'（畫布上的「人」）
   function slip(text, anchor, id) {
@@ -1589,9 +1701,13 @@
     const old = id && box.querySelector('[data-tip="' + id + '"]'); if (old) old.remove();
     const d = document.createElement('div'); d.className = 'slip'; if (id) d.dataset.tip = id; d.textContent = text; d.toggleAttribute('data-noconv', EN.on);
     box.appendChild(d);
+    d._life = Math.max(4200, 2200 + text.length * (EN.on ? 45 : 110));
     d._anchor = anchor || 'you'; placeSlip(d);
-    const life = Math.max(4200, 2200 + text.length * (EN.on ? 45 : 110));
-    setTimeout(() => d.classList.add('out'), life); setTimeout(() => d.remove(), life + 600);
+    if (!d._wait) armSlip(d);   // v0.14.5 跟開場的橫幅擺不開（手機上哪裡都放不下）：先藏著，橫幅淡掉、出來了才開始算多久收（placeSlip）
+  }
+  function armSlip(d) {
+    clearTimeout(d._t1); clearTimeout(d._t2);
+    d._t1 = setTimeout(() => d.classList.add('out'), d._life); d._t2 = setTimeout(() => d.remove(), d._life + 600);
   }
 
   // ---------- 提示分四種、貼在發生的地方（v0.13.10，提案第 8 項；使用者：「跟著你的建議走」）----------
@@ -1642,8 +1758,8 @@
       const s = Math.max(13, 0.55 * q[2]), w = s * Math.max(1, String(x.s).length) * 0.6 + 4, cx = cv.left + q[0], cy = cv.top + q[1];
       obs.push({ l: cx - w, t: cy - 0.8 * q[2] - s * 0.7, r: cx + w, b: cy + s * 0.7, k: 2 });
     }
-    for (const id of TAG_HUD) { const b = rectOf($(id)); if (b) { b.k = 4; obs.push(b); } }
-    for (const d of $('slips').children) { const b = rectOf(d); if (b) { b.k = 3; obs.push(b); } }
+    for (const id of TAG_HUD) { if (id === 'banner' && !bannerOn()) continue; const b = rectOf($(id)); if (b) { b.k = 4; obs.push(b); } }   // v0.14.5 橫幅淡掉了（轉場比 1.6 息長時還沒收）就不必讓
+    for (const d of $('slips').children) { if (d._wait) continue; const b = rectOf(d); if (b) { b.k = 3; obs.push(b); } }
     return obs;
   }
   function tagSpot(t, A, side, obs) {

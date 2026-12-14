@@ -63,6 +63,7 @@
     }
     // v0.13.22 角上小圖的框：跟介面的紙籤同一套（紙色底、0.3 的墨線、框外一圈 3 點的絹、往下淡淡的影），style.css 的 --slip／--sline／--silk
     slip(ctx, x, y, w, h) {
+      if (this.slipBox) this.slipBox.push({ l: x - 3, t: y - 3, r: x + w + 3, b: y + h + 3 });
       ctx.save(); ctx.shadowColor = 'rgba(60,45,20,0.12)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
       ctx.fillStyle = 'rgba(200,205,189,0.55)'; ctx.fillRect(x - 3, y - 3, w + 6, h + 6); ctx.restore();
       ctx.fillStyle = 'rgba(246,239,223,0.93)'; ctx.fillRect(x, y, w, h);
@@ -191,6 +192,7 @@
       const ctx = this.ctx, now = performance.now() / 1000;
       this.you = null;   // 這一幀「人」畫在畫布的哪裡（v0.13.7：引路的指線、小紙籤、教學框避開人；一維的敵另記在 e.scr）
       this.frameN = (this.frameN || 0) + 1; this.cam = null;   // v0.13.10：第幾幀（敵的 e.scrF 對得上才算這一幀畫到）、三四維這一幀的鏡頭（SPACE.draw 填）
+      this.slipBox = [];   // v0.14.5 這一幀畫在畫布上的紙籤（角上的小圖、w 尺）：開場的橫幅擺的時候讓開它們（ui.js 的 placeBanner）
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       this._g = g;   // 這一幀畫的是哪一局（v0.13.23：底、提示要看是幾維）
       this.ground(ctx, g);

@@ -2885,6 +2885,83 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     fs.readFileSync(new URL('en.js', dir), 'utf8').split('\n').forEach((ln, i) => { if (/^\s*(en|vi): \{ '正'/.test(ln) && ln.includes('…')) eb.push('en.js:' + (i + 1) + ' a floating word (drawn on the canvas) has …'); });
     ok('v0.14.4 the ellipsis in English and Tiếng Việt sits on the baseline like a period: “…” is drawn by a borrowed Latin serif ("Zhan Ellipsis", only U+2026) in both the interface font and 霞鶩文楷, regular and bold, after a letter or a Han character, on the real 3D chapter card, the third Line stretch’s banner and the 越南文 筆陣圖 (霞鶩文楷 always, and Noto Serif TC after a Han character such as 乃…, put its dots mid-height, 0.32–0.44 em up; after a letter Noto Serif TC already drew a 0.9 em Western one on the baseline); every foreign line with … is led by it; no other letter changes width and no line changes height (each … in the interface font is under 0.2 em wider: the borrowed one is 1 em); both foreign font stacks are 繁’s with the borrowed fonts in front; 繁 简 日本語 keep their centred “……” and never load it; no … in Latin strings drawn on the canvas; no page errors', eb.length === 0, eb.length ? eb.slice(0, 6) : seen);
   }
+  // ---- v0.14.5 開場的橫幅墊一張紙籤、擺到不壓介面的地方（使用者：「要的」——問的是給橫幅墊一張跟其他介面一樣的紙籤，並讓小紙籤和右上那排鈕避開它）：
+  //      原本只是浮在畫面上的字（字影），零維、一維與轉場時底下是深色毛氈，對比只有 1.0–1.9 : 1；擺在正中 42% 高，英文一維壓到右上那排鈕、
+  //      「這一關的新字」那張小紙籤壓到標題，三四維壓到人，手機上英文第四章的標題兩頭跑出畫面。
+  //      量：電腦 1280×720 × 繁英越、iPhone 13 橫拿 × 繁英 × 一維第一與第三段、二維正面、三維第一與第三胞、四維入、升維（一到二）、三維換胞：
+  //      自己的紙籤底（不透明九成以上）、三行字對紙籤的對比（底下是黑的最壞情形）不低於 4.5、字不小於 13 點、字不出紙籤、整張在畫面裡；
+  //      不壓到命墨維、筆列、右上那一欄、塗的命條、按鍵說明、印、筆跡欄與字帖、搖桿、筆盤；看得到的小紙籤、正上方的提示不壓到它；
+  //      開場的兩行接起來就是原本那一行（卷 · 章 · 關）；電腦上不蓋住人（三維開場鏡頭還在往身後收，人在畫面上往下走，要跟著重量）；
+  //      出來以後不再跳（乾與第四章的歸：第一陣在淡出時才出來、塗的命條長過來，淡快一點收掉）。
+  //      手機上指著人、指著鈕的小紙籤擺不開就先收著（指著鈕的每幀重擺、先藏），橫幅淡掉以後才出來 ----
+  {
+    const eb = [], seen = {};
+    const CHECK = (o) => {
+      const W = innerWidth, H = innerHeight, err = [];
+      const box = (el) => { if (!el || el.classList.contains('hidden') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') return null; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null; };
+      const ov = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+      const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+      const ban = document.getElementById('banner'), bb = box(ban);
+      if (!bb) return { err: ['banner not shown'] };
+      const bg = getComputedStyle(ban).backgroundColor.match(/[\d.]+/g).map(Number), a = bg.length > 3 ? bg[3] : 1, back = bg.slice(0, 3).map(v => v * a);
+      if (a < 0.9) err.push('slip alpha ' + a);
+      const out = {};
+      for (const id of ['banner-kick', 'banner-title', 'banner-lore']) {
+        const el = document.getElementById(id); if (el.classList.contains('hidden') || !el.textContent) continue;
+        const c = getComputedStyle(el).color.match(/[\d.]+/g).map(Number).slice(0, 3), x = lum(c), y = lum(back), cr = (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05), fs = parseFloat(getComputedStyle(el).fontSize);
+        if (cr < 4.5) err.push(id + ' contrast ' + cr.toFixed(2)); if (fs < 12.95) err.push(id + ' ' + fs + 'px');
+        const rg = document.createRange(); rg.selectNodeContents(el); for (const r of rg.getClientRects()) if (r.width > 1 && (r.left < bb.l - 0.5 || r.right > bb.r + 0.5)) { err.push(id + ' text out of the slip'); break; }
+        out[id.slice(7)] = +cr.toFixed(1) + '@' + fs;
+      }
+      if (bb.l < 0 || bb.t < 0 || bb.r > W || bb.b > H) err.push('off screen ' + [bb.l, bb.t, bb.r, bb.b].map(Math.round));
+      // 右上那一欄分開量狀態框與那排鈕（整欄的外框框進了鈕底下、狀態框旁邊那一塊空的）
+      for (const el of ['bars', 'strokebar', 'status', 'bossbar', 'coach', 'prologue', 'keys', 'seal', 'brush', 'copybook', 'tleft', 'tdash'].map(id => document.getElementById(id)).concat(document.querySelector('#topright .hudbtns'))) { const q = box(el); if (q && ov(bb, q) > 0) err.push('over ' + (el.id ? '#' + el.id : '.hudbtns') + ' ' + Math.round(ov(bb, q))); }
+      for (const d of document.querySelectorAll('#slips .slip, #toasts .toast')) { const q = box(d); if (q && ov(bb, q) > 0) err.push('under ' + d.className + ' ' + d.textContent.slice(0, 16)); }
+      if (o.you) { const y = ZHAN.render.you, cv = document.getElementById('world').getBoundingClientRect(); if (y && ov(bb, { l: cv.left + y[0] - y[2], t: cv.top + y[1] - y[2], r: cv.left + y[0] + y[2], b: cv.top + y[1] + y[2] }) > 0) err.push('over the player'); }
+      if (o.start) { const g = ZHAN.game, k = document.getElementById('banner-kick').textContent, t = document.getElementById('banner-title').textContent, w = ZHAN.ui.where(g.run.loop, g.dim, g.run.page); if (k + ' · ' + t !== w) err.push('kick+title «' + k + ' · ' + t + '» ≠ «' + w + '»'); }
+      return { err, out, box: [bb.l, bb.t, bb.r, bb.b].map(Math.round).join(',') };
+    };
+    const SHIFT = (act) => { const g = ZHAN.game; document.getElementById('banner').classList.add('hidden'); ZHAN.ui.closePanel(); if (act === 'dim') { g.state = 'ascend'; g.ascendGo(); } else g.levelShift(act, act === 'cell' ? 3 : 1); };
+    const FREEZE = () => { const b = document.getElementById('banner'); for (const a of b.getAnimations()) { a.pause(); a.currentTime = 800; } clearTimeout(ZHAN.ui.state.bannerT); };
+    const SC = [['1d-p0', 'dim=1&page=0'], ['1d-p2', 'dim=1&page=2'], ['2d-p0', 'dim=2&page=0'], ['3d-p0', 'dim=3&page=0'], ['3d-p2', 'dim=3&page=2'], ['4d-p0', 'dim=4&page=0'], ['sh-dim12', 'dim=1&page=2', 'dim'], ['sh-cell', 'dim=3&page=2', 'cell']];
+    for (const [dk, opts, langs, sc] of [['desk', { viewport: { width: 1280, height: 720 } }, ['hant', 'en', 'vi'], SC], ['phone', devs8['iPhone 13 landscape'], ['hant', 'en'], SC.filter(x => /1d-p2|2d-p0|3d-p2|4d-p0|sh-cell/.test(x[0]))]]) for (const lang of langs) {
+      const t = await page8(opts, lang, '?autostart=1&diff=normal&dim=1&page=0');
+      for (const [name, q, act] of sc) {
+        await t.p.goto(base + '?autostart=1&diff=normal&' + q, { waitUntil: 'load' }); await t.p.waitForFunction(() => window.ZHAN && ZHAN.game && ZHAN.game.p, null, { timeout: 15000 });
+        if (act) { await t.p.waitForTimeout(400); await t.p.evaluate(SHIFT, act); }
+        const shown = await t.p.waitForFunction(() => { const b = document.getElementById('banner').classList; return !b.contains('hidden') && !b.contains('settle'); }, null, { timeout: 8000 }).then(() => true, () => false);
+        if (!shown) { eb.push(dk + ' ' + lang + ' ' + name + ' banner never shown'); continue; }
+        await t.p.evaluate(FREEZE); await t.p.waitForTimeout(act ? 700 : 600);
+        const r = await t.p.evaluate(CHECK, { start: !act, you: dk === 'desk' && !act });
+        if (r.err.length) eb.push(dk + ' ' + lang + ' ' + name + ' [' + r.box + '] ' + r.err.join('; ')); else seen[dk + ' ' + lang + ' ' + name] = r.box + ' ' + JSON.stringify(r.out);
+      }
+      if (dk === 'desk') {   // 出來以後不再跳：乾（塗）與第四章的歸，第一陣在橫幅淡出時才出來、塗的命條長到它那裡——淡快一點收掉，不跳到別處
+        await t.p.addInitScript(() => { window.__banMv = []; window.__banDone = false; window.__banRate = 0; const hook = () => { const bn = document.getElementById('banner'); if (!bn) return setTimeout(hook, 20); let was = false, last = ''; new MutationObserver(() => { const c = bn.classList, on = !c.contains('hidden') && !c.contains('settle'); if (on && !was) { last = bn.style.left + ',' + bn.style.top; const a = bn.getAnimations()[0]; if (a) a.finished.then(() => { window.__banRate = a.playbackRate; }, () => {}); } if (was && !on) window.__banDone = true; was = on; if (!on) return; const pos = bn.style.left + ',' + bn.style.top; if (pos !== last) { window.__banMv.push(last + ' → ' + pos); last = pos; } }).observe(bn, { attributes: true, attributeFilter: ['class', 'style'] }); }; hook(); });
+        for (const q of ['dim=3&page=7', 'dim=4&page=2']) {
+          await t.p.goto(base + '?autostart=1&diff=normal&' + q, { waitUntil: 'load' });
+          const done = await t.p.waitForFunction(() => window.__banDone, null, { timeout: 8000 }).then(() => true, () => false);
+          const [mv, rate, boss] = await t.p.evaluate(() => [window.__banMv, window.__banRate, !!(window.ZHAN && ZHAN.game.boss)]);
+          if (!done) eb.push('desk ' + lang + ' ' + q + ' banner never came and went');
+          else if (mv.length) eb.push('desk ' + lang + ' ' + q + ' banner jumped after it was shown: ' + mv.join(', '));
+          else seen['desk ' + lang + ' ' + q + ' stays'] = 'fade ×' + rate + (boss ? ' · 塗 up' : '');
+        }
+      }
+      if (dk === 'phone') {   // 手機上擺不開的小紙籤：橫幅亮著時不壓它，淡掉以後出來
+        await t.p.goto(base + '?autostart=1&diff=normal&dim=2&page=0', { waitUntil: 'load' }); await t.p.waitForFunction(() => window.ZHAN && ZHAN.game && ZHAN.game.p && !document.getElementById('banner').classList.contains('hidden') && !document.getElementById('banner').classList.contains('settle'), null, { timeout: 15000 });
+        await t.p.waitForTimeout(100);
+        await t.p.evaluate(() => { ZHAN.ui.slip('v0.14.5 smoke · you', 'you', 'smoke-you'); ZHAN.ui.slip('v0.14.5 smoke · btn', document.getElementById('btn-chars'), 'smoke-btn'); });
+        const r1 = [];
+        for (let k = 0; k < 6; k++) { await t.p.waitForTimeout(150); r1.push(await t.p.evaluate(CHECK, {})); }
+        const bad = r1.filter(r => r.err.length);
+        if (bad.length) eb.push('phone ' + lang + ' slips while the banner is up: ' + bad[0].err.join('; '));
+        const back = await t.p.waitForFunction(() => { const v = (id) => { const d = document.querySelector('#slips [data-tip="' + id + '"]'); return d && getComputedStyle(d).visibility !== 'hidden' && d.getBoundingClientRect().width > 0; }; return document.getElementById('banner').classList.contains('hidden') && v('smoke-you') && v('smoke-btn'); }, null, { timeout: 4000 }).then(() => true, () => false);
+        if (!back) eb.push('phone ' + lang + ' the slips held back by the banner never came out');
+      }
+      if (t.errs.length) eb.push(dk + ' ' + lang + ' ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
+    ok('v0.14.5 the opening banner sits on a paper slip like the rest of the HUD and out of its way: its own slip ground (≥ 90 % opaque), kick, title and lore at ≥ 4.5 : 1 on it even over black (was 1.0–1.9 : 1 on the felt) and ≥ 13 px, text inside the slip, wholly on screen; it covers no HUD piece (bars, stroke row, status box, top-right buttons, boss bar, coach, prologue, keys, seal, brush row, copybook, joystick, dial) and no visible small slip or top toast covers it; kick + “ · ” + title is the old one-line where(); on the desktop it never covers the player, re-measured while the 3D camera settles, and once shown it never jumps (乾 and 4D 歸, where the boss bar grows in while it fades: it fades faster instead); on the phone a slip that cannot fit beside it waits and comes out after it fades — desktop 1280×720 繁 English Tiếng Việt and iPhone 13 landscape 繁 English, Line stretches 1 and 3, the plane’s front, cells 1 and 3, 4D 入, ascending 1→2 and a cell change; no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
+  }
   // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
   const pz = [];
   for (const dev of ['iPhone 13 landscape', 'iPhone 13 Mini landscape', 'Pixel 9 landscape']) for (const lang of ['hant', 'en', 'ja', 'vi']) {

@@ -81,10 +81,16 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .toast.dim { color: var(--dim); }
 @keyframes toast { 0% { opacity: 0; transform: translateY(6px); } 10% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
 
-#banner { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; pointer-events: none !important; animation: banner 1.6s ease forwards; }
-#banner.up { top: 24%; }   /* 一維：線在畫面中間、教程框在下面，橫幅往上讓 */
-#banner-title { font: 46px/1.2 var(--font); color: var(--ink); letter-spacing: .12em; text-shadow: 0 0 12px rgba(239,229,207,.9); white-space: nowrap; }   /* 擠成一行，長的章名由 showBanner 縮字 */
-#banner-lore { font: 17px/1.6 var(--font); color: var(--ink-2); margin-top: 6px; text-shadow: 0 0 8px rgba(239,229,207,1); text-wrap: balance; }   /* v0.11.12：第四章那句長，分行要勻，不留一兩個字在最後一行 */
+/* v0.14.5 開場的橫幅墊一張紙籤（跟其他介面同一套 --slip／--sline／--sring）：v0.13.23 換成深色毛氈以後，零維、一維、三維、四維的橫幅直接浮在氈上，
+   說明那一行（--ink-2）跟氈的對比只有 1.35 : 1。擺在哪由 ui.js 的 placeBanner() 量：頂上那排介面底下、讓開右上那一欄與別的介面、不蓋住人；
+   下面這個位置只在量之前用。標題拆兩行：小字（#banner-kick，--red-2，同說明卡的 .series）是卷與章、轉場的名字，大字是這一關的名字，字跟原本一樣 */
+#banner { position: absolute; left: 50%; top: calc(96px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100vw - 32px)); box-sizing: border-box; padding: 7px 24px 10px; text-align: center; background: var(--slip); border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), 0 8px 20px rgba(60,45,20,.16); pointer-events: none !important; animation: banner 1.6s ease forwards; }
+#banner.placed { transform: none; }
+#banner.settle { visibility: hidden; animation-play-state: paused; }   /* 先藏著量，擺定了才出來（ui.js 的 bannerGo） */
+#banner-kick { font: 15px/1.4 var(--font); color: var(--red-2); letter-spacing: .1em; padding-left: .1em; }
+#banner-title { font: 46px/1.2 var(--font); color: var(--ink); letter-spacing: .12em; padding-left: .12em; white-space: nowrap; }   /* 擠成一行，長的由 showBanner 縮字；縮到底還放不下才折（.wrap） */
+#banner-title.wrap { white-space: normal; text-wrap: balance; }
+#banner-lore { font: 17px/1.6 var(--font); color: var(--ink-2); margin-top: 4px; text-wrap: balance; }   /* v0.11.12：第四章那句長，分行要勻，不留一兩個字在最後一行 */
 @keyframes banner { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* 下方：筆跡欄與字帖 */
@@ -1104,7 +1110,7 @@ html.touch-land #prologue { left: calc(12px + env(safe-area-inset-left, 0px)); }
 /* v0.13.23 平板橫拿（1099 以下、比手機高）：跟窄的電腦視窗一樣釘在下面往上長（bottom: 118px），點與那一格紙露在上面；原本上緣也釘在 --tt，面板從頂撐到底、蓋住序章的點 */
 @media (max-width: 1099px) and (min-height: 561px) { html.touch-land #prologue { top: auto; max-height: calc(100vh - var(--tt, 56px) - 128px - env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - var(--tt, 56px) - 128px - env(safe-area-inset-bottom, 0px)); } }
 html.touch-land #coach-zh, html.touch-land #pro-zh { font-size: 15px; }
-html.touch-land #banner-title { font-size: 30px; } html.touch-land #banner-lore { font-size: 14px; }
+html.touch-land #banner-title { font-size: 30px; line-height: 1.15; } html.touch-land #banner-lore { font-size: 14px; line-height: 1.45; margin-top: 2px; } html.touch-land #banner-kick { font-size: 13px; letter-spacing: .04em; padding-left: .04em; } html.touch-land #banner { padding: 5px 14px 7px; }
 html.touch-land #ascend { top: 50%; padding: 10px 20px; } html.touch-land #ascend-title { font-size: 22px; }
 
 html.touch #coach { bottom: auto; }   /* 1099 以下原本把教程框釘在下面（bottom: 118px），觸控時照 top 排 */
