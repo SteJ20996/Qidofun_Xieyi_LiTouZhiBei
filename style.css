@@ -84,14 +84,13 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 /* v0.14.5 開場的橫幅墊一張紙籤（跟其他介面同一套 --slip／--sline／--sring）：v0.13.23 換成深色毛氈以後，零維、一維、三維、四維的橫幅直接浮在氈上，
    說明那一行（--ink-2）跟氈的對比只有 1.35 : 1。擺在哪由 ui.js 的 placeBanner() 量：頂上那排介面底下、讓開右上那一欄與別的介面、不蓋住人；
    下面這個位置只在量之前用。標題拆兩行：小字（#banner-kick，--red-2，同說明卡的 .series）是卷與章、轉場的名字，大字是這一關的名字，字跟原本一樣 */
-#banner { position: absolute; left: 50%; top: calc(96px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100vw - 32px)); box-sizing: border-box; padding: 7px 24px 10px; text-align: center; background: var(--slip); border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), 0 8px 20px rgba(60,45,20,.16); pointer-events: none !important; animation: banner 1.6s ease forwards; }
+#banner { position: absolute; left: 50%; top: calc(96px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100vw - 32px)); box-sizing: border-box; padding: 7px 24px 10px; text-align: center; background: var(--slip); border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), 0 8px 20px rgba(60,45,20,.16); pointer-events: none !important; opacity: 0; }   /* v0.14.6 淡入淡出改由 ui.js 的 bannerGo() 用 Web Animations 放：開場的 1.6 息，轉場的亮到轉場結束 */
 #banner.placed { transform: none; }
-#banner.settle { visibility: hidden; animation-play-state: paused; }   /* 先藏著量，擺定了才出來（ui.js 的 bannerGo） */
+#banner.settle { visibility: hidden; }   /* 先藏著量，擺定了才出來（ui.js 的 bannerGo） */
 #banner-kick { font: 15px/1.4 var(--font); color: var(--red-2); letter-spacing: .1em; padding-left: .1em; }
 #banner-title { font: 46px/1.2 var(--font); color: var(--ink); letter-spacing: .12em; padding-left: .12em; white-space: nowrap; }   /* 擠成一行，長的由 showBanner 縮字；縮到底還放不下才折（.wrap） */
 #banner-title.wrap { white-space: normal; text-wrap: balance; }
 #banner-lore { font: 17px/1.6 var(--font); color: var(--ink-2); margin-top: 4px; text-wrap: balance; }   /* v0.11.12：第四章那句長，分行要勻，不留一兩個字在最後一行 */
-@keyframes banner { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* 下方：筆跡欄與字帖 */
 #bottom { position: absolute; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px; pointer-events: none !important; }
@@ -1111,6 +1110,9 @@ html.touch-land #prologue { left: calc(12px + env(safe-area-inset-left, 0px)); }
 @media (max-width: 1099px) and (min-height: 561px) { html.touch-land #prologue { top: auto; max-height: calc(100vh - var(--tt, 56px) - 128px - env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - var(--tt, 56px) - 128px - env(safe-area-inset-bottom, 0px)); } }
 html.touch-land #coach-zh, html.touch-land #pro-zh { font-size: 15px; }
 html.touch-land #banner-title { font-size: 30px; line-height: 1.15; } html.touch-land #banner-lore { font-size: 14px; line-height: 1.45; margin-top: 2px; } html.touch-land #banner-kick { font-size: 13px; letter-spacing: .04em; padding-left: .04em; } html.touch-land #banner { padding: 5px 14px 7px; }
+/* v0.14.6 手機上照原樣擺會蓋到人、壓到介面，就一級一級收（ui.js 的 BAN_TIGHT，先藏著量的時候試，出來以後不再變）：1 大字 30 → 22 點；
+   2 再把說明收到 13 點、行距 1.35。都不小於 13 點；字不換、不刪 */
+html.touch-land #banner.tight1 #banner-title, html.touch-land #banner.tight2 #banner-title { font-size: 22px; } html.touch-land #banner.tight2 #banner-lore { font-size: 13px; line-height: 1.35; }
 html.touch-land #ascend { top: 50%; padding: 10px 20px; } html.touch-land #ascend-title { font-size: 22px; }
 
 html.touch #coach { bottom: auto; }   /* 1099 以下原本把教程框釘在下面（bottom: 118px），觸控時照 top 排 */

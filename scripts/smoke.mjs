@@ -2922,7 +2922,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       return { err, out, box: [bb.l, bb.t, bb.r, bb.b].map(Math.round).join(',') };
     };
     const SHIFT = (act) => { const g = ZHAN.game; document.getElementById('banner').classList.add('hidden'); ZHAN.ui.closePanel(); if (act === 'dim') { g.state = 'ascend'; g.ascendGo(); } else g.levelShift(act, act === 'cell' ? 3 : 1); };
-    const FREEZE = () => { const b = document.getElementById('banner'); for (const a of b.getAnimations()) { a.pause(); a.currentTime = 800; } clearTimeout(ZHAN.ui.state.bannerT); };
+    const FREEZE = () => { const b = document.getElementById('banner'); for (const a of b.getAnimations()) { a.pause(); a.currentTime = 800; } };   // v0.14.6 起淡完才收（a.finished），停住動畫就一直亮著
     const SC = [['1d-p0', 'dim=1&page=0'], ['1d-p2', 'dim=1&page=2'], ['2d-p0', 'dim=2&page=0'], ['3d-p0', 'dim=3&page=0'], ['3d-p2', 'dim=3&page=2'], ['4d-p0', 'dim=4&page=0'], ['sh-dim12', 'dim=1&page=2', 'dim'], ['sh-cell', 'dim=3&page=2', 'cell']];
     for (const [dk, opts, langs, sc] of [['desk', { viewport: { width: 1280, height: 720 } }, ['hant', 'en', 'vi'], SC], ['phone', devs8['iPhone 13 landscape'], ['hant', 'en'], SC.filter(x => /1d-p2|2d-p0|3d-p2|4d-p0|sh-cell/.test(x[0]))]]) for (const lang of langs) {
       const t = await page8(opts, lang, '?autostart=1&diff=normal&dim=1&page=0');
@@ -2961,6 +2961,76 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       await t.ctx.close();
     }
     ok('v0.14.5 the opening banner sits on a paper slip like the rest of the HUD and out of its way: its own slip ground (≥ 90 % opaque), kick, title and lore at ≥ 4.5 : 1 on it even over black (was 1.0–1.9 : 1 on the felt) and ≥ 13 px, text inside the slip, wholly on screen; it covers no HUD piece (bars, stroke row, status box, top-right buttons, boss bar, coach, prologue, keys, seal, brush row, copybook, joystick, dial) and no visible small slip or top toast covers it; kick + “ · ” + title is the old one-line where(); on the desktop it never covers the player, re-measured while the 3D camera settles, and once shown it never jumps (乾 and 4D 歸, where the boss bar grows in while it fades: it fades faster instead); on the phone a slip that cannot fit beside it waits and comes out after it fades — desktop 1280×720 繁 English Tiếng Việt and iPhone 13 landscape 繁 English, Line stretches 1 and 3, the plane’s front, cells 1 and 3, 4D 入, ascending 1→2 and a cell change; no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
+  }
+  // ---- v0.14.6 轉場的橫幅亮到轉場結束、手機上蓋到人就收小（使用者：「要的」——問的是讓轉場的橫幅亮到轉場結束，
+  //      手機上橫幅會蓋到人時把大字從 30 點收到 22 點、擺到人上面）：
+  //      轉場的橫幅原本是 CSS 的 1.6 息動畫，轉場 1.8–7.0 息（莫比烏斯環 5.8、摺成正方體 7.0），大半的轉場裡早就淡掉了；
+  //      現在照轉場走了多久放（遊戲每幀最多算 0.05 息，手機掉幀時轉場比牆上的鐘慢）：快走完還亮著、走完就收，遊戲半速時也一樣；開場的照舊 1.6 息。
+  //      手機（iPhone 13 橫拿 × 繁英越 × 一維第一段、二維正面、三維第三胞、四維入）：字都不小於 13 點、出來以後大小不變；
+  //      收了就有用（讓開了人、或少蓋人一半以上：不會字縮了還整個蓋著）；繁體四種都不蓋人（v0.14.5 二維正面、四維入整個蓋住）；一維第三段照原樣（30 點）就放得下，不收 ----
+  {
+    const eb = [], seen = {};
+    {   // 電腦：轉場的亮到最後、開場的照舊
+      const t = await page8({ viewport: { width: 1280, height: 720 } }, 'hant', '?autostart=1&diff=normal&dim=2&page=1');
+      await t.p.waitForFunction(() => window.ZHAN && ZHAN.game && ZHAN.game.p, null, { timeout: 15000 }); await t.p.waitForTimeout(400);
+      const OP = () => { const b = document.getElementById('banner'), g = ZHAN.game; return { hid: b.classList.contains('hidden'), set: b.classList.contains('settle'), op: +getComputedStyle(b).opacity, st: g.state, t: g.shift ? g.shift.t : 0, T: g.shift ? g.shift.T : 0, ti: document.getElementById('banner-title').textContent }; };
+      for (const [kind, slow] of [['mobius', 1], ['arc', 0.5]]) {
+        if (kind === 'arc') { await t.p.goto(base + '?autostart=1&diff=normal&dim=1&page=0', { waitUntil: 'load' }); await t.p.waitForFunction(() => window.ZHAN && ZHAN.game && ZHAN.game.p, null, { timeout: 15000 }); await t.p.waitForTimeout(400); }
+        const ti = await t.p.evaluate(([kind, slow]) => {
+          const g = ZHAN.game; document.getElementById('banner').classList.add('hidden'); ZHAN.ui.closePanel();
+          if (slow !== 1) { const u = g.update.bind(g); g.update = (dt) => u(g.state === 'shift' ? dt * slow : dt); }   // 遊戲半速（像手機掉幀）
+          g.levelShift(kind, kind === 'mobius' ? 2 : 1); return g.shift.T;
+        }, [kind, slow]);
+        // 轉場剩 0.5 息時還亮著（原本 1.6 息就淡完了：莫比烏斯環剩 4.2 息、半速的一維剩 2 息）
+        await t.p.waitForFunction(() => { const g = ZHAN.game; return g.state !== 'shift' || g.shift.t >= g.shift.T - 0.5; }, null, { timeout: 20000, polling: 16 });
+        const late = await t.p.evaluate(OP);
+        if (late.st !== 'shift' || late.hid || late.set || late.op < 0.95) eb.push(kind + ' ×' + slow + ' at T−0.5: ' + JSON.stringify(late));
+        // 走完：轉場的橫幅收了（換成這一關的開場橫幅也算）
+        await t.p.waitForFunction(() => ZHAN.game.state !== 'shift', null, { timeout: 20000, polling: 16 });
+        const end = await t.p.evaluate(OP);
+        if (end.ti === late.ti && !end.hid && end.op > 0.1 && !(kind === 'arc')) eb.push(kind + ' ×' + slow + ' still up after the shift: ' + JSON.stringify(end));
+        if (kind === 'arc') { const r = await t.p.evaluate(() => { const b = document.getElementById('banner'); return { kick: document.getElementById('banner-kick').textContent, op: +getComputedStyle(b).opacity }; }); if (/線捲起來|The Line Curls/.test(r.kick) && r.op > 0.1) eb.push('arc ×' + slow + ' the shift banner outlived the shift: ' + JSON.stringify(r)); }
+        seen[kind + ' ×' + slow] = 'T ' + ti + ' · at T−0.5 op ' + late.op.toFixed(2) + ' · after: ' + (end.hid ? 'hidden' : end.ti + ' ' + end.op.toFixed(2));
+      }
+      // 開場的照舊：1.6 息淡完、收掉
+      await t.p.goto(base + '?autostart=1&diff=normal&dim=2&page=0', { waitUntil: 'load' });
+      await t.p.waitForFunction(() => { const c = document.getElementById('banner').classList; return window.ZHAN && !c.contains('hidden') && !c.contains('settle'); }, null, { timeout: 15000 });
+      const t0 = Date.now(); await t.p.waitForTimeout(900); const mid = await t.p.evaluate(OP);
+      const gone = await t.p.waitForFunction(() => document.getElementById('banner').classList.contains('hidden'), null, { timeout: 4000, polling: 16 }).then(() => Date.now() - t0, () => -1);
+      if (mid.op < 0.95 || gone < 0 || gone > 2000) eb.push('opening banner: at 0.9 s op ' + mid.op + ', hidden after ' + gone + ' ms');
+      seen['opening'] = 'op ' + mid.op.toFixed(2) + ' at 0.9 s, hidden ' + gone + ' ms after it showed';
+      if (t.errs.length) eb.push('desk ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
+    for (const lang of ['hant', 'en', 'vi']) {   // 手機：收小
+      const t = await page8(devs8['iPhone 13 landscape'], lang, '?autostart=1&diff=normal&dim=1&page=0');
+      for (const q of ['dim=1&page=0', 'dim=1&page=2', 'dim=2&page=0', 'dim=3&page=2', 'dim=4&page=0']) {
+        await t.p.goto(base + '?autostart=1&diff=normal&' + q, { waitUntil: 'load' });
+        const ok1 = await t.p.waitForFunction(() => { const c = document.getElementById('banner').classList; return window.ZHAN && !c.contains('hidden') && !c.contains('settle'); }, null, { timeout: 15000 }).then(() => true, () => false);
+        if (!ok1) { eb.push('phone ' + lang + ' ' + q + ' banner never shown'); continue; }
+        const sizes = new Set();
+        for (let k = 0; k < 5; k++) { sizes.add(await t.p.evaluate(() => { const r = document.getElementById('banner').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })); await t.p.waitForTimeout(90); }
+        await t.p.evaluate(() => { for (const a of document.getElementById('banner').getAnimations()) { a.pause(); a.currentTime = 800; } });
+        const r = await t.p.evaluate(() => {
+          const $ = (id) => document.getElementById(id), b = $('banner').getBoundingClientRect(), y = ZHAN.render.you, cv = $('world').getBoundingClientRect();
+          const fs = (id) => parseFloat(getComputedStyle($(id)).fontSize);
+          const you = y ? { l: cv.left + y[0] - y[2], t: cv.top + y[1] - y[2], r: cv.left + y[0] + y[2], b: cv.top + y[1] + y[2] } : null;
+          const ov = you ? Math.max(0, Math.min(b.right, you.r) - Math.max(b.left, you.l)) * Math.max(0, Math.min(b.bottom, you.b) - Math.max(b.top, you.t)) : 0;
+          return { lv: ZHAN.ui.state.banTight, cover: you ? ov / ((you.r - you.l) * (you.b - you.t)) : 0, kick: fs('banner-kick'), title: fs('banner-title'), lore: fs('banner-lore') };
+        });
+        const tag = 'phone ' + lang + ' ' + q.replace('dim=', 'd').replace('&page=', 'p');
+        if (Math.min(r.kick, r.title, r.lore) < 12.95) eb.push(tag + ' text below 13 px ' + JSON.stringify(r));
+        if (sizes.size > 1) eb.push(tag + ' resized after it was shown: ' + [...sizes].join(' → '));
+        if (r.lv > 0 && r.cover > 0.5) eb.push(tag + ' shrank to level ' + r.lv + ' and still covers ' + Math.round(r.cover * 100) + '% of the player');   // 收一級至少要少蓋人一半
+        if (lang === 'hant' && r.cover > 0.1) eb.push(tag + ' covers ' + Math.round(r.cover * 100) + '% of the player');
+        if (lang === 'hant' && q === 'dim=1&page=2' && r.lv !== 0) eb.push(tag + ' shrank although the full size fits (level ' + r.lv + ')');
+        if (lang === 'hant' && (q === 'dim=2&page=0' || q === 'dim=4&page=0') && r.lv === 0) eb.push(tag + ' did not shrink (it covers the player at full size)');
+        seen[tag] = 'lv' + r.lv + ' ' + r.title + '/' + r.lore + 'px · covers ' + Math.round(r.cover * 100) + '%';
+      }
+      if (t.errs.length) eb.push('phone ' + lang + ' ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
+    ok('v0.14.6 a transition banner stays up until the transition ends and the phone banner shrinks to clear the player: the Möbius strip (5.8 s) and a Line stretch at half game speed (as on a phone dropping frames) are still fully up 0.5 s before the end and gone once it ends (they faded at 1.6 s before); the opening banner still fades within 1.6 s; on iPhone 13 landscape (繁 English Tiếng Việt, Line 1 and 3, the plane’s front, cell 3, 4D 入) every line stays ≥ 13 px, the banner never resizes once shown, it only shrinks (title 30 → 22 px, then the sentence 14 → 13 px) when that clears the player or uncovers at least half of it, 繁 never covers the player (it covered the front and 4D 入 whole), and the Line’s third stretch keeps its full size; no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
   }
   // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
   const pz = [];
