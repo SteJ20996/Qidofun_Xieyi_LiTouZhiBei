@@ -281,10 +281,21 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 @keyframes aim-march { to { stroke-dashoffset: -20; } }
 /* v0.13.7 第一次發生時的小紙籤：從那一處浮起、幾息後淡掉，點不到、不擋遊戲 */
 #slips { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
-.slip { position: absolute; max-width: min(300px, calc(100vw - 24px)); padding: 7px 12px 8px; background: rgba(246,239,223,.97); color: var(--ink); border: 1px solid var(--sline); border-left: 4px solid var(--red); box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.16); font: 15px/1.55 var(--ui); animation: slip-in .38s cubic-bezier(.2,.9,.3,1.15) both; transition: opacity .55s, transform .55s; }
+.slip { position: absolute; max-width: min(300px, calc(100vw - 24px)); padding: 7px 12px 8px; background: rgba(246,239,223,.97); color: var(--ink); border: 1px solid var(--sline); border-left: 4px solid var(--red); box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.16); font: 15px/1.55 var(--ui); animation: slip-in .38s cubic-bezier(.2,.9,.3,1.15) backwards; transition: opacity .55s, transform .55s; }
+/* v0.14.8 手機上拿掉的開場說明改用小紙籤再說一次（ui.js 的 loreSlip）：擺好就不動，人或敵走到它底下，那一處開一個透光的洞（ui.js 的 slipUnder 寫 mask-image，
+   幾個洞取交集）；洞佔了三成以上才整張淡到三成（.under）。mask 照紙籤四周各大 24 點（mask-size、mask-position，ui.js 的 LORE_PAD），不裁框外的絹圈與影子；
+   .out 寫在後面，收的時候照樣淡到沒有。
+   浮起來的動畫原本是 both：滑完了動畫的 opacity: 1 一直蓋著，.out 從來沒淡過（到時間一下就不見）、.under 也淡不下去——改成 backwards，滑完就交回樣式表 */
+/* 說明紙籤另放 #lore：跟 #tags 一樣是 z 5、排在它前面，所以名籤、題字蓋在它上面（初見名籤比它晚 0.2–0.7 息出來，四邊都擠的時候疊上來，
+   原本被它壓著、只從洞裡露出半截）；別的小紙籤照舊在 #slips（z 6），蓋在名籤上面 */
+#lore { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.slip.lore { transition: opacity .3s, transform .55s, left .3s ease, top .3s ease;   /* 版面挪了照新的版面重擺時滑過去（ui.js 的 slipUnder） */
+  mask-repeat: no-repeat; mask-clip: no-clip; mask-size: calc(100% + 48px) calc(100% + 48px); mask-position: -24px -24px; mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat; -webkit-mask-size: calc(100% + 48px) calc(100% + 48px); -webkit-mask-position: -24px -24px; }
+.slip.under { opacity: .3; }
 .slip.out { opacity: 0; transform: translateY(-8px); }
 @keyframes slip-in { from { opacity: 0; transform: translateY(12px) rotate(-1.5deg); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .slip, #aim .aim-ring { animation: none; } .slip { transition: opacity .3s; } }
+@media (prefers-reduced-motion: reduce) { .slip, #aim .aim-ring { animation: none; } .slip, .slip.lore { transition: opacity .3s; } }
 /* v0.13.10 提示分四種、貼在發生的地方（ui.js 的 tagToast／syncTags）：
    小紙籤 .you（人身旁）、貼條 .bar（墨條、字帖那一格，小尖角對著它）、名籤 .meet（敵頭上，跟著敵走；初見 .first 多一行說明）、題字 .ev（事發處，蓋下去） */
 #tags { position: fixed; inset: 0; pointer-events: none; z-index: 5; }

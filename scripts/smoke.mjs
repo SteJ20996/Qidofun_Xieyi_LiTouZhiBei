@@ -3141,6 +3141,135 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     }
     ok('v0.14.7 on phones a transition banner folds its sentence away 1.6 s after it shows and an opening banner that still covers the player after shrinking drops its sentence: on iPhone 13 landscape (繁 English) ascending 3→4 and entering the Möbius strip still show the sentence at 1 s and have folded it by 2.3 s (class fold, no height), the top, left and width stay put and only the sentence’s height (+2 px) goes, kick and title stay ≥ 13 px, and it is still fully up 0.5 s before the end; a Line stretch (1.8 s) and a cell change (2.2 s) never fold; the next banner gets its sentence back; reduced motion folds at once; desktop 1280×720 and iPad Mini do not fold; on the first iPhone SE the Vietnamese 3→4 banner (302 px tall, over the HUD when it showed) slides once, in one direction, to a spot clear of the HUD as it folds and then stays; openings: iPhone 13 English plane front and Vietnamese 4D 入 drop the sentence (level 3), title 20–22 px, clear of the player and the HUD, never resizing once shown; 繁 plane front fits at level 1–2 with its sentence; iPad Mini English plane front keeps the full size; no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
   }
+  // ---- v0.14.8 手機上拿掉的開場說明，橫幅收了以後改用一張小紙籤在人旁邊再說一次（使用者：「要的」——問的是：
+  //      手機上被拿掉的開場說明，要不要等橫幅淡掉以後，改用一張小紙籤在人旁邊再說一次？只在手機上、而且只在拿掉的時候才出）：
+  //      iPhone 13 橫拿英文二維正面（第三級）：橫幅收了出一張說明紙籤（別的字擋路時最多等 LORE_HOLD），字就是橫幅拿掉的那一句、13 點、
+  //      寬不過 440、整張在畫面裡、不壓要按的、不蓋人，擺好不動（版面挪了才照新的版面重擺）；人走到它底下，那一處開一個透光的洞、
+  //      整張不淡、照樣算時間；十六個敵擠在底下（洞佔了三成以上）才整張淡下去、不算時間，散了就濃回來、敵的洞也沒了；暫停不算時間，算夠了就收；
+  //      同一次開著遊戲再進同一關不再說；「這一關的新字」讓開橫幅時不蓋人；繁體二維正面（說明留在橫幅上）、電腦、平板都不出；
+  //      十三筆的教學開著時等它教完才出；第四章的教程開著時（四維入第一次來，教程會教）不說；
+  //      第一代 SE 英文四維歸怎麼擺都削到要按的、或三成以上壓在介面上：不出 ----
+  {
+    const eb = [], seen = {}, r1 = (v) => Math.round(v);
+    const SL = () => {
+      const $ = (id) => document.getElementById(id), d = document.querySelector('#lore .slip.lore'); if (!d) return null;
+      const box = (el) => { if (!el || el.classList.contains('hidden') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') return null; const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0 ? q : null; };
+      const ov = (a, c) => Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left)) * Math.max(0, Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top));
+      const q = d.getBoundingClientRect(), y = ZHAN.render.you, cv = $('world').getBoundingClientRect(), cs = getComputedStyle(d);
+      const you = y ? { left: cv.left + y[0] - y[2], top: cv.top + y[1] - y[2], right: cv.left + y[0] + y[2], bottom: cv.top + y[1] + y[2] } : null;
+      let hard = 0, soft = 0;   // 要按的（筆盤、搖桿、閃、右上那排鈕、教程框、序章面板、按鍵說明）一點都不能壓；別的介面只記下來
+      for (const el of ['strokebar', 'tleft', 'tdash', 'coach', 'prologue', 'keys'].map(id => $(id)).concat(document.querySelector('#topright .hudbtns'))) { const b = box(el); if (b) hard += ov(q, b); }
+      for (const el of ['bars', 'status', 'bossbar', 'seal', 'brush', 'copybook'].map(id => $(id))) { const b = box(el); if (b) soft += ov(q, b); }
+      return { text: d.textContent, l: q.left, t: q.top, w: q.width, h: q.height, fs: parseFloat(cs.fontSize), op: +cs.opacity, under: d.classList.contains('under'), mask: cs.maskImage,
+        hs: (d._hs || []).map(o => o.map(Math.round)), moves: d._moves, sx: y ? cv.left + y[0] : null, sy: y ? cv.top + y[1] : null,
+        inView: q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight, hard, soft, yo: you ? ov(q, you) : -1, life: d._life, read: d._read, age: d._age };
+    };
+    const shownB = (p) => p.waitForFunction(() => { const c = document.getElementById('banner').classList; return !c.contains('hidden') && !c.contains('settle'); }, null, { timeout: 15000, polling: 16 }).then(() => true, () => false);
+    const hiddenB = (p) => p.waitForFunction(() => document.getElementById('banner').classList.contains('hidden'), null, { timeout: 15000, polling: 16 }).then(() => true, () => false);
+    const loreIn = (p, ms) => p.waitForFunction(() => !!document.querySelector('#lore .slip.lore'), null, { timeout: ms, polling: 16 }).then(() => true, () => false);
+    {
+      const t = await page8(devs8['iPhone 13 landscape'], 'en', '?autostart=1&diff=normal&dim=2&page=0'), p = t.p;
+      // 「這一關的新字」（指著右上的字表）讓開橫幅時不蓋人：開場到說明紙籤出來以後兩息，每一幀看一次（第一陣出來時版面還會挪）
+      await p.evaluate(() => { window.__nc = []; let t1 = 0; const f = () => { const n = document.querySelector('#slips .slip[data-tip="newchars"]'), y = ZHAN.render.you, cv = document.getElementById('world').getBoundingClientRect(); if (n && y && n.style.visibility !== 'hidden' && !n.classList.contains('out')) { const q = n.getBoundingClientRect(); window.__nc.push(Math.round(Math.max(0, Math.min(q.right, cv.left + y[0] + y[2]) - Math.max(q.left, cv.left + y[0] - y[2])) * Math.max(0, Math.min(q.bottom, cv.top + y[1] + y[2]) - Math.max(q.top, cv.top + y[1] - y[2])))); } if (!t1 && document.querySelector('#lore .slip.lore')) t1 = performance.now(); if ((!t1 || performance.now() - t1 < 2000) && window.__nc.length < 4000) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+      if (!await shownB(p)) eb.push('en d2p0 banner never shown');
+      const b0 = await p.evaluate(() => ({ lv: ZHAN.ui.state.banTight, lore: document.getElementById('banner-lore').textContent }));
+      if (b0.lv !== 3) eb.push('en d2p0 banner not at level 3: ' + b0.lv);
+      await hiddenB(p); const t0 = Date.now(), got = await loreIn(p, 11000), dt = Date.now() - t0;
+      if (got) await p.waitForTimeout(450);   // 浮起來的那 0.38 息還斜著、往下錯開：滑完再量
+      const a = got ? await p.evaluate(SL) : null;
+      if (!got || dt > 9500) eb.push('en d2p0 lore slip ' + (got ? 'late: ' + dt + ' ms' : 'missing'));
+      await p.waitForTimeout(1600);
+      const nc = await p.evaluate(() => window.__nc);
+      if (!nc.length || nc.some(v => v > 0)) eb.push('newchars slip ' + (nc.length ? 'covered the player: max ' + Math.max(...nc) + ' px²' : 'never seen'));
+      seen['newchars'] = nc.length + ' frames, max over the player ' + (nc.length ? Math.max(...nc) : '-') + ' px²';
+      if (a) {
+        if (a.text !== b0.lore || !a.text) eb.push('en d2p0 lore slip text is not the dropped sentence: ' + JSON.stringify([a.text, b0.lore]));
+        if (a.fs < 12.95 || a.w > 441 || !a.inView || a.hard > 0 || a.yo > 0) eb.push('en d2p0 lore slip size or place: ' + JSON.stringify(a));
+        if (a.life !== Math.max(4200, 2200 + a.text.length * 45)) eb.push('en d2p0 lore slip life ' + a.life);
+        const a2 = await p.evaluate(SL);
+        if (!a2 || ((Math.abs(a2.l - a.l) > 0.5 || Math.abs(a2.t - a.t) > 0.5) && a2.moves === a.moves)) eb.push('en d2p0 lore slip moved without a layout change: ' + JSON.stringify([a, a2]));
+        // 說明紙籤在名籤、題字底下那一層（#lore 跟 #tags 同一層、排在它前面），別的小紙籤照舊蓋在名籤上面
+        const lay = await p.evaluate(() => { const $ = (id) => document.getElementById(id), z = (id) => +getComputedStyle($(id)).zIndex;
+          return { inLore: !!document.querySelector('#lore .slip.lore') && !document.querySelector('#slips .slip.lore'), lore: z('lore'), tags: z('tags'), slips: z('slips'), before: !!($('lore').compareDocumentPosition($('tags')) & Node.DOCUMENT_POSITION_FOLLOWING) }; });
+        if (!lay.inLore || lay.lore > lay.tags || (lay.lore === lay.tags && !lay.before) || lay.slips <= lay.tags) eb.push('lore slip should sit under the tags, other slips above them: ' + JSON.stringify(lay));
+        seen['en d2p0'] = r1(a.w) + '×' + r1(a.h) + ' at ' + r1(a.l) + ',' + r1(a.t) + ', ' + dt + ' ms after the banner, ' + a.fs + ' px, life ' + a.life + ' ms, soft HUD ' + r1(a.soft) + ' px²';
+        await p.evaluate(() => { const g = ZHAN.game; g.foes = []; g.hz = []; g.introT = 1e9; });   // 清場、不再出陣：只看人與自己擺的敵
+        const mv = await p.evaluate(() => { const g = ZHAN.game, R = ZHAN.render, q = document.querySelector('#lore .slip.lore').getBoundingClientRect(), cv = document.getElementById('world').getBoundingClientRect();
+          window.__was = [g.p.x, g.p.y]; const [x, y] = R.toWorld((q.left + q.right) / 2 - cv.left, (q.top + q.bottom) / 2 - cv.top);
+          g.p.x = Math.min(Math.max(x, 0.6), ZHAN.R.W - 0.6); g.p.y = Math.min(Math.max(y, 0.6), ZHAN.R.H - 0.6); return [g.p.x, g.p.y]; });
+        await p.waitForTimeout(200);
+        const u0 = await p.evaluate(SL); await p.waitForTimeout(1000); const u1 = await p.evaluate(SL);
+        const inside = u1 && u1.sx >= u1.l && u1.sx <= u1.l + u1.w && u1.sy >= u1.t && u1.sy <= u1.t + u1.h;
+        const hole = u1 && u1.hs.find(o => Math.abs(o[0] - u1.sx) <= 1.5 && Math.abs(o[1] - u1.sy) <= 1.5);
+        if (!inside) eb.push('could not put the player under the lore slip: ' + JSON.stringify(mv));
+        else if (!hole || u1.mask === 'none' || u1.under || u1.op < 0.9 || u1.read - u0.read < 700) eb.push('the player under the lore slip should open a hole there, keep it unfaded and keep counting: ' + JSON.stringify([u0, u1]));
+        seen['player under'] = (hole ? 'hole ' + hole[2] + '×' + hole[3] + ' px at the player' : 'no hole') + ', op ' + (u1 ? u1.op.toFixed(2) : '-') + ', read +' + (u1 ? r1(u1.read - u0.read) : '-') + ' ms in 1 s';
+        await p.evaluate(() => { const g = ZHAN.game; g.p.x = window.__was[0]; g.p.y = window.__was[1]; });
+        // 十六個不動的墨點擠在紙籤底下（四乘四）：洞佔了三成以上，整張淡下去、不算時間（九個在 200 點寬的紙籤底下只佔 29%）
+        await p.evaluate(() => { const g = ZHAN.game, R = ZHAN.render, q = document.querySelector('#lore .slip.lore').getBoundingClientRect(), cv = document.getElementById('world').getBoundingClientRect();
+          for (let i = 0; i < 16; i++) { const [x, y] = R.toWorld(q.left + q.width * (i % 4 + 0.5) / 4 - cv.left, q.top + q.height * (Math.floor(i / 4) + 0.5) / 4 - cv.top);
+            const e = FOES.spawn(g, '丶', Math.min(Math.max(x, 0.6), ZHAN.R.W - 0.6), Math.min(Math.max(y, 0.6), ZHAN.R.H - 0.6), {}); e.spawnT = 0; e.stunT = 1e9; } });
+        await p.waitForTimeout(250); const f0 = await p.evaluate(SL); await p.waitForTimeout(800); const f1 = await p.evaluate(SL);
+        if (!f1 || !f1.under || f1.op > 0.45 || f1.read - f0.read > 60 || f1.age - f0.age < 500) eb.push('sixteen foes under the lore slip should fade it and stop the clock: ' + JSON.stringify([f0, f1]));
+        seen['crowded'] = (f1 ? f1.hs.length + ' holes, op ' + f1.op.toFixed(2) + ', read +' + r1(f1.read - f0.read) + ' / age +' + r1(f1.age - f0.age) : '-') + ' ms in 0.8 s';
+        await p.evaluate(() => { ZHAN.game.foes = []; });
+        await p.waitForTimeout(500); const u2 = await p.evaluate(SL);
+        const left = u2 ? u2.hs.filter(o => Math.abs(o[0] - u2.sx) > 1.5 || Math.abs(o[1] - u2.sy) > 1.5) : null;   // 人站在紙籤旁邊時，人那一個洞會削到紙籤的邊：只看敵的洞
+        if (!u2 || u2.under || u2.op < 0.9 || left.length) eb.push('lore slip did not come back once the foes were gone: ' + JSON.stringify(u2));
+        await p.evaluate(() => ZHAN.ui.setPause(true)); const s0 = await p.evaluate(SL); await p.waitForTimeout(500); const s1 = await p.evaluate(SL); await p.evaluate(() => ZHAN.ui.setPause(false));
+        if (!s1 || s1.age - s0.age > 60) eb.push('lore slip aged while paused: ' + (s1 ? r1(s1.age - s0.age) : 'gone'));
+        await p.evaluate(() => { const d = document.querySelector('#lore .slip.lore'); d._life = d._read + 150; });
+        const gone = await p.waitForFunction(() => !document.querySelector('#lore .slip.lore'), null, { timeout: 2500 }).then(() => true, () => false);
+        if (!gone) eb.push('lore slip did not leave once its time was read');
+        await p.evaluate(() => ZHAN.game.startPage(0));   // 同一次開著遊戲再進同一關
+        await shownB(p); const lv2 = await p.evaluate(() => ZHAN.ui.state.banTight); await hiddenB(p);
+        const again = await loreIn(p, 1500);
+        if (lv2 !== 3 || again) eb.push('same level again: level ' + lv2 + (again ? ', said again' : ''));
+        seen['again'] = 'lv' + lv2 + (again ? ' said again' : ', not said again');
+      }
+      if (t.errs.length) eb.push('en d2p0 ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
+    for (const [k, opts, lang] of [['iPhone 13 hant', devs8['iPhone 13 landscape'], 'hant'], ['desk en', { viewport: { width: 1280, height: 720 } }, 'en'], ['iPad Mini en', devs8['iPad Mini landscape'], 'en']]) {   // 說明還在橫幅上、電腦、平板：不出
+      const t = await page8(opts, lang, '?autostart=1&diff=normal&dim=2&page=0');
+      await shownB(t.p); const lv = await t.p.evaluate(() => ZHAN.ui.state.banTight); await hiddenB(t.p);
+      const got = await loreIn(t.p, 1500);
+      if (got || lv === 3) eb.push(k + ' got a lore slip (level ' + lv + ')');
+      seen[k] = 'lv' + lv + (got ? ', slip!' : ', no slip');
+      if (t.errs.length) eb.push(k + ' ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
+    {   // 第一代 SE（320 點高）英文四維歸：怎麼擺都削到要按的、或紙籤三成以上壓在介面上（狀態框、命墨維、俯視圖、w 尺）——不出，記在 loreSkip
+      const t = await page8(devs8['iPhone SE landscape'], 'en', '?autostart=1&diff=normal&dim=4&page=2'), p = t.p;
+      await shownB(p); const lv = await p.evaluate(() => ZHAN.ui.state.banTight); await hiddenB(p);
+      const r = await p.waitForFunction(() => document.querySelector('#lore .slip.lore') ? 'slip' : ZHAN.ui.state.loreSkip, null, { timeout: 11000, polling: 50 }).then(h => h.jsonValue(), () => 'timeout');
+      if (lv !== 3 || r !== '4.2') eb.push('SE en 4D 歸 (no room): level ' + lv + ', got ' + r);
+      seen['SE en 4D 歸'] = 'lv' + lv + ', ' + (r === '4.2' ? 'not shown (no room)' : r);
+      if (t.errs.length) eb.push('SE en d4p2 ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
+    for (const [unset, want] of [['x13', 'after'], ['tut4', 'never']]) {   // 教程開著：十三筆的教學等它教完才出；第四章的教程（四維入第一次來）不說
+      const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, devs8['iPhone 13 landscape'])), p = await ctx.newPage(), errs = [];
+      p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+      await p.addInitScript((un) => { try { localStorage.setItem('xieyi.lang', 'en'); localStorage.setItem('xieyi.zhan.lesson', 'off'); for (const k of ['tut3', 'tut4', 'x13']) if (k !== un) localStorage.setItem('xieyi.zhan.' + k, '1'); } catch (e) {} }, unset);
+      await p.goto(base + '?autostart=1&diff=normal&dim=4&page=0', { waitUntil: 'load' }); await p.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 });
+      await shownB(p); const s0 = await p.evaluate(() => ({ lv: ZHAN.ui.state.banTight, kind: ZHAN.game.tutor && ZHAN.game.tutor.kind })); await hiddenB(p);
+      const early = await loreIn(p, 900);
+      await p.evaluate(() => { if (ZHAN.game.tutor) TUTOR.skip(ZHAN.game); });
+      const late = await loreIn(p, 11000);
+      if (late && unset === 'x13') {   // 還亮著就到了下一段：下一個橫幅一出來就收掉它（轉場裡不在玩、不算時間，原本會一直亮到下一段）
+        await p.evaluate(() => ZHAN.game.enterLevel(1));
+        const gone = await p.waitForFunction(() => !document.querySelector('#lore .slip.lore'), null, { timeout: 1200 }).then(() => true, () => false);
+        if (!gone) eb.push('4D: the next banner did not clear the lore slip still showing');
+        seen['next banner'] = gone ? 'cleared the old slip' : 'old slip stayed';
+      }
+      if (s0.lv !== 3 || early || late !== (want === 'after')) eb.push('4D 入 with ' + unset + ' unset: ' + JSON.stringify(s0) + ' slip during ' + early + ', after skipping ' + late);
+      seen['tutor ' + s0.kind] = (early ? 'slip during' : 'no slip during') + ', ' + (late ? 'slip after skipping' : 'no slip after skipping');
+      if (errs.length) eb.push(unset + ' ' + errs.slice(0, 2).join(' / '));
+      await ctx.close();
+    }
+    ok('v0.14.8 on phones an opening banner that dropped its sentence says it again on a slip beside the player once the banner is gone: on iPhone 13 landscape the English plane front (level 3) gets a slip after the banner hides (waiting at most LORE_HOLD while other text is in the way), with exactly the dropped sentence, 13 px, ≤ 440 px wide, on screen, clear of the controls and the player, and it only moves when the layout changes; the player under it opens a see-through hole there while the slip stays unfaded and keeps counting; sixteen foes crowding under it (holes over 30%) fade it and stop the clock, and it comes back with no foe holes once they are gone; pause does not count, and it leaves once its time is read; the same level again in the same session does not repeat it; the “New this level” slip never covers the player while dodging the banner; 繁 plane front (sentence kept on the banner), desktop 1280×720 and iPad Mini get none; with the 13-stroke lesson on, the slip waits until the lesson ends, and the next banner clears it while it still shows; it sits in its own layer under the name tags (#lore before #tags) while other slips stay above them; with the chapter-4 tutorial on (it teaches 4D 入) it is dropped; on the 320-pt-high first-gen SE the English 4D 歸 has no spot clear of the controls with under 30% of the slip on the interface, so it is not shown (loreSkip names the level); no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
+  }
   // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
   const pz = [];
   for (const dev of ['iPhone 13 landscape', 'iPhone 13 Mini landscape', 'Pixel 9 landscape']) for (const lang of ['hant', 'en', 'ja', 'vi']) {

@@ -72,7 +72,7 @@
   const render = new Renderer($('world'));
   TUTOR.attach(game);
   VIVID.attach(game, render);   // v0.13.24 畫面更生動（src/vivid.js）：只畫主畫面這一局
-  const ui = { keysMan: null, keysLv: '', keysWrote: false, keysSig: '', panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '', fitSig: '', sbBottom: 0, startSig: '', readyAt: {} };
+  const ui = { keysMan: null, keysLv: '', keysWrote: false, keysSig: '', panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '', fitSig: '', sbBottom: 0, startSig: '', readyAt: {}, banLore: null, loreDue: null, loreSeen: {}, loreSig: '', loreCalm: 0, loreHold: 0, loreKey: '', loreSkip: '' };
 
   // ---------- 面板 ----------
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -379,7 +379,7 @@
     if (game.state === 'play' && !game.drill) { game.clearNow(); if (game.state === 'play') game.saveRun(game.homeSave()); }   // 起始頁的三維教程是練習，回主頁不存（v0.13.14）；寫完了、還在停那一息蓋印：照寫完存（v0.13.26）
     game.endDrill();
     game.state = 'start'; game.tutor = null; ui.card = null;
-    ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue', 'aim'].forEach(id => show(id, false)); $('slips').innerHTML = ''; tagClear(); holdLogo(); show('start', true);
+    ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue', 'aim'].forEach(id => show(id, false)); $('slips').innerHTML = ''; $('lore').innerHTML = ''; tagClear(); holdLogo(); show('start', true);
     renderStart(); MARK.play();   // 回到主頁，標誌再寫一次（標題等它起筆一起砸）
   }
   // opts：{ prologue: 從序章開始, tutorial: 一維教程, dim: 直接從第幾章開始（四維樣板鈕） }
@@ -486,6 +486,8 @@
     b.classList.remove('tight1', 'tight2', 'tight3', 'fold');
     for (const a of $('banner-lore').getAnimations()) a.cancel();   // v0.14.7 上一個轉場的橫幅收起的說明，放回來
     ui.banFit = ''; ui.banSig = ''; ui.banT0 = performance.now(); ui.banCalm = 0; ui.banShift = sh || null; ui.banTight = 0; ui.banAnim = null; ui.banOut = 0; ui.banFold = false;
+    ui.banLore = null; ui.loreDue = null; ui.loreHold = 0; ui.loreCalm = 0;   // v0.14.8 換了下一個橫幅（下一關、轉場）：上一關還沒說出來的說明紙籤就不說了
+    for (const d of $('lore').children) if (!d._gone) { d._gone = true; d.classList.add('out'); setTimeout(() => d.remove(), 600); }   // 還亮著的也收掉（轉場裡不在玩、不算時間，原本會一直亮到下一關）
     unplaceBanner(); placeBanner();
   }
   // v0.14.6 淡入淡出（原本是 CSS 的 1.6 息動畫，轉場要 1.8–7.0 息，大半的轉場裡橫幅早就淡掉了）：淡入 0.24 息、淡出 0.32 息，中間亮著。
@@ -499,6 +501,7 @@
     const D = live ? Math.max(BAN_IN + BAN_OUT + 160, (sh.T - sh.t) * 1000) : BAN_PAGE;
     const a = b.animate([{ opacity: 0, easing: 'ease' }, { opacity: 1, offset: BAN_IN / D, easing: 'ease' }, { opacity: 1, offset: 1 - BAN_OUT / D, easing: 'ease' }, { opacity: 0 }], { duration: D, fill: 'forwards' });
     ui.banAnim = a; ui.banOut = D - BAN_OUT; ui.banFrom = live ? sh.t : 0; if (!live) ui.banShift = null;
+    if (!live && ui.banTight === 3 && ui.banLore && !ui.loreSeen[ui.banLore.key]) ui.loreDue = ui.banLore;   // v0.14.8 拿掉了說明：橫幅淡完收了改用小紙籤再說一次（loreSlip）
     a.finished.then(() => { if (ui.banAnim === a) b.classList.add('hidden'); }, () => {});   // 淡完就收（換了下一個橫幅的不管）
     // 藏著量的時候先出來的小紙籤（指著人的擺好就不再動）：被它蓋到的重擺一次，讓開它
     const bq = bannerBox(); if (bq) for (const d of [...$('slips').children]) { const q = rectOf(d); if (q && q.l < bq.r && q.r > bq.l && q.t < bq.b && q.b > bq.t) placeSlip(d); }
@@ -538,6 +541,44 @@
     }
     b.classList.add('fold');
     lo.animate([{ height: lo.offsetHeight + 'px', marginTop: mt, opacity: 1 }, { height: '0px', marginTop: '0px', opacity: 0 }], { duration: dur, easing: 'ease', fill: 'forwards' });
+  }
+  // 現在能寫字（在玩、沒暫停、沒開面板、沒在看四周、起始頁收著）：觸控板寫字的遊戲畫面（HAND 的 world.can）與 v0.14.8 的說明紙籤共用
+  const canWrite = () => game.state === 'play' && !game.paused && !ui.panel && !ui.pauseOpen && !ui.look && !!game.p && $('start').classList.contains('hidden') && !XFER.isOpen();
+  // v0.14.8 手機上開場的橫幅拿掉了說明（v0.14.7 第三級）：橫幅淡完收了、在玩了，改用一張小紙籤在人旁邊再說一次（使用者：「要的」）。
+  // 一關一次（ui.loreSeen 只記在記憶體：同一次開著遊戲裡重來、續卷到同一關不再說）；橫幅收掉時這一關的教程開著就不說（一維第一段、三維坤、
+  // 四維入第一次來，教程會教）；十三筆的教學不教這一關（哪一關都可能跳出來），等它教完再說；暫停、開著面板、看四周時等著；
+  // 換了下一個橫幅（下一關、轉場）就不說了（showBanner）。
+  // 擺在哪、多寬由 slipSpot 在整個畫面上試著挑，擺好就不動；人或敵走到它底下就淡下去（slipUnder），讓開了再濃回來。
+  // 版面還在挪就先等（LORE_CALM 幀不動才擺）：第一陣出來時右上的狀態框多一行，觸控的版面重排，紙往下挪 44 點、人跟著挪 22 點——
+  // 原本照挪之前擺，一百多毫秒後人就走進紙籤底下（Galaxy S9+ 三維）；擺好以後版面又挪了，照新的版面重擺（slipUnder，最多 LORE_MOVES 次）。
+  // 跟別的字擠不下、或為了讓開別的字只好壓到要按的（第一代 SE 的三維四維：「這一關的新字」、塗的名籤、正上方「塗來了」佔住了人上面那一塊，
+  // 底下又放不下）就先不出，等別的字散了再出（擋路的字變了才再試，最多等 LORE_HOLD）；別的字都散了還是擠
+  // （版面本來就擠）就照最好的擺。可是最好的地方還壓到要按的、或紙籤有 LORE_CROWD（三成）以上壓在介面上，就不出了（第一代 SE 英文、越南文的四維：
+  // 狀態框、命墨維、俯視圖、w 尺佔了紙籤五六成，還削到右上那排鈕或筆盤的邊）——蓋在介面上面的話，狀態框、命墨維被蓋住好幾息；擺到介面底下的話，
+  // 字被介面蓋掉一半，都讀不了。狀態框、命墨維、字帖、小圖這些一直在的介面照舊排在它底下（說明紙籤亮幾息就收，它們收了照樣看得到）
+  const LORE_CALM = 6, LORE_MOVES = 3, LORE_HOLD = 8000, LORE_CROWD = 0.3;
+  const loreBad = (hard, crowd) => hard > 0 || crowd >= LORE_CROWD;
+  const LORE_SIG = ['strokebar', 'tleft', 'tdash', '#topright .hudbtns', 'bossbar', 'copybook', 'world'];
+  function loreSig() {   // 版面的樣子：紙那一塊、角上的小圖、要讓開的介面（狀態框不算：敵少一個字就寬窄一點，紙挪了 render.inset 會變）
+    const I = render.inset, M = render.mini; let s = (I ? [I.t, I.b, I.l, I.r].map(Math.round).join(',') : '-') + '/' + (M ? [M.x, M.y, M.w, M.h].map(Math.round).join(',') : '-');
+    for (const sel of LORE_SIG) { const b = rectOf(sel[0] === '#' ? document.querySelector(sel) : $(sel)); s += '/' + (b ? [b.l, b.t, b.r, b.b].map(Math.round).join(',') : '-'); }
+    return s;
+  }
+  // 畫面上現在有哪些別的字（紙籤、名籤與題字、正上方的提示）；沒有就是空字串
+  const loreBusy = () => [...$('slips').children].filter(d => !d.classList.contains('out')).map(d => d.dataset.tip || '-').join(',') + (tagList.some(t => t.shown) ? '|' + tagList.filter(t => t.shown).map(t => t.kind).join(',') : '') + ($('toasts').children.length ? '|t' + $('toasts').children.length : '');
+  function loreSlip() {
+    const L = ui.loreDue; if (!L || !$('banner').classList.contains('hidden')) return;
+    if (game.tutor) { if (game.tutor.kind !== 'x13') ui.loreDue = null; return; }
+    if (!canWrite() || [...$('slips').children].some(d => d._wait)) return;   // 等著橫幅淡掉的紙籤（「這一關的新字」）這一幀才擺：先讓它擺好，說明紙籤再讓開它
+    const sig = loreSig(); if (sig !== ui.loreSig) { ui.loreSig = sig; ui.loreCalm = 0; return; }
+    if (++ui.loreCalm < LORE_CALM) return;
+    const now = performance.now(), late = ui.loreHold && now - ui.loreHold >= LORE_HOLD, key = loreBusy();
+    if (ui.loreHold && !late && key && key === ui.loreKey) return;   // 等著：擋路的字還是那幾條（變了才再試，試一次要在整個畫面上找一遍）
+    ui.loreKey = key;
+    const d = slip(L.text, 'you', 'lore', { spot: true }), bad = !!d && loreBad(d._hard, d._crowd);
+    if (d && key && !late && (d._lap > 0 || bad)) { d.remove(); ui.loreHold = ui.loreHold || now; return; }   // 擠不下：這一幀擺出來量了就收回去，等別的字散了再擺
+    if (bad) { d.remove(); ui.loreSkip = L.key; } else if (d) d._key = L.key;   // 別的字散了還是放不下（第一代 SE 英文、越南文的四維）：這一關不說了，同 v0.14.7
+    ui.loreDue = null; ui.loreHold = 0; ui.loreSeen[L.key] = true;
   }
   // v0.14.5 橫幅擺在哪：照紙那一塊（觸控時是搖桿與筆盤中間那一塊）置中，從頂上往下找第一個不壓到介面、也不蓋住人的地方。
   // 介面（BAN_HUD）是命墨維、筆列、右上那一欄（關名與鈕）、塗的命條、教程框、序章面板、按鍵說明、印、筆跡欄與字帖、觸控的搖桿與筆盤；
@@ -658,7 +699,7 @@
     show('reward', false);   // 先收三選一：下面那張關卡說明卡一跳就 return，原本收不到，三選一蓋在說明卡上面、按鍵都像沒用（v0.13.5）
     if (start && info.dim >= 1) { const lk = info.loop + '.' + info.dim + '.' + info.page; if (!ui.lessonSeen[lk]) { ui.lessonSeen[lk] = true; ui.lessonDue = true; } }   // v0.13.4 這一關的筆順教程：等說明卡關了再跳
     if (start && !ui.cardSeen['L' + info.dim + '.' + info.page]) { ui.cardSeen['L' + info.dim + '.' + info.page] = true; if (showLevelCard(info.dim, info.page)) { mergeLesson(); return; } }   // 有說明卡的關：字併在卡裡，只停一次（v0.13.7）
-    if (start) { const [kick, name] = whereParts(info.loop, info.dim, info.page); showBanner(name, loreOf(info), kick); }
+    if (start) { const [kick, name] = whereParts(info.loop, info.dim, info.page); showBanner(name, loreOf(info), kick); ui.banLore = { key: info.dim + '.' + info.page, text: loreOf(info) }; }
     else if (info.dim !== 2 && info.wave > 0) toast(T('第' + cn(info.wave + 1) + '陣', 'Wave ' + (info.wave + 1), '第' + cn(info.wave + 1) + '陣', 'Đợt ' + (info.wave + 1)), 'dim');
     ui.lastSig = ''; ui.statSig = ''; renderCopybook();
   });
@@ -1633,6 +1674,7 @@
     const top0 = Math.max(render.oy, (ui.sbBottom || 0) - 2);   // v0.13.8：筆鍵列往下挪、紙沒跟著挪時（三維十三鍵 1280–1359 寬），塗的命條與提示排在筆鍵列底下
     let ttv = Math.round(top0 + (b ? 44 : 10));
     { const bn = $('banner'); if (!bn.classList.contains('hidden') && (bn.classList.contains('settle') || bannerOn())) { placeBanner(); syncBanner(); foldBanner(); } }   // v0.14.5 開場的橫幅：介面挪了才重擺（淡完了、等收的那一段不量）；v0.14.6 轉場的照轉場走了多久放；v0.14.7 手機上轉場的 1.6 息後收起說明
+    loreSlip();   // v0.14.8 拿掉的開場說明：橫幅收了改用小紙籤再說一次
     // v0.14.5 正上方的提示碰得到橫幅就排在它底下（提示疊成好幾條時往下長，量現在有多高；左右錯開的不必讓）
     const bq = bannerBox();
     if (bq) { const tb = $('toasts'), th = Math.max(34, tb.offsetHeight), tq = tb.children.length ? bcr(tb) : null; if (bq.t < ttv + th && bq.b > ttv && (!tq || (tq.left < bq.r && tq.right > bq.l))) ttv = Math.round(bq.b); }
@@ -1706,6 +1748,7 @@
   function syncAim() {
     for (const id of ['coach', 'prologue']) avoidYou($(id));
     for (const d of $('slips').children) if ((d._anchor && d._anchor !== 'you') || d._wait) placeSlip(d);   // 指著人的擺好就不動；在等橫幅淡掉的每幀看一次
+    for (const d of $('lore').children) slipUnder(d);   // v0.14.8 說明紙籤看底下有沒有人或敵、上面有沒有名籤
     const svg = $('aim'), sp = aimSpec();
     if (!sp) { if (!svg.classList.contains('hidden')) svg.classList.add('hidden'); return; }
     // 目標的框：介面元素照它的外框（I O P 三鍵合起來），畫布上的點照半徑
@@ -1745,6 +1788,7 @@
   function placeSlip(d) {
     const anchor = d._anchor, el = anchor && anchor !== 'you' ? anchor : null;
     const w = d.offsetWidth, h = d.offsetHeight, W = VW(), H = VH();
+    if (d._spot && !el) { const b = slipSpot(d); if (b) { d.style.left = Math.round(b.l) + 'px'; d.style.top = Math.round(b.t) + 'px'; d._lap = b.lap; d._hard = b.hard; d._crowd = b.crowd; return; } }   // v0.14.8 說明紙籤（_lap：壓到別的字多少，_hard：壓到要按的多少，_crowd：幾成壓在介面上）
     let r;
     if (!el) { const cv = bcr($('world')), y = render.you || [cv.width / 2, cv.height / 2, 20]; r = { left: cv.left + y[0] - y[2], right: cv.left + y[0] + y[2], top: cv.top + y[1] - y[2], bottom: cv.top + y[1] + y[2] }; }
     else r = bcr(el);
@@ -1764,12 +1808,24 @@
     // 讓到的地方要整張在畫面裡、不碰橫幅、也不壓到介面（手機上讓到橫幅上面，會蓋住右上那排鈕）
     const cur = bannerBox(), bn = cur || d._ban, hit = (yy, xx) => bn && xx < bn.r && xx + w > bn.l && yy < bn.b && yy + h > bn.t;
     d._wait = false;
-    if (hit(y, x)) {
+    if (hit(y, x) && !cur && d._pick) [x, y] = d._pick;   // v0.14.8 橫幅收了：照收的那一刻挑好的位置，不再跟著人跳
+    else if (hit(y, x)) {
       d._ban = bn;
-      const hud = banHud(), free = ([xx, yy]) => xx >= 8 && xx + w <= W - 8 && yy >= 8 && yy + h <= H - 8 && !hit(yy, xx) && !hud.some(o => xx < o.r + 4 && xx + w > o.l - 4 && yy < o.b + 4 && yy + h > o.t - 4);
-      const spot = [!el ? [x, r.bottom + 14] : null, [bn.r, y], [bn.l - w, y], [x, bn.b], [x, bn.t - h]].find(c => c && free(c));
+      const cv = bcr($('world')), yo = render.you, me = yo ? { l: cv.left + yo[0] - yo[2], t: cv.top + yo[1] - yo[2], r: cv.left + yo[0] + yo[2], b: cv.top + yo[1] + yo[2] } : null;   // v0.14.8 也不蓋人（「這一關的新字」指著右上的「字表」，讓到橫幅底下時整張蓋在人身上）
+      const hud = banHud().concat(me ? [me] : []), free = ([xx, yy]) => xx >= 8 && xx + w <= W - 8 && yy >= 8 && yy + h <= H - 8 && !hit(yy, xx) && !hud.some(o => xx < o.r + 4 && xx + w > o.l - 4 && yy < o.b + 4 && yy + h > o.t - 4);
+      const cand = [!el ? [x, r.bottom + 14] : null, [bn.r, y], [bn.l - w, y], [x, bn.b], [x, bn.t - h]], spot = cand.find(c => c && free(c));
       if (spot) [x, y] = spot;
       else if (cur) d._wait = true;   // 哪裡都放不下（手機）：先藏著，等橫幅淡掉（第一次擺的 slip() 收起來晚一點再出，每幀重擺的先藏）
+      else {   // v0.14.8 橫幅收了還是哪裡都不乾淨（手機）：指著介面的（「這一關的新字」）照說明紙籤的找法在整個畫面上找、對著它指的那一塊（slipSpot）；
+        // 原本在原處、四個讓開的位置裡挑壓到介面與人最少的，五個都壓到東西時常挑蓋人（人那一塊小，蓋了算起來少）
+        const b = el ? slipSpot(d, r) : null;
+        if (b) [x, y] = [b.l, b.t];
+        else {
+          const bad = ([xx, yy]) => { const q = { l: U.clamp(xx, 8, W - w - 8), t: U.clamp(yy, 8, H - h - 8) }; q.r = q.l + w; q.b = q.t + h; let s0 = 0; for (const o of hud) s0 += overlap(q, o) * (o === me ? 10 : 4); return s0; };
+          [x, y] = [[x, y]].concat(cand.filter(Boolean)).reduce((a, c) => bad(c) < bad(a) ? c : a);
+        }
+      }
+      if (!cur) d._pick = [x, y];
     } else if (cur) d._ban = null;
     const L = Math.round(U.clamp(x, 8, W - w - 8)) + 'px', T0 = Math.round(U.clamp(y, 8, H - h - 8)) + 'px';
     if (d.style.left !== L) d.style.left = L; if (d.style.top !== T0) d.style.top = T0;
@@ -1781,18 +1837,151 @@
     }
   }
   // anchor：介面元素、'you'（畫布上的「人」）
-  function slip(text, anchor, id) {
-    const box = $('slips'); if (!box) return;
+  // opt.spot（v0.14.8 說明紙籤）：擺在哪、多寬由 slipSpot 在整個畫面上試著挑；人還沒畫出來（照舊擺在人上面）時寬照紙那一塊放到 360 點
+  function slip(text, anchor, id, opt) {
+    const box = $(opt && opt.spot ? 'lore' : 'slips'); if (!box) return;   // 說明紙籤放在名籤底下那一層（#lore）
     const old = id && box.querySelector('[data-tip="' + id + '"]'); if (old) old.remove();
     const d = document.createElement('div'); d.className = 'slip'; if (id) d.dataset.tip = id; d.textContent = text; d.toggleAttribute('data-noconv', EN.on);
+    if (opt && opt.spot) { const rm = banRoom(); d._spot = true; d.classList.add('lore'); d.style.maxWidth = Math.round(U.clamp(rm.r - rm.l - 16, 200, 360)) + 'px'; }
     box.appendChild(d);
     d._life = Math.max(4200, 2200 + text.length * (EN.on ? 45 : 110));
     d._anchor = anchor || 'you'; placeSlip(d);
-    if (!d._wait) armSlip(d);   // v0.14.5 跟開場的橫幅擺不開（手機上哪裡都放不下）：先藏著，橫幅淡掉、出來了才開始算多久收（placeSlip）
+    if (d._spot) { d._age = 0; d._read = 0; d._ts = 0; d._sig = loreSig(); d._moves = 0; }   // v0.14.8 說明紙籤自己算多久收（slipUnder：被蓋著、暫停的時候不算）；記下擺的時候版面的樣子
+    else if (!d._wait) armSlip(d);   // v0.14.5 跟開場的橫幅擺不開（手機上哪裡都放不下）：先藏著，橫幅淡掉、出來了才開始算多久收（placeSlip）
+    return d;
   }
   function armSlip(d) {
+    if (d._spot) return;
     clearTimeout(d._t1); clearTimeout(d._t2);
     d._t1 = setTimeout(() => d.classList.add('out'), d._life); d._t2 = setTimeout(() => d.remove(), d._life + 600);
+  }
+  // v0.14.8 說明紙籤擺在哪：這張要亮好幾息、擺好就不動，所以整個畫面每 LORE_STEP 點試一個位置、寬照 LORE_WS 幾種試（寬一點折的行少、矮一點，
+  // 塞得進人上下那一條空處；窄一點高一點，塞得進人左右），挑扣分最少的：蓋到的面積乘上那樣東西多要緊，加上離人多遠（點 × 高 × LORE_FAR）、
+  // 擺在人前面（朝向那一側）多一點（LORE_AHEAD，同 tagOrder 先試背對朝向的那一側）、離人的正中多遠一點點（LORE_MID，一樣空的話對齊人）。
+  //   不能蓋（LORE_NEVER）：人、筆盤、搖桿與左手那幾顆鈕、閃、右上那排鈕、教程框、序章面板、按鍵說明、看看四周的列——蓋了就看不到自己、找不到要按的
+  //   蓋一下還行（LORE_HUD）：命墨維、塗的命條、筆跡欄、成就卡 20，字帖、一維的提示列 10，右上的狀態框、角上的小圖（展開圖、俯視圖、w 尺）8，印 4
+  //   別的字（「這一關的新字」紙籤、名籤與題字、正上方的提示）60：疊在一起兩張都讀不了；一維的線 6：敵沿著它來、頭上掛著筆順；人要走的那一側 3、敵 2.5、飄字 2
+  // 原本照提示的四側（tagSpot）擺、寬固定到 360、介面一律算 100：Galaxy S9+ 一維第一段人底下明明空著一塊，360 寬折成四行、高出 15 點壓到筆跡欄，
+  // 結果擺到人左邊、被畫面邊推回來蓋住人（淡成三成，讀不了）。第一代 SE 這種 320 點高的手機，英文、越南文的說明怎麼擺都會蓋到一點東西：
+  // 照上面的輕重，蓋狀態框、小圖、字帖，不蓋人與要按的。左右不進瀏海（body 的左右留白比 16 點寬就是瀏海）。人還沒畫出來就照舊擺在人上面（placeSlip）
+  // 蓋到人的身子中心、或人那一塊的四分之一以上（slipUnder 淡下去的條件）一律不行（LORE_BLOCK）：三四維的鏡頭跟著人，人在畫面上幾乎不動，
+  // 蓋到了就一直淡著、讀不了（第一代 SE 四維的人在俯視圖底下，人上面又擠，原本寧可蓋人一角）；敵在底下的多扣 LORE_UNDER（敵會走開，扣少一點）
+  const LORE_HUD = [['strokebar', 100], ['tleft', 100], ['tdash', 100], ['#topright .hudbtns', 100], ['coach', 100], ['prologue', 100], ['keys', 100], ['lookbar', 100],
+    ['bars', 20], ['bossbar', 20], ['brush', 20], ['achpop', 20], ['copybook', 10], ['gapbar', 10], ['status', 8], ['seal', 4]];
+  const LORE_NEVER = 100, LORE_MINI = 8, LORE_TEXT = 60, LORE_LINE = 6, LORE_FOE = 2.5, LORE_FAR = 0.4, LORE_AHEAD = 40, LORE_MID = 0.05, LORE_BLOCK = 1e7, LORE_UNDER = 1500;
+  const LORE_STEP = 8, LORE_WS = [200, 240, 280, 320, 360, 400, 440];
+  // anc：指著介面上的哪一塊（「這一關的新字」指著右上的字表鈕；照那一塊算遠近、寬不換），沒給就是說明紙籤（照人算、寬照 LORE_WS 試）
+  function slipSpot(d, anc) {
+    const cv = bcr($('world')), obs = tagObstacles(cv, d); if (!obs.you && !anc) return null;
+    const A = anc ? { l: anc.left - 6, t: anc.top - 6, r: anc.right + 6, b: anc.bottom + 6 } : obs.you, W = VW(), H = VH(), f = anc ? null : faceScr(), ax = (A.l + A.r) / 2, ay = (A.t + A.b) / 2, T = render.T;
+    const U0 = render.you ? [[cv.left + render.you[0], cv.top + render.you[1], render.you[2], LORE_BLOCK]] : [];   // 蓋了會淡下去的：人（身子的中心、半徑）、敵（中心、頭上連筆順那一塊）
+    for (const e of game.foes || []) if (e.scr && e.scrB && e.scrF === render.frameN) U0.push([cv.left + e.scr[0], cv.top + e.scr[1], 0, LORE_UNDER, { l: cv.left + e.scrB[0], t: cv.top + e.scrB[1], r: cv.left + e.scrB[2], b: cv.top + e.scrB[3] }]);
+    const under = (x, y, w, h) => {
+      let s = 0;
+      for (const [px, py, pr, k, B0] of U0) {
+        const B = B0 || { l: px - pr, t: py - pr, r: px + pr, b: py + pr }, q = { l: x, t: y, r: x + w, b: y + h };
+        if ((px >= x && px <= x + w && py >= y && py <= y + h) || overlap(q, B) >= LORE_COVER * Math.max(1, (B.r - B.l) * (B.b - B.t))) s += k;
+      }
+      return s;
+    };
+    const L = [], text = [], hard = [], hud = [];   // text：別的字（紙籤、名籤題字、正上方的提示），hard：要按的（筆盤、搖桿、閃、右上那排鈕……），hud：一直在的介面（連角上的小圖）
+    for (const o of obs) if (!o.id && !o.out) { L.push([o, o === obs.you ? LORE_NEVER : o.e ? LORE_FOE : o.slip ? LORE_TEXT : o.k]); if (o.slip) text.push(o); }   // 人、人要走的路、敵、飄字、別的紙籤（介面另照 LORE_HUD）
+    for (const [sel, k] of LORE_HUD) { const b = rectOf(sel[0] === '#' ? document.querySelector(sel) : $(sel)); if (b) { L.push([b, k]); if (k >= LORE_NEVER) hard.push(b); if (sel !== 'achpop') hud.push(b); } }
+    for (const q of render.slipBox || []) { const b = { l: cv.left + q.l, t: cv.top + q.t, r: cv.left + q.r, b: cv.top + q.b }; L.push([b, LORE_MINI]); hud.push(b); }
+    for (const o of tagList) if (o.box && o.shown) { L.push([o.box, LORE_TEXT]); text.push(o.box); }
+    for (const t of $('toasts').children) { const b = rectOf(t); if (b) { L.push([b, LORE_TEXT]); text.push(b); } }
+    if (game.dim === 1 && game.line) for (let x = 0.75; x < R.W; x += 1.5) { const q = render.lineAt(x); L.push([{ l: cv.left + q[0] - 0.75 * T, t: cv.top + q[1] - 1.5 * T, r: cv.left + q[0] + 0.75 * T, b: cv.top + q[1] + 0.8 * T }, LORE_LINE]); }
+    L.sort((a, c) => c[1] - a[1]);   // 要緊的先算：一壓到筆盤就比最好的差，後面不必算
+    const n = L.length, ol = L.map(o => o[0].l), ot = L.map(o => o[0].t), or = L.map(o => o[0].r), ob = L.map(o => o[0].b), ok = L.map(o => o[1]);
+    const bs = getComputedStyle(document.body), pl = parseFloat(bs.paddingLeft) || 0, pr = parseFloat(bs.paddingRight) || 0;
+    const x0 = pl > 16 ? pl : 8, xr = W - (pr > 16 ? pr : 8);
+    let best = null; const seen = {};
+    for (const mw of anc ? [0] : LORE_WS) {
+      if (mw > xr - x0) break;
+      if (mw) d.style.maxWidth = mw + 'px';
+      const w = d.offsetWidth, h = d.offsetHeight;
+      if (seen[w + 'x' + h]) continue; seen[w + 'x' + h] = 1;
+      const x1 = xr - w, y1 = H - h - 8; if (x1 < x0 || y1 < 8) continue;
+      const xs = [], ys = []; for (let x = x0; x < x1; x += LORE_STEP) xs.push(x); xs.push(x1); for (let y = 8; y < y1; y += LORE_STEP) ys.push(y); ys.push(y1);
+      for (const y of ys) for (const x of xs) {
+        const cx = x + w / 2 - ax, cy = y + h / 2 - ay, dd = Math.hypot(cx, cy) || 1;
+        let s = Math.hypot(Math.max(0, A.l - x - w, x - A.r), Math.max(0, A.t - y - h, y - A.b)) * h * LORE_FAR + dd * h * LORE_MID + (f ? LORE_AHEAD * (1 + (cx * f[0] + cy * f[1]) / dd) : 0);
+        if (best && s >= best.s) continue;
+        s += under(x, y, w, h); if (best && s >= best.s) continue;
+        for (let i = 0; i < n; i++) {
+          const ix = Math.min(x + w, or[i]) - Math.max(x, ol[i]); if (ix <= 0) continue;
+          const iy = Math.min(y + h, ob[i]) - Math.max(y, ot[i]); if (iy <= 0) continue;
+          s += ix * iy * ok[i]; if (best && s >= best.s) break;
+        }
+        if (!best || s < best.s) best = { s, x, y, w, h, mw };
+      }
+    }
+    if (!best) return null;
+    if (best.mw) d.style.maxWidth = best.mw + 'px';
+    const box = { l: best.x, t: best.y, r: best.x + best.w, b: best.y + best.h };
+    box.lap = text.reduce((a, o) => a + overlap(box, o), 0);   // 壓到別的字多少、壓到要按的多少（loreSlip：別的字還在就先等它們散了再擺）
+    box.hard = hard.reduce((a, o) => a + overlap(box, o), 0);
+    box.crowd = Math.min(1, hud.reduce((a, o) => a + overlap(box, o), 0) / Math.max(1, best.w * best.h));   // 紙籤有幾成壓在介面上（loreSlip：三成以上就不出）
+    return box;
+  }
+  // 擺好就不動（跟著人走字會晃、讀不了）。人或敵走到它底下，那一處開一個透光的洞（CSS mask，style.css 的 .slip.lore）：看得到人、敵與敵頭上的筆順，
+  // 字的其餘部分照樣讀得到。洞加起來佔了紙籤三成以上（LORE_HOLE，三四個敵擠在底下）才整張淡下去（.under）、不算時間。
+  // 名籤、題字蓋在它上面（#lore 在 #tags 底下）：蓋到的那一塊跟洞一起算
+  // 原本一有人或敵走到底下（蓋到中心，或那一塊的四分之一以上）就整張淡到三成、不算時間：手機上紙籤佔了紙的兩三成，二維正面開打那幾息敵從四邊進來、
+  // 往人這裡聚，iPhone 13 英文二維正面紙籤出來 3.6 息一直淡著、一息也沒讀到，第一代 SE、Galaxy S9+ 一樣，一維第三段停在人旁邊打人的敵也是。
+  // 亮多久照提示的算法，可是只算看得清、在玩的時候（整張淡著、暫停、開著面板不算），最多等到四倍才收
+  const LORE_COVER = 0.25, LORE_HOLE = 0.3, LORE_MAX = 4, LORE_PAD = 24;   // LORE_PAD：洞的座標從紙籤外 24 點起算（mask 照紙籤四周各大 24 點，框外的絹圈與影子才不被裁掉）
+  // 危險的預兆壓在紙籤底下（四維「歸」那一段開打就有：沿 w 壓過來的降維、射過來的墨團）：小的（墨團、墨池；三四維的墨團、雷落下的那一圈）
+  // 跟人與敵一樣開洞；要看清全貌才躲得開的（散筆衝之前畫的線、環、塗的降維；三四維降維的洞與金盒子）開洞也露不全，壓到了整張淡下去、不算時間
+  // （out.danger）。三四維的火燒的是一整段深度、畫面上四周都看得到，不算
+  function loreHoles(q) {   // 紙籤（畫面上的框）底下的人與敵：[中心 x, y, 橢圓的半寬, 半高]，敵照它那一塊（連頭上的筆順）圍一個橢圓
+    const cv = bcr($('world')), y = render.you, out = [];
+    const add = (cx, cy, rx, ry) => { if (cx + rx > q.l && cx - rx < q.r && cy + ry > q.t && cy - ry < q.b) out.push([cx, cy, rx, ry]); };
+    const hit = (P, m) => { if (!P.length) return false; let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const [x, z] of P) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, z); b = Math.max(b, z); } return cv.left + r + m > q.l && cv.left + l - m < q.r && cv.top + b + m > q.t && cv.top + t - m < q.b; };
+    if (y) add(cv.left + y[0], cv.top + y[1], y[2] * 1.2 + 10, y[2] * 1.2 + 10);
+    for (const e of game.foes || []) { const B = e.scrB; if (B && e.scrF === render.frameN) add(cv.left + (B[0] + B[2]) / 2, cv.top + (B[1] + B[3]) / 2, (B[2] - B[0]) * 0.72 + 8, (B[3] - B[1]) * 0.72 + 8); }
+    if (game.dim === 2) for (const h of game.hz || []) {
+      if (h.kind === 'sweep') { out.danger = true; continue; }   // 塗的降維掃過整張紙，留的那一道縫在哪都可能
+      if (h.kind === 'line') { const a = render.proj(game, [h.ax, h.ay]), b = render.proj(game, [h.bx, h.by]); if (a && b && hit([a, b], (h.w || 0.7) * a[2] / 2 + 6)) out.danger = true; continue; }
+      const a = render.proj(game, [h.x, h.y]); if (!a) continue;
+      if (h.kind === 'ring') { if (hit([a], h.R * a[2] + 6)) out.danger = true; continue; }
+      const r = (h.r || 0.5) * a[2] + 8; add(cv.left + a[0], cv.top + a[1], r * 1.2, r * 1.2);   // 墨池、甩出來的墨團
+    }
+    const sp = game.dim >= 3 && game.space, cam = render.cam;
+    if (sp && cam) {
+      for (const o of sp.orbs || []) { const a = cam.proj(o.x, o.y, o.z); if (a) { const r = Math.max(4, o.r * a[2]) + 8; add(cv.left + a[0], cv.top + a[1], r * 1.2, r * 1.2); } }
+      for (const b of sp.bolts || []) { const a = cam.proj(b.x, b.y, game.p.z); if (a) { const r = b.r * a[2] + 8; add(cv.left + a[0], cv.top + a[1], r * 1.2, r * 1.2); } }
+      for (const s of sp.sheets || []) {
+        if (s.passed || s.dead) continue;
+        const P = []; for (const z of s.axis === 'w' ? [s.z0, s.z1] : [s.z]) { const Q = cam.rect(z, s.hole[0], s.hole[1], s.hole[2], s.hole[3]); if (Q) P.push(...Q); }
+        if (hit(P, 8)) out.danger = true;
+      }
+    }
+    return out;
+  }
+  function slipUnder(d) {
+    const q = rectOf(d); if (!q) return;
+    const holes = loreHoles(q);
+    let a = 0; for (const [cx, cy, rx, ry] of holes) a += overlap(q, { l: cx - rx, t: cy - ry, r: cx + rx, b: cy + ry }) * Math.PI / 4;   // 洞佔了多少：照外接方框疊到的面積乘 π/4 估
+    for (const t of tagList) if (t.shown && t.box && !t.lost) a += overlap(q, t.box);   // 疊在上面的名籤、題字
+    const hit = holes.danger || a >= LORE_HOLE * Math.max(1, (q.r - q.l) * (q.b - q.t));
+    // 橢圓裡面六成透明、到邊上漸漸不透明；幾個洞疊起來取交集（mask-composite: intersect）
+    const m = holes.map(([cx, cy, rx, ry]) => 'radial-gradient(' + Math.round(rx) + 'px ' + Math.round(ry) + 'px at ' + Math.round(cx - q.l + LORE_PAD) + 'px ' + Math.round(cy - q.t + LORE_PAD) + 'px, transparent 60%, #000 100%)').join(', ');
+    d._hs = holes;   // 測試看洞開在哪（畫面上的座標）
+    if (d._mask !== m) { d._mask = m; d.style.maskImage = m; d.style.webkitMaskImage = m; d._holes = holes.length; }
+    if (d.classList.contains('under') !== hit) d.classList.toggle('under', hit);
+    const now = performance.now(), dt = d._ts ? Math.min(100, now - d._ts) : 0; d._ts = now;
+    if (d._gone || !canWrite()) return;
+    if (d._moves < LORE_MOVES) {   // 版面挪了（觸控的版面重排、塗的命條出來了）：照新的版面重擺，滑過去（.slip.lore 的 left、top 有過渡）
+      const sig = loreSig();
+      if (sig !== d._sig) {
+        d._sig = sig; d._moves++; const b = slipSpot(d);
+        if (b && loreBad(b.hard, b.crowd)) { d._gone = true; d.classList.add('out'); setTimeout(() => d.remove(), 600); ui.loreSkip = d._key || ui.loreSkip; return; }   // 挪過去也放不下：收了（不壓要按的、不留一張被介面蓋掉一半的）
+        if (b) { d.style.left = Math.round(b.l) + 'px'; d.style.top = Math.round(b.t) + 'px'; d._crowd = b.crowd; d._hard = b.hard; }
+      }
+    }
+    d._age += dt; if (!hit) d._read += dt;
+    if (d._read >= d._life || d._age >= d._life * LORE_MAX) { d._gone = true; d.classList.add('out'); setTimeout(() => d.remove(), 600); }
   }
 
   // ---------- 提示分四種、貼在發生的地方（v0.13.10，提案第 8 項；使用者：「跟著你的建議走」）----------
@@ -1830,12 +2019,12 @@
     return null;
   }
   // 要讓開的東西（每幀量一次，擺之前；o.e 是那個敵，名籤不必讓開自己掛著的那一個）
-  function tagObstacles(cv) {
+  function tagObstacles(cv, skip) {   // skip：v0.14.8 擺說明紙籤時不算它自己
     const obs = [], y = render.you, T = render.T;
     if (y) {
       const x0 = cv.left + y[0], y0 = cv.top + y[1], rr = y[2] + 6, f = faceScr(), u = y[2] / 0.65 || T;
       obs.you = { l: x0 - rr, t: y0 - rr, r: x0 + rr, b: y0 + rr, k: 10 }; obs.push(obs.you);
-      if (f) { const x1 = x0 + f[0] * 2.5 * u, y1 = y0 + f[1] * 2.5 * u, m = 0.7 * u; obs.push({ l: Math.min(x0, x1) - m, t: Math.min(y0, y1) - m, r: Math.max(x0, x1) + m, b: Math.max(y0, y1) + m, k: 3 }); }   // 人朝向的那一側：往前兩格半，是人要走的路
+      if (f) { const x1 = x0 + f[0] * 2.5 * u, y1 = y0 + f[1] * 2.5 * u, m = 0.7 * u; obs.push({ l: Math.min(x0, x1) - m, t: Math.min(y0, y1) - m, r: Math.max(x0, x1) + m, b: Math.max(y0, y1) + m, k: 3, path: true }); }   // 人朝向的那一側：往前兩格半，是人要走的路
     }
     for (const e of game.foes || []) if (e.scrB && e.scrF === render.frameN) { const B = e.scrB; obs.push({ l: cv.left + B[0], t: cv.top + B[1], r: cv.left + B[2], b: cv.top + B[3], k: 1.5, e }); }
     for (const x of game.texts || []) {   // 畫布上飄的字（正、倍、斷、+5……）
@@ -1843,8 +2032,10 @@
       const s = Math.max(13, 0.55 * q[2]), w = s * Math.max(1, String(x.s).length) * 0.6 + 4, cx = cv.left + q[0], cy = cv.top + q[1];
       obs.push({ l: cx - w, t: cy - 0.8 * q[2] - s * 0.7, r: cx + w, b: cy + s * 0.7, k: 2 });
     }
-    for (const id of TAG_HUD) { if (id === 'banner' && !bannerOn()) continue; const b = rectOf($(id)); if (b) { b.k = 4; obs.push(b); } }   // v0.14.5 橫幅淡掉了就不必讓（v0.14.6 起淡完就收，轉場的也亮到轉場結束；留著保險）
-    for (const d of $('slips').children) { if (d._wait) continue; const b = rectOf(d); if (b) { b.k = 3; obs.push(b); } }
+    for (const id of TAG_HUD) { if (id === 'banner' && !bannerOn()) continue; const b = rectOf($(id)); if (b) { b.k = 4; b.id = id; obs.push(b); } }   // v0.14.5 橫幅淡掉了就不必讓（v0.14.6 起淡完就收，轉場的也亮到轉場結束；留著保險）
+    // v0.14.8 說明紙籤亮得久、擺好就不動：名籤、題字把它當介面（k 4，擋著就推過它），能不疊就不疊（四邊都擠還是疊上去的，蓋在它上面：#lore 在 #tags 底下）；
+    // 正在淡掉的（.out，0.55 息就沒了）記下來，擺說明紙籤時不讓
+    for (const d of [...$('slips').children, ...$('lore').children]) { if (d._wait || d === skip) continue; const b = rectOf(d); if (b) { b.k = d._spot ? 4 : 3; b.slip = true; b.out = d.classList.contains('out'); obs.push(b); } }
     return obs;
   }
   function tagSpot(t, A, side, obs) {
@@ -2062,7 +2253,7 @@
   HAND.init({
     game, icon: strokeSvg, sName, extraOpen: () => PRACTICE.extraOpen(), openPanel, panel: () => ui.panel, changed: handChanged,
     world: {
-      can: () => game.state === 'play' && !game.paused && !ui.panel && !ui.pauseOpen && !ui.look && !!game.p && $('start').classList.contains('hidden') && !XFER.isOpen(),
+      can: canWrite,
       next: nextStroke,
       pause: () => { if ((game.state === 'play' || game.state === 'ascend') && !ui.pauseOpen && !ui.panel) setPause(true); },
       tip: (id, text) => tip(id, text, 'you'),
