@@ -1678,7 +1678,7 @@
     if (ui.fitSig !== fsig) { ui.fitSig = fsig; fitTop(); }
     const b = game.boss;
     show('bossbar', !!b);
-    if (b) { setP($('boss-fill'), b.hp / b.hpMax); $('bossbar').querySelector('b').textContent = T('塗', '塗 tú', '塗（ト）', '塗 (đồ)') + (b.shields && b.shields.length ? T(' · 盾 ', ' · shields ', ' · 盾 ', ' · khiên ') + b.shields.length : ''); }
+    if (b) { setP($('boss-fill'), b.hp / b.hpMax); $('bossbar').querySelector('b').textContent = bossLabel(b.shields ? b.shields.length : 0); }
     const top0 = Math.max(render.oy, (ui.sbBottom || 0) - 2);   // v0.13.8：筆鍵列往下挪、紙沒跟著挪時（三維十三鍵 1280–1359 寬），塗的命條與提示排在筆鍵列底下
     let ttv = Math.round(top0 + (b ? 44 : 10));
     { const bn = $('banner'); if (!bn.classList.contains('hidden') && (bn.classList.contains('settle') || bannerOn())) { placeBanner(); syncBanner(); foldBanner(); } }   // v0.14.5 開場的橫幅：介面挪了才重擺（淡完了、等收的那一段不量）；v0.14.6 轉場的照轉場走了多久放；v0.14.7 手機上轉場的 1.6 息後收起說明
@@ -1821,7 +1821,9 @@
     // 讓到的地方要整張在畫面裡、不碰橫幅、也不壓到介面（手機上讓到橫幅上面，會蓋住右上那排鈕）
     const cur = bannerBox(), bn = cur || d._ban, hit = (yy, xx) => bn && xx < bn.r && xx + w > bn.l && yy < bn.b && yy + h > bn.t;
     d._wait = false;
-    if (hit(y, x) && !cur && d._pick) [x, y] = d._pick;   // v0.14.8 橫幅收了：照收的那一刻挑好的位置，不再跟著人跳
+    const yp = d._yp && !(cur && hit(d._yp[1], d._yp[0])) ? d._yp : null;
+    if (yp) [x, y] = yp;   // v0.14.9 讓開過初見名籤、v0.14.10 讓開過介面：照讓到的那一處，不跳回原處；v0.14.10 起橫幅亮著時也一樣（碰到橫幅才照下面先讓橫幅）
+    else if (hit(y, x) && !cur && d._pick) [x, y] = d._pick;   // v0.14.8 橫幅收了：照收的那一刻挑好的位置，不再跟著人跳
     else if (hit(y, x)) {
       d._ban = bn;
       const cv = bcr($('world')), yo = render.you, me = yo ? { l: cv.left + yo[0] - yo[2], t: cv.top + yo[1] - yo[2], r: cv.left + yo[0] + yo[2], b: cv.top + yo[1] + yo[2] } : null;   // v0.14.8 也不蓋人（「這一關的新字」指著右上的「字表」，讓到橫幅底下時整張蓋在人身上）
@@ -1840,14 +1842,13 @@
       }
       if (!cur) d._pick = [x, y];
     } else if (cur) d._ban = null;
-    if (d._yp && !cur) [x, y] = d._yp;   // v0.14.9 讓開過初見名籤：照讓到的那一處，不跳回原處（橫幅亮著時照舊先讓橫幅）
     const L = Math.round(U.clamp(x, 8, W - w - 8)) + 'px', T0 = Math.round(U.clamp(y, 8, H - h - 8)) + 'px';
     if (d.style.left !== L) d.style.left = L; if (d.style.top !== T0) d.style.top = T0;
-    const vis = d._wait || d._ytag ? 'hidden' : '';   // v0.14.9 _ytag：讓開初見名籤時找不到地方，先收著（slipYield 管出來與時間）
+    const vis = d._wait || d._ytag || d._hhold ? 'hidden' : '';   // v0.14.9 _ytag：讓開初見名籤時找不到地方，先收著（slipYield 管出來與時間）；v0.14.10 _hhold：開場的介面還在挪，先藏著（slipHud 管出來與時間）
     if (d.style.visibility !== vis) {
       d.style.visibility = vis;
       if (d._wait) { clearTimeout(d._t1); clearTimeout(d._t2); d.classList.remove('out'); }   // 藏著的時候不算時間
-      else if (d.isConnected && d._life) { d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; armSlip(d); }   // 出來了：重新滑進來，從頭算多久收
+      else if (d.isConnected && d._life) { d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; armSlip(d); d._hnew = true; }   // 出來了：重新滑進來，從頭算多久收（_hnew：v0.14.10 這一幀才露出來，壓到介面就馬上挪、不算次數）
     }
   }
   // anchor：介面元素、'you'（畫布上的「人」）
@@ -1861,8 +1862,9 @@
     d._life = Math.max(4200, 2200 + text.length * (EN.on ? 45 : 110));
     d._anchor = anchor || 'you'; placeSlip(d);
     if (!d._spot) { slipYield(d, true); if (d._ytag) d._unseen = true; }   // v0.14.9 一出來就蓋到初見名籤：先讓開再浮出來（找不到地方就先收著；_unseen：還一次都沒出來）
+    if (!d._spot) slipHud(d, true);   // v0.14.10 一出來就壓到介面：先換到不壓介面的地方再浮出來
     if (d._spot) { d._age = 0; d._read = 0; d._ts = 0; d._sig = loreSig(); d._moves = 0; }   // v0.14.8 說明紙籤自己算多久收（slipUnder：被蓋著、暫停的時候不算）；記下擺的時候版面的樣子
-    else if (!d._wait && !d._ytag) armSlip(d);   // v0.14.5 跟開場的橫幅擺不開（手機上哪裡都放不下）：先藏著，橫幅淡掉、出來了才開始算多久收（placeSlip）
+    else if (!d._wait && !d._ytag && !d._hhold) armSlip(d);   // v0.14.5 跟開場的橫幅擺不開（手機上哪裡都放不下）：先藏著，橫幅淡掉、出來了才開始算多久收（placeSlip）
     return d;
   }
   function armSlip(d, ms) {   // ms：v0.14.9 讓開初見名籤收起來以後再出來，照收起來時還剩多少接著算
@@ -1887,7 +1889,7 @@
   const LORE_NEVER = 100, LORE_MINI = 8, LORE_TEXT = 60, LORE_LINE = 6, LORE_FOE = 2.5, LORE_FAR = 0.4, LORE_AHEAD = 40, LORE_MID = 0.05, LORE_BLOCK = 1e7, LORE_UNDER = 1500;
   const LORE_STEP = 8, LORE_WS = [200, 240, 280, 320, 360, 400, 440];
   // anc：指著介面上的哪一塊（「這一關的新字」指著右上的字表鈕；照那一塊算遠近、寬不換），沒給就是說明紙籤（照人算、寬照 LORE_WS 試）
-  function slipSpot(d, anc, extra) {   // extra：v0.14.9 另外要讓開的 [框, 輕重]（讓開初見名籤時：名籤本身、它跟著敵會擺到的四側）
+  function slipSpot(d, anc, extra, ws) {   // extra：v0.14.9 另外要讓開的 [框, 輕重]（讓開初見名籤時：名籤本身、它跟著敵會擺到的四側）；ws：v0.14.10 指著介面的也試這幾種寬（照原本的寬擺不下時）
     const cv = bcr($('world')), obs = tagObstacles(cv, d); if (!obs.you && !anc) return null;
     const A = anc ? { l: anc.left - 6, t: anc.top - 6, r: anc.right + 6, b: anc.bottom + 6 } : obs.you, W = VW(), H = VH(), f = anc ? null : faceScr(), ax = (A.l + A.r) / 2, ay = (A.t + A.b) / 2, T = render.T;
     const U0 = render.you ? [[cv.left + render.you[0], cv.top + render.you[1], render.you[2], LORE_BLOCK]] : [];   // 蓋了會淡下去的：人（身子的中心、半徑）、敵（中心、頭上連筆順那一塊）
@@ -1913,7 +1915,7 @@
     const bs = getComputedStyle(document.body), pl = parseFloat(bs.paddingLeft) || 0, pr = parseFloat(bs.paddingRight) || 0;
     const x0 = pl > 16 ? pl : 8, xr = W - (pr > 16 ? pr : 8);
     let best = null; const seen = {};
-    for (const mw of anc ? [0] : LORE_WS) {
+    for (const mw of ws || (anc ? [0] : LORE_WS)) {
       if (mw > xr - x0) break;
       if (mw) d.style.maxWidth = mw + 'px';
       const w = d.offsetWidth, h = d.offsetHeight;
@@ -1935,7 +1937,7 @@
     }
     if (!best) return null;
     if (best.mw) d.style.maxWidth = best.mw + 'px';
-    const box = { l: best.x, t: best.y, r: best.x + best.w, b: best.y + best.h };
+    const box = { l: best.x, t: best.y, r: best.x + best.w, b: best.y + best.h, s: best.s };   // s：扣了多少分（v0.14.10 照幾種寬各找一次時比哪一個好）
     box.lap = text.reduce((a, o) => a + overlap(box, o), 0);   // 壓到別的字多少、壓到要按的多少（loreSlip：別的字還在就先等它們散了再擺）
     box.hard = hard.reduce((a, o) => a + overlap(box, o), 0);
     box.crowd = Math.min(1, hud.reduce((a, o) => a + overlap(box, o), 0) / Math.max(1, best.w * best.h));   // 紙籤有幾成壓在介面上（loreSlip：三成以上就不出）
@@ -2207,7 +2209,7 @@
     if (ui.meetOn && !firstOn) ui.meetT = now;   // 初見的名籤剛收：隔一會兒才說下一種
     ui.meetOn = firstOn;
     if (!firstOn && now - (ui.meetT || 0) >= 900) meetFirst(now);
-    if ($('slips').children.length) { const F = firstTags(); for (const d of [...$('slips').children]) slipYield(d, false, F); }   // v0.14.9 名籤這一幀擺好了：蓋到初見名籤的小紙籤讓開
+    if ($('slips').children.length) { const F = firstTags(); for (const d of [...$('slips').children]) { slipYield(d, false, F); slipHud(d, false, F); } }   // v0.14.9 名籤這一幀擺好了：蓋到初見名籤的小紙籤讓開；v0.14.10 壓到介面的（介面長過來了）也換地方
   }
   // v0.14.9 小紙籤讓開初見名籤（使用者：「要的」——問的是讓「這一關的新字」紙籤也讓開敵的初見名籤）。
   // 初見名籤（第一次遇到某種敵，頭上那一張說它會做什麼、怎麼對付）要讀好幾息、跟著敵走；小紙籤原本蓋在它上面（#slips 在 #tags 上面一層），
@@ -2267,25 +2269,86 @@
   // 收著等名籤走開的那幾息，後來的紙籤（命不多）照舊擺在它原處，它回來就疊在一起（第三版：Galaxy S9+ 二維正面三局，最多疊 5381 平方點）。
   // 所以收著的要出來、剛出來的，原處壓到別的紙籤也照上面另找一處；找不到就收著，等那一張淡掉（每 YIELD_BACK 再找一次）
   const slipsBut = (d) => [...$('slips').children, ...$('lore').children].filter(o => o !== d && !o._ytag && !o._wait && o.style.visibility !== 'hidden' && !o.classList.contains('out')).map(slipRect);
-  function yieldTo(d, F, born) {   // 另找一處：找到了就擺過去（born：剛出來，就在那裡浮起來）、回傳 true
-    if ((d._yn || 0) >= YIELD_MAX) return false;
-    const anc = slipAnc(d); if (!anc) return false;
-    const cv = bcr($('world')), extra = [], soft = [];
+  function banSoon() {   // v0.14.10 開場的橫幅：亮著的，或還藏著在量擺在哪的（.settle：量到的地方多半就是它要出來的地方）
+    const b = $('banner'); if (b.classList.contains('hidden')) return null;
+    if (!b.classList.contains('settle')) return bannerBox();
+    const q = bcr(b); return q.width > 0 ? { l: q.left - BAN_GAP, t: q.top - BAN_GAP, r: q.right + BAN_GAP, b: q.bottom + BAN_GAP } : null;
+  }
+  function bossAhead() {   // v0.14.10 這一關有塗、它還沒出來（二維莫比烏斯環、三維乾、四維歸：頭一陣就是塗，命條一開打就會出來）
+    if (game.boss || game.state !== 'play') return false;
+    const ws = game.dim === 2 ? (R.PAGES[game.run.page] || {}).waves : game.dim >= 3 && game.space && game.space.def ? game.space.def.waves : null;
+    return !!ws && ws.some(w => w && (w.boss || w['塗']));
+  }
+  const bossLabel = (n) => T('塗', '塗 tú', '塗（ト）', '塗 (đồ)') + (n ? T(' · 盾 ', ' · shields ', ' · 盾 ', ' · khiên ') + n : '');   // 塗的命條上的字：塗、還有幾個字盾
+  function bossGhost() {   // 塗的命條還藏著：照它出來時的樣子量一次擺在哪（每一幀都照紙擺好了 top，只是 display: none；字先換成它一出來的樣子：三四維帶著全部的字盾）
+    const bb = $('bossbar'); if (!bb.classList.contains('hidden')) return null;
+    const want = bossLabel(game.dim >= 3 ? SPACE.boss(game).shields : 0);
+    if (bb._ghost !== want) { bb._ghost = want; bb.querySelector('b').textContent = want; }   // 記著換過了（簡體時字會被換成簡體，不要每次都比字）
+    bb.style.visibility = 'hidden'; bb.classList.remove('hidden');
+    const r = rectOf(bb);
+    bb.classList.add('hidden'); bb.style.visibility = '';
+    return r;
+  }
+  // 擺不乾淨的時候怎麼挑（spotFor 的輕重、slipHud 挑次好的）：要按的與開場的橫幅幾乎不能碰（HUD_NEVER_K），
+  // 使用者點名的那三塊（狀態框、命墨維、塗的命條）重 3 倍，寫字時要看的（筆跡欄、字帖、一維的提示列）重 2 倍，其餘（角上的小圖、印、成就卡）1 倍——寧可壓角上的小圖一角
+  // （第一代 SE 英文四維入：都算 1 倍時讓到底下，筆跡欄、字帖各蓋掉六成八）
+  // 同一塊，壓到正中比壓到邊上要緊（字與數多半在中間；邊上是框與留白）：k 2 以上的每一塊另算一個芯（四邊各縮 HUD_CORE），再加一份同樣的輕重——
+  // 這樣蓋掉整塊比擦過兩塊的邊還貴（第一代 SE 越南文四維歸：只照面積算，挑了左上、整張蓋住命墨維九成二）
+  const HUD_W = { status: 3, bars: 3, bossbar: 3, brush: 2, copybook: 2, gapbar: 2 }, HUD_KEY_K = 3, HUD_NEVER_K = 100, HUD_CORE = 0.25;
+  function hudRects() {   // v0.14.10 這一幀介面上讀的那幾塊（YIELD_SOFT，連角上的小圖；每一塊的 k 照 HUD_W）與要按的（LORE_HUD 裡 LORE_NEVER 那幾樣）的外框；core：那幾塊的芯；ban：開場的橫幅（也要讓開）
+    const cv = bcr($('world')), soft = [], hard = [];
+    for (const [sel, k] of LORE_HUD) { const r = rectOf(sel[0] === '#' ? document.querySelector(sel) : $(sel)); if (r) { r.k = HUD_W[sel] || 1; (k >= LORE_NEVER ? hard : soft).push(r); } }
+    for (const q of render.slipBox || []) soft.push({ l: cv.left + q.l, t: cv.top + q.t, r: cv.left + q.r, b: cv.top + q.b, k: 1 });
+    if (bossAhead()) { const r = bossGhost(); if (r) { r.k = HUD_W.bossbar; soft.push(r); } }   // 塗的命條馬上就出來：先讓開它要出來的地方（不然一出來就得跳）
+    const core = soft.filter(r => r.k >= 2).map(r => { const w = (r.r - r.l) * HUD_CORE, h = (r.b - r.t) * HUD_CORE; return { l: r.l + w, t: r.t + h, r: r.r - w, b: r.b - h, k: r.k }; });
+    return { soft, hard, core, ban: banSoon() };
+  }
+  const hudK = (H, r) => r.k || 1;
+  const hudAll = (H) => H.soft.concat(H.hard, H.ban ? [H.ban] : []);
+  function spotFor(d, F, H) {   // 照 slipSpot 在整個畫面上另找一處（讓開初見名籤、介面共用）：回傳 [乾淨的那一處（沒有就 null）, 找到的最好那一處]
+    const anc = slipAnc(d); if (!anc) { d._ywhy = 'none'; return [null, null]; }
+    const extra = [];
     for (const t of F) {
       const B = t.box; extra.push([{ l: B.l - YIELD_PAD, t: B.t - YIELD_PAD, r: B.r + YIELD_PAD, b: B.b + YIELD_PAD }, YIELD_FIRST], [B, YIELD_HARD]);
       for (const b of tagReach(t).concat(tagPath(t))) extra.push([b, YIELD_REACH]);
     }
-    for (const sel of YIELD_SOFT) { const r = rectOf(sel[0] === '#' ? document.querySelector(sel) : $(sel)); if (r) soft.push(r); }
-    for (const q of render.slipBox || []) soft.push({ l: cv.left + q.l, t: cv.top + q.t, r: cv.left + q.r, b: cv.top + q.b });
-    for (const r of soft.concat(slipsBut(d))) extra.push([r, YIELD_HARD]);
-    for (const [sel, k] of LORE_HUD) if (k >= LORE_NEVER) { const r = rectOf(sel[0] === '#' ? document.querySelector(sel) : $(sel)); if (r) extra.push([r, YIELD_HARD]); }   // 要按的也一樣（不然為了躲介面，反倒擦到鈕）
-    const b = slipSpot(d, anc, extra);
-    d._ywhy = !b ? 'none' : F.some(t => overlap(b, t.box) > YIELD_EPS) ? 'tag' : coversYou(b) ? 'you' : b.lap > YIELD_EPS ? 'text' : b.hard > 0 ? 'hard' : soft.some(r => overlap(b, r) > YIELD_EPS) ? 'hud' : '';   // 測試看：上一回為什麼沒讓成
-    if (d._ywhy) return false;
-    d._yn = (d._yn || 0) + 1; d._yp = [b.l, b.t];
+    for (const r of H.soft.concat(H.core)) extra.push([r, YIELD_HARD * hudK(H, r)]);
+    for (const r of H.hard.concat(H.ban ? [H.ban] : [])) extra.push([r, YIELD_HARD * HUD_NEVER_K]);   // 要按的、橫幅：擺不乾淨時也幾乎不碰（不然為了躲介面，反倒擦到鈕）
+    for (const r of slipsBut(d)) extra.push([r, YIELD_HARD]);
+    for (const o of tagList) if (o.box && o.shown) extra.push([o.box, YIELD_HARD]);   // 別的字（名籤、題字、正上方的提示）也照介面算：只照 slipSpot 的 LORE_TEXT（60）的話，擺不乾淨時最好的那一處常疊在名籤上（「塗來了」），又不能用
+    for (const t of $('toasts').children) { const b = rectOf(t); if (b) extra.push([b, YIELD_HARD]); }
+    const why = (b) => !b ? 'none' : F.some(t => overlap(b, t.box) > YIELD_EPS) ? 'tag' : coversYou(b) ? 'you' : b.lap > YIELD_EPS ? 'text' : b.hard > 0 ? 'hard' : H.ban && overlap(b, H.ban) > 0 ? 'ban' : H.soft.some(r => overlap(b, r) > YIELD_EPS) ? 'hud' : '';
+    const mw0 = d.style.maxWidth;
+    let b = slipSpot(d, anc, extra), w = why(b); if (b) b.mw = mw0;
+    if (w) {   // v0.14.10 照原本的寬擺不下（手機上英文、越南文的「這一關的新字」三四行高）：再試幾種寬，窄一點高一點、寬一點矮一點；
+      // 都不乾淨就挑扣分少的那一個（第一代 SE 英文四維：照原本的寬只擠得進左上、整張蓋住命墨維；窄成 200 點擠得進兩邊的鈕中間，只壓角上的小圖）
+      const b2 = slipSpot(d, anc, extra, SLIP_WS), w2 = why(b2); if (b2) b2.mw = d.style.maxWidth;
+      if (b2 && (!w2 || !b || b2.s < b.s)) { b = b2; w = w2; }
+    }
+    d.style.maxWidth = mw0;   // 寬在擺上去的那一下才換（pinSlip）：沒擺過去就照原本的寬
+    d._ywhy = w;   // 測試看：上一回為什麼沒找到乾淨的
+    return [w ? null : b, b];
+  }
+  const SLIP_WS = [200, 280, 320, 360, 400];
+  function pinSlip(d, b, born) {   // 擺到那一處、不跳回原處（_yp：指著介面的每一幀照它擺）；不是剛出來的，在那裡重新浮起來（不滑過去）
+    d._yp = [b.l, b.t]; if (b.mw !== undefined) d.style.maxWidth = b.mw;   // 寬：找到的那一處照哪一種寬
     d.style.left = Math.round(b.l) + 'px'; d.style.top = Math.round(b.t) + 'px';
-    if (!born) { d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; }   // 在新的地方重新浮起來
+    if (!born) { d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; }
+  }
+  function yieldTo(d, F, born) {   // 另找一處：找到了就擺過去（born：剛出來，就在那裡浮起來）、回傳 true
+    if ((d._yn || 0) >= YIELD_MAX) return false;
+    const H = hudRects(), [b, best] = spotFor(d, F, H), pick = b || (keyOk(best, F, H) ? best : null); if (!pick) return false;
+    d._yn = (d._yn || 0) + 1; pinSlip(d, pick, born);
     return true;
+  }
+  // v0.14.10 沒有全乾淨的地方時，退一步：不碰初見名籤、要按的、橫幅、別的字、人，不壓使用者點名的那三塊（HUD_W 重 3 倍的），
+  // 別的介面（角上的小圖、筆跡欄、字帖、印）合起來壓不到紙籤的 YIELD_SOFT_MAX——這樣的地方也讓過去，不收起來
+  // （「這一關的新字」讓開介面以後常擺到紙上，初見名籤跟著敵過來就疊上：手機上找不到全乾淨的地方，原本得收著等名籤走開，一收八、九息）
+  const YIELD_SOFT_MAX = 0.25;
+  function keyOk(b, F, H) {
+    if (!b || b.hard || b.lap > YIELD_EPS || coversYou(b) || (H.ban && overlap(b, H.ban) > 0) || F.some(t => overlap(b, t.box) > YIELD_EPS)) return false;
+    let soft = 0; for (const r of H.soft) { const a = overlap(b, r); if (r.k >= HUD_KEY_K ? a > YIELD_EPS : (soft += a, false)) return false; }
+    return soft <= YIELD_SOFT_MAX * (b.r - b.l) * (b.b - b.t);
   }
   function slipYield(d, born, F) {
     if (d._spot || d._wait || !d.isConnected || d.classList.contains('out')) return;
@@ -2302,6 +2365,69 @@
     if (onF) d._yhit = (d._yhit || 0) + 1; else d._ysb = (d._ysb || 0) + 1;   // 測試看：蓋到過初見名籤幾次
     if (yieldTo(d, F, born)) return;
     d._ytag = true; d._yclear = 0; d._yhid = (d._yhid || 0) + 1; slipShow(d, false);
+  }
+
+  // v0.14.10 小紙籤一擺就讓開介面（使用者：「好的要修」——問的是讓「這一關的新字」一開始就擺在不壓狀態框、命墨維和塗的命條的地方）。
+  // 小紙籤原本照它指的那一處擺（指著右上的字表鈕就擺在鈕底下、靠右對齊；指著人就擺在人頭上），不看介面：手機上「這一關的新字」擺在鈕底下，
+  // 常常壓到狀態框（第一代 SE 英文蓋掉五成一）、命墨維的右半、四維歸的塗的命條（iPhone 13 蓋掉六成五到七成七）。
+  // 現在擺好的那一處壓到介面上讀的那幾塊（YIELD_SOFT，連角上的小圖）或要按的多過 YIELD_EPS，就照讓開初見名籤的找法另找一處（spotFor）；
+  // 介面後來長過來（第一陣出來時狀態框多一行、塗的命條出來）也照樣再找。找不到乾淨的，挑壓得最少的那一處（不碰初見名籤、不蓋人、不壓別的字與要按的，
+  // 壓到介面的比原處少才挪：還沒露面的少一點就挪、露了面的要少一半）——原則上不收著：介面一直在，收著就一直說不出來（只擺得到那三塊正中的例外，見下面 coreHit）。
+  // 開場的橫幅還藏著在量擺在哪的那幾幀（.settle），介面也還在挪（狀態框照字寬縮放、觸控的版面重排）：這時出來的小紙籤先藏著（_hhold），
+  // 等橫幅量好了（介面定了）才照那時的版面擺、浮出來——不然剛擺好的地方 0.1 息後就壓到挪過來的狀態框，又得跳一次（第一版 iPhone 13 四維歸）。最多藏 HUD_HOLD。
+  // 之後每 HUD_POLL 看一次壓到沒有（不逼瀏覽器每一幀重排版面）、每 HUD_GAP 最多找一次；一張最多挪 HUD_MAX 次、找 HUD_TRY 次；
+  // 上一回沒找到乾淨的，同一個版面不再找（版面變了、或擋路的是名籤、別的字、人才再找）
+  const HUD_MAX = 3, HUD_TRY = 8, HUD_GAP = 300, HUD_POLL = 100, HUD_HALF = 0.5, HUD_HOLD = 1500, HUD_HOLD_BAN = 4000, HUD_CORE_MAX = 0.1;
+  // 壓到使用者點名的那三塊的芯（正中那一塊，HUD_CORE）一成以上：這樣的地方不挑；還沒露面的，連原處也這樣就藏著等，
+  // 等到 HUD_HOLD_BAN 還是哪裡都擺不開，這一關就不說了（第一次的提示當作沒說過、新字當作沒教過，下次再說）——
+  // 寧可不說，也不要開打那幾息蓋住塗的命條或命墨維（第一代 SE 越南文四維歸：哪裡都擺不開，壓得最少的那一處蓋掉塗的命條六成七）
+  const coreHit = (b, H) => H.core.some(r => r.k >= HUD_KEY_K && overlap(b, r) > HUD_CORE_MAX * (r.r - r.l) * (r.b - r.t));
+  const hudCost = (b, H) => H.soft.concat(H.core).reduce((a, r) => a + overlap(b, r) * hudK(H, r), 0) + H.hard.concat(H.ban ? [H.ban] : []).reduce((a, r) => a + overlap(b, r) * HUD_NEVER_K, 0);   // 照上面的輕重算壓到多少（芯另算一份）
+  const hudDirty = (b, H) => hudAll(H).some(r => overlap(b, r) > YIELD_EPS);
+  const hudSig = (H) => hudAll(H).map(r => [r.l, r.t, r.r, r.b].map(v => Math.round(v / 4)).join(',')).join('/');
+  const banSettling = () => { const b = $('banner'); return !b.classList.contains('hidden') && b.classList.contains('settle'); };
+  function slipHud(d, born, F) {
+    if (d._ytag) { d._hhold = false; return; }   // 讓初見名籤收著的：出來由 slipYield 管
+    if (d._spot || d._wait || !d.isConnected || d.classList.contains('out') || (!d._hhold && d.style.visibility === 'hidden')) return;
+    const now = performance.now(), held = born || d._hhold, fresh = held || d._hnew;   // fresh：還沒讓人看到過（剛出來、藏著、剛從橫幅後面露出來的這一幀）——挪了看不到，不算次數、不等 HUD_GAP
+    d._hnew = false;
+    if (born) d._hb = now;
+    if (held && banSettling() && now - d._hb < HUD_HOLD) { holdSlip(d); return; }
+    const ban = bannerOn();
+    if (!born && !fresh && now - (d._hC || 0) < HUD_POLL) return;
+    if (d._hhold && ban === d._hban && now - (d._hC || 0) < HUD_POLL) return;   // 藏著的也每 HUD_POLL 看一次；橫幅一淡掉就馬上找（說明紙籤、名籤跟著就來佔地方）
+    d._hC = now; d._hban = ban;
+    const H = hudRects(), sig = hudSig(H);
+    let q = slipRect(d), dirty = hudDirty(q, H);
+    const again = sig !== d._hsig || (d._hmore && now - (d._hT || 0) >= HUD_GAP);   // 版面變了；或上一回擋路的是名籤、別的字、人（會走開）
+    const may = fresh ? !d._hT || again : (d._hn || 0) < HUD_MAX && (d._hk || 0) < HUD_TRY && now - (d._hT || 0) >= HUD_GAP && (!d._hk || again);
+    if (dirty && may) {
+      d._hT = now; d._hsig = sig; if (!fresh) d._hk = (d._hk || 0) + 1;
+      F = F || firstTags();
+      const [b, best] = spotFor(d, F, H);
+      d._hmore = !b && ['tag', 'text', 'you'].includes(d._ywhy);
+      // 次好的那一處：不碰要按的、橫幅、別的字、人、初見名籤，壓到介面的比原處少——還沒露面的少一點就挪（看不到挪），露了面的要少一半才挪（挪了會跳）
+      const ok = !(held && ban) && best && !best.hard && !(H.ban && overlap(best, H.ban) > 0) && best.lap <= YIELD_EPS && !coversYou(best) && !F.some(t => overlap(best, t.box) > YIELD_EPS) && !coreHit(best, H) && hudCost(best, H) < (fresh ? 1 : HUD_HALF) * hudCost(q, H);   // 藏著等橫幅的不挑次好的：等橫幅淡掉再找乾淨的
+      const pick = b || (ok ? best : null);
+      if (pick) { if (fresh) d._hp = (d._hp || 0) + 1; else d._hn = (d._hn || 0) + 1; d._hbad = !b; pinSlip(d, pick, fresh); q = slipRect(d); dirty = hudDirty(q, H); }   // _hp：還沒露面就挪好的、_hn：露面以後挪的（測試看）
+      d._hpark = !pick && (d._hmore || coreHit(q, H));   // 擋路的是名籤、別的字、人（會走開），或原處壓到那三塊的芯：還沒露面的再藏一下等
+    }
+    if (!held) return;
+    // 開場的橫幅亮著、哪裡都擺不乾淨（手機上）：先藏著，橫幅淡掉了再擺（同 v0.14.5 讓不開橫幅的）。橫幅淡掉了、次好的地方又被名籤、說明紙籤佔著：也藏著再等（最多到 HUD_HOLD_BAN）——
+    // 不然就在原處露面（第一代 SE 英文四維歸：橫幅一淡掉，塗的名籤還在找位置，次好的那一處疊到它；照原處出來，狀態框蓋掉五成七、還壓到右上的鈕）
+    if (dirty && (ban || d._hpark) && now - d._hb < HUD_HOLD_BAN) { holdSlip(d); return; }
+    if (d._hhold && d._hpark && coreHit(q, H)) { slipGiveUp(d); return; }   // 等不到：這一關不說了
+    if (d._hhold) {   // 介面定了、擺好了：浮出來，從這時起算多久收
+      d._hhold = false; d.style.visibility = '';
+      d.style.animation = 'none'; void d.offsetWidth; d.style.animation = '';
+      armSlip(d);
+    }
+  }
+  function holdSlip(d) { if (!d._hhold) { d._hhold = true; d.style.visibility = 'hidden'; } }
+  function slipGiveUp(d) {   // 一次都沒露面就收掉：第一次的提示當作沒說過、「這一關的新字」那幾個字當作沒教過（同 v0.14.9 收著時不在玩了）
+    if (d.dataset.tip) untip(d.dataset.tip); if (d._chars) unteach(d._chars);
+    clearTimeout(d._t1); clearTimeout(d._t2); d._hgone = true; d.remove();   // _hgone：測試看
+    ui.slipGone = (ui.slipGone || 0) + 1;
   }
 
   // ---------- 按鍵 ----------
