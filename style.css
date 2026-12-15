@@ -66,6 +66,14 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .hudbtns button:not(.hidden) ~ button { border-left: 1px solid rgba(28,26,23,.18); }
 .hudbtns #btn-pause { color: var(--red-2); }
 .hudbtns button:hover { background: rgba(180,57,42,.08); color: var(--red-2); }
+/* v0.14.11 手機上新字不浮紙籤：字表鈕的右上角從畫面上緣垂下一枚朱色「新」（字跟字表裡的「新」一樣，ui.js 的 syncNewMark 寫在 data-newmark），點開字表就收。
+   絕對定位、不佔位置：鈕列不變寬、不變高，狀態框與紙都不動（佔寬的話，第一代 SE 越南文三維鈕列會壓到命墨維、Galaxy S9+ 越南文的紙縮一成一）。
+   鈕列離畫面上緣 6 點、框 1 點：垂下來的那一截從畫面上緣起、高 13 點，停在鈕上的字上面（字從鈕裡第 14 點起）。點得到：點它就是點字表 */
+#btn-chars { position: relative; }
+#topright .hudbtns.newon { overflow: visible; }
+#btn-chars.hasnew::after { content: attr(data-newmark); position: absolute; right: 1px; top: -7px; padding: 0 3px; border-radius: 0 0 3px 3px; background: var(--red); color: #fbf4e3; font: 13px/13px var(--ui); font-style: normal; white-space: nowrap; box-shadow: 0 1px 2px rgba(60,45,20,.3); transform-origin: 50% 0; }
+@media (prefers-reduced-motion: no-preference) { #btn-chars.hasnew::after { animation: newmark 1.5s ease-out backwards; } }
+@keyframes newmark { 0% { transform: translateY(-100%); } 20% { transform: translateY(14%); } 32% { transform: none; } 58% { transform: none; } 68% { transform: rotate(-9deg); } 79% { transform: rotate(6deg); } 89% { transform: rotate(-2deg); } 100% { transform: none; } }   /* 垂下來、晃一下 */
 
 #bossbar { position: absolute; left: 50%; top: 100px; transform: translateX(-50%); background: var(--slip); padding: 5px 14px; border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.16); display: flex; align-items: center; gap: 10px; font: 24px/1 var(--font); color: var(--red-2); }
 #bossbar b { font-weight: normal; }
@@ -251,10 +259,10 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 .lcard .ltag { font: 13px var(--ui); font-style: normal; color: var(--red-2); }
 .lcard .seq { justify-content: center; }
 .lessonpanel .lauto { margin-left: auto; display: flex; align-items: center; gap: 6px; }
-/* v0.13.7 新字：字格角上一枚朱色小籤；說明卡裡併進來的這一關的字（小一號，自己捲） */
+/* v0.13.7 新字：字格角上一枚朱色小籤（v0.14.11 11 點 → 13 點：手機上點字表鈕的「新」就是來看它）；說明卡裡併進來的這一關的字（小一號，自己捲） */
 .lcard { position: relative; }
 .lcard.new { border-color: rgba(180,57,42,.55); }
-.lcard .lnew { position: absolute; top: 3px; right: 4px; font: 11px/1.3 var(--ui); font-style: normal; color: #fbf4e3; background: var(--red); padding: 0 4px; border-radius: 2px; }
+.lcard .lnew { position: absolute; top: 0; right: 0; font: 13px/13px var(--ui); font-style: normal; color: #fbf4e3; background: var(--red); padding: 1px 4px 2px; border-radius: 0 0 0 3px; }   /* v0.14.11 13 點、貼齊卡角（同字表鈕上垂下來的那一枚）：小卡片裡蓋到米字格的比原本 11 點的還少 */
 .dimpanel { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }
 .cardchars { margin: 12px 0 4px; border-top: 1px dashed rgba(28,26,23,.3); padding-top: 8px; }
 .cardchars h3 { margin: 0 0 4px; font: 18px/1.3 var(--font); font-weight: 400; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }

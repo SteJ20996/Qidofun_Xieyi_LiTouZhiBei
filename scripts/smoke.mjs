@@ -2310,11 +2310,13 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
 {
   const devs8 = pw.devices;
   const INIT8 = (l) => { try { localStorage.setItem('xieyi.lang', l); localStorage.setItem('xieyi.zhan.lesson', 'off'); localStorage.setItem('xieyi.zhan.tut3', '1'); localStorage.setItem('xieyi.zhan.tut4', '1'); localStorage.setItem('xieyi.zhan.x13', '1'); localStorage.setItem('xieyi.zhan.tips', JSON.stringify({ scatter: 1, solid: 1, ink: 1, spent: 1, hp: 1 })); } catch (e) {} };
+  // v0.14.11 九種初見都記成見過：量小紙籤自己擺在哪的那幾條用（初見名籤跟著隨機出生的敵、擺在哪不一定，小紙籤又照 v0.14.9 讓開它，碰巧擋在那裡就量到讓開以後的位置；讓開名籤另有 v0.14.9、v0.14.10 那兩段量）
+  const MEETS8 = () => { const f = () => { try { const t = JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}'); for (const k of ['dot2', 'line2', 'glyph2', 'boss2', 'dot3', 'float', 'shoot', 'shield', 'ghost']) t['meet:' + k] = 1; localStorage.setItem('xieyi.zhan.tips', JSON.stringify(t)); } catch (e) {} }; window.__meets8 = f; f(); };   // 頁面裡之後重設 tips 時叫 window.__meets8() 再記一次
   const SAVES8 = (god) => { const s = { v: 3, diff: 'hard', loop: 0, dim: 2, page: 1, learned: ['大', '口', '寸'], boons: {}, kills: 3, casts: 1, zheng: 2, time: 100, hp: 100, seen: [], uses: {} }; for (const k of ['xieyi.zhan.run', 'xieyi.zhan.run2', 'xieyi.zhan.run3']) localStorage.setItem(k, JSON.stringify(s)); if (god) localStorage.setItem('xieyi.zhan.run4', JSON.stringify(Object.assign({}, s, { god: true }))); };
-  async function page8(opts, lang, q) {
+  async function page8(opts, lang, q, extra) {   // extra：INIT8 後面另跑的初始化（例如 MEETS8）
     const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, opts)), p = reach(await ctx.newPage()), errs = [];
     p.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
-    await p.addInitScript(INIT8, lang);
+    await p.addInitScript(INIT8, lang); if (extra) await p.addInitScript(extra);
     await p.goto(base + (q || ''), { waitUntil: 'load' }); await p.waitForFunction(() => window.ZHAN && window.ZHAN.game, null, { timeout: 15000 });
     return { ctx, p, errs };
   }
@@ -2661,10 +2663,10 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   // ---- v0.13.22 第一次墨不夠、命不多的小紙籤讓開命墨維那張籤：1920 寬（照墨條擺的話離籤邊只剩 4 點，兩圈 3 點的絹疊在一起）、手機橫拿（照墨條擺會蓋住下面的維條，v0.13.7 起就這樣） ----
   const tipHit = [];
   for (const [dev, q] of [[{ viewport: { width: 1920, height: 1080 } }, '?autostart=1&dim=2&diff=normal'], [pw.devices['iPhone 13 landscape'], '?autostart=1&dim=2&diff=normal&touch=1']]) {
-    const t = await page8(dev, 'hant', q);
+    const t = await page8(dev, 'hant', q, MEETS8);   // v0.14.11 初見名籤碰巧擋在命墨維旁邊時，小紙籤照 v0.14.9 讓開它，量到的就不是它自己擺的地方（全跑時 158 點）
     await t.p.waitForTimeout(1200); await t.p.evaluate(() => { ZHAN.ui.closePanel(); ZHAN.game.introT = 0.01; }); await t.p.waitForTimeout(600);
     for (const kind of ['ink', 'hp']) {
-      await t.p.evaluate((kind) => { const g = ZHAN.game; localStorage.setItem('xieyi.zhan.tips', '{}'); document.getElementById('slips').innerHTML = ''; if (kind === 'ink') { g.p.ink = 0; g.emit('toast', { s: '墨不足，「大」寫不成', k: 'red' }); } else g.p.hp = g.p.hpMax * 0.2; }, kind);
+      await t.p.evaluate((kind) => { const g = ZHAN.game; localStorage.setItem('xieyi.zhan.tips', '{}'); window.__meets8(); ZHAN.ui.state.meetSeen = null; ZHAN.ui.tagClear(); document.getElementById('slips').innerHTML = ''; if (kind === 'ink') { g.p.ink = 0; g.emit('toast', { s: '墨不足，「大」寫不成', k: 'red' }); } else g.p.hp = g.p.hpMax * 0.2; }, kind);
       await t.p.waitForTimeout(400);
       const r = await t.p.evaluate((kind) => {
         const s = document.querySelector('#slips .slip[data-tip="' + kind + '"]'); if (!s) return { kind, none: true };
@@ -3146,7 +3148,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   //      iPhone 13 橫拿英文二維正面（第三級）：橫幅收了出一張說明紙籤（別的字擋路時最多等 LORE_HOLD），字就是橫幅拿掉的那一句、13 點、
   //      寬不過 440、整張在畫面裡、不壓要按的、不蓋人，擺好不動（版面挪了才照新的版面重擺）；人走到它底下，那一處開一個透光的洞、
   //      整張不淡、照樣算時間；十六個敵擠在底下（洞佔了三成以上）才整張淡下去、不算時間，散了就濃回來、敵的洞也沒了；暫停不算時間，算夠了就收；
-  //      同一次開著遊戲再進同一關不再說；「這一關的新字」讓開橫幅時不蓋人；繁體二維正面（說明留在橫幅上）、電腦、平板都不出；
+  //      同一次開著遊戲再進同一關不再說；「這一關的新字」讓開橫幅時不蓋人（v0.14.11 起手機上照網址 newslip=1 才有這張紙籤，平常沒有、字表鈕亮「新」）；繁體二維正面（說明留在橫幅上）、電腦、平板都不出；
   //      十三筆的教學開著時等它教完才出；第四章的教程開著時（四維入第一次來，教程會教）不說；
   //      第一代 SE 英文四維歸怎麼擺都削到要按的、或三成以上壓在介面上：不出 ----
   {
@@ -3180,8 +3182,10 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       if (!got || dt > 9500) eb.push('en d2p0 lore slip ' + (got ? 'late: ' + dt + ' ms' : 'missing'));
       await p.waitForTimeout(1600);
       const nc = await p.evaluate(() => window.__nc);
-      if (!nc.length || nc.some(v => v > 0)) eb.push('newchars slip ' + (nc.length ? 'covered the player: max ' + Math.max(...nc) + ' px²' : 'never seen'));
-      seen['newchars'] = nc.length + ' frames, max over the player ' + (nc.length ? Math.max(...nc) : '-') + ' px²';
+      // v0.14.11 起手機上的新字改由字表鈕上的「新」說：這一關從頭到說明紙籤出來以後兩息都沒有「這一關的新字」紙籤（說明紙籤因此不必等它）
+      const mk = await p.evaluate(() => document.getElementById('btn-chars').classList.contains('hasnew'));
+      if (nc.length || !mk) eb.push('v0.14.11 phones: ' + (nc.length ? 'a new-characters slip showed for ' + nc.length + ' frames' : 'no mark on Chars'));
+      seen['newchars'] = (nc.length ? nc.length + ' frames of slip' : 'no slip') + ', mark on Chars ' + mk;
       if (a) {
         if (a.text !== b0.lore || !a.text) eb.push('en d2p0 lore slip text is not the dropped sentence: ' + JSON.stringify([a.text, b0.lore]));
         if (a.fs < 12.95 || a.w > 441 || !a.inView || a.hard > 0 || a.yo > 0) eb.push('en d2p0 lore slip size or place: ' + JSON.stringify(a));
@@ -3230,6 +3234,17 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       if (t.errs.length) eb.push('en d2p0 ' + t.errs.slice(0, 2).join(' / '));
       await t.ctx.close();
     }
+    {   // 「這一關的新字」讓開橫幅時不蓋人：v0.14.11 起手機上照網址 newslip=1 才有這張紙籤（指著介面的第一次提示走同一條路），開場到說明紙籤出來以後兩息，每一幀看一次
+      // 初見名籤記成見過：量的是讓開橫幅。名籤碰巧出在人頭上那一帶時，紙籤照 v0.14.9 讓到離人 1 點的地方、從 12 點下面浮上來，浮的那 0.13 息擦過人的頭（全跑時 127 平方點；§2.70 缺口 8）
+      const t = await page8(devs8['iPhone 13 landscape'], 'en', '?autostart=1&diff=normal&dim=2&page=0&newslip=1', MEETS8), p = t.p;
+      await p.evaluate(() => { window.__nc = []; let t1 = 0; const f = () => { const n = document.querySelector('#slips .slip[data-tip="newchars"]'), y = ZHAN.render.you, cv = document.getElementById('world').getBoundingClientRect(); if (n && y && n.style.visibility !== 'hidden' && !n.classList.contains('out')) { const q = n.getBoundingClientRect(); window.__nc.push(Math.round(Math.max(0, Math.min(q.right, cv.left + y[0] + y[2]) - Math.max(q.left, cv.left + y[0] - y[2])) * Math.max(0, Math.min(q.bottom, cv.top + y[1] + y[2]) - Math.max(q.top, cv.top + y[1] - y[2])))); } if (!t1 && document.querySelector('#lore .slip.lore')) t1 = performance.now(); if ((!t1 || performance.now() - t1 < 2000) && window.__nc.length < 4000) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+      await shownB(p); await hiddenB(p); await loreIn(p, 11000); await p.waitForTimeout(2050);
+      const nc = await p.evaluate(() => window.__nc), mk = await p.evaluate(() => document.getElementById('btn-chars').classList.contains('hasnew'));
+      if (!nc.length || nc.some(v => v > 0) || mk) eb.push('newslip=1: newchars slip ' + (nc.length ? 'covered the player: max ' + Math.max(...nc) + ' px²' : 'never seen') + (mk ? ', and the mark lit too' : ''));
+      seen['newchars (newslip=1)'] = nc.length + ' frames, max over the player ' + (nc.length ? Math.max(...nc) : '-') + ' px²';
+      if (t.errs.length) eb.push('newslip ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
     for (const [k, opts, lang] of [['iPhone 13 hant', devs8['iPhone 13 landscape'], 'hant'], ['desk en', { viewport: { width: 1280, height: 720 } }, 'en'], ['iPad Mini en', devs8['iPad Mini landscape'], 'en']]) {   // 說明還在橫幅上、電腦、平板：不出
       const t = await page8(opts, lang, '?autostart=1&diff=normal&dim=2&page=0');
       await shownB(t.p); const lv = await t.p.evaluate(() => ZHAN.ui.state.banTight); await hiddenB(t.p);
@@ -3268,7 +3283,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       if (errs.length) eb.push(unset + ' ' + errs.slice(0, 2).join(' / '));
       await ctx.close();
     }
-    ok('v0.14.8 on phones an opening banner that dropped its sentence says it again on a slip beside the player once the banner is gone: on iPhone 13 landscape the English plane front (level 3) gets a slip after the banner hides (waiting at most LORE_HOLD while other text is in the way), with exactly the dropped sentence, 13 px, ≤ 440 px wide, on screen, clear of the controls and the player, and it only moves when the layout changes; the player under it opens a see-through hole there while the slip stays unfaded and keeps counting; sixteen foes crowding under it (holes over 30%) fade it and stop the clock, and it comes back with no foe holes once they are gone; pause does not count, and it leaves once its time is read; the same level again in the same session does not repeat it; the “New this level” slip never covers the player while dodging the banner; 繁 plane front (sentence kept on the banner), desktop 1280×720 and iPad Mini get none; with the 13-stroke lesson on, the slip waits until the lesson ends, and the next banner clears it while it still shows; it sits in its own layer under the name tags (#lore before #tags) while other slips stay above them; with the chapter-4 tutorial on (it teaches 4D 入) it is dropped; on the 320-pt-high first-gen SE the English 4D 歸 has no spot clear of the controls with under 30% of the slip on the interface, so it is not shown (loreSkip names the level); no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
+    ok('v0.14.8 on phones an opening banner that dropped its sentence says it again on a slip beside the player once the banner is gone: on iPhone 13 landscape the English plane front (level 3) gets a slip after the banner hides (waiting at most LORE_HOLD while other text is in the way), with exactly the dropped sentence, 13 px, ≤ 440 px wide, on screen, clear of the controls and the player, and it only moves when the layout changes; the player under it opens a see-through hole there while the slip stays unfaded and keeps counting; sixteen foes crowding under it (holes over 30%) fade it and stop the clock, and it comes back with no foe holes once they are gone; pause does not count, and it leaves once its time is read; the same level again in the same session does not repeat it; since v0.14.11 phones show no “New this level” slip (the Chars button carries the mark instead), and with newslip=1 that slip never covers the player while dodging the banner; 繁 plane front (sentence kept on the banner), desktop 1280×720 and iPad Mini get none; with the 13-stroke lesson on, the slip waits until the lesson ends, and the next banner clears it while it still shows; it sits in its own layer under the name tags (#lore before #tags) while other slips stay above them; with the chapter-4 tutorial on (it teaches 4D 入) it is dropped; on the 320-pt-high first-gen SE the English 4D 歸 has no spot clear of the controls with under 30% of the slip on the interface, so it is not shown (loreSkip names the level); no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
   }
   // ---- v0.14.9 小紙籤讓開初見名籤（使用者：「要的」——問的是：下一版要不要先修第 6 點，讓「這一關的新字」紙籤也讓開敵的初見名籤？）：
   //      iPhone 13 橫拿英文、電腦 1280×720 繁體，二維正面清場，在一個定住的墨點頭上掛初見名籤：
@@ -3441,7 +3456,8 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
   //      丙 電腦 1280×720 繁體二維正面：原處乾淨就照原處，不挪；
   //      丁 電腦：指著人的小紙籤擺好以後，狀態框挪過來疊在它正中——0.5 息內換到不壓介面的地方，之後不跳回去；
   //      戊 電腦：狀態框放大蓋滿畫面（哪裡都不乾淨）——小紙籤照舊看得見、不收起來、不來回跳、也不一直找；
-  //      己 第一代 SE 越南文四維歸：擺得下的地方都壓到塗的命條、狀態框或命墨維的正中——「這一關的新字」一次都沒露面就收掉，那幾個字當作沒教過（下次再說） ----
+  //      己 第一代 SE 越南文四維歸：擺得下的地方都壓到塗的命條、狀態框或命墨維的正中——「這一關的新字」一次都沒露面就收掉，那幾個字當作沒教過（下次再說）
+  //      （v0.14.11 起手機上的新字改由字表鈕上的「新」說，甲乙己的網址帶 newslip=1，照舊拿「這一關的新字」紙籤量讓開介面：別的第一次提示在手機上照舊是小紙籤） ----
   {
     const eb = [], seen = {};
     const G10 = (id) => {   // 這張小紙籤擺在哪、露面了沒有、露面以前與以後各挪了幾次；跟介面上讀的每一塊各疊多少、跟要按的、別的字、人各疊多少
@@ -3471,7 +3487,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     const frames10 = (p, n) => p.evaluate((n) => new Promise(res => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
     // 甲
     {
-      const dn = 'iPhone SE en 4D', { ctx, p, errs } = await page8(devs8['iPhone SE landscape'], 'en', '?autostart=1&diff=normal&dim=4&page=0');
+      const dn = 'iPhone SE en 4D', { ctx, p, errs } = await page8(devs8['iPhone SE landscape'], 'en', '?autostart=1&diff=normal&dim=4&page=0&newslip=1');
       await seenAll(p);
       if (!await shownNew(p)) eb.push(dn + ': the new-characters slip never showed');
       else {
@@ -3486,7 +3502,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     }
     // 乙
     {
-      const dn = 'iPhone 13 繁 4D 歸', { ctx, p, errs } = await page8(devs8['iPhone 13 landscape'], 'hant', '?autostart=1&diff=normal&dim=4&page=2');
+      const dn = 'iPhone 13 繁 4D 歸', { ctx, p, errs } = await page8(devs8['iPhone 13 landscape'], 'hant', '?autostart=1&diff=normal&dim=4&page=2&newslip=1');
       await seenAll(p);
       if (!await shownNew(p)) eb.push(dn + ': the new-characters slip never showed');
       else {
@@ -3502,7 +3518,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     }
     // 己
     {
-      const dn = 'iPhone SE vi 4D 歸', { ctx, p, errs } = await page8(devs8['iPhone SE landscape'], 'vi', '?autostart=1&diff=normal&dim=4&page=2');
+      const dn = 'iPhone SE vi 4D 歸', { ctx, p, errs } = await page8(devs8['iPhone SE landscape'], 'vi', '?autostart=1&diff=normal&dim=4&page=2&newslip=1');
       await seenAll(p);
       const born = await p.waitForFunction(() => { const d = document.querySelector('#slips .slip[data-tip="newchars"]'); return d && d._chars ? d._chars.slice() : false; }, null, { timeout: 15000, polling: 'raf' }).then(h => h.jsonValue(), () => null);
       const st = born && await p.evaluate(() => new Promise(res => {   // 照它 6 息：露面過幾幀、還在不在、收掉了幾張、教過的字
@@ -3564,6 +3580,154 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       await ctx.close();
     }
     ok('v0.14.10 a slip is placed clear of the HUD from the start: on the first-gen iPhone SE landscape (English, 4D), where nowhere is fully clear, the new-characters slip shows up already moved off its old spot under the Chars button, clear of the status box, the bars and the boss bar (each ≤ 24 px²), the controls, other text and the player, fully on screen (a corner minimap may be partly covered), and stays put for 1.5 s; on iPhone 13 landscape (繁, 4D 歸) it is placed clear of where the boss bar will appear before the bar comes, so it neither covers nor moves when it does; on desktop 1280×720 a clean spot stays put; a slip beside the player that the status box is moved onto moves clear within 0.5 s and does not jump back; with the status box scaled over the whole screen the slip stays visible where it is and does not keep searching; on the first-gen iPhone SE in Vietnamese (4D 歸), where every spot that fits covers the middle of the boss bar, the status box or the bars, the slip is dropped without ever showing and its characters are handed back to be taught next time; no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
+  }
+  // ---- v0.14.11 手機上不用紙籤說新字（使用者：「要的 但請一下子就修改好，不要老是返工」——問的是：手機上不再用紙籤說新字，改在右上「字表」鈕上加一個「新」字的小記號，
+  //      點開就是這一關的新字）：
+  //      甲 iPhone 13 橫拿 × 繁英日越、第一代 SE 繁越，一維承（教過十人二卜，新字八入）、第一代 SE 越南文三維坤：一關從頭到尾沒有「這一關的新字」紙籤；
+  //         字表鈕亮「新」（字跟字表裡的「新」一樣、四語各自的字），13 點，從畫面上緣垂到鈕上（上緣在畫面裡、停在鈕上的字上面、整枚在鈕的左右之間）；
+  //         亮著、收掉、再亮，鈕列、狀態框、紙都不動；那幾個字在說的那一刻就算教過；點字表：打開字表、新字排在最前面、標著「新」（13 點），記號收掉、關上以後不再亮；
+  //         同一關重新載入不再亮、也不出紙籤；
+  //      乙 iPhone 13 繁體：亮著時換成英文，記號跟著換成 new；少動時沒有動畫，全開時有；
+  //      丙 iPhone 13 繁體：沒點開就換到下一關（合）：記號換成這一關的新字；回到主頁不亮；續卷回到同一關照舊亮；
+  //      丁 新字三個以上、筆順教程照舊自動跳出（手機）：跳出來的那一面新字排前面，關上以後不亮記號，再點字表新字照樣排前面、標「新」；
+  //      戊 網址 newslip=1：手機上照舊出紙籤、不亮記號；電腦 1280×720、iPad Mini 照舊出紙籤、不亮記號，點開字表新字排前面、標「新」；
+  //      己 iPhone 13 繁體二維正面（網址跳關、沒有章卡）亮著時，暫停面板「再看一次教學」再開的卡上新字標著「新」，記號一起收掉 ----
+  {
+    const eb = [], seen = {}, W11 = { hant: '新', en: 'new', ja: '新', vi: 'mới' };
+    // 新開一頁：照 INIT8，再設教過的字（同一頁重新載入不再設）、勾不勾筆順教程自動跳出，從第一幀起數「這一關的新字」紙籤出現過幾幀
+    async function page11(opts, lang, q, extra) {
+      const ctx = await browser.newContext(Object.assign({ locale: 'zh-TW' }, opts)), p = await ctx.newPage(), errs = [];
+      p.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+      await p.addInitScript(INIT8, lang);
+      await p.addInitScript((x) => {
+        try { if (!sessionStorage.getItem('t11')) { sessionStorage.setItem('t11', '1'); localStorage.setItem('xieyi.zhan.taught', JSON.stringify(x.taught)); if (x.lesson) localStorage.setItem('xieyi.zhan.lesson', x.lesson); } } catch (e) {}
+        window.__nc = 0; const f = () => { if (document.querySelector('#slips .slip[data-tip="newchars"]')) window.__nc++; requestAnimationFrame(f); }; requestAnimationFrame(f);
+      }, Object.assign({ taught: ['十', '人', '二', '卜'] }, extra || {}));
+      await p.goto(base + q, { waitUntil: 'load' });
+      await p.waitForFunction(() => window.ZHAN && ZHAN.game && ZHAN.game.state === 'play', null, { timeout: 15000 });
+      return { ctx, p, errs };
+    }
+    const frames11 = (p, n) => p.evaluate((n) => new Promise(res => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+    // 記號的樣子：有沒有亮、字、字級、垂下來那一枚的框（::after 絕對定位在鈕的內框裡）、鈕上的字的字身上緣
+    const NM = () => {
+      const b = document.getElementById('btn-chars'), cs = getComputedStyle(b, '::after'), r = b.getBoundingClientRect(), on = b.classList.contains('hasnew') && cs.content !== 'none';
+      const rg = document.createRange(); rg.selectNodeContents(b); const tx = rg.getBoundingClientRect(), bfs = parseFloat(getComputedStyle(b).fontSize);
+      const bs = getComputedStyle(b), bl = parseFloat(bs.borderLeftWidth) || 0, br = parseFloat(bs.borderRightWidth) || 0, bt = parseFloat(bs.borderTopWidth) || 0, px = (k) => parseFloat(cs[k]) || 0;
+      const w = px('width') + px('paddingLeft') + px('paddingRight'), h = px('height') + px('paddingTop') + px('paddingBottom');   // ::after 是 content-box（* 的 border-box 管不到偽元素）
+      const right = r.right - br - px('right'), top = r.top + bt + px('top');
+      return { on, content: cs.content, fs: parseFloat(cs.fontSize), anim: cs.animationName, tab: { l: +(right - w).toFixed(1), t: +top.toFixed(1), r: +right.toFixed(1), b: +(top + h).toFixed(1) },
+        btn: { l: r.left + bl, t: r.top, r: r.right, b: r.bottom }, emTop: +(tx.top + (tx.height - bfs) / 2).toFixed(1), vw: innerWidth };
+    };
+    const tabOk = (m, word) => m && m.on && m.content === JSON.stringify(word) && m.fs >= 12.95 && m.tab.t >= -0.5 && m.tab.b <= m.emTop + 0.5 && m.tab.l >= m.btn.l - 0.5 && m.tab.r <= m.btn.r + 0.5 && m.tab.r <= m.vw;
+    // 版面：紙、鈕列、狀態框、排法
+    const LAY = () => { const R = ZHAN.render, q = (el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(v => Math.round(v)).join(','); };
+      return [R.T.toFixed(3), Math.round(R.ox), Math.round(R.oy), document.documentElement.classList.contains('tstack'), q(document.querySelector('#topright .hudbtns')), q(document.getElementById('status')), q(document.getElementById('strokebar'))].join(' | '); };
+    const relayout = (p) => p.evaluate(() => { if (window.TOUCH) TOUCH.sig = ''; });
+    // 甲
+    for (const [dev, lang, q] of [['iPhone 13 landscape', 'hant', 'dim=1&page=1'], ['iPhone 13 landscape', 'en', 'dim=1&page=1'], ['iPhone 13 landscape', 'ja', 'dim=1&page=1'], ['iPhone 13 landscape', 'vi', 'dim=1&page=1'],
+                                  ['iPhone SE landscape', 'hant', 'dim=1&page=1'], ['iPhone SE landscape', 'vi', 'dim=1&page=1'], ['iPhone SE landscape', 'vi', 'dim=3&page=0']]) {
+      const dn = dev.replace(' landscape', '') + ' ' + lang + ' ' + q, { ctx, p, errs } = await page11(devs8[dev], lang, '?autostart=1&diff=normal&' + q);
+      const lit = await p.waitForFunction(() => document.getElementById('btn-chars').classList.contains('hasnew'), null, { timeout: 8000, polling: 'raf' }).then(() => true, () => false);
+      await p.waitForTimeout(1800);   // 垂下來、晃完；開場那幾幀介面還在挪
+      const m0 = await p.evaluate(NM), want = await p.evaluate(() => ZHAN.game.levelChars().filter(c => ['十', '人', '二', '卜'].indexOf(c) < 0));
+      const rec = await p.evaluate(() => ZHAN.ui.state.newMark), taught = await p.evaluate(() => JSON.parse(localStorage.getItem('xieyi.zhan.taught') || '[]'));
+      if (!lit || !tabOk(m0, W11[lang])) eb.push(dn + ' A the mark: ' + JSON.stringify({ lit, m0 }));
+      if (!rec || rec.chars.join('') !== want.join('') || want.some(c => taught.indexOf(c) < 0)) eb.push(dn + ' A recorded/taught: ' + JSON.stringify({ rec, want, taught }));
+      // 亮著、收掉、再亮：版面一樣
+      let L1, L0, L2, m1, m2;
+      for (let k = 0; k < 2; k++) {   // 狀態框剛好在這時多一行（第一陣出來）也會換排法：不一樣就整組再量一次，真的是記號挪的會兩次都不一樣
+        await relayout(p); await frames11(p, 3); L1 = await p.evaluate(LAY);
+        await p.evaluate(() => { ZHAN.ui.state.newMark.lit = false; }); await frames11(p, 2); await relayout(p); await frames11(p, 3); L0 = await p.evaluate(LAY); m1 = await p.evaluate(NM);
+        await p.evaluate(() => { ZHAN.ui.state.newMark.lit = true; }); await frames11(p, 2); await relayout(p); await frames11(p, 3); L2 = await p.evaluate(LAY); m2 = await p.evaluate(NM);
+        if (L0 === L1 && L2 === L1) break;
+      }
+      if (L0 !== L1 || L2 !== L1 || m1.on || !m2.on) eb.push(dn + ' A the layout moves with the mark: ' + JSON.stringify({ L1, L0, L2, off: m1.on, on: m2.on }));
+      // 點字表
+      if (q === 'dim=1&page=1') {
+        await p.click('#btn-chars'); await p.waitForTimeout(250);
+        const op = await p.evaluate(() => ({ panel: ZHAN.ui.state.panel, has: document.getElementById('btn-chars').classList.contains('hasnew'), cards: [...document.querySelectorAll('#lesson .lcard')].map(c => ({ ch: c.dataset.ch, isNew: c.classList.contains('new'), tag: (c.querySelector('.lnew') || {}).textContent || '', fs: c.querySelector('.lnew') ? parseFloat(getComputedStyle(c.querySelector('.lnew')).fontSize) : 0 })) }));
+        const head = op.cards.slice(0, want.length);
+        if (op.panel !== 'lesson' || op.has || head.map(c => c.ch).join('') !== want.join('') || head.some(c => !c.isNew || c.tag !== W11[lang] || c.fs < 12.95) || op.cards.slice(want.length).some(c => c.isNew)) eb.push(dn + ' A opening Chars: ' + JSON.stringify(op));
+        await p.click('#lesson-go'); await p.waitForTimeout(400);
+        const cl = await p.evaluate(NM); if (cl.on) eb.push(dn + ' A the mark came back after closing Chars');
+        await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.ZHAN && ZHAN.game && ZHAN.game.state === 'play', null, { timeout: 15000 }); await p.waitForTimeout(1500);
+        const rl = await p.evaluate(() => ({ on: document.getElementById('btn-chars').classList.contains('hasnew'), nc: window.__nc }));
+        if (rl.on || rl.nc) eb.push(dn + ' A reloading the same level: ' + JSON.stringify(rl));
+      }
+      const nc = await p.evaluate(() => window.__nc);
+      if (nc) eb.push(dn + ' A a new-characters slip showed on a phone (' + nc + ' frames)');
+      seen[dn] = 'mark ' + JSON.stringify(m0.content) + ' ' + m0.fs + ' px at ' + m0.tab.l + ',' + m0.tab.t + '–' + m0.tab.r + ',' + m0.tab.b + ' (label from ' + m0.emTop + '), layout unchanged ' + (L0 === L1 && L2 === L1);
+      if (errs.length) eb.push(dn + ' ' + errs.slice(0, 2).join(' / '));
+      await ctx.close();
+    }
+    // 乙、丙
+    {
+      const dn = 'iPhone 13 hant', { ctx, p, errs } = await page11(devs8['iPhone 13 landscape'], 'hant', '?autostart=1&diff=normal&dim=1&page=1');
+      await p.waitForFunction(() => document.getElementById('btn-chars').classList.contains('hasnew'), null, { timeout: 8000, polling: 'raf' }).catch(() => {});
+      await p.evaluate(() => EN.set('en')); await frames11(p, 3); const e1 = await p.evaluate(NM);
+      await p.evaluate(() => EN.set('')); await frames11(p, 3); const e2 = await p.evaluate(NM);
+      if (!tabOk(e1, 'new') || !tabOk(e2, '新')) eb.push(dn + ' B switching language: ' + JSON.stringify({ e1, e2 }));
+      const mo = {};
+      for (const k of ['less', 'full']) { await p.evaluate((k) => { MOTION.set(k); const m = ZHAN.ui.state.newMark; m.lit = false; }, k); await frames11(p, 2); await p.evaluate(() => { ZHAN.ui.state.newMark.lit = true; }); await frames11(p, 2); mo[k] = (await p.evaluate(NM)).anim; }
+      await p.evaluate(() => MOTION.set(''));
+      if (mo.less !== 'none' || mo.full !== 'newmark') eb.push(dn + ' B motion: ' + JSON.stringify(mo));
+      // 丙：沒點開就換到下一關
+      const t0 = await p.evaluate(() => JSON.parse(localStorage.getItem('xieyi.zhan.taught') || '[]'));
+      await p.evaluate(() => ZHAN.game.enterLevel(2, {}));
+      const lit2 = await p.waitForFunction(() => { const m = ZHAN.ui.state.newMark; return m && /\.1\.2$/.test(m.key) && document.getElementById('btn-chars').classList.contains('hasnew'); }, null, { timeout: 8000, polling: 'raf' }).then(() => true, () => false);
+      const c2 = await p.evaluate((t0) => ({ rec: ZHAN.ui.state.newMark, want: ZHAN.game.levelChars().filter(c => t0.indexOf(c) < 0) }), t0);
+      if (!lit2 || !c2.rec || c2.rec.chars.join('') !== c2.want.join('')) eb.push(dn + ' C next level: ' + JSON.stringify({ lit2, c2 }));
+      await p.evaluate(() => ZHAN.ui.goHome()); await frames11(p, 3);
+      const h = await p.evaluate(() => ({ state: ZHAN.game.state, vis: (() => { const b = document.getElementById('btn-chars'); return b.classList.contains('hasnew') && !!b.offsetParent; })() }));
+      await p.evaluate(() => ZHAN.ui.begin(true)); await p.waitForTimeout(600);
+      const back = await p.evaluate(() => ({ key: ZHAN.ui.state.newMark && ZHAN.ui.state.newMark.key, page: ZHAN.game.run.page, dim: ZHAN.game.dim, on: document.getElementById('btn-chars').classList.contains('hasnew'), nc: window.__nc }));
+      if (h.state !== 'start' || h.vis || !back.on || back.dim !== 1 || back.page !== 2 || back.nc) eb.push(dn + ' C home and back: ' + JSON.stringify({ h, back }));
+      seen[dn + ' B/C'] = 'en ' + e1.content + ', motion ' + JSON.stringify(mo) + ', next level ' + (c2.rec ? c2.rec.chars.join('') : '-') + ', after going home and back ' + (back.on ? 'still lit' : 'off');
+      if (errs.length) eb.push(dn + ' ' + errs.slice(0, 2).join(' / '));
+      await ctx.close();
+    }
+    // 丁：新字三個以上、筆順教程照舊自動跳出
+    {
+      const dn = 'iPhone 13 hant auto lesson', { ctx, p, errs } = await page11(devs8['iPhone 13 landscape'], 'hant', '?autostart=1&diff=normal&dim=1&page=2', { lesson: 'on' });
+      const up = await p.waitForFunction(() => ZHAN.ui.state.panel === 'lesson', null, { timeout: 8000, polling: 'raf' }).then(() => true, () => false);
+      const want = await p.evaluate(() => ZHAN.ui.state.newMark ? ZHAN.ui.state.newMark.chars : null);
+      const a1 = await p.evaluate(() => [...document.querySelectorAll('#lesson .lcard')].map(c => c.dataset.ch + (c.classList.contains('new') ? '*' : '')).join(' '));
+      await p.click('#lesson-go'); await p.waitForTimeout(500);
+      const m = await p.evaluate(NM);
+      await p.click('#btn-chars'); await p.waitForTimeout(250);
+      const a2 = await p.evaluate(() => [...document.querySelectorAll('#lesson .lcard')].map(c => c.dataset.ch + (c.classList.contains('new') ? '*' : '')).join(' '));
+      const exp = want ? want.map(c => c + '*').join(' ') : '?';
+      if (!up || !want || want.length < 3 || !a1.startsWith(exp) || !a2.startsWith(exp) || m.on || a1.split(' ').filter(s => s.endsWith('*')).length !== want.length) eb.push(dn + ' D: ' + JSON.stringify({ up, want, a1, a2, on: m.on }));
+      seen[dn] = 'popped up with ' + a1 + '; no mark after; Chars again ' + a2;
+      if (errs.length) eb.push(dn + ' ' + errs.slice(0, 2).join(' / '));
+      await ctx.close();
+    }
+    // 己
+    {
+      const dn = 'iPhone 13 hant 2D replay', { ctx, p, errs } = await page11(devs8['iPhone 13 landscape'], 'hant', '?autostart=1&diff=normal&dim=2&page=0');
+      const lit = await p.waitForFunction(() => document.getElementById('btn-chars').classList.contains('hasnew'), null, { timeout: 8000, polling: 'raf' }).then(() => true, () => false);
+      const want = await p.evaluate(() => ZHAN.ui.state.newMark ? ZHAN.ui.state.newMark.chars.join('') : '');
+      await p.evaluate(() => ZHAN.ui.replayTeach()); await p.waitForTimeout(300);
+      const c = await p.evaluate(() => ({ panel: ZHAN.ui.state.panel, tagged: [...document.querySelectorAll('#dimcard .cardchars .lcard.new')].map(e => e.dataset.ch).join(''), on: document.getElementById('btn-chars').classList.contains('hasnew') }));
+      if (!lit || !want || c.panel !== 'dimcard' || c.tagged.split('').sort().join('') !== want.split('').sort().join('') || c.on) eb.push(dn + ': ' + JSON.stringify({ lit, want, c }));
+      seen[dn] = 'card tags ' + c.tagged + ', mark ' + (c.on ? 'still on' : 'off');
+      if (errs.length) eb.push(dn + ' ' + errs.slice(0, 2).join(' / '));
+      await ctx.close();
+    }
+    // 戊
+    for (const [nm, opts, q] of [['iPhone 13 newslip=1', devs8['iPhone 13 landscape'], '&newslip=1'], ['desk 1280', { viewport: { width: 1280, height: 720 } }, ''], ['iPad Mini', devs8['iPad Mini landscape'], '']]) {
+      const { ctx, p, errs } = await page11(opts, 'hant', '?autostart=1&diff=normal&dim=1&page=1' + q);
+      const got = await p.waitForFunction(() => window.__nc > 0, null, { timeout: 8000, polling: 'raf' }).then(() => true, () => false);
+      await p.waitForTimeout(500);
+      const m = await p.evaluate(NM);
+      await p.evaluate(() => document.getElementById('btn-chars').click()); await p.waitForTimeout(250);
+      const a = await p.evaluate(() => [...document.querySelectorAll('#lesson .lcard')].map(c => c.dataset.ch + (c.classList.contains('new') ? '*' : '')).join(' '));
+      if (!got || m.on || !a.startsWith('八* 入*') || (a.match(/\*/g) || []).length !== 2) eb.push(nm + ' E: ' + JSON.stringify({ got, on: m.on, a }));
+      seen[nm] = (got ? 'slip' : 'NO slip') + ', mark ' + (m.on ? 'ON' : 'off') + ', Chars ' + a;
+      if (errs.length) eb.push(nm + ' ' + errs.slice(0, 2).join(' / '));
+      await ctx.close();
+    }
+    ok('v0.14.11 on phones new characters are announced by a 「新」 hanging on the Chars button instead of a slip: on iPhone 13 landscape (繁 English 日本語 Tiếng Việt) and the first-gen iPhone SE (繁, Vietnamese, 1D and 3D) no new-characters slip ever shows; the Chars button carries 新 / new / 新 / mới at 13 px, hanging from the top edge of the screen onto the button without reaching its label and without moving the button bar, the status box or the paper (lit, unlit, lit again); the characters count as taught as soon as it shows; tapping Chars opens the list with the new ones first, tagged in the same word at 13 px, and the mark goes away for good (also after reloading the same level); it follows a language switch, has no animation under reduced motion; moving on to the next level unopened re-marks with that level’s new characters, it hides on the home page and comes back when the run continues at the same level; with three or more new characters the auto lesson still pops up (new ones first) and leaves no mark; with newslip=1, on a desktop and on an iPad Mini the slip is still used and the list still puts the new ones first; a card reopened from the pause panel shows the new ones tagged and clears the mark', eb.length === 0, eb.length ? eb.slice(0, 6) : seen);
   }
   // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
   const pz = [];

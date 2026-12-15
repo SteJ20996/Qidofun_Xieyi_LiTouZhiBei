@@ -72,7 +72,7 @@
   const render = new Renderer($('world'));
   TUTOR.attach(game);
   VIVID.attach(game, render);   // v0.13.24 畫面更生動（src/vivid.js）：只畫主畫面這一局
-  const ui = { keysMan: null, keysLv: '', keysWrote: false, keysSig: '', panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, statSig: '', barSig: '', proSig: '', fitSig: '', sbBottom: 0, startSig: '', readyAt: {}, banLore: null, loreDue: null, loreSeen: {}, loreSig: '', loreCalm: 0, loreHold: 0, loreKey: '', loreSkip: '' };
+  const ui = { keysMan: null, keysLv: '', keysWrote: false, keysSig: '', panel: null, pauseOpen: false, look: false, lastSig: '', bufSig: '', cardSeen: {}, lessonSeen: {}, lessonDue: false, newMark: null, newSig: '', statSig: '', barSig: '', proSig: '', fitSig: '', sbBottom: 0, startSig: '', readyAt: {}, banLore: null, loreDue: null, loreSeen: {}, loreSig: '', loreCalm: 0, loreHold: 0, loreKey: '', loreSkip: '' };
 
   // ---------- 面板 ----------
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -388,6 +388,7 @@
     if (cont && !contOk(game.slot) && Game.savedRun(game.slot)) return;   // 試玩：完整版走得更遠的存檔接不上（v0.13.6）
     ['start', 'dead', 'win', 'demoend', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
     ui.cardSeen = {}; ui.lessonSeen = {}; ui.lessonDue = false; if (ui.panel) show(ui.panel, false); ui.panel = null;   // v0.13.12 匯入後直接續卷：底下的存檔那一面也要收
+    if (!cont) ui.newMark = null;   // v0.14.11 新的一局：上一局字表鈕上的「新」不帶過來（續卷照舊：這一關還沒點開就還亮著）
     if (cont) { if (!game.continueRun(game.slot)) game.newRun(game.diff); }
     else game.newRun(game.diff, opts || {});
     const jump = !Game.demo();   // 試玩不認跳關（網址 ?dim= ?page= ?learn=、四維樣板鈕）
@@ -1272,11 +1273,39 @@
     try { localStorage.setItem(TAUGHT_KEY, JSON.stringify(b)); } catch (e) { /* 存不了：照舊當教過 */ }
   }
   function newChars() { const t = taught(); return game.levelChars().filter(c => !t.has(c)); }
-  // 沒有說明卡的關：新字三個以上才跳筆順教程；一兩個（或勾了不自動跳出）只浮一張小紙籤指著「字表」
+  // ---- v0.14.11 手機上不用紙籤說新字（使用者：「要的 但請一下子就修改好，不要老是返工」）----
+  // 手機（觸控、畫面短邊不到 500 點，同 banPhone）上，「這一關的新字」不浮紙籤：右上「字表」鈕的右上角從畫面上緣垂下一枚朱色「新」（CSS 的 ::after，
+  // 絕對定位、不佔位置：鈕列不變寬，狀態框、紙都不動），點開字表就收；字表裡這一關的新字排在前面、標「新」。字跟紙籤一樣在說的那一刻就算教過
+  // （同一關再來、下一關都不再說，跟紙籤一樣），所以點不點開都不會越積越多、變成跳出筆順教程。電腦、平板照舊浮紙籤。
+  // 網址 newslip=1：手機上照舊浮紙籤（冒煙測試量紙籤讓開介面那幾段用）
+  const NEW_SLIP = params.get('newslip') === '1';
+  const newByMark = () => banPhone() && !NEW_SLIP;
+  const levelKey = () => (game.run ? game.slot + '|' + game.run.loop + '.' + game.dim + '.' + game.run.page : '');
+  // 記下這一關開頭說過的新字（字表裡排前面、標「新」）；lit：字表鈕上亮「新」。這一關再說一次而沒有新字（說明卡「再看一次教學」）就留著原本記的
+  function noteNew(chars, lit) {
+    const key = levelKey(); if (!key) return;
+    if (!chars.length && ui.newMark && ui.newMark.key === key) return;
+    ui.newMark = { key, chars: chars.slice(), lit: !!lit && chars.length > 0 };
+  }
+  const lvNew = () => (ui.newMark && ui.newMark.key === levelKey() ? ui.newMark.chars : []);
+  const newSet = () => new Set(newChars().concat(lvNew()));
+  // 每幀：該亮就亮。只在玩的時候（升維、三選一、轉場、回到主頁、起始頁的教程都不亮），而且是記下的那一關；字照現在的語言
+  function syncNewMark() {
+    const m = ui.newMark, on = !!(m && m.lit && game.state === 'play' && !game.drill && game.dim >= 1 && m.key === levelKey());
+    const w = on ? T('新', 'new', '新', 'mới') : '';
+    if (ui.newSig === w) return;
+    ui.newSig = w;
+    const b = $('btn-chars');
+    b.classList.toggle('hasnew', on); b.parentElement.classList.toggle('newon', on);   // newon：鈕列不裁掉垂出去的那一截
+    if (on) b.dataset.newmark = w; else delete b.dataset.newmark;
+  }
+  // 沒有說明卡的關：新字三個以上才跳筆順教程；一兩個（或勾了不自動跳出）只浮一張小紙籤指著「字表」（v0.14.11 手機上改成字表鈕亮「新」）
   function levelLesson() {
     const nw = newChars(); if (!nw.length) return;
-    if (nw.length >= NEW_MODAL && lessonAuto()) { openLesson('auto'); return; }
+    if (nw.length >= NEW_MODAL && lessonAuto()) { noteNew(nw); openLesson('auto'); return; }
     teach(nw);
+    if (newByMark()) { noteNew(nw, true); return; }
+    noteNew(nw);
     const d = slip(T('這一關的新字：' + nw.join(' ') + '。右上「字表」看筆順。', 'New this level: ' + nw.join(' ') + '. See their stroke order under Chars, top right.', 'この関の新しい字：' + nw.join(' ') + '。右上の「字表」で筆順を。', 'Chữ mới ở màn này: ' + nw.join(' ') + '. Xem thứ tự nét ở «Bảng chữ» trên bên phải.'), $('btn-chars'), 'newchars');
     if (d) d._chars = nw;   // v0.14.9 一次都沒出來就收掉時，這幾個字還回去（unteach）
   }
@@ -1285,7 +1314,8 @@
     if ((!force && !ui.lessonDue) || ui.panel !== 'dimcard' || game.dim < 1 || !game.run) return;
     ui.lessonDue = false;
     const chars = game.levelChars(); if (!chars.length) return;
-    const nw = new Set(newChars()), play = !reduceMotion(), old = $('dimcard-body').querySelector('.cardchars');
+    noteNew(newChars());   // v0.14.11 記下這一關的新字：之後點開字表照樣排在前面、標「新」
+    const nw = newSet(), play = !reduceMotion(), old = $('dimcard-body').querySelector('.cardchars');
     if (old) old.remove();
     const box = document.createElement('div'); box.className = 'cardchars';
     box.innerHTML = '<h3>' + T('這一關寫得出的字', 'Characters for this level', 'この関で書ける字', 'Chữ viết được ở màn này') + '<span class="dim small">' + T('寫成其中一個字，筆才落實', 'finish one and your strokes land', 'どれかを書き上げると画が実になる', 'viết xong một chữ thì nét mới thành thật') + '</span></h3>' +
@@ -1294,6 +1324,7 @@
     box.toggleAttribute('data-noconv', EN.on);
     $('dimcard-body').appendChild(box);
     teach(chars);
+    if (ui.newMark) ui.newMark.lit = false;   // v0.14.11 卡上看得到這一關的字、新字標著「新」（暫停面板「再看一次教學」再開的卡也是）：字表鈕上的「新」一起收掉
   }
   function lessonCard(ch, play, k, isNew) {
     const K = window.KAI && window.KAI[ch], seq = R.SEQ[ch] || '';
@@ -1309,7 +1340,8 @@
   }
   let lessonMode = 'auto', lessonEndT = 0;
   function renderLesson(play) {
-    const chars = game.levelChars(), grid = $('lesson-grid'), nw = new Set(newChars());
+    const all = game.levelChars(), grid = $('lesson-grid'), nw = newSet();
+    const chars = all.filter(c => nw.has(c)).concat(all.filter(c => !nw.has(c)));   // v0.14.11 這一關的新字排在前面
     let end = 0;
     grid.innerHTML = chars.map((ch, k) => { const c = lessonCard(ch, play, k, nw.has(ch)); end = Math.max(end, c.end); return c.html; }).join('');
     $('lesson-title').textContent = T('這一關寫得出的字', 'Characters for this level', 'この関で書ける字', 'Chữ viết được ở màn này');
@@ -1331,6 +1363,7 @@
   function openLesson(mode) {
     if (!game.run || game.dim < 1) return;
     lessonMode = mode; renderLesson(mode === 'auto'); openPanel('lesson'); teach(game.levelChars());
+    if (ui.newMark) ui.newMark.lit = false;   // v0.14.11 點開了：字表鈕上的「新」收掉
     $('lesson-off').closest('label').classList.toggle('hidden', mode === 'list');
   }
   $('lesson-go').addEventListener('click', () => closePanel());
@@ -1695,6 +1728,7 @@
     syncStrokebar();
     syncKeys();
     syncViewBtn();
+    syncNewMark();   // v0.14.11 手機上字表鈕的「新」
     renderCopybook();
     renderBrush();
     { const k = ui.fitSig + '|' + ui.lastSig + '|' + ui.bookFit + '|' + game.dim; if (ui.paperChk !== k) { ui.paperChk = k; fitPaper(); } }   // v0.13.23 字帖換了、折成兩排：紙照筆跡欄重排
