@@ -1894,14 +1894,8 @@
     const A = anc ? { l: anc.left - 6, t: anc.top - 6, r: anc.right + 6, b: anc.bottom + 6 } : obs.you, W = VW(), H = VH(), f = anc ? null : faceScr(), ax = (A.l + A.r) / 2, ay = (A.t + A.b) / 2, T = render.T;
     const U0 = render.you ? [[cv.left + render.you[0], cv.top + render.you[1], render.you[2], LORE_BLOCK]] : [];   // 蓋了會淡下去的：人（身子的中心、半徑）、敵（中心、頭上連筆順那一塊）
     for (const e of game.foes || []) if (e.scr && e.scrB && e.scrF === render.frameN) U0.push([cv.left + e.scr[0], cv.top + e.scr[1], 0, LORE_UNDER, { l: cv.left + e.scrB[0], t: cv.top + e.scrB[1], r: cv.left + e.scrB[2], b: cv.top + e.scrB[3] }]);
-    const under = (x, y, w, h) => {
-      let s = 0;
-      for (const [px, py, pr, k, B0] of U0) {
-        const B = B0 || { l: px - pr, t: py - pr, r: px + pr, b: py + pr }, q = { l: x, t: y, r: x + w, b: y + h };
-        if ((px >= x && px <= x + w && py >= y && py <= y + h) || overlap(q, B) >= LORE_COVER * Math.max(1, (B.r - B.l) * (B.b - B.t))) s += k;
-      }
-      return s;
-    };
+    // 蓋到算數的：中心在紙籤裡，或那一塊的 LORE_COVER 以上在紙籤底下。框與門檻先算好（v0.14.10：原本每試一格都重算一次）
+    const UB = U0.map(([px, py, pr, k, B0]) => { const B = B0 || { l: px - pr, t: py - pr, r: px + pr, b: py + pr }; return [px, py, k, B, LORE_COVER * Math.max(1, (B.r - B.l) * (B.b - B.t))]; });
     const L = [], text = [], hard = [], hud = [];   // text：別的字（紙籤、名籤題字、正上方的提示），hard：要按的（筆盤、搖桿、閃、右上那排鈕……），hud：一直在的介面（連角上的小圖）
     for (const o of obs) if (!o.id && !o.out) { L.push([o, o === obs.you ? LORE_NEVER : o.e ? LORE_FOE : o.slip ? LORE_TEXT : o.k]); if (o.slip) text.push(o); }   // 人、人要走的路、敵、飄字、別的紙籤（介面另照 LORE_HUD）
     for (const [sel, k] of LORE_HUD) { const b = rectOf(sel[0] === '#' ? document.querySelector(sel) : $(sel)); if (b) { L.push([b, k]); if (k >= LORE_NEVER) hard.push(b); if (sel !== 'achpop') hud.push(b); } }
@@ -1922,17 +1916,27 @@
       if (seen[w + 'x' + h]) continue; seen[w + 'x' + h] = 1;
       const x1 = xr - w, y1 = H - h - 8; if (x1 < x0 || y1 < 8) continue;
       const xs = [], ys = []; for (let x = x0; x < x1; x += LORE_STEP) xs.push(x); xs.push(x1); for (let y = 8; y < y1; y += LORE_STEP) ys.push(y); ys.push(y1);
-      for (const y of ys) for (const x of xs) {
-        const cx = x + w / 2 - ax, cy = y + h / 2 - ay, dd = Math.hypot(cx, cy) || 1;
-        let s = Math.hypot(Math.max(0, A.l - x - w, x - A.r), Math.max(0, A.t - y - h, y - A.b)) * h * LORE_FAR + dd * h * LORE_MID + (f ? LORE_AHEAD * (1 + (cx * f[0] + cy * f[1]) / dd) : 0);
-        if (best && s >= best.s) continue;
-        s += under(x, y, w, h); if (best && s >= best.s) continue;
-        for (let i = 0; i < n; i++) {
-          const ix = Math.min(x + w, or[i]) - Math.max(x, ol[i]); if (ix <= 0) continue;
-          const iy = Math.min(y + h, ob[i]) - Math.max(y, ot[i]); if (iy <= 0) continue;
-          s += ix * iy * ok[i]; if (best && s >= best.s) break;
+      // v0.14.10 一列一列試：這一列上下碰不到的人、敵、介面先挑掉（一列只算一次，不必每一格都算），留下的照原本的次序加——
+      // 挑掉的本來就加 0，所以結果跟一格一格全算一模一樣（改的時候跟原本的寫法在 14 種開場逐次比過 1320 次，連隨機的障礙與錨點），只是快。
+      // 擠的手機上讓開介面、讓開初見名籤要照幾種寬各試一遍：原本 CPU 慢四倍時那一幀要算 60–90 毫秒
+      for (const y of ys) {
+        const yb = y + h, UR = [], IR = [], IY = [];
+        for (const u of UB) { const B = u[3], vf = Math.max(0, Math.min(yb, B.b) - Math.max(y, B.t)); if ((u[1] >= y && u[1] <= yb) || vf !== 0) UR.push([u, vf]); }
+        for (let i = 0; i < n; i++) { const iy = Math.min(yb, ob[i]) - Math.max(y, ot[i]); if (!(iy <= 0)) { IR.push(i); IY.push(iy); } }
+        const m = IR.length;
+        for (const x of xs) {
+          const cx = x + w / 2 - ax, cy = y + h / 2 - ay, dd = Math.hypot(cx, cy) || 1;
+          let s = Math.hypot(Math.max(0, A.l - x - w, x - A.r), Math.max(0, A.t - y - h, y - A.b)) * h * LORE_FAR + dd * h * LORE_MID + (f ? LORE_AHEAD * (1 + (cx * f[0] + cy * f[1]) / dd) : 0);
+          if (best && s >= best.s) continue;
+          let us = 0;
+          for (const [u, vf] of UR) { const B = u[3]; if ((u[0] >= x && u[0] <= x + w && u[1] >= y && u[1] <= yb) || Math.max(0, Math.min(x + w, B.r) - Math.max(x, B.l)) * vf >= u[4]) us += u[2]; }
+          s += us; if (best && s >= best.s) continue;
+          for (let j = 0; j < m; j++) {
+            const i = IR[j], ix = Math.min(x + w, or[i]) - Math.max(x, ol[i]); if (ix <= 0) continue;
+            s += ix * IY[j] * ok[i]; if (best && s >= best.s) break;
+          }
+          if (!best || s < best.s) best = { s, x, y, w, h, mw };
         }
-        if (!best || s < best.s) best = { s, x, y, w, h, mw };
       }
     }
     if (!best) return null;
