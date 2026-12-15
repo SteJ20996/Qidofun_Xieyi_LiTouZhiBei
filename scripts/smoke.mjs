@@ -3270,6 +3270,169 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     }
     ok('v0.14.8 on phones an opening banner that dropped its sentence says it again on a slip beside the player once the banner is gone: on iPhone 13 landscape the English plane front (level 3) gets a slip after the banner hides (waiting at most LORE_HOLD while other text is in the way), with exactly the dropped sentence, 13 px, ≤ 440 px wide, on screen, clear of the controls and the player, and it only moves when the layout changes; the player under it opens a see-through hole there while the slip stays unfaded and keeps counting; sixteen foes crowding under it (holes over 30%) fade it and stop the clock, and it comes back with no foe holes once they are gone; pause does not count, and it leaves once its time is read; the same level again in the same session does not repeat it; the “New this level” slip never covers the player while dodging the banner; 繁 plane front (sentence kept on the banner), desktop 1280×720 and iPad Mini get none; with the 13-stroke lesson on, the slip waits until the lesson ends, and the next banner clears it while it still shows; it sits in its own layer under the name tags (#lore before #tags) while other slips stay above them; with the chapter-4 tutorial on (it teaches 4D 入) it is dropped; on the 320-pt-high first-gen SE the English 4D 歸 has no spot clear of the controls with under 30% of the slip on the interface, so it is not shown (loreSkip names the level); no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
   }
+  // ---- v0.14.9 小紙籤讓開初見名籤（使用者：「要的」——問的是：下一版要不要先修第 6 點，讓「這一關的新字」紙籤也讓開敵的初見名籤？）：
+  //      iPhone 13 橫拿英文、電腦 1280×720 繁體，二維正面清場，在一個定住的墨點頭上掛初見名籤：
+  //      甲 指著介面元素的小紙籤（照「這一關的新字」那樣）一出來就疊在初見名籤上——當場另找一處（不碰名籤、不壓要按的、不蓋人、整張在畫面裡），
+  //         之後每一幀照那一處擺、不跳回原處；乙 指著人的小紙籤後來被初見名籤疊到——下一幀就讓開；丙 疊到的是一般的名籤——不讓；
+  //      丁（iPhone 13）讓滿三次還疊著——先收起來：收著的時候不算時間、不淡掉，名籤走開 0.3 息以後在原處出來，照收起來時剩下的時間接著算、算完照常淡掉；
+  //      戊（iPhone 13）第一次才說的小紙籤一出來就疊在名籤上、哪裡都擺不下——一出來就收著；收著的時候這一關結束了（不在玩）——收掉、不帶到下一關，
+  //         一次都沒出來，當作沒說過；看得見的小紙籤照舊留著；己（iPhone 13）「這一關的新字」那張一出來就收著、還沒出來就回到主頁——那幾個字當作沒教過 ----
+  {
+    const eb = [], seen = {};
+    const GEO = (id) => {   // 這張小紙籤擺在哪、看不看得見、讓了幾次、收著沒有；跟初見名籤、別的名籤、要按的、人各疊多少（照擺的位置量，浮起來的動畫還斜著也一樣）
+      const $ = (x) => document.getElementById(x), d = document.querySelector('#slips .slip[data-tip="' + id + '"]'); if (!d) return null;
+      const box = (el) => { if (!el || el.classList.contains('hidden') || !el.getClientRects().length) return null; const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0 ? { l: q.left, t: q.top, r: q.right, b: q.bottom } : null; };
+      const ov = (a, c) => Math.max(0, Math.min(a.r, c.r) - Math.max(a.l, c.l)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.t, c.t));
+      const l = parseFloat(d.style.left) || 0, t = parseFloat(d.style.top) || 0, q = { l, t, r: l + d.offsetWidth, b: t + d.offsetHeight };
+      let first = 0, tag = 0, hard = 0, text = 0, hud = 0;
+      for (const el of document.querySelectorAll('#tags .tag.on')) { const tl = parseFloat(el.style.left) || 0, tt = parseFloat(el.style.top) || 0, a = ov(q, { l: tl, t: tt, r: tl + el.offsetWidth, b: tt + el.offsetHeight }); if (el.classList.contains('first')) first += a; else tag += a; }
+      for (const el of ['strokebar', 'tleft', 'tdash', 'coach', 'prologue', 'keys', 'lookbar'].map($).concat(document.querySelector('#topright .hudbtns'))) { const b = box(el); if (b) { hard += ov(q, b); hud += ov(q, b); } }
+      let soft = 0;   // v0.14.9 第四版：介面上讀的那幾塊（同 ui.js 的 YIELD_SOFT）與角上的小圖，每一塊疊多少，取最多的
+      for (const el of ['bars', 'bossbar', 'brush', 'copybook', 'gapbar', 'status', 'seal'].map($)) { const b = box(el); if (b) { const a = ov(q, b); hud += a; soft = Math.max(soft, a); } }   // 一直在的介面（同 slipSpot 的 LORE_HUD）
+      { const cv0 = $('world').getBoundingClientRect(); for (const m of ZHAN.render.slipBox || []) soft = Math.max(soft, ov(q, { l: cv0.left + m.l, t: cv0.top + m.t, r: cv0.left + m.r, b: cv0.top + m.b })); }
+      for (const el of document.querySelectorAll('#slips .slip, #lore .slip, #toasts > *')) { if (el === d || el.classList.contains('out') || el.style.visibility === 'hidden') continue; const b = box(el); if (b) text += ov(q, b); }   // 別的字
+      const y = ZHAN.render.you, cv = $('world').getBoundingClientRect(); let you = 0, mid = false;
+      if (y) { const px = cv.left + y[0], py = cv.top + y[1]; you = ov(q, { l: px - y[2], t: py - y[2], r: px + y[2], b: py + y[2] }) / Math.max(1, 4 * y[2] * y[2]); mid = px >= q.l && px <= q.r && py >= q.t && py <= q.b; }
+      return { l, t, w: q.r - q.l, h: q.b - q.t, vis: d.style.visibility || 'visible', out: d.classList.contains('out'), yn: d._yn || 0, yp: d._yp ? d._yp.map(Math.round) : null, ytag: !!d._ytag, rest: d._rest, life: d._life,
+        first: Math.round(first), tag: Math.round(tag), hard: Math.round(hard), text: Math.round(text), soft: Math.round(soft), crowd: +(hud / Math.max(1, (q.r - q.l) * (q.b - q.t))).toFixed(3), you: +you.toFixed(3), mid, inView: q.l >= 0 && q.t >= 0 && q.r <= innerWidth && q.b <= innerHeight };
+    };
+    const frames = (p, n) => p.evaluate((n) => new Promise(res => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+    const clean = (g) => !!g && g.first <= 24 && g.hard === 0 && g.text <= 24 && g.soft <= 24 && g.you < 0.25 && !g.mid && g.inView && g.vis !== 'hidden' && !g.ytag;   // 讓到的地方：不碰初見名籤、不壓要按的、不壓別的字、不壓介面上讀的那幾塊（狀態框……）、不蓋人
+    for (const [dn, opts, lang, full] of [['iPhone 13', devs8['iPhone 13 landscape'], 'en', true], ['desk 1280', { viewport: { width: 1280, height: 720 } }, 'hant', false]]) {
+      const { ctx, p, errs } = await page8(opts, lang, '?autostart=1&diff=normal&dim=2&page=0');
+      const ready = await p.waitForFunction(() => ZHAN.game.state === 'play' && !ZHAN.game.tutor && document.getElementById('banner').classList.contains('hidden'), null, { timeout: 15000, polling: 50 }).then(() => true, () => false);
+      if (!ready) { eb.push(dn + ': never got to play with the banner gone'); await ctx.close(); continue; }
+      // 清場、不再出陣、每種敵都算見過（遊戲不自己掛初見名籤），收掉場上的提示與小紙籤；一個定住的墨點擺在人左邊三成紙寬
+      await p.evaluate(() => {
+        const g = ZHAN.game; g.foes = []; g.hz = []; g.introT = 1e9; ZHAN.ui.tagClear(); document.getElementById('slips').innerHTML = '';
+        document.getElementById('lore').innerHTML = ''; ZHAN.ui.state.loreDue = null;   // 手機上拿掉的開場說明（v0.14.8 的說明紙籤）也收掉、不再出來：這一段量的是讓開，場上要空
+        const o = JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}'); for (const k of ['dot2', 'line2', 'glyph2', 'boss2', 'dot3', 'float', 'shoot', 'shield', 'ghost']) o['meet:' + k] = 1;
+        localStorage.setItem('xieyi.zhan.tips', JSON.stringify(o)); ZHAN.ui.state.meetSeen = null;
+        const e = FOES.spawn(g, '丶', Math.max(1.5, g.p.x - ZHAN.R.W * 0.3), Math.min(Math.max(g.p.y, 3), ZHAN.R.H - 2), {}); e.spawnT = 0; e.stunT = 1e9; window.__foe = e;
+        const a = document.createElement('div'); a.id = '__anc'; a.style.cssText = 'position:fixed;left:0;top:0;width:10px;height:10px;pointer-events:none'; document.body.appendChild(a);
+        window.__first = (life, plain) => {   // 在墨點頭上掛一張名籤（plain：一般的名籤），回傳它擺好的框
+          ZHAN.ui.tagClear();
+          const t = ZHAN.ui.tagToast(plain ? 'A plain tag that only shows for a moment.' : 'It wobbles in, bites once and splatters.', '', { meet: window.__foe }, { head: plain ? 'Tag' : 'Ink dot', cls: plain ? '' : 'first', life, noTop: true });
+          if (!t || !t.box) return null; if (!plain) t.first = true; return { l: t.box.l, t: t.box.t, r: t.box.r, b: t.box.b };
+        };
+        window.__onto = (d, B) => { d.style.left = Math.round((B.l + B.r) / 2 - d.offsetWidth / 2) + 'px'; d.style.top = Math.round((B.t + B.b) / 2 - d.offsetHeight / 2) + 'px'; };
+        window.__bornOn = (text, id, B) => {   // 照甲的擺法：先量多大，再把錨點挪到照 placeSlip 會剛好擺在 B 正中的地方；回傳一出來會疊多少（讓之前）
+          const anc = document.getElementById('__anc'), W = innerWidth, cx = (B.l + B.r) / 2, cy = (B.t + B.b) / 2;
+          anc.style.left = '0px'; anc.style.top = (innerHeight - 20) + 'px';
+          let d = ZHAN.ui.slip(text, anc, id); const w = d.offsetWidth, h = d.offsetHeight; d.remove();
+          if (cx - w / 2 - 12 < W * 0.35) { anc.style.left = Math.round(cx - w / 2 - 22) + 'px'; anc.style.top = Math.round(cy - 5) + 'px'; }
+          else { anc.style.left = Math.round(cx - 5) + 'px'; anc.style.top = Math.round(cy + h / 2 + 14) + 'px'; }
+          const q = { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 }, would = Math.max(0, Math.min(q.r, B.r) - Math.max(q.l, B.l)) * Math.max(0, Math.min(q.b, B.b) - Math.max(q.t, B.t));
+          d = ZHAN.ui.slip(text, anc, id); return { would: Math.round(would), yn: d._yn || 0, ysb: d._ysb || 0, ytag: !!d._ytag };
+        };
+      });
+      await frames(p, 3);
+      // 甲：指著介面元素的小紙籤一出來就疊在初見名籤正中（先擺在別處量它多大，再把錨點挪到照 placeSlip 的擺法會剛好擺在名籤正中的地方）
+      const A = await p.evaluate(() => {
+        const B = window.__first(20000); if (!B) return { err: 'no tag box' };
+        const text = 'New this level: 大 口 寸. See their stroke order under Chars, top right.', anc = document.getElementById('__anc'), W = innerWidth, cx = (B.l + B.r) / 2, cy = (B.t + B.b) / 2;
+        anc.style.left = '0px'; anc.style.top = (innerHeight - 20) + 'px';
+        let d = ZHAN.ui.slip(text, anc, 'ytestA'); const w = d.offsetWidth, h = d.offsetHeight; d.remove();
+        let want;
+        if (cx - w / 2 - 12 < W * 0.35) { anc.style.left = Math.round(cx - w / 2 - 22) + 'px'; anc.style.top = Math.round(cy - 5) + 'px'; want = [cx - w / 2, cy - h / 2]; }   // 錨點在左三成半：擺在錨點右邊
+        else { anc.style.left = Math.round(cx - 5) + 'px'; anc.style.top = Math.round(cy + h / 2 + 14) + 'px'; want = [cx - w / 2, cy - h / 2]; }                          // 其餘：擺在錨點上面
+        const q = { l: want[0], t: want[1], r: want[0] + w, b: want[1] + h }, would = Math.max(0, Math.min(q.r, B.r) - Math.max(q.l, B.l)) * Math.max(0, Math.min(q.b, B.b) - Math.max(q.t, B.t));
+        d = ZHAN.ui.slip(text, anc, 'ytestA');
+        return { B, would: Math.round(would), yn: d._yn || 0, ytag: !!d._ytag, l: d.style.left, t: d.style.top };
+      });
+      if (A.err || A.would < 0.25 * (A.B.r - A.B.l) * (A.B.b - A.B.t)) eb.push(dn + ' A setup: ' + JSON.stringify(A));
+      const a0 = await p.evaluate(GEO, 'ytestA');
+      await frames(p, 6);
+      const a1 = await p.evaluate(GEO, 'ytestA');
+      if (A.yn !== 1 || !clean(a0) || !clean(a1) || !a0.yp || a1.l !== a0.l || a1.t !== a0.t) eb.push(dn + ' A (born on a first tag): ' + JSON.stringify({ A, a0, a1 }));
+      seen[dn + ' A'] = A.would + ' px² would have covered the tag; moved to ' + (a1 ? a1.l + ',' + a1.t : '-') + ', stayed after 6 frames';
+      // 乙：指著人的小紙籤擺好以後，初見名籤（新掛上去的，0.4 息內不換邊）疊上來——下一幀讓開
+      const Bq = await p.evaluate(() => { const B = window.__first(20000); if (!B) return { err: 'no tag box' }; const d = ZHAN.ui.slip('Strokes scattered: they did not make a character on this level.', 'you', 'ytestB'); const yn0 = d._yn || 0; window.__onto(d, B); return { B, yn0 }; });
+      await frames(p, 3);
+      const b1 = await p.evaluate(GEO, 'ytestB');
+      if (Bq.err || !b1 || b1.yn !== Bq.yn0 + 1 || !clean(b1)) eb.push(dn + ' B (a first tag lands on a slip): ' + JSON.stringify({ Bq, b1 }));
+      seen[dn + ' B'] = b1 ? 'yielded ' + (b1.yn - Bq.yn0) + '× to ' + b1.l + ',' + b1.t + ', first-tag overlap ' + b1.first + ' px²' : '-';
+      // 丙：一般的名籤疊上來——不讓（不動、不收）
+      const Cq = await p.evaluate(() => { const B = window.__first(20000, true); if (!B) return { err: 'no tag box' }; const d = document.querySelector('#slips .slip[data-tip="ytestB"]'); window.__onto(d, B); return { yn0: d._yn || 0, l: d.style.left, t: d.style.top }; });
+      await frames(p, 4);
+      const c1 = await p.evaluate(GEO, 'ytestB');
+      if (Cq.err || !c1 || c1.yn !== Cq.yn0 || c1.l !== parseFloat(Cq.l) || c1.t !== parseFloat(Cq.t) || c1.vis === 'hidden') eb.push(dn + ' C (a plain tag should not move it): ' + JSON.stringify({ Cq, c1 }));
+      if (full) {
+        // 丁：讓滿三次還疊著——收起來、不算時間；名籤走開 0.3 息以後原處出來，照剩下的時間接著算
+        const Dq = await p.evaluate(() => { const B = window.__first(30000); if (!B) return { err: 'no tag box' }; const d = document.querySelector('#slips .slip[data-tip="ytestB"]'); d._yn = 3; window.__onto(d, B); return { B }; });
+        await frames(p, 3);
+        const d1 = await p.evaluate(GEO, 'ytestB');
+        if (Dq.err || !d1 || !d1.ytag || d1.vis !== 'hidden' || !(d1.rest >= 1500 && d1.rest <= d1.life)) eb.push(dn + ' D hide: ' + JSON.stringify({ Dq, d1 }));
+        await p.waitForTimeout((d1 && d1.rest || 3000) + 900);   // 比收起來時剩下的時間還久：收著的時候不淡掉
+        const d2 = await p.evaluate(GEO, 'ytestB');
+        if (!d2 || d2.out || d2.vis !== 'hidden') eb.push(dn + ' D while hidden it should neither fade nor leave: ' + JSON.stringify(d2));
+        const tClear = Date.now(); await p.evaluate(() => ZHAN.ui.tagClear());
+        await p.waitForTimeout(80); const d3 = await p.evaluate(GEO, 'ytestB');
+        await p.waitForFunction(() => { const d = document.querySelector('#slips .slip[data-tip="ytestB"]'); return !d || d.style.visibility !== 'hidden'; }, null, { timeout: 3000, polling: 16 }).catch(() => {});
+        const tShow = Date.now(), dtBack = tShow - tClear, d4 = await p.evaluate(GEO, 'ytestB');
+        if (!d3 || d3.vis !== 'hidden' || !d4 || d4.vis === 'hidden' || d4.ytag || d4.out || d4.l !== d1.l || d4.t !== d1.t || dtBack < 280 || dtBack > 900) eb.push(dn + ' D comes back in place 0.3 s after the tag leaves: ' + JSON.stringify({ d3, d4, dtBack }));
+        await p.waitForTimeout(Math.max(0, d1.rest - 600 - (Date.now() - tShow)));
+        const d5 = await p.evaluate(GEO, 'ytestB');
+        await p.waitForTimeout(1600);
+        const d6 = await p.evaluate(GEO, 'ytestB');
+        if (!d5 || d5.out || d6) eb.push(dn + ' D after coming back it should last what it had left, then fade: ' + JSON.stringify({ d5, d6 }));
+        seen[dn + ' D'] = d1 ? 'hidden with ' + Math.round(d1.rest) + ' ms left, still there after ' + Math.round(d1.rest + 900) + ' ms hidden, back in place ' + dtBack + ' ms after the tag left, gone ' + (d6 ? 'late' : 'on time') : '-';
+        // 庚：收著等名籤走開的時候，後來的小紙籤擺到它原處——它回來時不疊上去，另找一處出來（第三版：Galaxy S9+ 二維正面「命不多」與「這一關的新字」疊在一起）
+        await p.evaluate(() => { const B = window.__first(30000); const g = ZHAN.ui.slip('Strokes scattered: they did not make a character on this level.', 'you', 'ytestG'); g._yn = 3; window.__onto(g, B); });
+        await frames(p, 3);
+        const g1 = await p.evaluate(GEO, 'ytestG');
+        await p.evaluate(() => {
+          const g = document.querySelector('#slips .slip[data-tip="ytestG"]'); g._yn = 0;   // 回來的時候還讓得了
+          const h = ZHAN.ui.slip('Ink is short: every written character costs ink.', 'you', 'ytestH'); h.style.left = g.style.left; h.style.top = g.style.top;
+          ZHAN.ui.tagClear();
+        });
+        await p.waitForFunction(() => { const d = document.querySelector('#slips .slip[data-tip="ytestG"]'); return !d || d.style.visibility !== 'hidden'; }, null, { timeout: 3000, polling: 16 }).catch(() => {});
+        const g2 = await p.evaluate(GEO, 'ytestG'), h2 = await p.evaluate(GEO, 'ytestH');
+        if (!g1 || !g1.ytag || g1.vis !== 'hidden' || !clean(g2) || !g2.yp || (g2.l === g1.l && g2.t === g1.t) || !h2 || h2.vis === 'hidden' || h2.l !== g1.l || h2.t !== g1.t) eb.push(dn + ' G a hidden slip coming back onto a later slip moves elsewhere: ' + JSON.stringify({ g1, g2, h2 }));
+        seen[dn + ' G'] = g2 ? 'came back at ' + g2.l + ',' + g2.t + ' instead of ' + (g1 ? g1.l + ',' + g1.t : '-') + ' (taken by a later slip), text overlap ' + g2.text + ' px²' : '-';
+        // 辛：剛出來就疊在別的小紙籤上——當場另找一處（後來的讓先來的）
+        const Iq = await p.evaluate(() => { const g = document.querySelector('#slips .slip[data-tip="ytestG"]'), l = parseFloat(g.style.left), t = parseFloat(g.style.top); return window.__bornOn('Ink is short again: every written character costs ink.', 'ytestI', { l, t, r: l + g.offsetWidth, b: t + g.offsetHeight }); });
+        const i1 = await p.evaluate(GEO, 'ytestI'), gi = await p.evaluate(GEO, 'ytestG');
+        if (Iq.would < 2000 || Iq.yn !== 1 || Iq.ytag || !clean(i1) || !gi || gi.l !== g2.l || gi.t !== g2.t || gi.vis === 'hidden') eb.push(dn + ' I a slip born on another slip moves elsewhere: ' + JSON.stringify({ Iq, i1, gi }));
+        seen[dn + ' I'] = Iq.would + ' px² would have covered the earlier slip; moved to ' + (i1 ? i1.l + ',' + i1.t : '-');
+        // 戊：第一次才說的小紙籤（命不多）一出來就疊在初見名籤上、比畫面還高哪裡都擺不下——一出來就收著；收著的時候這一關結束了——收掉，
+        //     一次都沒出來，所以當作沒說過（下次再說）；看得見的小紙籤照舊留著
+        const Eq = await p.evaluate(() => {
+          const B = window.__first(30000); if (!B) return { err: 'no tag box' };
+          const o = JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}'); delete o.hp; localStorage.setItem('xieyi.zhan.tips', JSON.stringify(o));
+          const anc = document.getElementById('__anc'); anc.style.left = Math.round((B.l + B.r) / 2 - 5) + 'px'; anc.style.top = Math.round((B.t + B.b) / 2 - 5) + 'px';
+          ZHAN.ui.tip('hp', 'Life is low. '.repeat(200), anc);
+          const d = document.querySelector('#slips .slip[data-tip="hp"]');
+          return { born: d ? { ytag: !!d._ytag, vis: d.style.visibility, unseen: !!d._unseen } : null, said: !!JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}').hp };
+        });
+        await frames(p, 3);
+        const e1 = await p.evaluate(GEO, 'hp');
+        await p.evaluate(() => { ZHAN.ui.tagClear(); ZHAN.ui.slip('A visible slip stays.', 'you', 'ytestF'); window.__st = ZHAN.game.state; ZHAN.game.state = 'reward'; });   // 同一下：收著的那張還來不及出來
+        await frames(p, 3);
+        const e2 = await p.evaluate(() => ({ hid: !!document.querySelector('#slips .slip[data-tip="hp"]'), vis: !!document.querySelector('#slips .slip[data-tip="ytestF"]'), said: !!JSON.parse(localStorage.getItem('xieyi.zhan.tips') || '{}').hp }));
+        await p.evaluate(() => { ZHAN.game.state = window.__st; });
+        if (Eq.err || !Eq.born || !Eq.born.ytag || Eq.born.vis !== 'hidden' || !Eq.said || !e1 || !e1.ytag || e2.hid || !e2.vis || e2.said) eb.push(dn + ' E leaving play should drop the hidden slip only, and an unseen first-time tip is not counted as said: ' + JSON.stringify({ Eq, e1, e2 }));
+        seen[dn + ' E'] = 'unseen tip ' + (e2.hid ? 'kept' : 'dropped') + (e2.said ? ' but counted as said' : ' and not counted as said') + ', visible slip ' + (e2.vis ? 'kept' : 'dropped');
+        // 己：「這一關的新字」那張一出來就收著（擺不下），還沒出來就回到主頁——收掉，那幾個字當作沒教過（下次再說），別的字照舊算教過
+        const Fq = await p.evaluate(() => {
+          const B = window.__first(30000); if (!B) return { err: 'no tag box' };
+          localStorage.setItem('xieyi.zhan.taught', JSON.stringify(['人', '大', '口', '寸']));
+          const anc = document.getElementById('__anc'); anc.style.left = Math.round((B.l + B.r) / 2 - 5) + 'px'; anc.style.top = Math.round((B.t + B.b) / 2 - 5) + 'px';
+          const d = ZHAN.ui.slip('New this level: 口 寸. '.repeat(160), anc, 'newchars'); d._chars = ['口', '寸'];
+          return { ytag: !!d._ytag, unseen: !!d._unseen };
+        });
+        await frames(p, 2);
+        await p.evaluate(() => ZHAN.ui.goHome());
+        await frames(p, 2);
+        const f1 = await p.evaluate(() => ({ state: ZHAN.game.state, slips: document.getElementById('slips').children.length, taught: JSON.parse(localStorage.getItem('xieyi.zhan.taught') || '[]') }));
+        if (Fq.err || !Fq.ytag || !Fq.unseen || f1.state !== 'start' || f1.slips || f1.taught.join('') !== '人大') eb.push(dn + ' F going home drops the unseen new-characters slip and gives its characters back: ' + JSON.stringify({ Fq, f1 }));
+        seen[dn + ' F'] = 'taught after going home: ' + f1.taught.join('');
+      }
+      if (errs.length) eb.push(dn + ' ' + errs.slice(0, 2).join(' / '));
+      await ctx.close();
+    }
+    ok('v0.14.9 a slip moves out of the way of a first-meet name tag: on iPhone 13 landscape (English) and desktop 1280×720 (繁), with a stunned ink dot wearing a first-meet tag, a slip anchored to an element that is born right on the tag floats up elsewhere at once (clear of the tag, the controls, other text, the HUD that is read such as the status box and the bars, and the player, on screen) and stays there every frame; a slip beside the player that a first-meet tag lands on moves the next frame; a plain name tag landing on it does not move it; on iPhone 13, after three moves it hides instead, does not count time or fade while hidden, comes back in place 0.3 s after the tag leaves and then lasts what it had left; if a later slip took its place meanwhile, it comes back somewhere clean instead; a slip born on top of another slip moves off it at once; a first-time tip born on the tag with nowhere to go starts hidden, and when play stops (the level ends) it is dropped and not counted as said, while a visible slip stays; an unseen new-characters slip dropped by going home gives its characters back (not taught), the others stay taught; no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
+  }
   // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
   const pz = [];
   for (const dev of ['iPhone 13 landscape', 'iPhone 13 Mini landscape', 'Pixel 9 landscape']) for (const lang of ['hant', 'en', 'ja', 'vi']) {

@@ -379,7 +379,7 @@
     if (game.state === 'play' && !game.drill) { game.clearNow(); if (game.state === 'play') game.saveRun(game.homeSave()); }   // 起始頁的三維教程是練習，回主頁不存（v0.13.14）；寫完了、還在停那一息蓋印：照寫完存（v0.13.26）
     game.endDrill();
     game.state = 'start'; game.tutor = null; ui.card = null;
-    ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue', 'aim'].forEach(id => show(id, false)); $('slips').innerHTML = ''; $('lore').innerHTML = ''; tagClear(); holdLogo(); show('start', true);
+    ['hud', 'dead', 'win', 'reward', 'demoend', 'dimcard', 'prologue', 'aim'].forEach(id => show(id, false)); slipDrop(); $('slips').innerHTML = ''; $('lore').innerHTML = ''; tagClear(); holdLogo(); show('start', true);
     renderStart(); MARK.play();   // 回到主頁，標誌再寫一次（標題等它起筆一起砸）
   }
   // opts：{ prologue: 從序章開始, tutorial: 一維教程, dim: 直接從第幾章開始（四維樣板鈕） }
@@ -1264,13 +1264,21 @@
     let add = false; for (const c of chars) if (a.indexOf(c) < 0) { a.push(c); add = true; }
     if (add) try { localStorage.setItem(TAUGHT_KEY, JSON.stringify(a)); } catch (e) { /* 存不了：下次照樣教 */ }
   }
+  function unteach(chars) {   // v0.14.9 「這一關的新字」那張紙籤收著、一次都沒出來就不在玩了：這幾個字當作沒教過，下次再說
+    if (!chars || !chars.length || game.drill) return;
+    let a = []; try { a = JSON.parse(localStorage.getItem(TAUGHT_KEY) || '[]'); } catch (e) { return; }
+    if (!Array.isArray(a)) return;
+    const b = a.filter(c => chars.indexOf(c) < 0); if (b.length === a.length) return;
+    try { localStorage.setItem(TAUGHT_KEY, JSON.stringify(b)); } catch (e) { /* 存不了：照舊當教過 */ }
+  }
   function newChars() { const t = taught(); return game.levelChars().filter(c => !t.has(c)); }
   // 沒有說明卡的關：新字三個以上才跳筆順教程；一兩個（或勾了不自動跳出）只浮一張小紙籤指著「字表」
   function levelLesson() {
     const nw = newChars(); if (!nw.length) return;
     if (nw.length >= NEW_MODAL && lessonAuto()) { openLesson('auto'); return; }
     teach(nw);
-    slip(T('這一關的新字：' + nw.join(' ') + '。右上「字表」看筆順。', 'New this level: ' + nw.join(' ') + '. See their stroke order under Chars, top right.', 'この関の新しい字：' + nw.join(' ') + '。右上の「字表」で筆順を。', 'Chữ mới ở màn này: ' + nw.join(' ') + '. Xem thứ tự nét ở «Bảng chữ» trên bên phải.'), $('btn-chars'), 'newchars');
+    const d = slip(T('這一關的新字：' + nw.join(' ') + '。右上「字表」看筆順。', 'New this level: ' + nw.join(' ') + '. See their stroke order under Chars, top right.', 'この関の新しい字：' + nw.join(' ') + '。右上の「字表」で筆順を。', 'Chữ mới ở màn này: ' + nw.join(' ') + '. Xem thứ tự nét ở «Bảng chữ» trên bên phải.'), $('btn-chars'), 'newchars');
+    if (d) d._chars = nw;   // v0.14.9 一次都沒出來就收掉時，這幾個字還回去（unteach）
   }
   // 說明卡開著時，這一關的字併進卡裡（一開就描筆順）；force：暫停面板「再看一次教學」叫的
   function mergeLesson(force) {
@@ -1784,6 +1792,11 @@
     o[id] = 1; try { localStorage.setItem(TIPS_KEY, JSON.stringify(o)); } catch (e) { /* 存不了：這一次照樣說 */ }
     slip(text, anchor, id);
   }
+  function untip(id) {   // v0.14.9 第一次才說的小紙籤收著、一次都沒出來就不在玩了（讓開初見名籤時收起來，這一關就結束了）：當作沒說過，下次再說
+    if (game.drill) return;
+    const o = tipsGet(); if (!o[id]) return;
+    delete o[id]; try { localStorage.setItem(TIPS_KEY, JSON.stringify(o)); } catch (e) { /* 存不了：照舊當說過 */ }
+  }
   // 擺在 anchor 旁邊放得下的那一側；指著介面元素的每一幀跟著它重擺（剛開局時右上那排鈕還會往下挪），指著「人」的擺好就不動
   function placeSlip(d) {
     const anchor = d._anchor, el = anchor && anchor !== 'you' ? anchor : null;
@@ -1827,9 +1840,10 @@
       }
       if (!cur) d._pick = [x, y];
     } else if (cur) d._ban = null;
+    if (d._yp && !cur) [x, y] = d._yp;   // v0.14.9 讓開過初見名籤：照讓到的那一處，不跳回原處（橫幅亮著時照舊先讓橫幅）
     const L = Math.round(U.clamp(x, 8, W - w - 8)) + 'px', T0 = Math.round(U.clamp(y, 8, H - h - 8)) + 'px';
     if (d.style.left !== L) d.style.left = L; if (d.style.top !== T0) d.style.top = T0;
-    const vis = d._wait ? 'hidden' : '';
+    const vis = d._wait || d._ytag ? 'hidden' : '';   // v0.14.9 _ytag：讓開初見名籤時找不到地方，先收著（slipYield 管出來與時間）
     if (d.style.visibility !== vis) {
       d.style.visibility = vis;
       if (d._wait) { clearTimeout(d._t1); clearTimeout(d._t2); d.classList.remove('out'); }   // 藏著的時候不算時間
@@ -1846,14 +1860,16 @@
     box.appendChild(d);
     d._life = Math.max(4200, 2200 + text.length * (EN.on ? 45 : 110));
     d._anchor = anchor || 'you'; placeSlip(d);
+    if (!d._spot) { slipYield(d, true); if (d._ytag) d._unseen = true; }   // v0.14.9 一出來就蓋到初見名籤：先讓開再浮出來（找不到地方就先收著；_unseen：還一次都沒出來）
     if (d._spot) { d._age = 0; d._read = 0; d._ts = 0; d._sig = loreSig(); d._moves = 0; }   // v0.14.8 說明紙籤自己算多久收（slipUnder：被蓋著、暫停的時候不算）；記下擺的時候版面的樣子
-    else if (!d._wait) armSlip(d);   // v0.14.5 跟開場的橫幅擺不開（手機上哪裡都放不下）：先藏著，橫幅淡掉、出來了才開始算多久收（placeSlip）
+    else if (!d._wait && !d._ytag) armSlip(d);   // v0.14.5 跟開場的橫幅擺不開（手機上哪裡都放不下）：先藏著，橫幅淡掉、出來了才開始算多久收（placeSlip）
     return d;
   }
-  function armSlip(d) {
+  function armSlip(d, ms) {   // ms：v0.14.9 讓開初見名籤收起來以後再出來，照收起來時還剩多少接著算
     if (d._spot) return;
     clearTimeout(d._t1); clearTimeout(d._t2);
-    d._t1 = setTimeout(() => d.classList.add('out'), d._life); d._t2 = setTimeout(() => d.remove(), d._life + 600);
+    const life = ms || d._life; d._armT = performance.now() - (d._life - life);   // _armT：照整段 life 往回推的起點（收起來時算還剩多少）
+    d._t1 = setTimeout(() => d.classList.add('out'), life); d._t2 = setTimeout(() => d.remove(), life + 600);
   }
   // v0.14.8 說明紙籤擺在哪：這張要亮好幾息、擺好就不動，所以整個畫面每 LORE_STEP 點試一個位置、寬照 LORE_WS 幾種試（寬一點折的行少、矮一點，
   // 塞得進人上下那一條空處；窄一點高一點，塞得進人左右），挑扣分最少的：蓋到的面積乘上那樣東西多要緊，加上離人多遠（點 × 高 × LORE_FAR）、
@@ -1871,7 +1887,7 @@
   const LORE_NEVER = 100, LORE_MINI = 8, LORE_TEXT = 60, LORE_LINE = 6, LORE_FOE = 2.5, LORE_FAR = 0.4, LORE_AHEAD = 40, LORE_MID = 0.05, LORE_BLOCK = 1e7, LORE_UNDER = 1500;
   const LORE_STEP = 8, LORE_WS = [200, 240, 280, 320, 360, 400, 440];
   // anc：指著介面上的哪一塊（「這一關的新字」指著右上的字表鈕；照那一塊算遠近、寬不換），沒給就是說明紙籤（照人算、寬照 LORE_WS 試）
-  function slipSpot(d, anc) {
+  function slipSpot(d, anc, extra) {   // extra：v0.14.9 另外要讓開的 [框, 輕重]（讓開初見名籤時：名籤本身、它跟著敵會擺到的四側）
     const cv = bcr($('world')), obs = tagObstacles(cv, d); if (!obs.you && !anc) return null;
     const A = anc ? { l: anc.left - 6, t: anc.top - 6, r: anc.right + 6, b: anc.bottom + 6 } : obs.you, W = VW(), H = VH(), f = anc ? null : faceScr(), ax = (A.l + A.r) / 2, ay = (A.t + A.b) / 2, T = render.T;
     const U0 = render.you ? [[cv.left + render.you[0], cv.top + render.you[1], render.you[2], LORE_BLOCK]] : [];   // 蓋了會淡下去的：人（身子的中心、半徑）、敵（中心、頭上連筆順那一塊）
@@ -1891,6 +1907,7 @@
     for (const o of tagList) if (o.box && o.shown) { L.push([o.box, LORE_TEXT]); text.push(o.box); }
     for (const t of $('toasts').children) { const b = rectOf(t); if (b) { L.push([b, LORE_TEXT]); text.push(b); } }
     if (game.dim === 1 && game.line) for (let x = 0.75; x < R.W; x += 1.5) { const q = render.lineAt(x); L.push([{ l: cv.left + q[0] - 0.75 * T, t: cv.top + q[1] - 1.5 * T, r: cv.left + q[0] + 0.75 * T, b: cv.top + q[1] + 0.8 * T }, LORE_LINE]); }
+    for (const o of extra || []) L.push(o);
     L.sort((a, c) => c[1] - a[1]);   // 要緊的先算：一壓到筆盤就比最好的差，後面不必算
     const n = L.length, ol = L.map(o => o[0].l), ot = L.map(o => o[0].t), or = L.map(o => o[0].r), ob = L.map(o => o[0].b), ok = L.map(o => o[1]);
     const bs = getComputedStyle(document.body), pl = parseFloat(bs.paddingLeft) || 0, pr = parseFloat(bs.paddingRight) || 0;
@@ -2035,7 +2052,7 @@
     for (const id of TAG_HUD) { if (id === 'banner' && !bannerOn()) continue; const b = rectOf($(id)); if (b) { b.k = 4; b.id = id; obs.push(b); } }   // v0.14.5 橫幅淡掉了就不必讓（v0.14.6 起淡完就收，轉場的也亮到轉場結束；留著保險）
     // v0.14.8 說明紙籤亮得久、擺好就不動：名籤、題字把它當介面（k 4，擋著就推過它），能不疊就不疊（四邊都擠還是疊上去的，蓋在它上面：#lore 在 #tags 底下）；
     // 正在淡掉的（.out，0.55 息就沒了）記下來，擺說明紙籤時不讓
-    for (const d of [...$('slips').children, ...$('lore').children]) { if (d._wait || d === skip) continue; const b = rectOf(d); if (b) { b.k = d._spot ? 4 : 3; b.slip = true; b.out = d.classList.contains('out'); obs.push(b); } }
+    for (const d of [...$('slips').children, ...$('lore').children]) { if (d._wait || d._ytag || d === skip) continue; const b = rectOf(d); if (b) { b.k = d._spot ? 4 : 3; b.slip = true; b.out = d.classList.contains('out'); obs.push(b); } }
     return obs;
   }
   function tagSpot(t, A, side, obs) {
@@ -2181,7 +2198,7 @@
   }
   function syncTags() {
     const now = performance.now();
-    if (game.state !== 'play') { if (tagList.length) tagClear(); return; }
+    if (game.state !== 'play') { if (tagList.length) tagClear(); slipDrop(); return; }   // v0.14.9 讓開初見名籤時收著的小紙籤：關寫完了就不再出來（一次都沒出來的第一次提示，下次再說）
     if (tagList.length) {
       const cv = bcr($('world')), obs = tagObstacles(cv);
       for (const t of tagList.slice()) tagStep(t, now, cv, obs);
@@ -2190,6 +2207,101 @@
     if (ui.meetOn && !firstOn) ui.meetT = now;   // 初見的名籤剛收：隔一會兒才說下一種
     ui.meetOn = firstOn;
     if (!firstOn && now - (ui.meetT || 0) >= 900) meetFirst(now);
+    if ($('slips').children.length) { const F = firstTags(); for (const d of [...$('slips').children]) slipYield(d, false, F); }   // v0.14.9 名籤這一幀擺好了：蓋到初見名籤的小紙籤讓開
+  }
+  // v0.14.9 小紙籤讓開初見名籤（使用者：「要的」——問的是讓「這一關的新字」紙籤也讓開敵的初見名籤）。
+  // 初見名籤（第一次遇到某種敵，頭上那一張說它會做什麼、怎麼對付）要讀好幾息、跟著敵走；小紙籤原本蓋在它上面（#slips 在 #tags 上面一層），
+  // 手機上「這一關的新字」常常蓋住名籤的一角到四分之一，蓋整段（v0.14.8 截圖：「墨點」那一張的後半句）。
+  // 現在每一幀名籤擺好以後看一次：小紙籤疊到了初見名籤，就照 slipSpot 在整個畫面上另找一處——離初見名籤 YIELD_PAD 以上（YIELD_FIRST）、
+  // 少碰它跟著敵會擺到的四側、少碰它跟著敵往人那裡去的那一路（YIELD_REACH）、不壓要按的、不蓋人、不壓別的字、不壓介面上讀的那幾塊（yieldTo），
+  // 離它指的那一處（字表鈕、墨條、人）近一點——在那裡重新浮出來
+  // （不滑過去：滑的那 0.3 息還蓋著名籤）；擺好就不跳回原處（_yp，指著介面的每一幀照它擺）。剛出來就疊到別的紙籤也照這樣讓（slipsBut）。
+  // 找不到這樣的地方（手機上常常只剩右上的狀態框那一塊：第二版照擺，iPhone 13 英文二維正面把狀態框蓋掉四成三，「enemies 8 · Advanced」兩行讀不到）、
+  // 或已經讓過 YIELD_MAX 次（名籤跟著敵又走過來），就先收起來（_ytag，不算時間），名籤走開 YIELD_BACK 以後原處再出來、
+  // 時間照收起來時還剩多少接著算。說明紙籤（#lore）照舊在名籤底下、不讓（v0.14.8）；別的名籤、題字只亮一兩息，照舊由它們讓小紙籤。
+  // 初版只避開名籤本身與四側：iPhone 13 英文二維正面，紙籤每次只挪 8 點（剛好不碰就停，字表鈕把它往回拉），墨點的名籤每幀往人那裡挪一點，
+  // 0.4 息就又碰到，三次以後收起來，十息裡挪三次、收三次。所以名籤四周多留 YIELD_PAD、它往人那裡去的那一路也算（tagPath）
+  const YIELD_MAX = 3, YIELD_EPS = 24, YIELD_BACK = 300, YIELD_FIRST = 100, YIELD_REACH = 20, YIELD_PAD = 32, YIELD_PATH = 5;
+  const slipRect = (d) => { const l = parseFloat(d.style.left) || 0, t = parseFloat(d.style.top) || 0; return { l, t, r: l + d.offsetWidth, b: t + d.offsetHeight }; };   // 照擺的位置（浮起來的動畫還斜著也照這個）
+  function slipAnc(d) {   // 小紙籤指的那一處（slipSpot 照它算遠近）：介面元素的外框，或人那一塊
+    const a = d._anchor; if (a && a !== 'you' && a.isConnected) return bcr(a);
+    const cv = bcr($('world')), y = render.you; return y ? { left: cv.left + y[0] - y[2], top: cv.top + y[1] - y[2], right: cv.left + y[0] + y[2], bottom: cv.top + y[1] + y[2] } : null;
+  }
+  function tagReach(t) {   // 名籤可能擺到的四側（tagSpot 推過介面以前的樣子）：跟著敵走，下一刻多半還在這幾處
+    const A = tagAnchor(t.at, bcr($('world'))); if (!A) return [];
+    const w = t.w, h = t.h, g = 9, cx = (A.l + A.r) / 2, cy = (A.t + A.b) / 2;
+    return [{ l: cx - w / 2, t: A.t - g - h, r: cx + w / 2, b: A.t - g }, { l: cx - w / 2, t: A.b + g, r: cx + w / 2, b: A.b + g + h },
+      { l: A.r + g, t: cy - h / 2, r: A.r + g + w, b: cy + h / 2 }, { l: A.l - g - w, t: cy - h / 2, r: A.l - g, b: cy + h / 2 }];
+  }
+  function tagPath(t) {   // 名籤跟著敵往人那裡去的那一路：從它現在的框到它掛在人頭上的框，取 YIELD_PATH 個框（四周各大 YIELD_PAD）
+    const y = render.you, B = t.box; if (!y || !B) return [];
+    const cv = bcr($('world')), bx = (B.l + B.r) / 2, by = (B.t + B.b) / 2, px = cv.left + y[0], py = cv.top + y[1] - y[2] - 9 - t.h / 2, out = [];
+    for (let i = 1; i <= YIELD_PATH; i++) { const k = i / YIELD_PATH, cx = bx + (px - bx) * k, cy = by + (py - by) * k; out.push({ l: cx - t.w / 2 - YIELD_PAD, t: cy - t.h / 2 - YIELD_PAD, r: cx + t.w / 2 + YIELD_PAD, b: cy + t.h / 2 + YIELD_PAD }); }
+    return out;
+  }
+  function coversYou(b) {   // 蓋到人的身子中心、或人那一塊的四分之一以上（同說明紙籤的 LORE_COVER）
+    const y = render.you; if (!y) return false;
+    const cv = bcr($('world')), px = cv.left + y[0], py = cv.top + y[1], r = y[2];
+    return (px >= b.l && px <= b.r && py >= b.t && py <= b.b) || overlap(b, { l: px - r, t: py - r, r: px + r, b: py + r }) >= LORE_COVER * 4 * r * r;
+  }
+  function slipShow(d, on) {   // 收起來（不算時間）／出來（重新浮起來，照剩下的時間接著算）
+    const vis = on ? '' : 'hidden'; if (d.style.visibility === vis) return;
+    d.style.visibility = vis;
+    if (!on) { clearTimeout(d._t1); clearTimeout(d._t2); d._rest = Math.max(1500, d._armT ? d._life - (performance.now() - d._armT) : d._life); }
+    else { d._unseen = false; d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; armSlip(d, d._rest); }
+  }
+  function slipDrop() {   // 收著的小紙籤不在玩了（這一關寫完、倒下、轉場、回到主頁）就收掉；一次都沒出來的第一次提示、新字當作沒說過，下次再說
+    for (const d of [...$('slips').children]) if (d._ytag) {
+      if (d._unseen) { if (d.dataset.tip) untip(d.dataset.tip); if (d._chars) unteach(d._chars); }
+      d.remove();
+    }
+  }
+  const firstTags = () => tagList.filter(t => t.first && t.shown && !t.lost && t.box);   // 這一幀擺著的初見名籤
+  // 讓到哪裡（yieldTo）：照 slipSpot 在整個畫面上找，要不碰初見名籤、不蓋人、不壓別的字（別的紙籤、名籤、題字、正上方的提示）、不壓要按的、
+  // 也不壓介面上讀的那幾塊（YIELD_SOFT：狀態框、命墨維、塗的命條、筆跡欄、成就卡、字帖、一維的提示列、印；角上的小圖照 render.slipBox）——每一塊都不過 YIELD_EPS。
+  // 第三版照說明紙籤的 loreBad（紙籤三成以上壓在介面上才不行）：紙籤大、狀態框小，三成以下也能蓋掉狀態框一大塊
+  // （Pixel 7 英文三維坤讓到狀態框左下，最多疊 3243 平方點；iPhone 15 Pro Max 越南文三維坎、第三代 SE 越南文二維正面各一局）。所以擺之前每一塊都量；
+  // 搜的時候這幾塊、要按的、初見名籤本身、別的紙籤都算 YIELD_HARD（壓 1 平方點抵得上遠 40 幾點）：只照輕重搜，最好的那一處常常為了近一點擦到一角、擺之前一量又不能用，明明有乾淨的地方
+  const YIELD_SOFT = LORE_HUD.filter(o => o[1] < LORE_NEVER).map(o => o[0]), YIELD_HARD = 1000;
+  // 看得到的別的紙籤（小紙籤、說明紙籤）。小紙籤擺的時候（placeSlip）只讓筆鍵列與橫幅、不讓別的紙籤：
+  // 收著等名籤走開的那幾息，後來的紙籤（命不多）照舊擺在它原處，它回來就疊在一起（第三版：Galaxy S9+ 二維正面三局，最多疊 5381 平方點）。
+  // 所以收著的要出來、剛出來的，原處壓到別的紙籤也照上面另找一處；找不到就收著，等那一張淡掉（每 YIELD_BACK 再找一次）
+  const slipsBut = (d) => [...$('slips').children, ...$('lore').children].filter(o => o !== d && !o._ytag && !o._wait && o.style.visibility !== 'hidden' && !o.classList.contains('out')).map(slipRect);
+  function yieldTo(d, F, born) {   // 另找一處：找到了就擺過去（born：剛出來，就在那裡浮起來）、回傳 true
+    if ((d._yn || 0) >= YIELD_MAX) return false;
+    const anc = slipAnc(d); if (!anc) return false;
+    const cv = bcr($('world')), extra = [], soft = [];
+    for (const t of F) {
+      const B = t.box; extra.push([{ l: B.l - YIELD_PAD, t: B.t - YIELD_PAD, r: B.r + YIELD_PAD, b: B.b + YIELD_PAD }, YIELD_FIRST], [B, YIELD_HARD]);
+      for (const b of tagReach(t).concat(tagPath(t))) extra.push([b, YIELD_REACH]);
+    }
+    for (const sel of YIELD_SOFT) { const r = rectOf(sel[0] === '#' ? document.querySelector(sel) : $(sel)); if (r) soft.push(r); }
+    for (const q of render.slipBox || []) soft.push({ l: cv.left + q.l, t: cv.top + q.t, r: cv.left + q.r, b: cv.top + q.b });
+    for (const r of soft.concat(slipsBut(d))) extra.push([r, YIELD_HARD]);
+    for (const [sel, k] of LORE_HUD) if (k >= LORE_NEVER) { const r = rectOf(sel[0] === '#' ? document.querySelector(sel) : $(sel)); if (r) extra.push([r, YIELD_HARD]); }   // 要按的也一樣（不然為了躲介面，反倒擦到鈕）
+    const b = slipSpot(d, anc, extra);
+    d._ywhy = !b ? 'none' : F.some(t => overlap(b, t.box) > YIELD_EPS) ? 'tag' : coversYou(b) ? 'you' : b.lap > YIELD_EPS ? 'text' : b.hard > 0 ? 'hard' : soft.some(r => overlap(b, r) > YIELD_EPS) ? 'hud' : '';   // 測試看：上一回為什麼沒讓成
+    if (d._ywhy) return false;
+    d._yn = (d._yn || 0) + 1; d._yp = [b.l, b.t];
+    d.style.left = Math.round(b.l) + 'px'; d.style.top = Math.round(b.t) + 'px';
+    if (!born) { d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; }   // 在新的地方重新浮起來
+    return true;
+  }
+  function slipYield(d, born, F) {
+    if (d._spot || d._wait || !d.isConnected || d.classList.contains('out')) return;
+    F = F || firstTags(); if (!F.length && !d._ytag && !born) return;   // 沒有初見名籤：不必量（不逼瀏覽器在這一幀重排版面）；剛出來的、收著的另看別的紙籤
+    const now = performance.now(), q = slipRect(d), hitF = (b) => F.some(t => overlap(b, t.box) > YIELD_EPS), hitS = (b) => slipsBut(d).some(o => overlap(b, o) > YIELD_EPS);
+    if (d._ytag) {   // 收著：名籤走開 YIELD_BACK 了就在原處出來；原處壓到別的紙籤就另找一處，找不到再等
+      if (hitF(q)) { d._yclear = 0; return; }
+      if (!d._yclear) { d._yclear = now; return; }
+      if (now - d._yclear < YIELD_BACK) return;
+      if (hitS(q)) { d._ysb = (d._ysb || 0) + 1; if (!yieldTo(d, F, false)) { d._yclear = now; return; } }   // _ysb：測試看，被別的紙籤擋著幾回
+      d._ytag = false; d._yclear = 0; slipShow(d, true); return;
+    }
+    const onF = hitF(q); if (!onF && !(born && hitS(q))) return;
+    if (onF) d._yhit = (d._yhit || 0) + 1; else d._ysb = (d._ysb || 0) + 1;   // 測試看：蓋到過初見名籤幾次
+    if (yieldTo(d, F, born)) return;
+    d._ytag = true; d._yclear = 0; d._yhid = (d._yhid || 0) + 1; slipShow(d, false);
   }
 
   // ---------- 按鍵 ----------
