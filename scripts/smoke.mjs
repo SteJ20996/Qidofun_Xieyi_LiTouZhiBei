@@ -3032,6 +3032,115 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     }
     ok('v0.14.6 a transition banner stays up until the transition ends and the phone banner shrinks to clear the player: the Möbius strip (5.8 s) and a Line stretch at half game speed (as on a phone dropping frames) are still fully up 0.5 s before the end and gone once it ends (they faded at 1.6 s before); the opening banner still fades within 1.6 s; on iPhone 13 landscape (繁 English Tiếng Việt, Line 1 and 3, the plane’s front, cell 3, 4D 入) every line stays ≥ 13 px, the banner never resizes once shown, it only shrinks (title 30 → 22 px, then the sentence 14 → 13 px) when that clears the player or uncovers at least half of it, 繁 never covers the player (it covered the front and 4D 入 whole), and the Line’s third stretch keeps its full size; no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
   }
+  // ---- v0.14.7 手機上轉場的橫幅出來 1.6 息後收起說明、收小以後還蓋著人的開場拿掉說明（使用者：「12都要」——問的是：
+  //      一、手機上轉場的橫幅，要不要在出來約 1.6 息後收起說明那一句、只留上面兩行，把底下的動畫讓出來；
+  //      二、手機上收小以後還蓋著人的開場，要不要乾脆把說明那一句拿掉）：
+  //      iPhone 13 橫拿 × 繁 英：三維升四維（3.6 息）與進莫比烏斯環（5.8 息）出來 1 息時說明還在、2.3 息時收起來了（.fold、說明沒有高），
+  //      上緣、左右、寬都不動，只矮了說明那麼多；小字大字還在、不小於 13 點；剩 0.5 息時還全亮；
+  //      收了也亮不到半息就淡的不收（一維換段 1.8 息、換胞 2.2 息）；收過以後下一個轉場的說明放回來；少動時一下就收；
+  //      電腦 1280×720 與平板（iPad Mini 橫拿）不收；第一代 iPhone SE 越南文三維升四維（出來時高 302 點、壓著介面）收的時候一路滑到不壓介面的地方、
+  //      滑完不再動；開場：iPhone 13 英文二維正面、越南文四維入收到第三級——說明拿掉、大字 22 點（長的照寬縮到 20 點）、不蓋人、不壓介面、
+  //      出來以後大小不變；繁體二維正面收到第一、二級就放得下，說明照舊；iPad Mini 英文二維正面照原樣 ----
+  {
+    const eb = [], seen = {}, r1 = (v) => Math.round(v);
+    const ST = () => {
+      const $ = (id) => document.getElementById(id), b = $('banner'), g = ZHAN.game, r = b.getBoundingClientRect(), fs = (id) => parseFloat(getComputedStyle($(id)).fontSize), hh = (id) => $(id).getBoundingClientRect().height;
+      const box = (el) => { if (!el || el.classList.contains('hidden') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') return null; const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0 ? q : null; };
+      const ov = (a, c) => Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left)) * Math.max(0, Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top));
+      let hd = 0; for (const el of ['bars', 'strokebar', 'status', 'bossbar', 'coach', 'prologue', 'keys', 'seal', 'brush', 'copybook', 'tleft', 'tdash'].map(id => $(id)).concat(document.querySelector('#topright .hudbtns'))) { const q = box(el); if (q) hd += ov(r, q); }
+      return { t: g.shift ? g.shift.t : -1, T: g.shift ? g.shift.T : 0, st: g.state, hid: b.classList.contains('hidden'), set: b.classList.contains('settle'), fold: b.classList.contains('fold'), op: +getComputedStyle(b).opacity,
+        top: r.top, l: r.left, w: r.width, h: r.height, lore: hh('banner-lore'), kickH: hh('banner-kick'), titleH: hh('banner-title'), kick: fs('banner-kick'), title: fs('banner-title'), lv: ZHAN.ui.state.banTight, hd };
+    };
+    const go = async (p, q, how) => {   // 開到那一關，收掉開場的橫幅，開轉場；回傳轉場多長
+      await p.goto(base + '?autostart=1&diff=normal&' + q, { waitUntil: 'load' });
+      await p.waitForFunction(() => window.ZHAN && ZHAN.game && ZHAN.game.p, null, { timeout: 15000 }); await p.waitForTimeout(400);
+      return p.evaluate((how) => { const g = ZHAN.game; document.getElementById('banner').classList.add('hidden'); ZHAN.ui.closePanel(); if (how === 'dim') { g.boss = null; g.state = 'ascend'; g.ascendGo(); } else g.levelShift(how[0], how[1]); return g.shift.T; }, how);
+    };
+    const at = (p, x) => p.waitForFunction((x) => { const g = ZHAN.game; return g.state !== 'shift' || g.shift.t >= x; }, x, { timeout: 20000, polling: 16 }).then(() => p.evaluate(ST));
+    for (const lang of ['hant', 'en']) {   // 手機：轉場的收起說明
+      const t = await page8(devs8['iPhone 13 landscape'], lang, '?autostart=1&diff=normal&dim=1&page=0');
+      for (const [k, q, how] of [['dim34', 'dim=3&page=7', 'dim'], ['mobius', 'dim=2&page=1', ['mobius', 2]]]) {
+        const T = await go(t.p, q, how), a = await at(t.p, 1.0), b = await at(t.p, 2.3), c = await at(t.p, T - 0.5), tag = 'phone ' + lang + ' ' + k;
+        if (a.st !== 'shift' || a.hid || a.set || a.fold || a.lore < 10) eb.push(tag + ' at 1 s: ' + JSON.stringify(a));
+        if (b.st !== 'shift' || !b.fold || b.lore > 0.5) eb.push(tag + ' not folded at 2.3 s: ' + JSON.stringify(b));
+        if (Math.abs(b.top - a.top) > 1 || Math.abs(b.l - a.l) > 1 || Math.abs(b.w - a.w) > 1) eb.push(tag + ' moved when folding: ' + JSON.stringify([a, b]));
+        if (Math.abs(b.h - (a.h - a.lore - 2)) > 2) eb.push(tag + ' the fold took out ' + r1(a.h - b.h) + ' px, the sentence is ' + r1(a.lore) + ' + 2');
+        if ((a.kickH > 0 && b.kickH < 5) || b.titleH < 10 || Math.min(b.kick, b.title) < 12.95) eb.push(tag + ' kick or title lost after the fold: ' + JSON.stringify(b));   // 翻到紙背、莫比烏斯環沒有小字那一行
+        if (c.st !== 'shift' || c.hid || c.op < 0.95 || !c.fold) eb.push(tag + ' at T−0.5: ' + JSON.stringify(c));
+        seen[tag] = 'h ' + r1(a.h) + ' → ' + r1(b.h) + ' (sentence ' + r1(a.lore) + ' → ' + r1(b.lore) + '), top ' + r1(a.top) + ' → ' + r1(b.top) + ', op ' + c.op.toFixed(2) + ' at T−0.5';
+      }
+      {   // 收過以後，下一個轉場的說明放回來
+        await go(t.p, 'dim=2&page=1', ['mobius', 2]); const b = await at(t.p, 2.3);
+        await t.p.evaluate(() => ZHAN.game.levelShift('mobius', 2)); const n = await at(t.p, 0.6);
+        if (!b.fold || n.fold || n.lore < 10 || n.hid || n.set) eb.push('phone ' + lang + ' the next banner kept the folded sentence: ' + JSON.stringify([b, n]));
+        seen['phone ' + lang + ' next'] = 'sentence ' + r1(b.lore) + ' → ' + r1(n.lore);
+      }
+      if (lang === 'hant') {
+        for (const [k, q, how] of [['arc', 'dim=1&page=0', ['arc', 1]], ['cell', 'dim=3&page=1', ['cell', 2]]]) {   // 收了也亮不到半息就淡的不收
+          const T = await go(t.p, q, how), c = await at(t.p, T - 0.3), tag = 'phone ' + lang + ' ' + k;
+          if (c.st !== 'shift' || c.fold || c.lore < 10) eb.push(tag + ' (' + T + ' s) folded or gone at T−0.3: ' + JSON.stringify(c));
+          seen[tag] = 'not folded (sentence ' + r1(c.lore) + ' at T−0.3)';
+        }
+        await t.p.evaluate(() => MOTION.set('less'));   // 少動：一下就收
+        await go(t.p, 'dim=3&page=7', 'dim');
+        const f = await t.p.waitForFunction(() => document.getElementById('banner').classList.contains('fold'), null, { timeout: 20000, polling: 16 }).then(() => t.p.evaluate(ST), () => null);
+        if (!f || f.lore > 0.5) eb.push('phone reduced motion: the sentence did not fold at once ' + JSON.stringify(f));
+        seen['phone reduced motion'] = f ? 'sentence ' + r1(f.lore) + ' at the first folded frame (t ' + f.t.toFixed(2) + ')' : 'never folded';
+        await t.p.evaluate(() => MOTION.set(''));
+      }
+      if (t.errs.length) eb.push('phone ' + lang + ' ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
+    for (const [dk, opts] of [['desk', { viewport: { width: 1280, height: 720 } }], ['iPad Mini', devs8['iPad Mini landscape']]]) {   // 電腦、平板不收
+      const t = await page8(opts, 'hant', '?autostart=1&diff=normal&dim=1&page=0');
+      const T = await go(t.p, 'dim=3&page=7', 'dim'), c = await at(t.p, T - 0.5);
+      if (c.st !== 'shift' || c.fold || c.lore < 10 || c.op < 0.95) eb.push(dk + ' dim34 folded or faded: ' + JSON.stringify(c));
+      seen[dk + ' dim34'] = 'not folded (sentence ' + r1(c.lore) + ', op ' + c.op.toFixed(2) + ' at T−0.5)';
+      if (t.errs.length) eb.push(dk + ' ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
+    {   // 第一代 SE：出來時就壓著介面，收的時候一路滑到不壓的地方，滑完不再動
+      const t = await page8(devs8['iPhone SE landscape'], 'vi', '?autostart=1&diff=normal&dim=1&page=0');
+      await go(t.p, 'dim=3&page=7', 'dim');
+      await t.p.evaluate(() => { window.__tops = []; const b = document.getElementById('banner'); const f = () => { const g = ZHAN.game; if (g.state !== 'shift') return; const r = b.getBoundingClientRect(); if (r.height > 0) window.__tops.push([g.shift.t, r.top, r.left]); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+      const a = await at(t.p, 1.0), b = await at(t.p, 2.6);
+      const tops = await t.p.evaluate(() => window.__tops.filter(x => x[0] >= 1.0 && x[0] <= 2.6));
+      const dirs = new Set(); let last = null; for (let i = 1; i < tops.length; i++) { const d = tops[i][1] - tops[i - 1][1]; if (Math.abs(d) > 0.5) { dirs.add(Math.sign(d)); last = tops[i][0]; } }
+      const lefts = new Set(tops.map(x => Math.round(x[2])));
+      if (!b.fold || a.hd < 1 || b.hd > a.hd - 1) eb.push('SE vi dim34 did not clear the HUD when folding: ' + r1(a.hd) + ' → ' + r1(b.hd));
+      if (dirs.size > 1 || lefts.size > 1) eb.push('SE vi dim34 jumped while folding: ' + tops.map(x => x[0].toFixed(2) + '@' + r1(x[1])).join(' '));
+      if (last !== null && last > 1.6 + 0.12 + 0.5) eb.push('SE vi dim34 still moving at ' + last.toFixed(2) + ' s');
+      seen['SE vi dim34'] = 'top ' + r1(a.top) + ' → ' + r1(b.top) + ', h ' + r1(a.h) + ' → ' + r1(b.h) + ', HUD ' + r1(a.hd) + ' → ' + r1(b.hd) + ' px², last move at ' + (last === null ? '-' : last.toFixed(2)) + ' s';
+      if (t.errs.length) eb.push('SE ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
+    // 開場：收到第二級還蓋著人才拿掉說明
+    const OPEN = () => {
+      const $ = (id) => document.getElementById(id), b = $('banner').getBoundingClientRect(), y = ZHAN.render.you, cv = $('world').getBoundingClientRect(), lo = $('banner-lore');
+      const you = y ? { left: cv.left + y[0] - y[2], top: cv.top + y[1] - y[2], right: cv.left + y[0] + y[2], bottom: cv.top + y[1] + y[2] } : null;
+      const ov = (a, c) => Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left)) * Math.max(0, Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top));
+      const box = (el) => { if (!el || el.classList.contains('hidden') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') return null; const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0 ? q : null; };
+      let hd = 0; for (const el of ['bars', 'strokebar', 'status', 'bossbar', 'coach', 'prologue', 'keys', 'seal', 'brush', 'copybook', 'tleft', 'tdash'].map(id => $(id)).concat(document.querySelector('#topright .hudbtns'))) { const q = box(el); if (q) hd += ov(b, q); }
+      return { lv: ZHAN.ui.state.banTight, lore: lo.getClientRects().length > 0, cover: you ? ov(b, you) / ((you.right - you.left) * (you.bottom - you.top)) : 0, hd, kick: parseFloat(getComputedStyle($('banner-kick')).fontSize), title: parseFloat(getComputedStyle($('banner-title')).fontSize) };
+    };
+    for (const [dn, lang, q, want] of [['iPhone 13 landscape', 'en', 'dim=2&page=0', 3], ['iPhone 13 landscape', 'vi', 'dim=4&page=0', 3], ['iPhone 13 landscape', 'hant', 'dim=2&page=0', -3], ['iPad Mini landscape', 'en', 'dim=2&page=0', 0]]) {
+      const t = await page8(devs8[dn], lang, '?autostart=1&diff=normal&' + q), tag = dn.replace(' landscape', '') + ' ' + lang + ' ' + q.replace('dim=', 'd').replace('&page=', 'p');
+      const shown = await t.p.waitForFunction(() => { const c = document.getElementById('banner').classList; return window.ZHAN && !c.contains('hidden') && !c.contains('settle'); }, null, { timeout: 15000 }).then(() => true, () => false);
+      if (!shown) { eb.push(tag + ' banner never shown'); await t.ctx.close(); continue; }
+      const sizes = new Set();
+      for (let k = 0; k < 5; k++) { sizes.add(await t.p.evaluate(() => { const r = document.getElementById('banner').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })); await t.p.waitForTimeout(90); }
+      await t.p.evaluate(() => { for (const a of document.getElementById('banner').getAnimations()) { a.pause(); a.currentTime = 800; } });
+      const r = await t.p.evaluate(OPEN);
+      if (sizes.size > 1) eb.push(tag + ' resized after it was shown: ' + [...sizes].join(' → '));
+      if (want === 3 && (r.lv !== 3 || r.lore || r.cover > 0.1 || r.hd > 0 || r.kick < 12.95 || r.title < 19.95 || r.title > 22.05)) eb.push(tag + ' should drop the sentence and clear the player: ' + JSON.stringify(r));
+      if (want === -3 && (r.lv === 3 || r.lv === 0 || !r.lore || r.cover > 0.1)) eb.push(tag + ' should shrink to level 1–2 and keep the sentence: ' + JSON.stringify(r));
+      if (want === 0 && (r.lv !== 0 || !r.lore)) eb.push(tag + ' (tablet) shrank: ' + JSON.stringify(r));
+      seen[tag] = 'lv' + r.lv + (r.lore ? '' : ' no sentence') + ' · title ' + r.title + 'px · covers ' + Math.round(r.cover * 100) + '%';
+      if (t.errs.length) eb.push(tag + ' ' + t.errs.slice(0, 2).join(' / '));
+      await t.ctx.close();
+    }
+    ok('v0.14.7 on phones a transition banner folds its sentence away 1.6 s after it shows and an opening banner that still covers the player after shrinking drops its sentence: on iPhone 13 landscape (繁 English) ascending 3→4 and entering the Möbius strip still show the sentence at 1 s and have folded it by 2.3 s (class fold, no height), the top, left and width stay put and only the sentence’s height (+2 px) goes, kick and title stay ≥ 13 px, and it is still fully up 0.5 s before the end; a Line stretch (1.8 s) and a cell change (2.2 s) never fold; the next banner gets its sentence back; reduced motion folds at once; desktop 1280×720 and iPad Mini do not fold; on the first iPhone SE the Vietnamese 3→4 banner (302 px tall, over the HUD when it showed) slides once, in one direction, to a spot clear of the HUD as it folds and then stays; openings: iPhone 13 English plane front and Vietnamese 4D 入 drop the sentence (level 3), title 20–22 px, clear of the player and the HUD, never resizing once shown; 繁 plane front fits at level 1–2 with its sentence; iPad Mini English plane front keeps the full size; no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
+  }
   // v0.13.12 暫停面板在手機橫拿照《墨畫蒼生》的中卡分頁：左欄（暫停、繼續、設定、難度、存檔、看看四周…回到主頁）、右邊是選著的那一頁；每一頁、每種文字都不用捲
   const pz = [];
   for (const dev of ['iPhone 13 landscape', 'iPhone 13 Mini landscape', 'Pixel 9 landscape']) for (const lang of ['hant', 'en', 'ja', 'vi']) {

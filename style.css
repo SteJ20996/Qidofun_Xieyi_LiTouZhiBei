@@ -1111,8 +1111,12 @@ html.touch-land #prologue { left: calc(12px + env(safe-area-inset-left, 0px)); }
 html.touch-land #coach-zh, html.touch-land #pro-zh { font-size: 15px; }
 html.touch-land #banner-title { font-size: 30px; line-height: 1.15; } html.touch-land #banner-lore { font-size: 14px; line-height: 1.45; margin-top: 2px; } html.touch-land #banner-kick { font-size: 13px; letter-spacing: .04em; padding-left: .04em; } html.touch-land #banner { padding: 5px 14px 7px; }
 /* v0.14.6 手機上照原樣擺會蓋到人、壓到介面，就一級一級收（ui.js 的 BAN_TIGHT，先藏著量的時候試，出來以後不再變）：1 大字 30 → 22 點；
-   2 再把說明收到 13 點、行距 1.35。都不小於 13 點；字不換、不刪 */
-html.touch-land #banner.tight1 #banner-title, html.touch-land #banner.tight2 #banner-title { font-size: 22px; } html.touch-land #banner.tight2 #banner-lore { font-size: 13px; line-height: 1.35; }
+   2 再把說明收到 13 點、行距 1.35。都不小於 13 點；字不換（v0.14.7 起手機上收到 2 還蓋著人，才拿掉說明那一句，見下面的 3） */
+html.touch-land #banner.tight1 #banner-title, html.touch-land #banner.tight2 #banner-title, html.touch-land #banner.tight3 #banner-title { font-size: 22px; } html.touch-land #banner.tight2 #banner-lore { font-size: 13px; line-height: 1.35; }
+/* v0.14.7 3：手機上開場的收到 2 還蓋著人、壓著介面，就拿掉說明那一句（ui.js 的 BAN_TIGHT，只給畫面短邊不到 500 點的觸控）。
+   轉場的另外：手機上出來 1.6 息後收起說明（.fold，ui.js 的 foldBanner 把高收到 0；寬不變，橫幅不左右跳） */
+html.touch-land #banner.tight3 #banner-lore { display: none; }
+#banner.fold #banner-lore { overflow: hidden; }
 html.touch-land #ascend { top: 50%; padding: 10px 20px; } html.touch-land #ascend-title { font-size: 22px; }
 
 html.touch #coach { bottom: auto; }   /* 1099 以下原本把教程框釘在下面（bottom: 118px），觸控時照 top 排 */

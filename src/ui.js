@@ -483,8 +483,9 @@
     $('banner-title').textContent = title; $('banner-lore').textContent = lore;
     for (const a of b.getAnimations()) a.cancel();
     b.classList.add('hidden'); void b.offsetWidth; b.classList.remove('hidden'); b.classList.add('settle');
-    b.classList.remove('tight1', 'tight2');
-    ui.banFit = ''; ui.banSig = ''; ui.banT0 = performance.now(); ui.banCalm = 0; ui.banShift = sh || null; ui.banTight = 0; ui.banAnim = null; ui.banOut = 0;
+    b.classList.remove('tight1', 'tight2', 'tight3', 'fold');
+    for (const a of $('banner-lore').getAnimations()) a.cancel();   // v0.14.7 上一個轉場的橫幅收起的說明，放回來
+    ui.banFit = ''; ui.banSig = ''; ui.banT0 = performance.now(); ui.banCalm = 0; ui.banShift = sh || null; ui.banTight = 0; ui.banAnim = null; ui.banOut = 0; ui.banFold = false;
     unplaceBanner(); placeBanner();
   }
   // v0.14.6 淡入淡出（原本是 CSS 的 1.6 息動畫，轉場要 1.8–7.0 息，大半的轉場裡橫幅早就淡掉了）：淡入 0.24 息、淡出 0.32 息，中間亮著。
@@ -507,6 +508,36 @@
     const a = ui.banAnim, sh = ui.banShift;
     if (!a || !sh || game.state !== 'shift' || game.shift !== sh || a.playState !== 'running' || a.playbackRate !== 1) return;
     a.currentTime = Math.max(0, (sh.t - ui.banFrom) * 1000);
+  }
+  // v0.14.7 手機（觸控、畫面短邊不到 500 點；平板照舊，同主頁示範那一條）上，轉場的橫幅出來 1.6 息（跟開場的橫幅亮多久一樣）以後
+  // 收起說明那一句、只留小字與大字，讓出底下的轉場（v0.14.6 亮到轉場結束以後，iPhone 13 上二維升三維只看得到正方體的底、三維升四維的「人」整段在橫幅後面）。
+  // 照轉場走了多久算（同 syncBanner）；收起來 0.3 息（少動時一下就收）。收了也亮不到半息就淡的不收（一維換段、換胞這種兩息上下的轉場：收完馬上淡，白晃一下）。
+  // 收的是高（連上面那 2 點的空），寬不變：橫幅照左上角擺，收了只是底邊往上，不左右跳。
+  // 只有一種要挪：第一代 SE 這種 320 點高的手機，說明長的轉場（三維升四維、越南文的升維）出來時就找不到不壓介面的地方（高 221–302 點），
+  // 收起以後擺在原處還壓著介面——收的那一刻就照收起以後的大小找好地方，一面收、一面滑過去（同 0.3 息）；之後不再重找（placeBanner），
+  // 不然收的那 0.3 息每一幀大小都變、每一幀都重找，會連跳好幾下
+  const BAN_FOLD = 1600, BAN_FOLD_HOLD = 500, BAN_FOLD_MS = 300;
+  const banPhone = () => TOUCH.on && Math.min(VW(), VH()) < 500;
+  function banRoom() { const cv = bcr($('world')), I = TOUCH.on ? render.inset : null; return { l: cv.left + (I ? I.l : 0) + 8, r: cv.left + (I ? render.w - I.r : VW()) - 8 }; }
+  function foldBanner() {
+    const b = $('banner'), sh = ui.banShift;
+    if (ui.banFold || !sh || !ui.banAnim || game.state !== 'shift' || game.shift !== sh || b.classList.contains('settle') || !banPhone()) return;
+    if (ui.banOut - BAN_FOLD < BAN_FOLD_HOLD || (sh.t - ui.banFrom) * 1000 < BAN_FOLD) return;
+    ui.banFold = true;
+    const lo = $('banner-lore'), mt = getComputedStyle(lo).marginTop, dur = MOTION.less() ? 0 : BAN_FOLD_MS;
+    const q0 = bcr(b), hf = q0.height - lo.offsetHeight - (parseFloat(mt) || 0), G = BAN_GAP, hard = banHud();
+    const qf = { l: q0.left - G, t: q0.top - G, r: q0.right + G, b: q0.top + hf + G };
+    if (hard.some(o => overlap(qf, o) > 0)) {   // 收起以後擺在原處還壓著介面：找收起以後的地方（轉場的不躲人、不讓畫布上的小圖，同 placeBanner）
+      const soft = BAN_SOFT.map(id => rectOf($(id))).filter(Boolean), to = banSearch(q0.width, hf, VH(), banRoom(), hard, null, null, soft);
+      let hd = 0; for (const o of hard) hd += overlap({ l: q0.left, t: q0.top, r: q0.right, b: q0.top + hf }, o);
+      if (to.hd < hd - 0.5) {
+        const from = [b.style.left, b.style.top];
+        b.style.left = Math.round(to.x) + 'px'; b.style.top = Math.round(to.top) + 'px';
+        if (dur) b.animate([{ left: from[0], top: from[1] }, { left: b.style.left, top: b.style.top }], { duration: dur, easing: 'ease' });
+      }
+    }
+    b.classList.add('fold');
+    lo.animate([{ height: lo.offsetHeight + 'px', marginTop: mt, opacity: 1 }, { height: '0px', marginTop: '0px', opacity: 0 }], { duration: dur, easing: 'ease', fill: 'forwards' });
   }
   // v0.14.5 橫幅擺在哪：照紙那一塊（觸控時是搖桿與筆盤中間那一塊）置中，從頂上往下找第一個不壓到介面、也不蓋住人的地方。
   // 介面（BAN_HUD）是命墨維、筆列、右上那一欄（關名與鈕）、塗的命條、教程框、序章面板、按鍵說明、印、筆跡欄與字帖、觸控的搖桿與筆盤；
@@ -540,8 +571,10 @@
   // v0.14.6 手機上照原樣找不到不壓介面、不蓋人的位置，就一級一級收（style.css 的 .tight1、.tight2）：1 大字 30 → 22 點；2 說明再收到 13 點、行距 1.35。
   // 只在先藏著量的時候試（出來以後大小不變），每次重量都從原樣試起；收到放得下就停。「放得下」看橫幅本身（不算外圈空的那幾點）：
   // 不壓到介面，蓋到人的不過人那一格的一成（擦到角不算）。收一級要有用才收：放得下了、少壓了介面、或少蓋人那一格的一半以上；
-  // 不然照大的（收了也還整個蓋著，字白縮：320 點高的手機、英文越南文說明三行的開場是這樣，見規格書 §2.65）
-  const BAN_TIGHT = ['', 'tight1', 'tight2'], BAN_YOU_OK = 0.1;
+  // 不然照大的（收了也還整個蓋著，字白縮：320 點高的手機、英文越南文說明三行的開場是這樣，見規格書 §2.65）。
+  // v0.14.7 3：手機上（banPhone）開場的收到 2 還蓋著人、壓著介面，就把說明那一句拿掉（大字照 2 的 22 點），一樣要有用才拿；
+  // 平板與轉場的不拿（轉場的不躲人，手機上出來 1.6 息後另外收起說明，見 foldBanner）
+  const BAN_TIGHT = ['', 'tight1', 'tight2', 'tight3'], BAN_YOU_OK = 0.1;
   function tightBanner(lv, room) {
     const b = $('banner'); BAN_TIGHT.forEach((c, i) => { if (c) b.classList.toggle(c, i === lv); });
     ui.banTight = lv; fitBanner(room);
@@ -570,8 +603,7 @@
   }
   function placeBanner() {
     const b = $('banner'); if (b.classList.contains('hidden')) return;
-    const W = VW(), H = VH(), cv = bcr($('world')), I = TOUCH.on ? render.inset : null;
-    const room = { l: cv.left + (I ? I.l : 0) + 8, r: cv.left + (I ? render.w - I.r : W) - 8 };
+    const W = VW(), H = VH(), cv = bcr($('world')), room = banRoom();   // 紙那一塊（觸控時是搖桿與筆盤中間）左右各留 8 點
     const fsig = W + 'x' + H + '|' + EN.lang + '|' + Math.round(room.l) + ',' + Math.round(room.r) + '|' + TOUCH.on + '|' + $('banner-title').textContent;
     if (ui.banFit !== fsig) { ui.banFit = fsig; fitBanner(room); }
     const hard = banHud();
@@ -595,6 +627,7 @@
       // 照舊重找的話半透明的橫幅會在淡掉前跳一下（量過四十八種開場有八種，越南文四維第三段從頂上跳到畫面左下）
       const a = ui.banAnim;
       if (a && ui.banOut > 0 && a.currentTime >= ui.banOut) { if (a.playbackRate < 4) a.playbackRate = 4; return; }
+      if (ui.banFold) return;   // v0.14.7 收起說明的那一刻就照收起以後的大小挪好了（foldBanner），之後不重找
     }
     // 小紙籤、正上方的提示不算：橫幅出來時它們會讓開（小紙籤擺不開就先藏著），算進來的話橫幅會為了讓「這一關的新字」那張一路退到畫面下半
     // 轉場時畫布上的小圖是轉場的一部分（莫比烏斯環摺成正方體時角上的小環正在淡掉），不讓（v0.14.6）
@@ -606,7 +639,8 @@
       const area = you0 ? (you0.r - you0.l) * (you0.b - you0.t) : 0, tol = BAN_YOU_OK * area, fits = (r) => r.hd < 1 && r.yo <= tol;
       const better = (r, p) => r.hd < p.hd - 0.5 || (r.hd <= p.hd + 0.5 && ((r.yo <= tol && p.yo > tol) || p.yo - r.yo >= 0.5 * area));
       let pick = { lv: 0, r: find() };
-      for (let lv = 1; lv < BAN_TIGHT.length && !fits(pick.r); lv++) { tightBanner(lv, room); const r = find(); if (better(r, pick.r)) pick = { lv, r }; }
+      const top = banPhone() && !ui.banShift ? 3 : 2;   // v0.14.7 拿掉說明（3）只給手機上開場的
+      for (let lv = 1; lv <= top && !fits(pick.r); lv++) { tightBanner(lv, room); const r = find(); if (better(r, pick.r)) pick = { lv, r }; }
       if (ui.banTight !== pick.lv) tightBanner(pick.lv, room);
       best = pick.r;
       ui.banSig = fsig + '|' + b.offsetWidth + 'x' + b.offsetHeight + tail;   // 收過以後的大小：下一幀量到的就是它，才數得到「沒挪」
@@ -1598,7 +1632,7 @@
     if (b) { setP($('boss-fill'), b.hp / b.hpMax); $('bossbar').querySelector('b').textContent = T('塗', '塗 tú', '塗（ト）', '塗 (đồ)') + (b.shields && b.shields.length ? T(' · 盾 ', ' · shields ', ' · 盾 ', ' · khiên ') + b.shields.length : ''); }
     const top0 = Math.max(render.oy, (ui.sbBottom || 0) - 2);   // v0.13.8：筆鍵列往下挪、紙沒跟著挪時（三維十三鍵 1280–1359 寬），塗的命條與提示排在筆鍵列底下
     let ttv = Math.round(top0 + (b ? 44 : 10));
-    { const bn = $('banner'); if (!bn.classList.contains('hidden') && (bn.classList.contains('settle') || bannerOn())) { placeBanner(); syncBanner(); } }   // v0.14.5 開場的橫幅：介面挪了才重擺（淡完了、等收的那一段不量）；v0.14.6 轉場的照轉場走了多久放
+    { const bn = $('banner'); if (!bn.classList.contains('hidden') && (bn.classList.contains('settle') || bannerOn())) { placeBanner(); syncBanner(); foldBanner(); } }   // v0.14.5 開場的橫幅：介面挪了才重擺（淡完了、等收的那一段不量）；v0.14.6 轉場的照轉場走了多久放；v0.14.7 手機上轉場的 1.6 息後收起說明
     // v0.14.5 正上方的提示碰得到橫幅就排在它底下（提示疊成好幾條時往下長，量現在有多高；左右錯開的不必讓）
     const bq = bannerBox();
     if (bq) { const tb = $('toasts'), th = Math.max(34, tb.offsetHeight), tq = tb.children.length ? bcr(tb) : null; if (bq.t < ttv + th && bq.b > ttv && (!tq || (tq.left < bq.r && tq.right > bq.l))) ttv = Math.round(bq.b); }
