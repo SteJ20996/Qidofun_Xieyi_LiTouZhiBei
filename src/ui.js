@@ -2383,7 +2383,10 @@
   // 寧可不說，也不要開打那幾息蓋住塗的命條或命墨維（第一代 SE 越南文四維歸：哪裡都擺不開，壓得最少的那一處蓋掉塗的命條六成七）
   const coreHit = (b, H) => H.core.some(r => r.k >= HUD_KEY_K && overlap(b, r) > HUD_CORE_MAX * (r.r - r.l) * (r.b - r.t));
   const hudCost = (b, H) => H.soft.concat(H.core).reduce((a, r) => a + overlap(b, r) * hudK(H, r), 0) + H.hard.concat(H.ban ? [H.ban] : []).reduce((a, r) => a + overlap(b, r) * HUD_NEVER_K, 0);   // 照上面的輕重算壓到多少（芯另算一份）
-  const hudDirty = (b, H) => hudAll(H).some(r => overlap(b, r) > YIELD_EPS);
+  // 1 倍的那幾塊（角上的小圖、印、成就卡）擦過邊不算壓到：蓋掉那一塊 HUD_MINOR 以上才另找——不然第一次墨不夠、命不多貼著命墨維那張籤，
+  // 底下擦到展開圖小圖 8 點（小圖的一成不到），就被甩到畫面另一頭（iPhone 13 二維正面，離命墨維 233 點）。另找的時候照舊連這幾塊也讓開（spotFor）
+  const HUD_MINOR = 0.2;
+  const hudDirty = (b, H) => H.hard.concat(H.ban ? [H.ban] : []).some(r => overlap(b, r) > YIELD_EPS) || H.soft.some(r => { const a = overlap(b, r); return a > YIELD_EPS && (r.k > 1 || a > HUD_MINOR * (r.r - r.l) * (r.b - r.t)); });
   const hudSig = (H) => hudAll(H).map(r => [r.l, r.t, r.r, r.b].map(v => Math.round(v / 4)).join(',')).join('/');
   const banSettling = () => { const b = $('banner'); return !b.classList.contains('hidden') && b.classList.contains('settle'); };
   function slipHud(d, born, F) {
