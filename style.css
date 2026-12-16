@@ -61,6 +61,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; border: 1px soli
 #status { font: 16px var(--font); color: var(--ink-2); background: var(--slip); padding: 5px 12px; border: 1px solid var(--sline); border-radius: 2px; box-shadow: var(--sring), var(--sshade); text-align: right; }
 #status b { font-size: 19px; color: var(--ink); font-weight: normal; }
 #status .waves i { font-style: normal; color: var(--dim); } #status .waves i.on { color: var(--red); }
+#status .dn { display: inline-block; }   /* v0.14.14 手機上排了下一關難度：名字放不下就整個換到下一行，不斷成「爐火純」「青」（箭頭跟著後面那個名字） */
 .hudbtns { display: flex; gap: 0; background: var(--slip); border: 1px solid var(--sline); border-radius: 3px; box-shadow: var(--sring), 0 6px 16px rgba(60,45,20,.14); overflow: hidden; }   /* v0.13.22 併成一條分段鈕 */
 .hudbtns button { font: 14px var(--font); padding: 4px 12px; border: 0; background: none; color: var(--ink); border-radius: 0; cursor: pointer; }
 .hudbtns button:not(.hidden) ~ button { border-left: 1px solid rgba(28,26,23,.18); }

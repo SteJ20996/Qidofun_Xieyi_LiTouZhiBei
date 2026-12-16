@@ -44,7 +44,7 @@
   const root = document.documentElement;
 
   const TOUCH = {
-    on: false, land: false, api: null, sig: '', joy: null, float: null,
+    on: false, land: false, api: null, sig: '', sk: '', pre: null, preCtx: '', joy: null, float: null,
     K: { DEAD, DZ_MIN, DZ_OFF, FOLLOW, R_MIN, CARD, HYST }, sector8, dir8,
     // 一根手指的一步（搖桿與拖紙面共用）：s = { ox, oy 中心, r 圈的半徑, sec 上一個扇區 }，手指在 (x, y)。
     // 中心照 FOLLOW 跟著拇指，算出這一下的扇區記回 s.sec；回離中心多遠（鈕照這個擺，最遠到 FOLLOW）
@@ -186,7 +186,7 @@
       // v0.14.13 分兩段記：ctx 是版面（畫面、章、關的狀態、語言、筆跡欄、左欄、筆盤），後面是字會跟著打仗變的命墨維、右上那一欄、狀態框自己（排到鈕底下時它變寬不一定撐寬那一欄）。
       // 只有後面那段變了（命掉了、敵的數一變、眼觀六路那一行、排了下一關的難度），紙照下面 keep 那一條：原本的紙還碰不到介面就不動
       const ctx = [w, h, land, g.dim, x13, g.state, EN.lang, hgt('bottom'), hgt('tleft'), hgt('strokebar')].join('|');
-      const sig = ctx + '|' + hgt('bars') + '|' + hgt('topright') + '|' + hgt('status');
+      const sig = ctx + '|' + hgt('bars') + '|' + hgt('topright') + '|' + hgt('status') + '|' + (api.statKey ? api.statKey() : '');   // v0.14.14 排了、取消了下一關的難度：當場挑狀態框的寫法
       if (sig === TOUCH.sig) return;
       const keep = TOUCH.ctx === ctx && g.dim !== 0;
       TOUCH.sig = sig; TOUCH.ctx = ctx; TOUCH.land = land;
@@ -258,8 +258,9 @@
       };
       // 原本（v0.14.12）怎麼挑：不壓筆盤的先、壓得少的先，再挑原本的上緣高的
       const pickOld = (a, c) => !c || (a.ok ? !c.ok || a.tIn < c.tIn - 1 : !c.ok && (a.cost < c.cost - 1 || (a.cost <= c.cost + 1 && a.tIn < c.tIn - 1)));
-      let best = null, old = null;
-      if (st && btns) {
+      // 挑一種排法（狀態框照它現在的字量），套上它的 class，回傳它
+      const choose = () => {
+        let best = null, old = null;
         const col = Math.max(120, rr - 14) + 'px';
         for (const tb of tight ? [true] : [false, true]) for (const [stack, sw] of [[false, ''], [false, col], [true, ''], [true, col]]) { const c = evalArr(tb, stack, sw); if (pick(c, best)) best = c; if (pickOld(c, old)) old = c; }
         // 原本挑的那一種，紙照新的量法也可能變大（old.T）；換別種要比它再大 SWITCH 以上（都壓到筆盤時兩邊壓得一樣少，SWITCH 照樣算）
@@ -276,6 +277,52 @@
           if (clear && (c.ok || (!best.ok && c.cost <= best.cost + 1)) && (Math.abs(best.T - K.T) > 0.01 || c.tIn <= best.tIn + 1)) best = c;
         }
         root.classList.toggle('tbtn', best.tb); root.classList.toggle('tstack', best.stack); st.style.maxWidth = best.sw;
+        return best;
+      };
+      let best = null;
+      // v0.14.14 排了、取消了、換了一對難度（api.statKey() 變了）：先回到排之前的排法再挑（版面沒換過才回：TOUCH.preCtx）——
+      // 為了寫全才換了排法的（下面那一條），取消了狀態框照舊回原處；換一對難度也從原本的排法量起。同一回裡（敵的數一變）照舊留著現在的排法，不來回跳
+      const sk = api.statKey ? api.statKey() : '';
+      if (sk !== TOUCH.sk) {
+        if (TOUCH.pre && TOUCH.preCtx === ctx) TOUCH.kept = TOUCH.pre;
+        TOUCH.pre = sk ? TOUCH.kept : null; TOUCH.preCtx = ctx; TOUCH.sk = sk;
+      }
+      if (st && btns) {
+        // v0.14.14 手機上排了下一關換難度（使用者：「要的 一次改好」）：狀態框的難度那一段有三種寫法——0「入門 → 通透」、1「入門 → …」、2「入門」（跟沒排一樣）。
+        // 原本照電腦寫「入門（下一關 通透）」，狀態框多折一行就壓到筆盤、排到鈕底下，紙一下縮兩成；只寫成「入門 → 通透」，英文、越南文在幾台手機上照樣縮（§2.73）。
+        // 三種各排一次，挑最長、而版面跟寫「入門」時一樣的那一種（same）：
+        //   紙一樣大、在一樣的地方；排法（鈕收不收、在鈕旁邊或底下、收不收窄）一樣；不多壓筆盤、不多伸出畫面；
+        //   角上的小圖、塗的命條（api.bossSpan()）上面的介面不變低；右上那排鈕照舊在頂上那一行；--tt 最多低一行（狀態框的行高）。
+        //   狀態框在鈕旁邊時，它一寬鈕就跟著往左挪（敵的數多一位時本來就這樣）；第一版連這樣也不准，iPhone 13 繁簡日二維就只能寫「入門」，
+        //   可是那裡原本寫「入門（下一關 通透）」紙也不縮，反而看不到排了什麼。
+        //   --tt 低一行：狀態框橫跨紙那一塊時，它多一行，正上方的提示、教程框、成就卡跟著往下讓（只准 --tt 不動的話，Pixel 9 英文三維也只能寫「入門」）。
+        // 排法不換就只能寫「入門」時（iPhone 13、Pixel 9 英文二維：鈕離命墨維只空 3、8 點，狀態框一寬鈕就壓到命墨維），才准換排法（near：其餘照舊），
+        // 多半是狀態框收窄到筆盤那一欄、多折幾行。寫得出「入門 → …」就不換：不為了寫全讓狀態框換個樣子。排難度是在暫停面板裡，回到遊戲時已經排好了。
+        // 同一回只往短的換（ui.js 的 statForm()）；取消了、換了一對難度，從排之前的排法重挑（上面 TOUCH.pre 那一條）
+        const f0 = api.statForm ? api.statForm() : null;
+        // 沒排（或剛取消）：先照現在的難度把狀態框的字寫好再量——hud() 在這之後才寫，剛取消的那一幀狀態框還是排了的字，會照那個長度挑排法
+        if (f0 === null) { if (api.statSync) api.statSync(); best = choose(); TOUCH.form = null; }
+        else {
+          const lh = parseFloat(getComputedStyle(st).lineHeight) || 16;
+          const snap = (c) => { const mb = cornerBox(), sp = api.bossSpan ? api.bossSpan() : null, bq = rect(btns); return { c, mb: mb ? mb.top : -1, mt: topOver(8, Math.max(9, l - 6)), hb: sp ? TOUCH.hudBottom(sp[0], sp[1]) : -1, by: bq ? bq.top : -1 }; };
+          const near = (a, z) => Math.abs(a.c.T - z.c.T) <= 0.01 && Math.abs(a.c.t - z.c.t) <= 0.5 && (a.c.ok || !z.c.ok) && a.c.cost <= z.c.cost + 1 &&
+            Math.abs(a.mb - z.mb) <= 0.5 && Math.abs(a.mt - z.mt) <= 0.5 && Math.abs(a.hb - z.hb) <= 0.5 && Math.abs(a.by - z.by) <= 0.5 && a.c.tIn <= z.c.tIn + lh + 0.5;
+          const same = (a, z) => near(a, z) && a.c.tb === z.c.tb && a.c.stack === z.c.stack && a.c.sw === z.c.sw;
+          api.statForm(2); const s2 = snap(best = choose());
+          let f = 2, at = 2, alt = null;
+          for (const c of [0, 1]) {
+            if (c < f0) continue;
+            api.statForm(at = c); const sc = snap(choose());
+            if (same(sc, s2)) { f = c; best = sc.c; break; }
+            if (!alt && near(sc, s2)) alt = { c, sc };
+          }
+          if (f === 2 && alt) {
+            if (at !== alt.c) { api.statForm(at = alt.c); const sc = snap(choose()); alt = near(sc, s2) ? { c: alt.c, sc } : null; }
+            if (alt) { f = alt.c; best = alt.sc.c; }
+          }
+          if (f === 2 && at !== 2) { api.statForm(2); best = choose(); }
+          TOUCH.form = f;
+        }
       }
       TOUCH.kept = best && g.dim !== 0 ? best : null;
       const pl = best || place(), top = pl.tIn;   // top：原本的上緣（--tt）；紙照 pl.t、pl.T 排

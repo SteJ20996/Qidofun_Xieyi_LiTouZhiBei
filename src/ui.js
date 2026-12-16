@@ -116,6 +116,18 @@
     return T('最遠：', 'Best: ', '最遠：', 'Xa nhất: ') + where(loop, dim, page) + (b.wins ? T(' · 卷終 ' + b.wins + ' 次', ' · finished ' + b.wins + '×', ' · 巻終 ' + b.wins + ' 回', ' · hết quyển ' + b.wins + ' lần') : '');
   }
   const diffName = (k) => T(R.DIFF[k].name, R.DIFF[k].en, R.DIFF[k].ja, R.DIFF[k].vi);
+  // 狀態框的難度那一段：排了下一關換難度，電腦、平板寫「入門（下一關 通透）」。
+  // v0.14.14 手機（使用者：「要的 一次改好」）：那一段一長，狀態框在鈕旁邊多折一行就壓到筆盤、只好排到鈕底下橫在紙的上方，紙一下縮兩成
+  // （Pixel 9 越南文入門三維 13.71 → 10.96 點，§2.73）。手機上改寫短，有三種：0「入門 → 通透」（照暫停面板左欄）、1「入門 → …」、2「入門」（跟沒排一樣）；
+  // 寫哪一種由 touch.js 照版面挑（statForm()）：挑最長、而紙與排法都跟寫「入門」時一樣的那一種（右上那排鈕可以跟著狀態框的寬左右挪，正上方的提示可以低一行）；
+  // 排法不換就只能寫「入門」時，才准換排法（紙照舊一樣大、在一樣的地方）。
+  // 兩個名字各包一個 .dn（inline-block）：放不下就整個換到下一行、不拆開（箭頭跟著後面那個名字）。
+  // 不包的話「爐火純青」「物語」會斷成「爐火純」「青」（量到中日文 93 種），越南文的「Lô hỏa thuần thanh」斷成「Lô」「hỏa thuần thanh」。寫法 2 跟沒排一樣、不包
+  // 越南文的名字另照音節兩兩連著（不斷行空白），箭頭黏著後面的名字：「Lô hỏa thuần thanh」比窄的狀態框（Moto G4、第三代 SE、iPhone 13 mini 的一二四維，117 點）寬，
+  // 包起來也照樣在裡面換行，連著以後只在中間換成「Lô hỏa」「thuần thanh」（不連著會斷成「Lô hỏa thuần」「thanh」）。別的語言的名字沒有空白，照舊
+  const dn = (s) => '<span class="dn">' + s + '</span>';
+  const pair = (s) => EN.vi ? s.split(' ').map((w, i) => (i ? (i % 2 ? '\u00a0' : ' ') : '') + w).join('') : s;
+  const diffSeg = (k, nx, phone, form) => !nx ? diffName(k) : !phone ? diffName(k) + T('（下一關 ', ' (next: ', '（次の面 ', ' (màn sau: ') + diffName(nx) + T('）', ')', '）', ')') : form >= 2 ? diffName(k) : dn(pair(diffName(k))) + ' ' + dn('→' + (EN.vi ? '\u00a0' : ' ') + (form ? '…' : pair(diffName(nx))));
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // 一格存檔的一句話
   // 試玩（v0.13.6）：正面寫完的存檔寫「試玩寫完」；完整版走得更遠的存檔試玩接不上
@@ -388,6 +400,7 @@
     if (cont && !contOk(game.slot) && Game.savedRun(game.slot)) return;   // 試玩：完整版走得更遠的存檔接不上（v0.13.6）
     ['start', 'dead', 'win', 'demoend', 'dimcard'].forEach(id => show(id, false)); show('hud', true);
     ui.cardSeen = {}; ui.lessonSeen = {}; ui.lessonDue = false; if (ui.panel) show(ui.panel, false); ui.panel = null;   // v0.13.12 匯入後直接續卷：底下的存檔那一面也要收
+    ui.statForm = null;   // v0.14.14 狀態框的難度那一段寫哪一種：新的一局、續卷都從頭量
     if (!cont) ui.newMark = null;   // v0.14.11 新的一局：上一局字表鈕上的「新」不帶過來（續卷照舊：這一關還沒點開就還亮著）
     if (cont) { if (!game.continueRun(game.slot)) game.newRun(game.diff); }
     else game.newRun(game.diff, opts || {});
@@ -1679,6 +1692,35 @@
   // ---------- HUD（每幀；只改有變的） ----------
   const setP = (el, v) => { const s = String(U.clamp(v, 0, 1).toFixed(4)); if (el._p !== s) { el._p = s; el.style.setProperty('--p', s); } };
   const setT = (el, s) => { if (el._t !== s) { el._t = s; el.textContent = s; } };
+  // v0.14.14 狀態框（hud() 每幀叫；touch.js 換寫法時經 TOUCH 的 api.statForm 當場重寫、再量）
+  // 手機上排了下一關換難度時，難度那一段有三種寫法（diffSeg）。statKey()：同一輪、同一關、同一對難度、同一種文字、同一個畫面大小才算同一回；
+  // statForm()：這一回寫哪一種（沒排、不是手機、零維是 null）。同一回只往短的換、不換回長的（敵的數從 9 變 10 時才不會一長一短地跳；
+  // 《墨畫蒼生》擺不下時的字級也是只降不升）；新的一局、續卷從頭量（begin()）
+  const statKey = () => game.run && game.run.diffNext && game.dim > 0 && game.state !== 'start' && banPhone() ? [game.run.loop, game.dim, game.run.page, game.run.diff, game.run.diffNext, EN.lang, VW() + 'x' + VH()].join('|') : '';
+  function statForm(f) {
+    const k = statKey();
+    if (f === undefined) return !k ? null : ui.statForm && ui.statForm.key === k ? ui.statForm.f : 0;
+    ui.statForm = k ? { key: k, f } : null;
+    syncStatus();
+  }
+  function syncStatus() {
+    if (!game.p || game.state === 'start') return;
+    let waves = 0, wave = 0, foes = 0;
+    if (game.dim === 1 && game.line) { waves = game.line.waves.length; wave = game.line.wave; foes = game.foes.length; }
+    else if (game.dim === 2 && game.run) { waves = R.PAGES[game.run.page].waves.length; wave = game.wave; foes = game.hostiles().length; }
+    else if (game.dim >= 3 && game.space) { waves = game.space.def.waves.length; wave = game.space.wave; foes = game.foes.filter(e => e.live && e.kind !== 'shield').length; }
+    // 三維：「眼觀六路」的進度——六個方向各走滿幾格（交手時才算）
+    const six = game.dim === 3 && game.run.six && !Game.hasAch('眼觀六路') ? game.run.six.filter(v => v >= R.SIX.each).length : -1;
+    const phone = banPhone(), sf = statForm(), form = sf === null ? 0 : sf, sig = game.run.loop + '|' + game.dim + '|' + game.run.page + '|' + wave + '|' + foes + '|' + game.run.diff + (game.run.diffNext || '') + '|' + (game.pro ? game.pro.i : '') + '|' + six + '|' + EN.on + '|' + phone + '|' + form;
+    if (ui.statSig !== sig) {
+      ui.statSig = sig;
+      const dots = Array.from({ length: waves }, (_, i) => '<i' + (i <= wave ? ' class="on"' : '') + '>●</i>').join('');
+      const D = R.DIMS[game.dim], lv = levelName(game.dim, game.run.page), here = T('卷' + cn(game.run.loop + 1) + ' · ' + D.chapter + ' · ' + (lv || D.name + ' · ' + D.place), 'Scroll ' + (game.run.loop + 1) + ' · ' + D.chapterEn + ' · ' + (lv || D.en), '巻' + cn(game.run.loop + 1) + ' · ' + D.chapterJa + ' · ' + (lv || D.ja), 'Quyển ' + (game.run.loop + 1) + ' · ' + D.chapterVi + ' · ' + (lv || D.vi));
+      const nPro = game.pro && game.pro.steps ? game.pro.steps.length : PROLOGUE.STEPS.length;
+      $('status').innerHTML = '<b>' + here + '</b><br>' + (game.dim === 0 ? '<span class="dim">' + (game.pro && game.pro.i < nPro ? T('第 ' + (game.pro.i + 1) + '／' + nPro + ' 步', 'step ' + (game.pro.i + 1) + ' of ' + nPro, '第 ' + (game.pro.i + 1) + '／' + nPro + ' 歩', 'bước ' + (game.pro.i + 1) + '/' + nPro) : T('序章寫完', 'prologue done', '序章を終えた', 'xong phần mở đầu')) + '</span>' : '<span class="waves">' + T('陣 ', 'wave ', '陣 ', 'đợt ') + dots + '</span>' + T(' · 敵 ', ' · enemies ', ' · 敵 ', ' · địch ') + foes + ' · ' + diffSeg(game.run.diff, game.run.diffNext, phone, form) + (six >= 0 ? '<br><span class="dim small" title="' + T('上下左右前後六個方向，各在交手時走滿 ' + R.SIX.each + ' 格', 'Walk ' + R.SIX.each + ' cells in each of the six directions while fighting', '上下左右前後の六方向を、戦いながらそれぞれ ' + R.SIX.each + ' マス歩く', 'Đi đủ ' + R.SIX.each + ' ô theo mỗi hướng trong sáu hướng khi đang giao chiến') + '">' + T('眼觀六路 ', 'Eyes on Six Roads ', '六路を見る ', 'Nhãn quan lục lộ ') + six + '／6</span>' : ''));
+      $('status').toggleAttribute('data-noconv', EN.on);
+    }
+  }
   function hud() {
     if (game.state !== 'reward' && !$('reward').classList.contains('hidden')) show('reward', false);   // 不在三選一就不留著三選一（v0.13.5：它曾蓋住下一關的說明卡）
     const p = game.p; if (!p || game.state === 'start') return;
@@ -1691,22 +1733,7 @@
     const ready = game.state === 'ascend';
     $('wei-bar').classList.toggle('full', ready);
     setT($('wei-num'), ready ? T('可升維', 'Ascend!', '上げられる', 'Thăng chiều!') : Math.floor(p.wei) + '%');
-    // 狀態
-    let waves = 0, wave = 0, foes = 0;
-    if (game.dim === 1 && game.line) { waves = game.line.waves.length; wave = game.line.wave; foes = game.foes.length; }
-    else if (game.dim === 2 && game.run) { waves = R.PAGES[game.run.page].waves.length; wave = game.wave; foes = game.hostiles().length; }
-    else if (game.dim >= 3 && game.space) { waves = game.space.def.waves.length; wave = game.space.wave; foes = game.foes.filter(e => e.live && e.kind !== 'shield').length; }
-    // 三維：「眼觀六路」的進度——六個方向各走滿幾格（交手時才算）
-    const six = game.dim === 3 && game.run.six && !Game.hasAch('眼觀六路') ? game.run.six.filter(v => v >= R.SIX.each).length : -1;
-    const sig = game.run.loop + '|' + game.dim + '|' + game.run.page + '|' + wave + '|' + foes + '|' + game.run.diff + (game.run.diffNext || '') + '|' + (game.pro ? game.pro.i : '') + '|' + six + '|' + EN.on;
-    if (ui.statSig !== sig) {
-      ui.statSig = sig;
-      const dots = Array.from({ length: waves }, (_, i) => '<i' + (i <= wave ? ' class="on"' : '') + '>●</i>').join('');
-      const D = R.DIMS[game.dim], lv = levelName(game.dim, game.run.page), here = T('卷' + cn(game.run.loop + 1) + ' · ' + D.chapter + ' · ' + (lv || D.name + ' · ' + D.place), 'Scroll ' + (game.run.loop + 1) + ' · ' + D.chapterEn + ' · ' + (lv || D.en), '巻' + cn(game.run.loop + 1) + ' · ' + D.chapterJa + ' · ' + (lv || D.ja), 'Quyển ' + (game.run.loop + 1) + ' · ' + D.chapterVi + ' · ' + (lv || D.vi));
-      const nPro = game.pro && game.pro.steps ? game.pro.steps.length : PROLOGUE.STEPS.length;
-      $('status').innerHTML = '<b>' + here + '</b><br>' + (game.dim === 0 ? '<span class="dim">' + (game.pro && game.pro.i < nPro ? T('第 ' + (game.pro.i + 1) + '／' + nPro + ' 步', 'step ' + (game.pro.i + 1) + ' of ' + nPro, '第 ' + (game.pro.i + 1) + '／' + nPro + ' 歩', 'bước ' + (game.pro.i + 1) + '/' + nPro) : T('序章寫完', 'prologue done', '序章を終えた', 'xong phần mở đầu')) + '</span>' : '<span class="waves">' + T('陣 ', 'wave ', '陣 ', 'đợt ') + dots + '</span>' + T(' · 敵 ', ' · enemies ', ' · 敵 ', ' · địch ') + foes + ' · ' + diffName(game.run.diff) + (game.run.diffNext ? T('（下一關 ', ' (next: ', '（次の面 ', ' (màn sau: ') + diffName(game.run.diffNext) + T('）', ')', '）', ')') : '') + (six >= 0 ? '<br><span class="dim small" title="' + T('上下左右前後六個方向，各在交手時走滿 ' + R.SIX.each + ' 格', 'Walk ' + R.SIX.each + ' cells in each of the six directions while fighting', '上下左右前後の六方向を、戦いながらそれぞれ ' + R.SIX.each + ' マス歩く', 'Đi đủ ' + R.SIX.each + ' ô theo mỗi hướng trong sáu hướng khi đang giao chiến') + '">' + T('眼觀六路 ', 'Eyes on Six Roads ', '六路を見る ', 'Nhãn quan lục lộ ') + six + '／6</span>' : ''));
-      $('status').toggleAttribute('data-noconv', EN.on);
-    }
+    syncStatus();
     const fsig = ui.statSig + '|' + ui.barSig + '|' + ($('btn-view')._t || '') + '|' + [...document.querySelectorAll('#topright .hudbtns > button')].map(x => x.classList.contains('hidden') ? 0 : 1).join('') + '|' + EN.lang + '|' + VW() + 'x' + VH() + '|' + TOUCH.on;
     if (ui.fitSig !== fsig) { ui.fitSig = fsig; fitTop(); }
     const b = game.boss;
@@ -2340,6 +2367,14 @@
     if (r && TOUCH.on && TOUCH.land && render.inset) { const y = Math.round(Math.max(render.oy, TOUCH.hudBottom(r.l, r.r) + 6) + 8); if (y > r.t) { r.b += y - r.t; r.t = y; } }
     return r;
   }
+  // v0.14.14 塗的命條橫跨哪一段（touch.js 試狀態框的寫法時，看命條上面的介面有沒有變低）：出來了照 hud() 記的最寬的那一次（字盾破了條變窄，也照最寬的）；
+  // 一開打就要出來（bossAhead()）照 bossGhost() 量；這一關沒有塗就 null
+  function bossSpan() {
+    const bb = $('bossbar');
+    if (!bb.classList.contains('hidden')) { const q = bcr(bb), c = (q.left + q.right) / 2, wd = Math.max(ui.bossW || 0, q.width); return wd > 0 ? [c - wd / 2, c + wd / 2] : null; }
+    if (!bossAhead()) return null;
+    const r = bossGhost(); return r ? [r.l, r.r] : null;
+  }
   // 擺不乾淨的時候怎麼挑（spotFor 的輕重、slipHud 挑次好的）：要按的與開場的橫幅幾乎不能碰（HUD_NEVER_K），
   // 使用者點名的那三塊（狀態框、命墨維、塗的命條）重 3 倍，寫字時要看的（筆跡欄、字帖、一維的提示列）重 2 倍，其餘（角上的小圖、印、成就卡）1 倍——寧可壓角上的小圖一角
   // （第一代 SE 英文四維入：都算 1 倍時讓到底下，筆跡欄、字帖各蓋掉六成八）
@@ -2705,7 +2740,7 @@
   });
 
   // ---------- 觸控（v0.13，src/touch.js） ----------
-  TOUCH.init({ game, render, T, canOrbit, toast: (s, k) => toast(s, k), blocked: () => !!ui.panel || ui.pauseOpen || game.paused, changed: () => { if (game.state === 'start') renderStart(); }, pause: () => { if ((game.state === 'play' || game.state === 'ascend') && !ui.pauseOpen && !ui.panel) setPause(true); } });   // pause：直拿時暫停（v0.13.3）
+  TOUCH.init({ game, render, T, canOrbit, toast: (s, k) => toast(s, k), blocked: () => !!ui.panel || ui.pauseOpen || game.paused, changed: () => { if (game.state === 'start') renderStart(); }, pause: () => { if ((game.state === 'play' || game.state === 'ascend') && !ui.pauseOpen && !ui.panel) setPause(true); }, statKey, statForm, statSync: syncStatus, bossSpan });   // pause：直拿時暫停（v0.13.3）；statKey、statForm、statSync、bossSpan：手機上狀態框的難度那一段挑寫法（v0.14.14）
 
   // ---------- 主迴圈 ----------
   let last = performance.now();

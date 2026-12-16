@@ -3963,6 +3963,145 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     ok('v0.14.13 mid-level the paper holds still: HP changes (the bars 10 px narrower or wider) and a status 4 or 10 px wider leave it as it is; a status 40 px wider never sits over it; once the status narrows back, or a scheduled difficulty change is cancelled, it is no smaller than the v0.14.12 rule — Pixel 9 in Vietnamese 2D and 3D, third-gen SE in Vietnamese 4D', bad2.length === 0, bad2.length ? bad2 : seen2);
     ok('…no page errors', errs.length === 0, errs.slice(0, 3));
   }
+  // ---- v0.14.14 手機上狀態框的下一關難度寫短（§2.73，使用者：「要的 一次改好」）：排了下一關換難度，電腦、平板照舊寫「入門（下一關 通透）」；
+  //      手機寫「入門 → 通透」「入門 → …」「入門」裡最長、而版面跟沒排一樣的那一種：紙一樣大、在一樣的地方，狀態框的排法一樣（右上那排鈕不換一行，狀態框在鈕旁邊時鈕跟著它的寬左右挪）、不多壓筆盤，
+  //      角上的小圖、塗的命條不挪，--tt 最多低一行（正上方的提示照舊在狀態框底下）；排法不換就只能寫「入門」時才准換排法（紙照舊）；兩個名字不拆開（越南文的名字照音節兩兩連著，比狀態框寬的只在中間換行）；
+  //      同一回只往短的換、換了一對難度從頭量；取消了照舊（換過排法的也回原處）；從暫停面板真的排也一樣 ----
+  {
+    const bad = [], seen = [], errs = [];
+    const DESK = { viewport: { width: 1280, height: 720 } };
+    // [裝置, 文字, 網址, 現在的難度, 下一關的難度, 該寫哪一種（0 箭頭加名字、1 箭頭加刪節號、2 只寫現在的；電腦平板 'long'；null 不查）, 該不該換排法（null 不查）, 現在的名字該不該在中間換行]
+    const CASES = [
+      ['iPhone 13 landscape', 'hant', 'dim=2', 'easy', 'normal', 0, false],
+      ['iPhone 13 landscape', 'hans', 'dim=2', 'easy', 'normal', 0, false],
+      ['iPhone 13 landscape', 'en', 'dim=2', 'easy', 'normal', 0, true],    // 狀態框在鈕旁邊，鈕離命墨維只空 3 點：排法不換連「 → …」都寫不下，換成收窄到筆盤那一欄、寫全
+      ['iPhone 13 landscape', 'ja', 'dim=2', 'easy', 'normal', 0, false],
+      ['iPhone 13 landscape', 'vi', 'dim=2', 'easy', 'normal', 0, false],
+      ['iPhone 13 landscape', 'hant', 'dim=3', 'hard', 'story', 1, false],  // 收窄到筆盤那一欄就寫得全，可是排法不換寫得下「爐火純青 → …」：不為了寫全換排法
+      ['Pixel 9 landscape', 'vi', 'dim=3', 'easy', 'story', 0, false],      // 使用者那一台：原本一排就縮成一格 10.96 點
+      ['Pixel 9 landscape', 'vi', 'dim=3', 'easy', 'hard', 1, false],       // 「Lô hỏa thuần thanh」放不下：寫成「Nhập môn → …」
+      ['Pixel 9 landscape', 'en', 'dim=3', 'easy', 'normal', 0, false],     // 狀態框在鈕旁邊多一行（底下還空一行），--tt 跟著往下
+      ['Galaxy S9+ landscape', 'en', 'dim=4', 'story', 'easy', 0, true],    // 狀態框底下只空十四點，排法不換連「 → …」都放不下：換排法寫全
+      ['iPhone SE landscape', 'vi', 'dim=4', 'normal', 'story', 2, false],   // 換了排法也放不下：只寫「Thông thấu」
+      ['iPhone SE landscape', 'en', 'dim=1&page=1', 'story', 'easy', 2, false],
+      ['Moto G4 landscape', 'vi', 'dim=1&page=0', 'hard', 'story', 0, false, true],   // 狀態框 117 點寬，「Lô hỏa thuần thanh」比它寬：只在中間換成「Lô hỏa」「thuần thanh」（第八欄：該換行）
+      ['Galaxy S9+ landscape', 'vi', 'dim=2&page=2', 'hard', 'normal', null, null],   // 塗的命條出來了：命條上面的介面不變低
+      ['iPad Mini landscape', 'hant', 'dim=3', 'easy', 'normal', 'long', false],
+      ['iPad Mini landscape', 'vi', 'dim=3', 'easy', 'hard', 'long', false],
+      ['desktop', 'hant', 'dim=2', 'easy', 'normal', 'long', false],
+      ['desktop', 'hans', 'dim=2', 'easy', 'normal', 'long', false],
+      ['desktop', 'en', 'dim=3', 'easy', 'normal', 'long', false],
+      ['desktop', 'ja', 'dim=2', 'easy', 'hard', 'long', false],
+      ['desktop', 'vi', 'dim=4', 'normal', 'story', 'long', false]];
+    const M14 = () => {
+      const $ = (id) => document.getElementById(id), root = document.documentElement, rd = ZHAN.render, g = ZHAN.game, R = ZHAN.R, I = rd.inset;
+      const Rc = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? ROT.rect(el) : null;
+      const st = $('status'), P = Rc($('strokebar')), q = Rc(st), bb = Rc($('bossbar')), W = ROT.W(), H = ROT.H();
+      const lap = q && P && TOUCH.on ? Math.max(0, Math.min(q.right, P.right) - Math.max(q.left, P.left)) * Math.max(0, Math.min(q.bottom, P.bottom) - Math.max(q.top, P.top - 4)) : 0;
+      const nm = (k) => !k ? '' : EN.lang === 'en' ? R.DIFF[k].en : EN.lang === 'ja' ? R.DIFF[k].ja : EN.lang === 'vi' ? R.DIFF[k].vi : I18N.t(R.DIFF[k].name);
+      const A = nm(g.run.diff), B = nm(g.run.diffNext);
+      const long = !B ? A : A + (EN.lang === 'en' ? ' (next: ' + B + ')' : EN.lang === 'ja' ? '（次の面 ' + B + '）' : EN.lang === 'vi' ? ' (màn sau: ' + B + ')' : I18N.t('（下一關 ') + B + '）');
+      const row = (st.innerText.split('\n')[1] || '').replace(/\s+/g, ' ').trim(), seg = row.slice(row.lastIndexOf(' · ') + 3);
+      const tt = parseFloat(getComputedStyle(root).getPropertyValue('--tt')) || 0, toastTop = parseFloat($('toasts').style.top) || 0;
+      // 狀態框橫跨紙那一塊（l 到 W − r）時，--tt 要在它底下（教程框、正上方的提示、成就卡照 --tt 擺）
+      const over = !!(q && I && q.right > I.l + 1 && q.left < W - I.r - 1);
+      const ff = getComputedStyle(st).fontFamily;
+      const hb = Rc(document.querySelector('#topright .hudbtns'));
+      // 名字斷在幾行（照字在狀態框裡最後一次出現的地方量；包在 .dn 裡的照那一個框量；越南文的不斷行空白當空白）
+      const lines = (name) => { if (!name) return 0; const it = document.createNodeIterator(st, NodeFilter.SHOW_TEXT); let n, hit = null; while ((n = it.nextNode())) { const i = n.data.replace(/\u00a0/g, ' ').lastIndexOf(name); if (i >= 0) hit = [n, i]; } if (!hit) return -1; const rg = document.createRange(); rg.setStart(hit[0], hit[1]); rg.setEnd(hit[0], hit[1] + name.length); return new Set([...rg.getClientRects()].filter(z => z.width > 0.5).map(z => Math.round(z.top))).size; };
+      // 不准斷開的最小單位：越南文照音節兩兩一組（「Lô hỏa」「thuần thanh」），別的語言整個名字；回傳最多斷在幾行
+      const atoms = (name) => !name ? 0 : Math.max(...(EN.lang === 'vi' ? name.split(' ').reduce((a, w, i) => { if (i % 2) a[a.length - 1] += ' ' + w; else a.push(w); return a; }, []) : [name]).map(lines));
+      return { T: +rd.T.toFixed(3), t: I ? +I.t.toFixed(1) : null, oy: +rd.oy.toFixed(1), tt, toastTop, stack: root.classList.contains('tstack'), tbtn: root.classList.contains('tbtn'), sw: st.style.maxWidth,
+        btn: hb ? [Math.round(hb.left * 2) / 2, Math.round(hb.top * 2) / 2, Math.round(hb.width * 2) / 2] : null,
+        lap: Math.round(lap), mini: rd.miniPos ? [...rd.miniPos].slice(0, 2).map(v => Math.round(v * 2) / 2) : null, boss: bb ? Math.round(bb.top * 2) / 2 : null,
+        A, B, long, seg, form: window.TOUCH && TOUCH.on ? TOUCH.form : null, bottom: q ? q.bottom : 0, over, lh: parseFloat(getComputedStyle(st).lineHeight) || 16,
+        off: q ? Math.round(Math.max(0, q.right - W) + Math.max(0, q.bottom - H) + Math.max(0, -q.left)) : 0, nlA: lines(A), nlB: lines(B), pA: atoms(A), pB: atoms(B), dn: st.querySelectorAll('.dn').length, ell: ff.split(',').map(s => s.trim().replace(/"/g, '')).indexOf('Zhan Ellipsis'), lang: EN.lang };
+    };
+    const frames = (p, n) => p.evaluate((n) => new Promise(res => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n || 8);
+    const formOf = (r) => r.seg === r.A ? 2 : r.seg === r.A + ' → …' ? 1 : r.seg === r.A + ' → ' + r.B ? 0 : r.seg === r.long ? 'long' : 'other: ' + r.seg;
+    // relax：true 該換排法（照舊不准紙動、不多壓筆盤、小圖與命條不挪、鈕照舊在頂上那一行）；false 排法不准換
+    const same = (a, b, out, tag, relax) => {
+      if (Math.abs(a.T - b.T) > 0.001 || Math.abs((a.t || 0) - (b.t || 0)) > 0.5 || Math.abs(a.oy - b.oy) > 0.5) out.push(tag + ' paper moved (' + a.T + '@' + a.oy + ' → ' + b.T + '@' + b.oy + ')');
+      const moved = a.stack !== b.stack || a.tbtn !== b.tbtn || a.sw !== b.sw;
+      if (relax === false && moved) out.push(tag + ' status arrangement changed');
+      if (relax === true && !moved) out.push(tag + ' status kept its arrangement (expected the fallback)');
+      if (b.lap > a.lap + 1) out.push(tag + ' status over the stroke pad (' + a.lap + ' → ' + b.lap + ')');
+      if (b.off > a.off + 1) out.push(tag + ' status off the screen (' + a.off + ' → ' + b.off + ')');
+      if (JSON.stringify(a.mini) !== JSON.stringify(b.mini)) out.push(tag + ' corner minimap moved ' + JSON.stringify(a.mini) + ' → ' + JSON.stringify(b.mini));
+      if (a.boss !== b.boss) out.push(tag + ' boss bar moved ' + a.boss + ' → ' + b.boss);
+      if (!a.btn !== !b.btn || (a.btn && a.btn[1] !== b.btn[1])) out.push(tag + ' top-right buttons changed row ' + JSON.stringify(a.btn) + ' → ' + JSON.stringify(b.btn));
+      if (!moved && a.btn && b.btn && a.btn[2] !== b.btn[2]) out.push(tag + ' top-right buttons changed width ' + JSON.stringify(a.btn) + ' → ' + JSON.stringify(b.btn));
+      if (!moved && a.stack && JSON.stringify(a.btn) !== JSON.stringify(b.btn)) out.push(tag + ' top-right buttons moved with the status under them ' + JSON.stringify(a.btn) + ' → ' + JSON.stringify(b.btn));
+      if (b.tt > a.tt + b.lh + 0.5) out.push(tag + ' --tt more than a line lower (' + a.tt + ' → ' + b.tt + ')');
+    };
+    for (const [dev, lang, q, X, Y, want, relax, wrap] of CASES) {
+      const phone = dev !== 'desktop';
+      const t = await page8(phone ? devs8[dev] : DESK, lang, '?autostart=1' + (phone ? '&touch=1' : '') + '&diff=' + X + '&' + q), name = dev.replace(' landscape', '') + ' ' + lang + ' ' + q + ' ' + X + '→' + Y, out = [];
+      await t.p.waitForTimeout(1200);
+      await t.p.evaluate(() => { ZHAN.ui.closePanel(); const g = ZHAN.game; if (g.tutor) TUTOR.skip(g); if (g.dim === 3 && g.run && !g.run.six) g.run.six = [0, 0, 0, 0, 0, 0]; });
+      if (/page=2/.test(q) && /dim=2/.test(q)) { try { await t.p.waitForFunction(() => ZHAN.game.boss && !document.getElementById('bossbar').classList.contains('hidden'), null, { timeout: 15000 }); } catch (e) { out.push('no boss bar in 15 s'); } }
+      await t.p.evaluate(() => ZHAN.ui.setPause(true)); await frames(t.p, 12);
+      const a = await t.p.evaluate(M14);
+      await t.p.evaluate((y) => { ZHAN.game.run.diffNext = y; }, Y); await frames(t.p);
+      const b = await t.p.evaluate(M14);
+      await t.p.evaluate(() => { ZHAN.game.run.diffNext = null; }); await frames(t.p);
+      const c = await t.p.evaluate(M14);
+      const f = formOf(b);
+      if (formOf(a) !== 2) out.push('before scheduling the segment is not the plain name: ' + a.seg);
+      if (phone && want !== 'long' ? f !== b.form : f !== 'long' || b.form !== null) out.push('wrote ' + JSON.stringify(b.seg) + ' (form ' + f + ', TOUCH.form ' + b.form + ')');
+      if (want !== null && f !== want) out.push('expected form ' + want + ', got ' + f + ' ' + JSON.stringify(b.seg));
+      if (phone && want !== 'long') same(a, b, out, 'scheduled:', relax);
+      if (phone && (f === 0 || f === 1) && (b.pA !== 1 || b.pB > 1 || b.dn !== 2)) out.push('a name split across lines or not wrapped (' + b.nlA + ', ' + b.nlB + ' lines; ' + b.pA + ', ' + b.pB + ' for the least part; ' + b.dn + ' .dn)');
+      if (wrap && b.nlA !== 2) out.push('expected the name wider than the status to wrap in the middle (' + b.nlA + ' lines)');
+      if (b.over && b.tt < b.bottom - 0.5) out.push('--tt above the status that spans the paper (' + b.tt + ' < ' + b.bottom + ')');
+      if (b.toastTop < b.tt + 9.5) out.push('toasts above --tt');
+      if (f === 1 && (b.lang === 'en' || b.lang === 'vi') && !(b.ell >= 0 && b.ell <= 1)) out.push('the ellipsis is not drawn by Zhan Ellipsis (' + b.ell + ')');
+      if (formOf(c) !== 2) out.push('after cancelling the segment is ' + c.seg);
+      same(a, c, out, 'cancelled:', false);
+      seen.push(name + ' → ' + JSON.stringify(b.seg) + ' T ' + a.T + (b.tt !== a.tt ? ' --tt ' + a.tt + '→' + b.tt : '') + (a.stack !== b.stack || a.tbtn !== b.tbtn || a.sw !== b.sw ? ' (re-laid out)' : ''));
+      if (out.length) bad.push(name + ': ' + out.join(', '));
+      errs.push(...t.errs); await t.ctx.close();
+    }
+    ok('v0.14.14 a scheduled difficulty change on a phone writes the longest of “Beginner → Advanced”, “Beginner → …” and “Beginner” that leaves the layout as it was: the paper keeps its size and place, the status its arrangement (the top-right buttons keep their row and width, and only slide sideways with a status beside them), no more of the status over the stroke pad or off the screen, the corner minimap and the boss bar stay, --tt at most a line lower (toasts follow); only where that leaves nothing but “Beginner” may the status take another arrangement, everything else as before (iPhone 13 and Galaxy S9+ in English write it in full with the status narrowed; iPhone 13 in Chinese 3D keeps its arrangement with “爐火純青 → …”; first-gen SE in Vietnamese 4D and in English 1D stay plain); neither name is split (Moto G4 in Vietnamese 1D: “Lô hỏa thuần thanh”, wider than the status, breaks only in the middle); Pixel 9 in Vietnamese 3D keeps 13.7 px a cell (10.96 with the long form); desktop and iPad Mini keep “Beginner (next: Advanced)” in five scripts; cancelling restores the plain name and the layout, a re-laid-out status included', bad.length === 0, bad.length ? bad : seen);
+    // 同一回只往短的換：寫成「入門 → …」以後，就算「入門 → 通透」放得下也不換回去；換一對難度從頭量
+    {
+      const t = await page8(devs8['iPhone 13 landscape'], 'hant', '?autostart=1&touch=1&diff=easy&dim=2'), out = [];
+      await t.p.waitForTimeout(1200); await t.p.evaluate(() => { ZHAN.ui.closePanel(); if (ZHAN.game.tutor) TUTOR.skip(ZHAN.game); ZHAN.ui.setPause(true); });
+      await t.p.evaluate(() => { ZHAN.game.run.diffNext = 'normal'; }); await frames(t.p);
+      const r0 = await t.p.evaluate(M14);
+      await t.p.evaluate(() => { ZHAN.ui.state.statForm.f = 1; TOUCH.sig = ''; ZHAN.ui.state.statSig = ''; }); await frames(t.p);
+      const r1 = await t.p.evaluate(M14);
+      await t.p.evaluate(() => { ZHAN.game.run.diffNext = 'hard'; }); await frames(t.p);
+      const r2 = await t.p.evaluate(M14);
+      if (formOf(r0) !== 0) out.push('first pick ' + r0.seg);
+      if (formOf(r1) !== 1 || r1.form !== 1) out.push('went back to a longer form: ' + r1.seg);
+      if (formOf(r2) !== 0 || r2.form !== 0) out.push('a new pair did not start over: ' + r2.seg);
+      ok('v0.14.14 …within one level and one pair it only gets shorter (“入門 → …” stays even where “入門 → 通透” would fit); another pair starts over', out.length === 0, out.length ? out : [r0.seg, r1.seg, r2.seg]);
+      errs.push(...t.errs); await t.ctx.close();
+    }
+    // 真的從暫停面板排：Pixel 9 越南文入門三維，排「下一關起換成爐火純青」→「Nhập môn → …」、紙不動；點回入門取消 → 照舊
+    {
+      const t = await page8(devs8['Pixel 9 landscape'], 'vi', '?autostart=1&touch=1&diff=easy&dim=3'), p = t.p, out = [];
+      await p.waitForTimeout(1200); await p.evaluate(() => { ZHAN.ui.closePanel(); const g = ZHAN.game; if (g.tutor) TUTOR.skip(g); if (!g.run.six) g.run.six = [0, 0, 0, 0, 0, 0]; });
+      await frames(p, 12);
+      const a = await p.evaluate(M14);
+      await p.click('#btn-pause'); await p.waitForTimeout(300);
+      await p.click('#pnav [data-pg="diff"]'); await p.waitForTimeout(200);
+      await p.click('#pause-diff button[data-pdiff="hard"]'); await p.waitForTimeout(200);
+      await p.click('#pdiff-next'); await frames(p);
+      const b = await p.evaluate(M14);
+      await p.click('#pause-diff button[data-pdiff="easy"]'); await frames(p);
+      const c = await p.evaluate(M14), dn = await p.evaluate(() => ZHAN.game.run.diffNext);
+      if (formOf(b) !== 1) out.push('scheduled: ' + b.seg);
+      same(a, b, out, 'scheduled:', false);
+      if (b.T < 13.7) out.push('paper ' + b.T);
+      if (dn !== null || formOf(c) !== 2) out.push('cancelled: ' + dn + ' ' + c.seg);
+      same(a, c, out, 'cancelled:', false);
+      ok('v0.14.14 …scheduling from the pause panel for real (Pixel 9, Vietnamese, Beginner, 3D: “Đổi sang Lô hỏa thuần thanh từ màn sau”) writes “Nhập môn → …” and the paper stays 13.7 px a cell; clicking Beginner again cancels it and restores the plain name', out.length === 0, out.length ? out : [a.T, b.seg, c.seg]);
+      errs.push(...t.errs); await t.ctx.close();
+    }
+    ok('…no page errors', errs.length === 0, errs.slice(0, 3));
+  }
 }
 
 // ============ S. 試玩版（v0.13.6；使用者：放到網頁上，到二維第一關結束）：src/demo.js、build-single.py --demo ============
