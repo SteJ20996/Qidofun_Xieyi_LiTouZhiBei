@@ -561,7 +561,7 @@
   const loreBad = (hard, crowd) => hard > 0 || crowd >= LORE_CROWD;
   const LORE_SIG = ['strokebar', 'tleft', 'tdash', '#topright .hudbtns', 'bossbar', 'copybook', 'world'];
   function loreSig() {   // 版面的樣子：紙那一塊、角上的小圖、要讓開的介面（狀態框不算：敵少一個字就寬窄一點，紙挪了 render.inset 會變）
-    const I = render.inset, M = render.mini; let s = (I ? [I.t, I.b, I.l, I.r].map(Math.round).join(',') : '-') + '/' + (M ? [M.x, M.y, M.w, M.h].map(Math.round).join(',') : '-');
+    const I = render.inset, M = render.mini; let s = (I ? [I.t, I.b, I.l, I.r].map(Math.round).join(',') : '-') + '/' + (M ? [M.x, M.y, M.w, M.h].concat(render.miniPos || []).map(Math.round).join(',') : '-');   // v0.14.12 加上小圖這一幀擺在哪（紙的左上角那一種照它上面的介面擺，狀態框寬窄會挪動它）
     for (const sel of LORE_SIG) { const b = rectOf(sel[0] === '#' ? document.querySelector(sel) : $(sel)); s += '/' + (b ? [b.l, b.t, b.r, b.b].map(Math.round).join(',') : '-'); }
     return s;
   }

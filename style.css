@@ -1104,6 +1104,8 @@ html.touch-land #bossbar { font-size: 16px; gap: 8px; white-space: nowrap; }   /
 html.touch-land #bossbar .track { width: min(220px, 28vw); flex: 0 1 auto; min-width: 60px; }
 html.touch-land #status b { font-size: 13px; }
 html.touch-land .hudbtns button { font-size: 13px; padding: 5px 8px; }
+html.touch-land.tbtn .hudbtns button { padding: 5px 5px; }   /* v0.14.12 鈕列比右上那一欄寬（越南文三維、四維在第一代 SE 上）：每顆鈕左右的留白收窄，鈕不伸到命墨維上、排到鈕底下時鈕字也不折行（touch.js 的 frame() 量過才加） */
+html.touch #topright { pointer-events: none; } html.touch #topright .hudbtns { pointer-events: auto; }   /* v0.14.12 狀態框不擋筆盤的鍵：又矮又寬的手機（Pixel 5 這種，293 點高）三維的狀態框三行、四種排法都壓到最上一排鍵的上緣，點在那一條上照樣是那一顆鍵（狀態框本來就不能點；鈕照舊點得到） */
 html.touch-land #strokebar { left: auto; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); grid-template-columns: repeat(3, 46px); grid-auto-rows: 46px; }
 html.touch-land #strokebar.x13 { grid-template-columns: repeat(4, 46px); }
 /* 撥號式：1 2 3／4 5 6／7 8 9／　0　；十三筆時 I O P 一欄在左，數字往右挪一欄；右下角那一格是「閃」 */

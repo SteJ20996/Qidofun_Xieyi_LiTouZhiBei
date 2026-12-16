@@ -781,11 +781,11 @@
       if (hyper(g)) { SPACE.wRuler(r, g, bx - 50, y0 - 18, H + 24); return; }
       // 超正方體：寫過一個胞以後才出現；寫完的胞填上金色（觸控時上面擺不下就不畫，第幾胞右上的狀態框有寫）
       const i = sp ? sp.i : 0;
-      if (r.mini && y0 - 112 < r.mini.y) return;
       if (i > 0 || (g.state === 'shift' && g.shift && g.shift.kind !== 'dim')) {
         const ty = y0 - 92, done = Array.from({ length: i }, (_, k) => k);
         const tt = EN.tr('超正方體 · 第' + (i + 1) + '胞', 'tesseract · cell ' + (i + 1), '超立方体 · 第' + (i + 1) + '胞', 'siêu lập phương · ô ' + (i + 1));
         const tb = Math.max(W + 8, Math.ceil(r.textW(ctx, tt, 13)) + 10), tx = Math.min(x0 + W / 2 - tb / 2, r.w - tb - 4);
+        if (r.mini && !r.miniFree(tx, ty - 20, tb, 88)) return;   // v0.14.12 照 render.miniFree：觸控時擺不下（高過那一塊、或碰到紙左上角那幾欄上面的介面）就不畫，第幾胞右上的狀態框有寫
         r.slip(ctx, tx, ty - 20, tb, 88);
         r.glyph(ctx, tt, tx + tb / 2, ty - 8, 13, 'rgba(' + INK + ',0.55)');
         TESS.draw(r, ctx, x0 + W / 2, ty + 32, 19, g.tessM || TESS.orient(Math.min(i, S.CELLS.length - 1)), { cur: i, done, spin: performance.now() / 4000, fill: true });

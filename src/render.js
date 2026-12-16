@@ -70,9 +70,18 @@
       ctx.strokeStyle = 'rgba(' + INK + ',0.3)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     }
     // 角上的小圖（展開圖、莫比烏斯小環、三維俯視圖）放哪：平常是右邊；觸控時右邊是筆盤，改放 touch.js 給的那一塊（this.mini = { x, y, w, h }）
+    // v0.14.12 左邊那一欄擺不下、放進紙的左上角時（touch.js 給 corner）：靠左擺，上緣照這塊小圖自己那幾欄上面的介面（over：命墨維、狀態框、右上的鈕，各留 10 點），
+    // 不照整張紙的上緣——狀態框排到鈕底下、伸進紙的右上角時紙往下挪，小圖原本跟著往下、蓋住更多三維的畫面（第一代 SE 越南文三維從三成九到五成三）
     miniAt(W, H, x0, y0) {
       const m = this.mini; if (!m) return [x0, y0];
-      return [m.x + Math.max(0, m.w - W), m.y + Math.min(Math.max(0, m.h - H), Math.max(0, y0 - m.y))];
+      if (m.corner) return (this.miniPos = [m.x, Math.max(m.y, ...(m.over || []).filter(q => q.r > m.x + 1 && q.l < m.x + W - 1).map(q => q.b + 10))]);
+      return (this.miniPos = [m.x + Math.max(0, m.w - W), m.y + Math.min(Math.max(0, m.h - H), Math.max(0, y0 - m.y))]);
+    }
+    // 小圖上面另疊一張（三維第二胞起的超正方體）擺得下嗎：不高過那一塊的上緣；紙的左上角那一種另外不碰它那幾欄上面的介面（v0.14.12）
+    miniFree(x, y, w, h) {
+      const m = this.mini; if (!m) return true;
+      if (y < m.y) return false;
+      return !m.corner || !(m.over || []).some(q => q.r > x + 1 && q.l < x + w - 1 && q.b + 10 > y);
     }
     sx(x) { return this.ox + (x - this.camX) * this.T; }   // camX：莫比烏斯環上鏡頭跟著人左右捲
     sy(y) { return this.oy + y * this.T; }

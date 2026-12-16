@@ -3518,7 +3518,8 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     }
     // 己
     {
-      const dn = 'iPhone SE vi 4D 歸', { ctx, p, errs } = await page8(devs8['iPhone SE landscape'], 'vi', '?autostart=1&diff=normal&dim=4&page=2&newslip=1');
+      // v0.14.12 原本用越南文：右上那排鈕收窄留白、不再折成兩行以後，越南文四維歸有了乾淨的地方（§2.71）。英文四維歸 v0.14.11、v0.14.12 都擺不開，改用它
+      const dn = 'iPhone SE en 4D 歸', { ctx, p, errs } = await page8(devs8['iPhone SE landscape'], 'en', '?autostart=1&diff=normal&dim=4&page=2&newslip=1');
       await seenAll(p);
       const born = await p.waitForFunction(() => { const d = document.querySelector('#slips .slip[data-tip="newchars"]'); return d && d._chars ? d._chars.slice() : false; }, null, { timeout: 15000, polling: 'raf' }).then(h => h.jsonValue(), () => null);
       const st = born && await p.evaluate(() => new Promise(res => {   // 照它 6 息：露面過幾幀、還在不在、收掉了幾張、教過的字
@@ -3579,7 +3580,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       if (errs.length) eb.push(dn + ' ' + errs.slice(0, 2).join(' / '));
       await ctx.close();
     }
-    ok('v0.14.10 a slip is placed clear of the HUD from the start: on the first-gen iPhone SE landscape (English, 4D), where nowhere is fully clear, the new-characters slip shows up already moved off its old spot under the Chars button, clear of the status box, the bars and the boss bar (each ≤ 24 px²), the controls, other text and the player, fully on screen (a corner minimap may be partly covered), and stays put for 1.5 s; on iPhone 13 landscape (繁, 4D 歸) it is placed clear of where the boss bar will appear before the bar comes, so it neither covers nor moves when it does; on desktop 1280×720 a clean spot stays put; a slip beside the player that the status box is moved onto moves clear within 0.5 s and does not jump back; with the status box scaled over the whole screen the slip stays visible where it is and does not keep searching; on the first-gen iPhone SE in Vietnamese (4D 歸), where every spot that fits covers the middle of the boss bar, the status box or the bars, the slip is dropped without ever showing and its characters are handed back to be taught next time; no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
+    ok('v0.14.10 a slip is placed clear of the HUD from the start: on the first-gen iPhone SE landscape (English, 4D), where nowhere is fully clear, the new-characters slip shows up already moved off its old spot under the Chars button, clear of the status box, the bars and the boss bar (each ≤ 24 px²), the controls, other text and the player, fully on screen (a corner minimap may be partly covered), and stays put for 1.5 s; on iPhone 13 landscape (繁, 4D 歸) it is placed clear of where the boss bar will appear before the bar comes, so it neither covers nor moves when it does; on desktop 1280×720 a clean spot stays put; a slip beside the player that the status box is moved onto moves clear within 0.5 s and does not jump back; with the status box scaled over the whole screen the slip stays visible where it is and does not keep searching; on the first-gen iPhone SE in English (4D 歸; Vietnamese used to be the case, but since v0.14.12 its button row no longer wraps and a clean spot opens up), where every spot that fits covers the middle of the boss bar, the status box or the bars, the slip is dropped without ever showing and its characters are handed back to be taught next time; no page errors', eb.length === 0, eb.length ? eb.slice(0, 8) : seen);
   }
   // ---- v0.14.11 手機上不用紙籤說新字（使用者：「要的 但請一下子就修改好，不要老是返工」——問的是：手機上不再用紙籤說新字，改在右上「字表」鈕上加一個「新」字的小記號，
   //      點開就是這一關的新字）：
@@ -3779,6 +3780,75 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     }
     ok('v0.13.8 phone (iPhone 13 landscape) top right: the status box never sits on the stroke pad, nothing over the paper area reaches below its top edge, the boss bar is one line inside the paper area — 繁 English 日本語 Tiếng Việt, 2D, 3D with the 13 strokes, 4D, the Möbius and 乾 boss fights', bad.length === 0, bad);
     ok('…and the paper is not smaller than in v0.13.7 (a cell 16 px or more in every case; v0.13.7 was 12.2–16.4)', Ts.every(x => x >= 16), Ts);
+    ok('…no page errors', errs.length === 0, errs.slice(0, 3));
+  }
+  // ---- v0.14.12 小手機的右上那一欄（§2.71）：四種排法都壓到筆盤時挑壓得最少的（原本留第一種：第一代 SE 越南文三維狀態框擠成 18 點寬一條、伸出畫面）；
+  //      鈕列比那一欄寬就把每顆鈕左右的留白收窄（鈕字不換、不折行、不壓命墨維），鈕放得下時收窄也當另外四種排法一起比（越南文三維在 Pixel 9 上收了紙才不必變小）；
+  //      狀態框疊到筆盤時不擋鍵；角上的小圖放進紙的左上角時靠左、貼著它上面的介面 ----
+  {
+    const bad = [], seen = [], errs = [];
+    // [裝置, 文字, 網址, 下一關換難度（狀態框第二行最長的時候）, 紙一格至少幾點（v0.14.11 量到的；排了下一關換難度的不比：那時紙可以小）]
+    const CASES = [
+      ['iPhone SE landscape', 'vi', 'dim=3&diff=hard', false, 8.54], ['iPhone SE landscape', 'vi', 'dim=3&diff=hard', true], ['iPhone SE landscape', 'vi', 'dim=3&page=7&diff=hard', false, 8.54],
+      ['iPhone SE landscape', 'vi', 'dim=4&diff=hard', false, 8.54], ['iPhone SE landscape', 'en', 'dim=3&diff=hard', true], ['iPhone SE landscape', 'ja', 'dim=4&page=1&diff=hard', true],
+      ['Galaxy S9+ landscape', 'vi', 'dim=3&diff=hard', false, 11.81], ['Galaxy S9+ landscape', 'vi', 'dim=3&diff=hard', true], ['Pixel 9 landscape', 'vi', 'dim=3&diff=hard', false, 13.71],
+      ['Galaxy Z Flip 7 landscape', 'vi', 'dim=3&diff=hard', false, 13.71], ['Galaxy Z Flip 7 landscape', 'vi', 'dim=3&diff=hard', true],
+      ['Pixel 5 landscape', 'vi', 'dim=3&diff=hard', false, 12.64], ['Pixel 5 landscape', 'en', 'dim=3&diff=hard', true], ['Pixel 5 landscape', 'vi', 'dim=4&diff=hard', true],
+      ['iPhone 13 landscape', 'hant', 'dim=3&diff=hard', false, 16.12], ['iPhone 13 landscape', 'vi', 'dim=3&diff=hard', true]];
+    const M12 = () => {
+      const $ = (id) => document.getElementById(id), root = document.documentElement;
+      const R = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? ROT.rect(el) : null;
+      const ov = (a, b) => a && b ? Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) : 0;
+      const st = $('status'), btns = document.querySelector('#topright .hudbtns'), P = R($('strokebar')), bars = R($('bars')), W = ROT.W(), H = ROT.H();
+      // 排法各量一次（同 touch.js）：鈕不收窄、收窄各四種（鈕本來就放不下那一欄時只有收窄的四種）；疊在筆盤（連上緣 4 點）上的面積＋伸出畫面的面積
+      const save = [root.classList.contains('tbtn'), root.classList.contains('tstack'), st.style.maxWidth], rr = W - P.left + 8, col = Math.max(120, rr - 14) + 'px', cap = parseFloat($('topright').style.maxWidth) || 0, arr = [];
+      root.classList.remove('tbtn', 'tstack'); st.style.maxWidth = '';
+      const forced = !!(cap && R(btns).width > cap + 0.5);
+      for (const tb of forced ? [true] : [false, true]) for (const [stack, sw] of [[false, ''], [false, col], [true, ''], [true, col]]) {
+        root.classList.toggle('tbtn', tb); root.classList.toggle('tstack', stack); st.style.maxWidth = sw;
+        const q = R(st), ok = q.bottom + 4 <= P.top;
+        arr.push({ tb, stack, sw, ok, cost: ok ? 0 : ov(q, { left: P.left, top: P.top - 4, right: P.right, bottom: P.bottom }) + q.width * Math.max(0, q.bottom - H) + q.height * Math.max(0, -q.left) });
+      }
+      root.classList.toggle('tbtn', save[0]); root.classList.toggle('tstack', save[1]); st.style.maxWidth = save[2];
+      const q = R(st), b = R(btns), pick = arr.findIndex(a => a.tb === save[0] && a.stack === save[1] && a.sw === save[2]);
+      const bs = [...btns.querySelectorAll('button')].filter(x => !x.classList.contains('hidden'));
+      // 筆盤的每一顆鍵：鍵心與上緣往下 4 點（左、中、右）都點得到那一顆（狀態框疊上來也不擋）
+      const keys = [...document.querySelectorAll('#strokebar .sk')].filter(k => k.offsetParent !== null).map(k => { const r = ROT.rect(k), at = (x, y) => { const p = document.elementFromPoint(x, y); return !!p && k.contains(p); }; return at(r.left + r.width / 2, r.top + r.height / 2) && at(r.left + r.width / 2, r.top + 4) && at(r.left + 6, r.top + 4) && at(r.right - 6, r.top + 4); });
+      const rd = ZHAN.render, mini = rd.mini, sb = (rd.slipBox || []).slice(), hud = [bars, q, b].filter(Boolean);
+      let miniBad = '';
+      if (mini && mini.corner && sb.length) {
+        // 小圖的框（畫在畫布上的紙籤，連外面 3 點的絹圈）：不疊介面；上緣不比它那幾欄上面的介面再低 2 點以上（各留 10 點）；靠紙的左緣
+        const top = Math.min(...sb.map(z => z.t)), x0 = Math.min(...sb.map(z => z.l)), x1 = Math.max(...sb.map(z => z.r));
+        const need = Math.max(8 - 3, ...hud.filter(h => h.right > x0 + 4 && h.left < x1 - 4).map(h => h.bottom + 10 - 3));
+        if (sb.some(z => hud.some(h => ov({ left: z.l, top: z.t, right: z.r, bottom: z.b }, h) > 0))) miniBad = 'minimap on the HUD';
+        else if (top > need + 2) miniBad = 'minimap lower than it needs (' + Math.round(top) + ' > ' + Math.round(need) + ')';
+        if (x0 > mini.x + 4) miniBad += ' minimap not at the left (' + Math.round(x0) + ' vs ' + Math.round(mini.x) + ')';   // 三維：框連絹圈從 mini.x − 3 起；四維：最左是 w 尺，從 mini.x + 1 起。v0.14.11 靠右擺時在 mini.x + 12 以後
+      }
+      return { pick, arr, stW: Math.round(q.width), padOv: ov(q, P), out: Math.round(Math.max(0, q.bottom - H) + Math.max(0, -q.left) + Math.max(0, q.right - W)), btnBars: ov(b, bars), bh: Math.round(Math.max(...bs.map(x => x.getBoundingClientRect().height))), labels: bs.map(x => x.textContent).join('|'), tbtn: save[0], forced, keysOk: keys.every(Boolean), nkeys: keys.length, miniBad, T: +rd.T.toFixed(3) };
+    };
+    const LAB = { vi: 'Góc nhìn|Bảng chữ|Thiếp chữ|Tạm dừng', en: 'View|Chars|Copybook|Pause', ja: '視点|字表|字帖|一時停止', hant: '視角|字表|字帖|暫停' };
+    for (const [dev, lang, q, next, minT] of CASES) {
+      const t = await page8(devs8[dev], lang, '?autostart=1&touch=1&' + q);
+      await t.p.waitForTimeout(1200); await t.p.evaluate(() => { ZHAN.ui.closePanel(); if (ZHAN.game.tutor) TUTOR.skip(ZHAN.game); });
+      if (next) await t.p.evaluate(() => { ZHAN.game.run.diffNext = ZHAN.game.run.diff === 'hard' ? 'normal' : 'hard'; });
+      await t.p.waitForTimeout(900);
+      const r = await t.p.evaluate(M12), name = dev.replace(' landscape', '') + ' ' + lang + ' ' + q + (next ? ' (next)' : ''), out = [];
+      const best = Math.min(...r.arr.map(a => a.cost)), anyOk = r.arr.some(a => a.ok), pk = r.arr[r.pick];
+      if (!pk) out.push('arrangement not found');
+      else if (anyOk ? !pk.ok : pk.cost > best + 1) out.push('picked ' + r.pick + ' (cost ' + pk.cost + ', best ' + best + ')');
+      if (r.out > 0) out.push('status off the screen by ' + r.out);
+      if (r.stW < 120) out.push('status squeezed to ' + r.stW);
+      if (r.btnBars > 0) out.push('buttons over the bars ' + r.btnBars);
+      if (r.bh > 32) out.push('a button label wraps (' + r.bh + ')');
+      if (r.labels !== LAB[lang]) out.push('labels ' + r.labels);
+      if (!r.keysOk || r.nkeys < 13) out.push('stroke keys blocked (' + r.nkeys + ')');
+      if (r.miniBad) out.push(r.miniBad);
+      if (minT && r.T < minT - 0.01) out.push('paper smaller than v0.14.11 (' + r.T + ' < ' + minT + ')');
+      if (out.length) bad.push(name + ': ' + out.join(', '));
+      seen.push(name + ' ' + ['甲', '乙', '丙', '丁'][r.pick % 4] + (r.tbtn ? (r.forced ? ' tight(forced)' : ' tight') : '') + ' pad ' + r.padOv + ' T ' + r.T);
+      errs.push(...t.errs); await t.ctx.close();
+    }
+    ok('v0.14.12 small phones, top right column: when all four status arrangements touch the stroke pad the one touching it least is kept (was: the first one, a status squeezed to an 18 px strip running off the screen on the first-gen SE in Vietnamese 3D); a button row wider than the column gets narrower side padding instead of overlapping the HP/ink/dim bars or wrapping its labels (labels unchanged), and narrower padding is also tried when it lets the status fit (Vietnamese 3D on the Pixel 9 keeps its paper size); keys under an overlapping status still take taps; a minimap moved into the paper’s top-left corner sits at the left, tucked under whatever HUD is above it; at level start the paper is never smaller than in v0.14.11 — first-gen SE, Galaxy S9+, Pixel 9, Galaxy Z Flip 7, Pixel 5 and iPhone 13 in Vietnamese, English, Japanese and 繁體, 3D and 4D, with and without a scheduled difficulty change', bad.length === 0, bad.length ? bad : seen);
     ok('…no page errors', errs.length === 0, errs.slice(0, 3));
   }
 }

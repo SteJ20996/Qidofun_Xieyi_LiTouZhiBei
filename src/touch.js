@@ -59,7 +59,7 @@
     setOn(on) {
       TOUCH.on = !!on;
       root.classList.toggle('touch', TOUCH.on);
-      if (!TOUCH.on) { root.classList.remove('touch-land', 'touch-port', 'tstack'); if ($('status')) $('status').style.maxWidth = ''; TOUCH.release(); if (TOUCH.api) { TOUCH.api.render.inset = null; TOUCH.api.render.mini = null; TOUCH.api.render.layout(); } }
+      if (!TOUCH.on) { root.classList.remove('touch-land', 'touch-port', 'tstack', 'tbtn'); if ($('status')) $('status').style.maxWidth = ''; TOUCH.release(); if (TOUCH.api) { TOUCH.api.render.inset = null; TOUCH.api.render.mini = null; TOUCH.api.render.layout(); } }
       TOUCH.sig = '';
       if (TOUCH.api && TOUCH.api.changed) TOUCH.api.changed();
     },
@@ -178,24 +178,34 @@
       // 量：版面先照新的 class 排好，再讀各塊的位置
       const rect = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? ROT.rect(el) : null;
       // 橫拿：右上那一排（鈕＋狀態框）不能伸到命墨條上，太長就讓狀態框折行
-      const br = rect($('bars')), tr = $('topright'), st = $('status'), btns = tr.querySelector('.hudbtns');
-      tr.style.maxWidth = br ? Math.max(200, w - br.right - 16) + 'px' : '';
+      const br = rect($('bars')), tr = $('topright'), st = $('status'), btns = tr.querySelector('.hudbtns'), cap = br ? Math.max(200, w - br.right - 16) : 0;
+      tr.style.maxWidth = cap ? cap + 'px' : '';
+      // v0.14.12 鈕列比那一欄寬（越南文三維、四維在第一代 SE 上：四顆鈕 302 點、那一欄 293 點）：狀態框在鈕旁邊時鈕伸到命墨維的數字上，排到鈕底下時鈕字又折成兩行。
+      // 照鈕本來的寬量（甲：鈕不縮），放不下就一定把每顆鈕左右的留白收窄（html.tbtn，8 → 5 點），字不換；放得下時收不收照下面的排法挑
+      let tight = false;
+      if (btns && st) { root.classList.remove('tbtn', 'tstack'); st.style.maxWidth = ''; const q = rect(btns); tight = !!(cap && q && q.right - q.left > cap + 0.5); root.classList.toggle('tbtn', tight); }
       const L = rect($('tleft')), P = rect(bar);
       const l = L ? L.right + 8 : 12, rr = P ? w - P.left + 8 : 12, b = Math.max(10, h - (rect(bot) ? rect(bot).top : h) + 6);
       // 紙的上緣只看橫向疊在紙那一塊（l 到 w − rr）上的東西：狀態框整個在筆盤那一欄上面，就不必把紙往下推
       const topOver = (x0, x1) => Math.max(0, ...[$('bars'), st, btns].map(rect).filter(q => q && q.right > x0 + 1 && q.left < x1 - 1).map(q => q.bottom)) + 6;
+      const lap = (a, c) => Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left)) * Math.max(0, Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top));
       // v0.13.8：字放大到 13 點後，外文的狀態框擠在鈕旁邊會折成細長一條（越南文三維折到七行、壓到筆盤，紙縮成一格不到 10 點）。
       // 三種排法各量一次，挑紙的上緣最高的，而且狀態框不壓到筆盤：
       //   甲 狀態框在鈕旁邊（原本的）；乙 狀態框收窄到筆盤那一欄，整個在筆盤上面；丙 狀態框排到鈕底下、撐滿那一欄；丁 排到鈕底下、收窄到筆盤那一欄
+      // v0.14.12 四種都壓到筆盤時，原本留第一種（甲），第一代 SE 越南文三維正是最差的那一種：狀態框擠成 18 點寬的一條、伸出畫面 170 點、蓋住 3 6 9 那一欄。
+      // 改成挑壓得最少的：狀態框疊在筆盤（連上緣那 4 點）上的面積，加上伸出畫面的面積；一樣少再挑紙的上緣高的。
+      // 鈕放得下時，四種再各試一次收窄鈕的留白（鈕窄 24 點，狀態框在鈕旁邊就寬 24 點、少折一兩行）：越南文三維在 Pixel 9、Galaxy Z Flip 7 上，
+      // 鈕不收時四種都壓到筆盤、只好排到鈕底下、紙小兩成；收了狀態框在鈕旁邊放得下、紙不變。一樣好就不收（照舊的樣子）
       let best = null;
       if (st && btns) {
         const col = Math.max(120, rr - 14) + 'px';
-        for (const [stack, sw] of [[false, ''], [false, col], [true, ''], [true, col]]) {
-          root.classList.toggle('tstack', stack); st.style.maxWidth = sw;
+        for (const tb of tight ? [true] : [false, true]) for (const [stack, sw] of [[false, ''], [false, col], [true, ''], [true, col]]) {
+          root.classList.toggle('tbtn', tb); root.classList.toggle('tstack', stack); st.style.maxWidth = sw;
           const q = rect(st), t = topOver(l, w - rr), ok = !q || !P || q.bottom + 4 <= P.top;
-          if (!best || (ok && (!best.ok || t < best.t - 1))) best = { stack, sw, t, ok };
+          const cost = ok ? 0 : lap(q, { left: P.left, top: P.top - 4, right: P.right, bottom: P.bottom }) + (q.right - q.left) * Math.max(0, q.bottom - h) + (q.bottom - q.top) * Math.max(0, -q.left);
+          if (!best || (ok ? !best.ok || t < best.t - 1 : !best.ok && (cost < best.cost - 1 || (cost <= best.cost + 1 && t < best.t - 1)))) best = { tb, stack, sw, t, ok, cost };
         }
-        root.classList.toggle('tstack', best.stack); st.style.maxWidth = best.sw;
+        root.classList.toggle('tbtn', best.tb); root.classList.toggle('tstack', best.stack); st.style.maxWidth = best.sw;
       }
       const top = topOver(l, w - rr);
       {
@@ -203,7 +213,9 @@
         // 角上的小圖放左上：命墨維底下、搖桿上面；四維左手多一排 w 鈕擺不下，就放進紙的左上角
         // 80：三維俯視圖最小那一格（56）加上 13 點的標題（v0.13.8）
         const mt = topOver(8, Math.max(9, l - 6)), colH = (L ? L.top : h) - mt - 6;
-        r.mini = colH >= 80 ? { x: 8, y: mt, w: Math.max(96, l - 14), h: colH } : { x: l + 4, y: top + 4, w: 156, h: 104 };
+        // v0.14.12 紙的左上角那一種靠左擺、上緣照它自己那幾欄上面的介面（render.miniAt 的 corner、over）
+        const over = [$('bars'), st, btns].map(rect).filter(Boolean).map(q => ({ l: q.left, r: q.right, b: q.bottom }));
+        r.mini = colH >= 80 ? { x: 8, y: mt, w: Math.max(96, l - 14), h: colH } : { x: l + 4, y: 8, w: 156, h: 104, corner: true, over };
         root.style.setProperty('--tl', l + 'px'); root.style.setProperty('--tr', rr + 'px');
       }
       root.style.setProperty('--tt', top + 'px');
