@@ -26,11 +26,12 @@
     }
     // 紙放在畫面中間；上面留給狀態、下面留給筆跡欄與字帖。
     // 觸控（v0.13）：src/touch.js 量好搖桿、筆盤、上下兩排佔掉的邊（this.inset = { t, b, l, r }），紙放進剩下的那一塊
+    // v0.14.13 另帶 T：紙一格最多幾點（紙升到狀態框旁邊時，再大就寬到碰到它；touch.js 的 place()）
     layout() {
       const I = this.inset;
       if (I) {
         const W = Math.max(60, this.w - I.l - I.r), H = Math.max(60, this.h - I.t - I.b);
-        this.T = Math.max(8, Math.min(W / R.W, H / R.H));
+        this.T = Math.max(8, Math.min(W / R.W, H / R.H, I.T || Infinity));
         this.ox = I.l + (W - R.W * this.T) / 2; this.oy = I.t + Math.max(0, (H - R.H * this.T) / 2);
         return;
       }

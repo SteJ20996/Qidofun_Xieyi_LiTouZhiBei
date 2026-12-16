@@ -757,12 +757,18 @@
       ctx.fillStyle = 'rgba(' + RED + ',1)'; ctx.beginPath(); ctx.moveTo(x + 2, Wy(p.w)); ctx.lineTo(x + 10, Wy(p.w) - 5); ctx.lineTo(x + 10, Wy(p.w) + 5); ctx.closePath(); ctx.fill();
       const wv = p.w.toFixed(1); r.glyph(ctx, EN.vi ? wv.replace('.', ',') : wv, x + 21, y + h - 7, 13, 'rgba(' + INK + ',0.7)');
     },
+    // v0.14.13 俯視圖那一張紙籤多大（四維連左邊的 w 尺）：W 圖多寬（高一樣）、bw 紙籤多寬、wr w 尺佔多寬、w／h 整塊多寬多高（不連框外 3 點的絹圈）。
+    // 觸控時照 touch.js 給的那一塊（mini）縮；minimap() 照它畫，touch.js 的 place() 照它算紙左上角那一種擺在哪（紙變大時不碰它）
+    miniSize(r, g, mini) {
+      const wr = hyper(g) ? 54 : 0, tl = EN.tr('俯視', 'top view', '俯瞰', 'nhìn từ trên'), tw = Math.ceil(r.textW(r.ctx, tl, 13)) + 10;
+      const W = mini ? Math.max(56, Math.min(92, mini.h - 28, mini.w - 8 - wr)) : 92, bw = Math.max(W + 8, tw);
+      return { W, bw, wr, tl, tw, w: bw + wr, h: W + 24 };
+    },
     minimap(r, g) {
-      const ctx = r.ctx, p = g.p, wr = hyper(g) ? 54 : 0, tl = EN.tr('俯視', 'top view', '俯瞰', 'nhìn từ trên'), tw = Math.ceil(r.textW(ctx, tl, 13)) + 10;
-      let W = 92, H = 92, x0 = r.w - W - 18, y0 = Math.max(200, r.h - H - 170);
+      const ctx = r.ctx, p = g.p, z = SPACE.miniSize(r, g, r.mini), wr = z.wr, tl = z.tl, tw = z.tw;
+      let W = z.W, H = z.W, x0 = r.w - W - 18, y0 = Math.max(200, r.h - H - 170);
       if (r.mini) {   // 觸控（v0.13）：放到 touch.js 給的那一塊，四維連左邊的 w 尺一起算；地方小就縮
-        W = H = Math.max(56, Math.min(92, r.mini.h - 28, r.mini.w - 8 - wr));
-        const bw = Math.max(W + 8, tw), m = r.miniAt(bw + wr, H + 24, 0, 0); x0 = m[0] + wr + (bw - W) / 2; y0 = m[1] + 18;
+        const bw = z.bw, m = r.miniAt(bw + wr, H + 24, 0, 0); x0 = m[0] + wr + (bw - W) / 2; y0 = m[1] + 18;
       }
       const bw = Math.max(W + 8, tw), bx = Math.min(x0 + W / 2 - bw / 2, r.w - bw - 4);   // 標題 13 點（v0.13.8），比圖寬就撐開框
       const XX = (x) => x0 + x / X * W, ZZ = (z) => y0 + H - z / Z * H, sp = g.space;

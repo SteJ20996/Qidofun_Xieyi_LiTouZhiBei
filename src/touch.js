@@ -16,6 +16,15 @@
   //   拖紙面走（一維、二維）同一套，圈跟著中心挪。
   const DEAD = 0.28, DZ_MIN = 10, DZ_OFF = 0.6, FOLLOW = 0.62, R_MIN = 40, CARD = Math.PI * 27 / 180, HYST = Math.PI * 6 / 180, TAU = Math.PI * 2;
   const DIRK = ['TLeft', 'TRight', 'TUp', 'TDown'];   // game.js 的 DIRS 認這四個
+  // v0.14.13 紙跟旁邊的框（命墨維、狀態框、右上的鈕）左右至少留 GAP 點（同電腦的 layoutHud；二維紙上的紅框在格子外 5 點）；
+  // 命墨維與狀態框的字會跟著打仗變寬變窄（命 100 → 99 → 9 窄 10 點，敵的數多一位寬約 8 點），排的時候這兩個多留 GAP_TXT：
+  // 打到一半它們變寬 12 點以內，紙還離它們 GAP 點以上，就不必重排（frame() 的 keep）
+  const GAP = 8, GAP_TXT = 12;
+  // v0.14.13 狀態框換排法要值得：跟原本的規則（v0.14.12）挑的不是同一種排法時，紙要大 SWITCH（2%）以上才換。
+  // 只大一點點就換，狀態框跳到鈕底下（或跳回旁邊）、--tt 也可能往下：量到 Pixel 7 繁體四維入門、Galaxy Z Flip 7 越南文四維排了下一關難度，紙只大 0.4%
+  const SWITCH = 0.02;
+  // 角上的小圖擺不進左欄（左欄放了前後、w 鈕，命墨維底下到搖桿不到 80 點）時，改放在紙那一塊的左上角：給它這麼大一塊（render.miniAt 的 corner，三四維的俯視圖照它縮）
+  const CORNER = { w: 156, h: 104 };
   const SEC = [['TRight'], ['TRight', 'TDown'], ['TDown'], ['TLeft', 'TDown'], ['TLeft'], ['TLeft', 'TUp'], ['TUp'], ['TRight', 'TUp']];   // 扇區 0 東、1 東南、2 南……（畫面的 y 往下）
   // 角度 → 扇區：正四方各佔 ±CARD，其餘是斜的
   function sector8(a) {
@@ -144,6 +153,11 @@
       TOUCH.float = { id: e.pointerId, ox: q.x, oy: q.y, r: (fl.offsetWidth || 112) / 2, sec: null };
       return true;
     },
+    // v0.14.13 x0 到 x1 這一段上面的介面（命墨維、狀態框、右上的鈕）最低到哪裡：塗的命條只讓開它自己那麼寬上面的（ui.js）；沒有就 0
+    hudBottom(x0, x1) {
+      const r = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? ROT.rect(el) : null;
+      return Math.max(0, ...[$('bars'), $('status'), document.querySelector('#topright .hudbtns')].map(r).filter(q => q && q.right > x0 + 1 && q.left < x1 - 1).map(q => q.bottom));
+    },
     // 鈕上的字跟著語言（前、後、閃）
     label() {
       const T = TOUCH.api.T;
@@ -169,12 +183,16 @@
       }
       root.classList.remove('touch-port');
       const hgt = (id) => { const e = $(id); return e ? Math.round(e.offsetHeight / 6) + ',' + Math.round(e.offsetWidth / 12) : ''; };   // 狀態框、筆跡欄一長大就重量
-      const sig = [w, h, land, g.dim, x13, g.state, EN.lang, hgt('bottom'), hgt('topright'), hgt('bars'), hgt('tleft'), hgt('strokebar')].join('|');
+      // v0.14.13 分兩段記：ctx 是版面（畫面、章、關的狀態、語言、筆跡欄、左欄、筆盤），後面是字會跟著打仗變的命墨維、右上那一欄、狀態框自己（排到鈕底下時它變寬不一定撐寬那一欄）。
+      // 只有後面那段變了（命掉了、敵的數一變、眼觀六路那一行、排了下一關的難度），紙照下面 keep 那一條：原本的紙還碰不到介面就不動
+      const ctx = [w, h, land, g.dim, x13, g.state, EN.lang, hgt('bottom'), hgt('tleft'), hgt('strokebar')].join('|');
+      const sig = ctx + '|' + hgt('bars') + '|' + hgt('topright') + '|' + hgt('status');
       if (sig === TOUCH.sig) return;
-      TOUCH.sig = sig; TOUCH.land = land;
+      const keep = TOUCH.ctx === ctx && g.dim !== 0;
+      TOUCH.sig = sig; TOUCH.ctx = ctx; TOUCH.land = land;
       root.classList.add('touch-land'); root.classList.toggle('tx13', x13);
       root.dataset.tdim = g.dim;
-      if (g.state === 'start') { r.inset = null; r.mini = null; r.layout(); return; }
+      if (g.state === 'start') { r.inset = null; r.mini = null; TOUCH.kept = null; r.layout(); return; }
       // 量：版面先照新的 class 排好，再讀各塊的位置
       const rect = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? ROT.rect(el) : null;
       // 橫拿：右上那一排（鈕＋狀態框）不能伸到命墨條上，太長就讓狀態框折行
@@ -189,6 +207,37 @@
       // 紙的上緣只看橫向疊在紙那一塊（l 到 w − rr）上的東西：狀態框整個在筆盤那一欄上面，就不必把紙往下推
       const topOver = (x0, x1) => Math.max(0, ...[$('bars'), st, btns].map(rect).filter(q => q && q.right > x0 + 1 && q.left < x1 - 1).map(q => q.bottom)) + 6;
       const lap = (a, c) => Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left)) * Math.max(0, Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top));
+      // v0.14.13 紙的大小照真正畫出來的紙算（使用者：「要的 一次改好」）。原本命墨維、狀態框、右上的鈕只要橫向碰到紙那一塊（l 到 w − rr），就把紙推到它底下；
+      // 可是紙被高度限住時比那一塊窄（置中、兩邊空著），三維、四維又只畫中間那一塊正方形（R.H 見方，電腦的 layoutHud 同一條）——
+      // Pixel 9 越南文「入門」三維，狀態框從 577 點起、紙的右緣只到 444 點，碰不到也照樣把紙推到它底下，紙小了兩成。
+      // 改成照紙的寬算哪些框擋著紙：二維、一維 24 格，三維、四維中間 14 格，置中在那一塊的中線，左右各留 GAP 點（命墨維、狀態框的字會變，多留 GAP_TXT）；
+      // 紙越大越寬、碰到的框越多、上緣越低，挑放得下的最大的那一個。只看原本那一塊碰得到的框，所以紙只會比原本大、只會往上挪。
+      // 零維照舊（只畫中間一格米字格，序章面板照 --tt 往下長，room0() 量空處）。
+      // 回 { T 紙一格幾點, t 紙那一塊的上緣, tIn 原本的上緣（整塊）, Tin 原本的紙（同 render.layout：一格不到 8 點墊到 8、那一塊不到 60 點照 60 算） }
+      const W0 = Math.max(60, w - l - rr), cx = l + W0 / 2, half = (g.dim >= 3 ? R.H : R.W) / 2;
+      // 角上的小圖放左上：命墨維底下、搖桿上面；四維左手多一排 w 鈕擺不下（不到 80 點：三維俯視圖最小那一格 56 點加上 13 點的標題，v0.13.8），就放進紙那一塊的左上角
+      const mt = topOver(8, Math.max(9, l - 6)), colH = (L ? L.top : h) - mt - 6, corner = colH < 80;
+      // v0.14.13 紙左上角那一種小圖會擺在哪（照 render.miniAt 的 corner：靠左 l + 4，上緣讓開它那幾欄上面的介面再空 10 點；連框外 3 點的絹圈）：
+      // 三維、四維是俯視圖（四維連左邊的 w 尺，SPACE.miniSize），二維是莫比烏斯小環與展開圖（擺在同一處，取大的 150×96），一維、零維沒有。
+      // 紙變大時也不碰它——量到紙升上去、變寬以後，Galaxy S9+、iPhone 11 Pro 三維中間那一塊的左上多被它蓋掉一條（最多 4.8%）
+      const cornerBox = () => {
+        if (!corner || g.dim < 2) return null;
+        const z = g.dim >= 3 && window.SPACE ? SPACE.miniSize(r, g, CORNER) : { w: 150, h: 96 }, x0 = l + 4;
+        const y0 = Math.max(8, ...[$('bars'), st, btns].map(rect).filter(q => q && q.right > x0 + 1 && q.left < x0 + z.w - 1).map(q => q.bottom + 10));
+        return { left: x0 - 3, top: y0 - 3, right: x0 + z.w + 3, bottom: y0 + z.h + 3 };
+      };
+      const place = () => {
+        const qs = [[$('bars'), GAP + GAP_TXT], [st, GAP + GAP_TXT], [btns, GAP]].map(([e, gp]) => [rect(e), gp]).filter(([q]) => q && q.right > l + 1 && q.left < w - rr - 1);
+        const tIn = Math.max(0, ...qs.map(([q]) => q.bottom)) + 6, Tin = Math.max(8, Math.min(W0 / R.W, Math.max(60, h - b - tIn) / R.H)), old = { T: Tin, t: tIn, tIn, Tin };
+        if (g.dim === 0) return old;
+        // 紙左上角的小圖也算一個框（不算進原本的上緣）：紙寬到碰到它，就得整個在它底下
+        const mb = cornerBox(), thr = (mb ? [...qs, [mb, GAP]] : qs).map(([q, gp]) => [q, (Math.max(q.left - cx, cx - q.right) - gp) / half]);   // T 大過它，紙（連左右留的空）就碰到這個框
+        const topAt = (T) => Math.max(0, ...thr.filter(([, k]) => k < T - 1e-6).map(([q]) => q.bottom)) + 6;
+        let T = 0;
+        for (const Tc of [W0 / R.W, ...thr.map(([, k]) => k).filter(k => k > 0 && k < W0 / R.W)]) T = Math.max(T, Math.min(Tc, (h - b - topAt(Tc)) / R.H));
+        if (T < Tin + 1e-6) return old;   // 不比原本大（擠到一格不到 8 點也是）：照原本的，紙照舊從所有框底下起
+        return { T, t: topAt(T), tIn, Tin };
+      };
       // v0.13.8：字放大到 13 點後，外文的狀態框擠在鈕旁邊會折成細長一條（越南文三維折到七行、壓到筆盤，紙縮成一格不到 10 點）。
       // 三種排法各量一次，挑紙的上緣最高的，而且狀態框不壓到筆盤：
       //   甲 狀態框在鈕旁邊（原本的）；乙 狀態框收窄到筆盤那一欄，整個在筆盤上面；丙 狀態框排到鈕底下、撐滿那一欄；丁 排到鈕底下、收窄到筆盤那一欄
@@ -196,26 +245,48 @@
       // 改成挑壓得最少的：狀態框疊在筆盤（連上緣那 4 點）上的面積，加上伸出畫面的面積；一樣少再挑紙的上緣高的。
       // 鈕放得下時，四種再各試一次收窄鈕的留白（鈕窄 24 點，狀態框在鈕旁邊就寬 24 點、少折一兩行）：越南文三維在 Pixel 9、Galaxy Z Flip 7 上，
       // 鈕不收時四種都壓到筆盤、只好排到鈕底下、紙小兩成；收了狀態框在鈕旁邊放得下、紙不變。一樣好就不收（照舊的樣子）
-      let best = null;
+      // v0.14.13 每一種排法照 place() 量紙多大：不壓筆盤的先、紙大的先（一格多 0.01 點以上）；一樣大再挑原本的上緣（tIn，--tt：正上方的提示、教程框、序章面板照它）高的，
+      // 再一樣才比紙那一塊的上緣（原本只比上緣；紙被寬度限住時每一種都一樣大，照舊挑原本挑的那一種，提示才不會跟著往下）。
+      // 挑出來的跟原本的規則挑的不是同一種時，另要紙大 SWITCH 以上才換（迴圈後面那一行）
+      const better = (a, c) => a.T > c.T + 0.01 || (a.T > c.T - 0.01 && (a.tIn < c.tIn - 1 || (a.tIn <= c.tIn + 1 && a.t < c.t - 1)));
+      const pick = (a, c) => !c || (a.ok ? !c.ok || better(a, c) : !c.ok && (a.cost < c.cost - 1 || (a.cost <= c.cost + 1 && better(a, c))));
+      const evalArr = (tb, stack, sw) => {
+        root.classList.toggle('tbtn', tb); root.classList.toggle('tstack', stack); st.style.maxWidth = sw;
+        const q = rect(st), pl = place(), ok = !q || !P || q.bottom + 4 <= P.top;
+        const cost = ok ? 0 : lap(q, { left: P.left, top: P.top - 4, right: P.right, bottom: P.bottom }) + (q.right - q.left) * Math.max(0, q.bottom - h) + (q.bottom - q.top) * Math.max(0, -q.left);
+        return { tb, stack, sw, T: pl.T, t: pl.t, tIn: pl.tIn, Tin: pl.Tin, ok, cost };
+      };
+      // 原本（v0.14.12）怎麼挑：不壓筆盤的先、壓得少的先，再挑原本的上緣高的
+      const pickOld = (a, c) => !c || (a.ok ? !c.ok || a.tIn < c.tIn - 1 : !c.ok && (a.cost < c.cost - 1 || (a.cost <= c.cost + 1 && a.tIn < c.tIn - 1)));
+      let best = null, old = null;
       if (st && btns) {
         const col = Math.max(120, rr - 14) + 'px';
-        for (const tb of tight ? [true] : [false, true]) for (const [stack, sw] of [[false, ''], [false, col], [true, ''], [true, col]]) {
-          root.classList.toggle('tbtn', tb); root.classList.toggle('tstack', stack); st.style.maxWidth = sw;
-          const q = rect(st), t = topOver(l, w - rr), ok = !q || !P || q.bottom + 4 <= P.top;
-          const cost = ok ? 0 : lap(q, { left: P.left, top: P.top - 4, right: P.right, bottom: P.bottom }) + (q.right - q.left) * Math.max(0, q.bottom - h) + (q.bottom - q.top) * Math.max(0, -q.left);
-          if (!best || (ok ? !best.ok || t < best.t - 1 : !best.ok && (cost < best.cost - 1 || (cost <= best.cost + 1 && t < best.t - 1)))) best = { tb, stack, sw, t, ok, cost };
+        for (const tb of tight ? [true] : [false, true]) for (const [stack, sw] of [[false, ''], [false, col], [true, ''], [true, col]]) { const c = evalArr(tb, stack, sw); if (pick(c, best)) best = c; if (pickOld(c, old)) old = c; }
+        // 原本挑的那一種，紙照新的量法也可能變大（old.T）；換別種要比它再大 SWITCH 以上（都壓到筆盤時兩邊壓得一樣少，SWITCH 照樣算）
+        if (best !== old && best.T < old.T * (1 + SWITCH)) best = old;
+        // v0.14.13 keep：版面沒變、只有字跟著打仗變的那幾塊變了（命掉了、敵的數一變、眼觀六路那一行、排了下一關的難度）——
+        // 紙卡在命墨維或狀態框旁邊時照字寬重算，命一掉、敵的數一變紙就跟著縮放（三維整個鏡頭跟著拉近拉遠）。所以原本那一種排法、原本的紙（K）只要
+        //   還碰不到介面（左右照舊留 GAP；排的時候多留的 GAP_TXT 就是給這時候用的）、不比新挑的更壓筆盤、不比原本的規則（v0.14.12）現在排出來的紙小，
+        //   紙跟新挑的一樣大時原本的上緣也不比它低，
+        // 就留著：打到一半紙只在被介面碰到時縮、只在原本的規則也會變大時（狀態框少了一行）變大
+        const K = keep ? TOUCH.kept : null;
+        if (K && (K.tb || !tight) && K.T >= old.Tin - 0.01) {
+          const c = Object.assign(evalArr(K.tb, K.stack, K.sw), { T: K.T, t: K.t }), kx = half * K.T;
+          const clear = [...[$('bars'), st, btns].map(rect), cornerBox()].every(q => !q || q.right <= l + 1 || q.left >= w - rr - 1 || q.bottom + 6 <= K.t + 0.5 || Math.max(q.left - cx, cx - q.right) - GAP >= kx - 1e-6);
+          if (clear && (c.ok || (!best.ok && c.cost <= best.cost + 1)) && (Math.abs(best.T - K.T) > 0.01 || c.tIn <= best.tIn + 1)) best = c;
         }
         root.classList.toggle('tbtn', best.tb); root.classList.toggle('tstack', best.stack); st.style.maxWidth = best.sw;
       }
-      const top = topOver(l, w - rr);
+      TOUCH.kept = best && g.dim !== 0 ? best : null;
+      const pl = best || place(), top = pl.tIn;   // top：原本的上緣（--tt）；紙照 pl.t、pl.T 排
+      TOUCH.tt = top;
       {
-        r.inset = { t: top, b, l, r: rr };
-        // 角上的小圖放左上：命墨維底下、搖桿上面；四維左手多一排 w 鈕擺不下，就放進紙的左上角
-        // 80：三維俯視圖最小那一格（56）加上 13 點的標題（v0.13.8）
-        const mt = topOver(8, Math.max(9, l - 6)), colH = (L ? L.top : h) - mt - 6;
+        // 值一樣就留著同一個物件（ui.js 的塗的命條照它認「同一個版面」）
+        const ni = { t: pl.t, b, l, r: rr, T: pl.T };
+        if (!r.inset || ['t', 'b', 'l', 'r', 'T'].some(k => !(Math.abs(r.inset[k] - ni[k]) < 1e-6))) r.inset = ni;
         // v0.14.12 紙的左上角那一種靠左擺、上緣照它自己那幾欄上面的介面（render.miniAt 的 corner、over）
         const over = [$('bars'), st, btns].map(rect).filter(Boolean).map(q => ({ l: q.left, r: q.right, b: q.bottom }));
-        r.mini = colH >= 80 ? { x: 8, y: mt, w: Math.max(96, l - 14), h: colH } : { x: l + 4, y: 8, w: 156, h: 104, corner: true, over };
+        r.mini = !corner ? { x: 8, y: mt, w: Math.max(96, l - 14), h: colH } : { x: l + 4, y: 8, w: CORNER.w, h: CORNER.h, corner: true, over };
         root.style.setProperty('--tl', l + 'px'); root.style.setProperty('--tr', rr + 'px');
       }
       root.style.setProperty('--tt', top + 'px');

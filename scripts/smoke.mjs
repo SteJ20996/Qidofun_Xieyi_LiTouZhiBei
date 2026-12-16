@@ -3851,6 +3851,118 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     ok('v0.14.12 small phones, top right column: when all four status arrangements touch the stroke pad the one touching it least is kept (was: the first one, a status squeezed to an 18 px strip running off the screen on the first-gen SE in Vietnamese 3D); a button row wider than the column gets narrower side padding instead of overlapping the HP/ink/dim bars or wrapping its labels (labels unchanged), and narrower padding is also tried when it lets the status fit (Vietnamese 3D on the Pixel 9 keeps its paper size); keys under an overlapping status still take taps; a minimap moved into the paper’s top-left corner sits at the left, tucked under whatever HUD is above it; at level start the paper is never smaller than in v0.14.11 — first-gen SE, Galaxy S9+, Pixel 9, Galaxy Z Flip 7, Pixel 5 and iPhone 13 in Vietnamese, English, Japanese and 繁體, 3D and 4D, with and without a scheduled difficulty change', bad.length === 0, bad.length ? bad : seen);
     ok('…no page errors', errs.length === 0, errs.slice(0, 3));
   }
+  // ---- v0.14.13 紙的上緣照真正畫出來的紙量（§2.72，使用者：「要的 一次改好」）：命墨維、狀態框、右上的鈕只在橫向碰到畫出來的紙（一二維 24 格、三四維中間 14 格，
+  //      左右留 8 點）時才把紙推到它底下，紙只會比原本（v0.14.12）大、只會往上挪；零維照舊；紙被寬度限住、每一種排法一樣大時照舊挑原本那一種（--tt 不變）；
+  //      狀態框換別的排法要紙大 2% 以上；塗的命條只讓開它自己那麼寬上面的介面、不壓介面；正上方的提示照舊排在 --tt 底下；打到一半命掉了、狀態框寬一點，紙不跟著縮放 ----
+  {
+    const bad = [], seen = [], errs = [];
+    // [裝置, 文字, 網址, 下一關換難度, 等塗出來, 紙一格至少幾點（v0.14.13 量到的；v0.14.12 寫在後面）]
+    const CASES = [
+      ['Pixel 9 landscape', 'vi', 'dim=3&diff=easy', false, false, 13.7],   // 使用者那一台：v0.14.12 是 11.19
+      ['Pixel 9 landscape', 'vi', 'dim=3&diff=easy', true, false],
+      ['Pixel 9 landscape', 'vi', 'dim=4&page=2&diff=easy', false, true],
+      ['iPhone 13 landscape', 'en', 'dim=2&page=2&diff=hard', false, true],
+      ['iPhone 13 landscape', 'en', 'dim=1&diff=hard', false, false],
+      ['iPhone SE landscape', 'hant', 'dim=3&diff=easy', true, false],      // 寬度限住：每一種排法一樣大，照舊挑原本那一種
+      ['iPhone SE landscape', 'vi', 'dim=3&page=7&diff=hard', false, true],
+      ['Galaxy S9+ landscape', 'ja', 'dim=3&diff=hard', false, false],
+      ['iPad Mini landscape', 'hant', 'dim=3&diff=hard', false, false],
+      ['iPhone 13 landscape', 'hant', 'pro=1', false, false],
+      // 角上的小圖擺在紙的左上角（左欄放不下）：紙變大會碰到它的，照原本的大小（Galaxy S9+ 英文入門：不讓的話一格 14.42、左邊被它蓋掉一條）
+      ['Galaxy S9+ landscape', 'en', 'dim=3&diff=easy', false, false],
+      ['iPhone 11 Pro landscape', 'vi', 'dim=3&page=3&diff=hard', false, false],
+      ['iPhone 11 Pro landscape', 'en', 'dim=3&page=7&diff=easy', true, true, 14.9],   // 碰不到小圖的照樣變大（v0.14.12 是 12.41）
+      // 換排法要紙大 2% 以上：Pixel 7 繁體三維換到鈕底下也只跟原本那一種一樣大（不換排法也大 4.7%），四維只大 0.4%（狀態框照舊在鈕旁邊）；Galaxy Z Flip 7 越南文四維排了下一關難度照舊排在鈕底下（--tt 不往下）
+      ['Pixel 7 landscape', 'hant', 'dim=3&diff=easy', false, false, 18.2],
+      ['Pixel 7 landscape', 'hant', 'dim=4&diff=easy', false, false],
+      ['Galaxy Z Flip 7 landscape', 'vi', 'dim=4&diff=easy', true, false]];
+    const M13 = () => {
+      const $ = (id) => document.getElementById(id), root = document.documentElement, rd = ZHAN.render, g = ZHAN.game, I = rd.inset;
+      const R = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? ROT.rect(el) : null;
+      const ov = (a, b) => a && b ? Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) : 0;
+      const st = $('status'), btns = document.querySelector('#topright .hudbtns'), P = R($('strokebar')), W = ROT.W(), H = ROT.H();
+      // 原本（v0.14.12）的規則照現在的介面再挑一次：排法各量一次，不壓筆盤的先、壓得少的先、上緣（橫向碰到紙那一塊 l 到 W − r 的框，最低的底 + 6）高的先；紙 = 那一塊放得下的最大
+      const l = I.l, rr = I.r, b = I.b, W0 = Math.max(60, W - l - rr), cap = parseFloat($('topright').style.maxWidth) || 0;
+      const tOf = () => Math.max(0, ...[$('bars'), st, btns].map(R).filter(q => q && q.right > l + 1 && q.left < W - rr - 1).map(q => q.bottom)) + 6;
+      const save = [root.classList.contains('tbtn'), root.classList.contains('tstack'), st.style.maxWidth], col = Math.max(120, rr - 14) + 'px';
+      root.classList.remove('tbtn', 'tstack'); st.style.maxWidth = '';
+      const forced = !!(cap && R(btns).width > cap + 0.5);
+      let old = null;
+      for (const tb of forced ? [true] : [false, true]) for (const [stack, sw] of [[false, ''], [false, col], [true, ''], [true, col]]) {
+        root.classList.toggle('tbtn', tb); root.classList.toggle('tstack', stack); st.style.maxWidth = sw;
+        const q = R(st), ok = !q || !P || q.bottom + 4 <= P.top, t = tOf();
+        const cost = ok ? 0 : ov(q, { left: P.left, top: P.top - 4, right: P.right, bottom: P.bottom }) + q.width * Math.max(0, q.bottom - H) + q.height * Math.max(0, -q.left);
+        if (!old || (ok ? !old.ok || t < old.t - 1 : !old.ok && (cost < old.cost - 1 || (cost <= old.cost + 1 && t < old.t - 1)))) old = { ok, cost, t, st: q && [q.left, q.top, q.right, q.bottom] };
+      }
+      root.classList.toggle('tbtn', save[0]); root.classList.toggle('tstack', save[1]); st.style.maxWidth = save[2];
+      const Hold = Math.max(60, H - old.t - b), Told = Math.max(8, Math.min(W0 / 24, Hold / 14)), oyOld = old.t + Math.max(0, (Hold - 14 * Told) / 2);
+      // 畫出來的紙：一二維 24 格、三四維中間 14 格（零維只量大小）；命墨維、狀態框、右上的鈕橫向碰到它（左右各留 8 點）就要整個在紙上緣再上面 6 點
+      const half = (g.dim >= 3 ? 14 : 24) / 2, cx = rd.ox + 12 * rd.T, x0 = cx - half * rd.T - 8, x1 = cx + half * rd.T + 8;
+      const hud = [['bars', R($('bars'))], ['status', R(st)], ['buttons', R(btns)]].filter(([, q]) => q);
+      const touch = g.dim === 0 ? [] : hud.filter(([, q]) => q.right > x0 && q.left < x1 && q.bottom + 6 > rd.oy + 0.5).map(([n, q]) => n + ' ' + Math.round(q.bottom + 6 - rd.oy));
+      const bb = R($('bossbar')), bossHud = bb ? hud.reduce((s, [, q]) => s + ov(bb, q), 0) : 0;
+      // 紙左上角那一種小圖（連框外 3 點的絹圈）：紙比原本大時，橫向離它不到 8 點又疊在它的高度上，就算碰到
+      const M = rd.mini, mp = rd.miniPos, mz = M && M.corner && mp ? (g.dim >= 3 ? SPACE.miniSize(rd, g, M) : { w: 150, h: 96 }) : null;
+      const mb = mz ? { left: mp[0] - 3, top: mp[1] - 3, right: mp[0] + mz.w + 3, bottom: mp[1] + mz.h + 3 } : null;
+      const miniHit = !!(mb && g.dim >= 2 && mb.right + 8 > x0 + 8 && mb.left < x1 - 8 && mb.bottom > rd.oy + 0.5);
+      const tt = parseFloat(getComputedStyle(root).getPropertyValue('--tt')), toastTop = parseFloat($('toasts').style.top) || 0;
+      // 狀態框跟原本的規則排的不在同一處（排法換了；只是收窄留白、收窄寬度而狀態框本來就比那一欄窄的，位置一樣不算）
+      const sq = R(st), stMoved = !!(old.st && sq && [sq.left, sq.top, sq.right, sq.bottom].some((v, i) => Math.abs(v - old.st[i]) > 1));
+      return { T: +rd.T.toFixed(3), oy: +rd.oy.toFixed(1), Told: +Told.toFixed(3), oyOld: +oyOld.toFixed(1), touch, boss: !!bb, bossHud: Math.round(bossHud), tt, ttOld: old.t, toastTop, dim: g.dim, corner: !!mb, miniHit, stMoved };
+    };
+    const check = (name, r, minT, out) => {
+      if (r.T < r.Told - 0.01) out.push('paper smaller than the v0.14.12 rule (' + r.T + ' < ' + r.Told + ')');
+      if (r.oy > r.oyOld + 0.5) out.push('paper lower than the v0.14.12 rule (' + r.oy + ' > ' + r.oyOld + ')');
+      if (r.dim === 0 && (Math.abs(r.T - r.Told) > 0.01 || Math.abs(r.oy - r.oyOld) > 0.5)) out.push('0D changed (' + r.T + ' vs ' + r.Told + ', oy ' + r.oy + ' vs ' + r.oyOld + ')');
+      if (r.touch.length) out.push('HUD over the paper: ' + r.touch.join(', '));
+      if (r.bossHud > 0) out.push('boss bar over the HUD ' + r.bossHud);
+      if (r.toastTop < r.tt + 9.5) out.push('toasts above --tt (' + r.toastTop + ' < ' + r.tt + ' + 10)');
+      if (r.T <= r.Told + 0.01 && r.tt > r.ttOld + 1) out.push('--tt lower without a bigger paper (' + r.tt + ' > ' + r.ttOld + ')');
+      if (minT && r.T < minT - 0.01) out.push('paper smaller than measured for v0.14.13 (' + r.T + ' < ' + minT + ')');
+      if (r.T > r.Told + 0.01 && r.miniHit) out.push('a bigger paper reaches the corner minimap');
+      if (r.stMoved && r.T < r.Told * 1.02 - 0.01) out.push('the status moved for a paper less than 2% bigger (' + r.Told + ' → ' + r.T + ')');
+      seen.push(name + ' T ' + r.Told + ' → ' + r.T + ' oy ' + r.oyOld + ' → ' + r.oy + (r.boss ? ' boss' : '') + (r.corner ? ' corner' : ''));
+    };
+    for (const [dev, lang, q, next, boss, minT] of CASES) {
+      const t = await page8(devs8[dev], lang, '?autostart=1&touch=1&' + q), name = dev.replace(' landscape', '') + ' ' + lang + ' ' + q + (next ? ' (next)' : ''), out = [];
+      await t.p.waitForTimeout(1200); await t.p.evaluate(() => { ZHAN.ui.closePanel(); if (ZHAN.game.tutor) TUTOR.skip(ZHAN.game); });
+      if (next) await t.p.evaluate(() => { ZHAN.game.run.diffNext = ZHAN.game.run.diff === 'hard' ? 'normal' : 'hard'; });
+      if (boss) { try { await t.p.waitForFunction(() => ZHAN.game.boss && !document.getElementById('bossbar').classList.contains('hidden'), null, { timeout: 15000 }); } catch (e) { out.push('no boss bar in 15 s'); } }
+      await t.p.waitForTimeout(900);
+      check(name, await t.p.evaluate(M13), minT, out);
+      if (out.length) bad.push(name + ': ' + out.join(', '));
+      errs.push(...t.errs); await t.ctx.close();
+    }
+    ok('v0.14.13 the paper’s top follows the paper actually drawn: the HP/ink/dim bars, the status and the top-right buttons push the paper down only where they are beside the paper itself (24 cells in 1D and 2D, the middle 14 cells in 3D and 4D, 8 px clear); the paper is never smaller or lower than the v0.14.12 rule would make it with the same HUD; no HUD box sits over it; a paper that grows keeps 8 px from the corner minimap (Galaxy S9+ in English and iPhone 11 Pro in Vietnamese, 3D, stay as they were; iPhone 11 Pro in English, Qian, grows to 14.9); 0D unchanged; with every arrangement equally big the old choice (and --tt) stays; another status arrangement only for a paper at least 2% bigger (Pixel 7 in Chinese grows 4.7% in 3D where it was, and keeps its place in 4D for 0.4%; Galaxy Z Flip 7 in Vietnamese 4D with a scheduled difficulty change keeps it); the boss bar clears the HUD; toasts stay under --tt — Pixel 9 in Vietnamese on Beginner, 3D, is 13.7 px a cell again (11.19 in v0.14.12); iPhone 13, first-gen SE, Galaxy S9+, iPhone 11 Pro, iPad Mini in four languages, 0D to 4D, with a scheduled difficulty change and with the boss bar', bad.length === 0, bad.length ? bad : seen);
+    // 打到一半：命掉了（命墨維窄 10 點）、狀態框寬 4 點、10 點，紙不動；寬 40 點碰到紙就重排，退回去紙不比原本小；排了下一關的難度再取消，紙回到原本大小
+    const bad2 = [], seen2 = [];
+    for (const [dev, lang, q] of [['Pixel 9 landscape', 'vi', 'dim=2&diff=easy'], ['Pixel 9 landscape', 'vi', 'dim=3&diff=easy'], ['iPhone SE (3rd gen) landscape', 'vi', 'dim=4&diff=easy']]) {
+      const t = await page8(devs8[dev], lang, '?autostart=1&touch=1&' + q), name = dev.replace(' landscape', '') + ' ' + lang + ' ' + q;
+      await t.p.waitForTimeout(1200); await t.p.evaluate(() => { ZHAN.ui.closePanel(); if (ZHAN.game.tutor) TUTOR.skip(ZHAN.game); ZHAN.ui.setPause(true); });
+      const step = (fn) => t.p.evaluate(async (fn) => {
+        const g = ZHAN.game, st = document.getElementById('status'), two = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+        (new Function('g', 'st', fn))(g, st); await two(); TOUCH.sig = ''; await two(); await two();
+        return +ZHAN.render.T.toFixed(3);
+      }, fn);
+      const T0 = await step(''), Ts = [];
+      for (const fn of ['g.p.hp = (g.p.hpMax || 100) * 0.99;', 'g.p.hp = (g.p.hpMax || 100) * 0.09;', 'g.p.hp = g.p.hpMax || 100;', 'st.style.paddingLeft = "12px";', 'st.style.paddingLeft = "18px";']) Ts.push(await step(fn));
+      const out = [];
+      if (Ts.some(T => Math.abs(T - T0) > 0.001)) out.push('paper changed with HP or a slightly wider status: ' + T0 + ' → ' + Ts.join(' '));
+      const wide = await step('st.style.paddingLeft = "48px";'), r1 = await t.p.evaluate(M13);
+      if (r1.touch.length) out.push('status 40 px wider sits over the paper: ' + r1.touch.join(', '));
+      const back = await step('st.style.paddingLeft = "";'), r2 = await t.p.evaluate(M13);
+      if (r2.T < r2.Told - 0.01) out.push('after the status narrows back the paper is smaller than the v0.14.12 rule (' + r2.T + ' < ' + r2.Told + ')');
+      const nx = await step('g.run.diffNext = g.run.diff === "hard" ? "normal" : "hard";'), r3 = await t.p.evaluate(M13);
+      if (r3.touch.length || r3.T < r3.Told - 0.01) out.push('scheduled difficulty: ' + (r3.touch.join(', ') || r3.T + ' < ' + r3.Told));
+      const off = await step('g.run.diffNext = null; st.style.paddingLeft = "";'), r4 = await t.p.evaluate(M13);
+      if (r4.T < r4.Told - 0.01 || r4.touch.length) out.push('after cancelling: ' + (r4.touch.join(', ') || r4.T + ' < ' + r4.Told));
+      if (out.length) bad2.push(name + ': ' + out.join(', '));
+      seen2.push(name + ' ' + T0 + ' (hp, +4, +10) ' + Ts.join('/') + ' +40 ' + wide + ' back ' + back + ' next ' + nx + ' off ' + off);
+      errs.push(...t.errs); await t.ctx.close();
+    }
+    ok('v0.14.13 mid-level the paper holds still: HP changes (the bars 10 px narrower or wider) and a status 4 or 10 px wider leave it as it is; a status 40 px wider never sits over it; once the status narrows back, or a scheduled difficulty change is cancelled, it is no smaller than the v0.14.12 rule — Pixel 9 in Vietnamese 2D and 3D, third-gen SE in Vietnamese 4D', bad2.length === 0, bad2.length ? bad2 : seen2);
+    ok('…no page errors', errs.length === 0, errs.slice(0, 3));
+  }
 }
 
 // ============ S. 試玩版（v0.13.6；使用者：放到網頁上，到二維第一關結束）：src/demo.js、build-single.py --demo ============

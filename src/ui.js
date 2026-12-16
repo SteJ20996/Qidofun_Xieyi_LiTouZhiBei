@@ -560,8 +560,8 @@
   const LORE_CALM = 6, LORE_MOVES = 3, LORE_HOLD = 8000, LORE_CROWD = 0.3;
   const loreBad = (hard, crowd) => hard > 0 || crowd >= LORE_CROWD;
   const LORE_SIG = ['strokebar', 'tleft', 'tdash', '#topright .hudbtns', 'bossbar', 'copybook', 'world'];
-  function loreSig() {   // 版面的樣子：紙那一塊、角上的小圖、要讓開的介面（狀態框不算：敵少一個字就寬窄一點，紙挪了 render.inset 會變）
-    const I = render.inset, M = render.mini; let s = (I ? [I.t, I.b, I.l, I.r].map(Math.round).join(',') : '-') + '/' + (M ? [M.x, M.y, M.w, M.h].concat(render.miniPos || []).map(Math.round).join(',') : '-');   // v0.14.12 加上小圖這一幀擺在哪（紙的左上角那一種照它上面的介面擺，狀態框寬窄會挪動它）
+  function loreSig() {   // 版面的樣子：紙那一塊、角上的小圖、要讓開的介面（狀態框不算：敵少一個字就寬窄一點，紙挪了 render.inset 會變；v0.14.13 紙多大另記，紙那一塊不變、紙也可能變大）
+    const I = render.inset, M = render.mini; let s = (I ? [I.t, I.b, I.l, I.r, (I.T || 0) * R.H].map(Math.round).join(',') : '-') + '/' + (M ? [M.x, M.y, M.w, M.h].concat(render.miniPos || []).map(Math.round).join(',') : '-');   // v0.14.12 加上小圖這一幀擺在哪（紙的左上角那一種照它上面的介面擺，狀態框寬窄會挪動它）
     for (const sel of LORE_SIG) { const b = rectOf(sel[0] === '#' ? document.querySelector(sel) : $(sel)); s += '/' + (b ? [b.l, b.t, b.r, b.b].map(Math.round).join(',') : '-'); }
     return s;
   }
@@ -1712,14 +1712,25 @@
     const b = game.boss;
     show('bossbar', !!b);
     if (b) { setP($('boss-fill'), b.hp / b.hpMax); $('bossbar').querySelector('b').textContent = bossLabel(b.shields ? b.shields.length : 0); }
-    const top0 = Math.max(render.oy, (ui.sbBottom || 0) - 2);   // v0.13.8：筆鍵列往下挪、紙沒跟著挪時（三維十三鍵 1280–1359 寬），塗的命條與提示排在筆鍵列底下
-    let ttv = Math.round(top0 + (b ? 44 : 10));
+    let top0 = Math.max(render.oy, (ui.sbBottom || 0) - 2), bar0 = top0;   // v0.13.8：筆鍵列往下挪、紙沒跟著挪時（三維十三鍵 1280–1359 寬），塗的命條與提示排在筆鍵列底下
+    // v0.14.13 觸控橫拿：紙照畫出來的寬排，會升到狀態框旁邊（比 --tt 高）。正上方的提示跟紙那一塊一樣寬，照舊排在 --tt 底下；
+    // 塗的命條只讓開它自己那麼寬上面的介面（寬照這隻塗出來以後最寬的那一次算：字盾破了字變短、條變窄，也不往上跳）。兩樣都不會比原本低
+    if (TOUCH.on && TOUCH.land && render.inset) {
+      top0 = Math.max(top0, TOUCH.tt || 0);
+      if (b) {
+        const q = bcr($('bossbar')), c = (q.left + q.right) / 2;
+        if (ui.bossK !== render.inset) { ui.bossK = render.inset; ui.bossW = 0; }
+        ui.bossW = Math.max(ui.bossW || 0, q.width);
+        bar0 = Math.max(bar0, TOUCH.hudBottom(c - ui.bossW / 2, c + ui.bossW / 2) + 6);
+      } else ui.bossW = 0;
+    }
+    let ttv = Math.round(b ? Math.max(top0 + 10, bar0 + 44) : top0 + 10);
     { const bn = $('banner'); if (!bn.classList.contains('hidden') && (bn.classList.contains('settle') || bannerOn())) { placeBanner(); syncBanner(); foldBanner(); } }   // v0.14.5 開場的橫幅：介面挪了才重擺（淡完了、等收的那一段不量）；v0.14.6 轉場的照轉場走了多久放；v0.14.7 手機上轉場的 1.6 息後收起說明
     loreSlip();   // v0.14.8 拿掉的開場說明：橫幅收了改用小紙籤再說一次
     // v0.14.5 正上方的提示碰得到橫幅就排在它底下（提示疊成好幾條時往下長，量現在有多高；左右錯開的不必讓）
     const bq = bannerBox();
     if (bq) { const tb = $('toasts'), th = Math.max(34, tb.offsetHeight), tq = tb.children.length ? bcr(tb) : null; if (bq.t < ttv + th && bq.b > ttv && (!tq || (tq.left < bq.r && tq.right > bq.l))) ttv = Math.round(bq.b); }
-    const bt = Math.round(top0 + 8) + 'px', tt = ttv + 'px';
+    const bt = Math.round(bar0 + 8) + 'px', tt = ttv + 'px';
     if ($('bossbar').style.top !== bt) $('bossbar').style.top = bt;
     if ($('toasts').style.top !== tt) $('toasts').style.top = tt;
     if (game.pro && $('prologue').classList.contains('hidden') === false && VW() >= 1100) { const pt = Math.round(render.sy(5.4)) + 'px'; if ($('prologue').style.top !== pt) $('prologue').style.top = pt; }
@@ -2325,6 +2336,8 @@
     bb.style.visibility = 'hidden'; bb.classList.remove('hidden');
     const r = rectOf(bb);
     bb.classList.add('hidden'); bb.style.visibility = '';
+    // v0.14.13 觸控橫拿：一出來會讓開它那麼寬上面的介面（hud() 的 bar0），照那樣往下挪
+    if (r && TOUCH.on && TOUCH.land && render.inset) { const y = Math.round(Math.max(render.oy, TOUCH.hudBottom(r.l, r.r) + 6) + 8); if (y > r.t) { r.b += y - r.t; r.t = y; } }
     return r;
   }
   // 擺不乾淨的時候怎麼挑（spotFor 的輕重、slipHud 挑次好的）：要按的與開場的橫幅幾乎不能碰（HUD_NEVER_K），
