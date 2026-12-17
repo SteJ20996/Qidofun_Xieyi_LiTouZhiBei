@@ -122,11 +122,24 @@
   // 寫哪一種由 touch.js 照版面挑（statForm()）：挑最長、而紙與排法都跟寫「入門」時一樣的那一種（右上那排鈕可以跟著狀態框的寬左右挪，正上方的提示可以低一行）；
   // 排法不換就只能寫「入門」時，才准換排法（紙照舊一樣大、在一樣的地方）。
   // 兩個名字各包一個 .dn（inline-block）：放不下就整個換到下一行、不拆開（箭頭跟著後面那個名字）。
-  // 不包的話「爐火純青」「物語」會斷成「爐火純」「青」（量到中日文 93 種），越南文的「Lô hỏa thuần thanh」斷成「Lô」「hỏa thuần thanh」。寫法 2 跟沒排一樣、不包
+  // 不包的話「爐火純青」「物語」會斷成「爐火純」「青」（量到中日文 93 種），越南文的「Lô hỏa thuần thanh」斷成「Lô」「hỏa thuần thanh」。寫法 2 跟沒排一樣（v0.14.15 起沒排時也包，見下）
   // 越南文的名字另照音節兩兩連著（不斷行空白），箭頭黏著後面的名字：「Lô hỏa thuần thanh」比窄的狀態框（Moto G4、第三代 SE、iPhone 13 mini 的一二四維，117 點）寬，
   // 包起來也照樣在裡面換行，連著以後只在中間換成「Lô hỏa」「thuần thanh」（不連著會斷成「Lô hỏa thuần」「thanh」）。別的語言的名字沒有空白，照舊
+  // v0.14.15 狀態框裡的名字不斷在字中間（使用者：「要的 一次改好」，§2.74）。原本手機開場的各語言 816 次裡，難度名字繁體斷成「爐火純」「青」75 次、
+  // 日文「物」「語」12 次、越南文 196 次，地名斷成「第一」「段 · 起」「Chương」「1」，行首常是「·」。狀態框切成幾塊（statRows()）：地名照「 · 」切開的每一段
+  // （卷、章、段、胞、關名……，「·」黏著前一段）、陣、敵的數、難度名字、「（下一關」、眼觀六路；每一塊包一個 .nw（white-space: nowrap），字跟原本一字不差、只差斷在哪裡。
+  // 每一行（<br> 隔開）各挑一種寫法（statPick()）：
+  //   3 每一塊整塊（有一塊比整行還寬，那一塊照 2 斷）
+  //   2 英文、越南文的名字照字與字之間（空白）斷，可是數字黏著前一個字（Quyển 1、Cell 1）、漢字黏著它的讀音（Kūn 坤、坤 Khôn）、「·」黏著前一個字；
+  //     越南文的難度名字、「(màn sau:」、眼觀六路照音節兩兩一片（Lô hỏa · thuần thanh，v0.14.14 的寫法）。中日文的 2 跟 3 一樣
+  //   1 數（陣、敵、第幾步、幾／6）與「·」照原本斷（「敵」「1」、行首的「·」），名字照 2
+  //   0 原本（v0.14.14）
+  // 先照原本寫一次、量每一行折成幾行，再從 3 試起，挑折的行數跟原本一樣的最嚴那一級——狀態框不比原本多一行，紙、排法、鈕、提示就跟原本一模一樣。
+  // 整塊會多一行的（電腦 900×540 越南文序章：「Mở đầu ·」「Không chiều ·」各占一行，紙一格 23.43 → 21.50 點）照 2、1、0 退。
+  // touch.js 排版面、fitTop() 量的時候照原本的寫（statLoose()），排好了再照排好的寬挑
   const dn = (s) => '<span class="dn">' + s + '</span>';
   const pair = (s) => EN.vi ? s.split(' ').map((w, i) => (i ? (i % 2 ? '\u00a0' : ' ') : '') + w).join('') : s;
+  // 原本（v0.14.14）的難度那一段：寫法 0 照這個寫，手機排了下一關的寫法 0、1 在 1、2 級照原樣放進去（兩個 .dn）
   const diffSeg = (k, nx, phone, form) => !nx ? diffName(k) : !phone ? diffName(k) + T('（下一關 ', ' (next: ', '（次の面 ', ' (màn sau: ') + diffName(nx) + T('）', ')', '）', ')') : form >= 2 ? diffName(k) : dn(pair(diffName(k))) + ' ' + dn('→' + (EN.vi ? '\u00a0' : ' ') + (form ? '…' : pair(diffName(nx))));
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // 一格存檔的一句話
@@ -1634,7 +1647,7 @@
   function fitTop() {
     fitHud();
     const sb = $('strokebar'), st = $('status'), hb = document.querySelector('#topright .hudbtns'), z = ui.hz || 1;
-    if (!TOUCH.on) st.style.maxWidth = '';   // 觸控時狀態框多寬由 touch.js 定（三種排法挑紙最大的）
+    if (!TOUCH.on) { statLoose(true); st.style.maxWidth = ''; }   // 觸控時狀態框多寬由 touch.js 定（三種排法挑紙最大的）；v0.14.15 量的時候照原本的寫（statLoose）
     sb.style.removeProperty('--sbx'); sb.style.removeProperty('--sby'); ui.sbBottom = 0;
     let topMin = 0;
     if (!TOUCH.on && game.p && game.state !== 'start' && sb.getClientRects().length) {
@@ -1656,6 +1669,7 @@
       }
     }
     if ((render.topMin || 0) !== topMin) { render.topMin = topMin; render.layout(); }
+    statLoose(false);   // v0.14.15 寬定了，照這個寬挑狀態框的寫法（寬高跟原本一樣），紙再照它排
     fitPaper();
   }
   // 介面放大幾倍（電腦、寬過 720：畫面高 ÷ 830，最多 1.15），字帖兩邊讓開左下的印與「按鍵說明」鈕（字帖在放大過的框裡，寬寫成它自己的點數）
@@ -1687,7 +1701,7 @@
     const sheet = render.ox - (game.dim === 2 && window.LOOK ? LOOK.MX * render.T : 0);   // 二維的紙比格子左右各多 0.9 格（look.js 的 lookSheet）
     if (M && game.dim > 0) ks.setProperty('--kw', Math.round(U.clamp((sheet - 10) / (ui.hz || 1) - 14, 120, 220)) + 'px'); else ks.removeProperty('--kw');   // 序章只有中間一格紙，不必讓
   }
-  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { ui.fitSig = ''; ui.startSig = ''; ui.bookFit = ''; });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { ui.fitSig = ''; ui.startSig = ''; ui.bookFit = ''; ui.statSig = ''; ui.statMemo = null; });   // v0.14.15 字寬變了：狀態框重挑寫法（記著的不算數）
 
   // ---------- HUD（每幀；只改有變的） ----------
   const setP = (el, v) => { const s = String(U.clamp(v, 0, 1).toFixed(4)); if (el._p !== s) { el._p = s; el.style.setProperty('--p', s); } };
@@ -1717,9 +1731,147 @@
       const dots = Array.from({ length: waves }, (_, i) => '<i' + (i <= wave ? ' class="on"' : '') + '>●</i>').join('');
       const D = R.DIMS[game.dim], lv = levelName(game.dim, game.run.page), here = T('卷' + cn(game.run.loop + 1) + ' · ' + D.chapter + ' · ' + (lv || D.name + ' · ' + D.place), 'Scroll ' + (game.run.loop + 1) + ' · ' + D.chapterEn + ' · ' + (lv || D.en), '巻' + cn(game.run.loop + 1) + ' · ' + D.chapterJa + ' · ' + (lv || D.ja), 'Quyển ' + (game.run.loop + 1) + ' · ' + D.chapterVi + ' · ' + (lv || D.vi));
       const nPro = game.pro && game.pro.steps ? game.pro.steps.length : PROLOGUE.STEPS.length;
-      $('status').innerHTML = '<b>' + here + '</b><br>' + (game.dim === 0 ? '<span class="dim">' + (game.pro && game.pro.i < nPro ? T('第 ' + (game.pro.i + 1) + '／' + nPro + ' 步', 'step ' + (game.pro.i + 1) + ' of ' + nPro, '第 ' + (game.pro.i + 1) + '／' + nPro + ' 歩', 'bước ' + (game.pro.i + 1) + '/' + nPro) : T('序章寫完', 'prologue done', '序章を終えた', 'xong phần mở đầu')) + '</span>' : '<span class="waves">' + T('陣 ', 'wave ', '陣 ', 'đợt ') + dots + '</span>' + T(' · 敵 ', ' · enemies ', ' · 敵 ', ' · địch ') + foes + ' · ' + diffSeg(game.run.diff, game.run.diffNext, phone, form) + (six >= 0 ? '<br><span class="dim small" title="' + T('上下左右前後六個方向，各在交手時走滿 ' + R.SIX.each + ' 格', 'Walk ' + R.SIX.each + ' cells in each of the six directions while fighting', '上下左右前後の六方向を、戦いながらそれぞれ ' + R.SIX.each + ' マス歩く', 'Đi đủ ' + R.SIX.each + ' ô theo mỗi hướng trong sáu hướng khi đang giao chiến') + '">' + T('眼觀六路 ', 'Eyes on Six Roads ', '六路を見る ', 'Nhãn quan lục lộ ') + six + '／6</span>' : ''));
-      $('status').toggleAttribute('data-noconv', EN.on);
+      const step = game.pro && game.pro.i < nPro ? T('第 ' + (game.pro.i + 1) + '／' + nPro + ' 步', 'step ' + (game.pro.i + 1) + ' of ' + nPro, '第 ' + (game.pro.i + 1) + '／' + nPro + ' 歩', 'bước ' + (game.pro.i + 1) + '/' + nPro) : T('序章寫完', 'prologue done', '序章を終えた', 'xong phần mở đầu');
+      const sixT = '<br><span class="dim small" title="' + T('上下左右前後六個方向，各在交手時走滿 ' + R.SIX.each + ' 格', 'Walk ' + R.SIX.each + ' cells in each of the six directions while fighting', '上下左右前後の六方向を、戦いながらそれぞれ ' + R.SIX.each + ' マス歩く', 'Đi đủ ' + R.SIX.each + ' ô theo mỗi hướng trong sáu hướng khi đang giao chiến') + '">';
+      const wv = '<span class="waves">' + T('陣 ', 'wave ', '陣 ', 'đợt ') + dots + '</span>';
+      // 原本（v0.14.14）的寫法：寫法 0，也是量的時候的那一份
+      const P = statRows(here, game.dim === 0 ? step : null, wv, foes, six, phone, form);
+      P.b = [here, game.dim === 0 ? step : wv + T(' · 敵 ', ' · enemies ', ' · 敵 ', ' · địch ') + foes + ' · ' + diffSeg(game.run.diff, game.run.diffNext, phone, form), six >= 0 ? T('眼觀六路 ', 'Eyes on Six Roads ', '六路を見る ', 'Nhãn quan lục lộ ') + six + '／6' : null];
+      P.six = sixT; P.B = statHtml(P, [0, 0, 0]);
+      const st = $('status');
+      st.toggleAttribute('data-noconv', EN.on);
+      ui.statP = P;
+      ui.statLv = ui.statLoose ? (st.innerHTML = P.B, [0, 0, 0]) : statPick(st, P);
+      ui.statWH = st.offsetWidth + 'x' + st.offsetHeight;
     }
+  }
+  // v0.14.15 狀態框分成幾塊（見上 diffSeg 前面那一段）。一塊是 { s 前面接的字（空白或沒有）, h 整塊（寫法 3）, p2 寫法 2 的幾片, p1 寫法 1 的幾片, raw 照原樣放 }；
+  // 一片是 [前面接的字, html, 照原樣放（不包、照原本斷）]。名字（地名的每一段、難度名字、「（下一關」、眼觀六路）在寫法 2、1 只照外文的空白斷；
+  // 數（陣、敵、序章的第幾步、眼觀六路的「幾／6」）與「·」在寫法 1 照原本斷
+  const HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
+  const latin = () => EN.lang === 'en' || EN.lang === 'vi';
+  // 照空白切成幾片（中日文不切）：數字、「·」黏著前一個字（Quyển 1、Cell 1、địch 1 ·），漢字黏著旁邊的字（Kūn 坤、坤 Khôn）；pairs：越南文照音節兩兩一片
+  const cut = (t, pairs) => {
+    if (!latin()) return [['', t]];
+    const ws = t.split(' '), out = [];
+    ws.forEach((x, i) => { if (i && (/^[\d·]/.test(x) || HAN.test(x) || HAN.test(ws[i - 1]) || (pairs && EN.vi && i % 2))) out[out.length - 1][1] += ' ' + x; else out.push([' ', x]); });
+    return out;
+  };
+  // 一個名字，後面可能接著「·」（dot 是「·」前面接的字）：寫法 2「·」黏著最後一片，寫法 1「·」自己一片（照原本，可以在它前面換行）
+  const named = (s, t, pairs, dot) => {
+    const c = cut(t, pairs), p2 = c.map(x => x.slice()), p1 = c.map(x => x.slice());
+    if (dot !== undefined) { p2[p2.length - 1][1] += dot + '·'; p1.push([dot, '·', true]); }
+    return { s, h: t + (dot !== undefined ? dot + '·' : ''), p2, p1 };
+  };
+  // 一個數：寫法 3 整塊，寫法 2 外文照空白斷（數字、「·」黏著前一個字），寫法 1 照原本
+  const counted = (s, h, t) => ({ s, h, p2: t === undefined ? [['', h]] : cut(t), p1: [['', h, true]] });
+  function statRows(here, step, wv, foes, six, phone, form) {
+    const a = here.split(/( ?· )/), loc = [];
+    for (let i = 0; i < a.length; i += 2) loc.push(named(i ? ' ' : '', a[i], false, i + 1 < a.length ? (a[i + 1][0] === ' ' ? ' ' : '') : undefined));
+    const rows = [loc];
+    if (step !== null) rows.push([counted('', step, step)]);
+    else {
+      const k = game.run.diff, nx = game.run.diffNext, nk = diffName(k), fo = T('敵 ', 'enemies ', '敵 ', 'địch ') + foes + ' ·', r1 = [counted('', wv + ' ·'), counted(' ', fo, fo)];
+      if (!nx || (phone && form >= 2)) r1.push(named(' ', nk, true));
+      else if (!phone) {
+        const lab = T('（下一關 ', ' (next: ', '（次の面 ', ' (màn sau: ');
+        r1.push(named(' ', nk, true), named(lab[0] === ' ' ? ' ' : '', lab.trim(), true), named(' ', diffName(nx) + T('）', ')', '）', ')'), true));
+      } else r1.push({ s: ' ', h: dn(pair(nk)) + ' ' + dn('→' + (EN.vi ? '\u00a0' : ' ') + (form ? '…' : pair(diffName(nx)))), raw: true });   // 手機排了下一關：原本（v0.14.14）的兩個 .dn
+      rows.push(r1);
+      // 眼觀六路：名字一塊、「幾／6」一塊。一行放不下時在兩塊之間換行（「Nhãn quan lục lộ」「0／6」），名字自己也放不下才照寫法 2 斷；
+      // 初版名字連著數是一整塊，放不下就整塊照寫法 2 斷在名字中間（「Nhãn quan」「lục lộ 0／6」），原本就是名字一行、數一行的反而改壞了
+      if (six >= 0) { const nm = T('眼觀六路', 'Eyes on Six Roads', '六路を見る', 'Nhãn quan lục lộ'), num = six + '／6'; rows.push([named('', nm, true), counted(' ', num, num)]); }
+    }
+    return { rows, step: step !== null };
+  }
+  // 每一行照它的寫法（lv[行]：3、2、1，0 是原本那一行）寫成 html；split：寫法 3 裡比整行還寬、照寫法 2 斷的那幾塊
+  function statHtml(P, lv, split) {
+    let n = 0;
+    const nw = (t, i) => '<span class="nw"' + (i === undefined ? '' : ' data-u="' + i + '"') + '>' + t + '</span>';
+    const ps = (a) => a.map(([sp, t, raw], j) => (j ? sp : '') + (raw ? t : nw(t))).join('');
+    const row = (r) => P.rows[r].map((u, j) => { const i = n++, l = lv[r]; return (j ? u.s : '') + (u.raw ? u.h : l === 3 && !(split && split.has(i)) ? nw(u.h, i) : ps(l === 1 ? u.p1 : u.p2)); }).join('');
+    const R0 = lv[0] ? row(0) : (n += P.rows[0].length, P.b[0]), R1 = lv[1] ? row(1) : (n += P.rows[1].length, P.b[1]);
+    return '<b>' + R0 + '</b><br>' + (P.step ? '<span class="dim">' + R1 + '</span>' : R1 + (P.rows[2] ? P.six + (lv[2] ? row(2) : P.b[2]) + '</span>' : ''));
+  }
+  // 寫一次、量狀態框的寬高、每一行（<br> 隔開）折成幾行、每一行有沒有哪一片比整行還寬（white-space: nowrap 會伸出框外）
+  // pd：狀態框左右的內距（一次挑寫法只讀一次）；回傳的 cw 是字能排多寬
+  const statPad = (st, cs) => { cs = cs || getComputedStyle(st); return parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); };
+  function statPut(st, h, pd) {
+    st.innerHTML = h;
+    const q = st.getBoundingClientRect(), cw = st.clientWidth - (pd === undefined ? statPad(st) : pd);
+    const ys = [[]], over = [[]], wk = document.createTreeWalker(st, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT), rg = document.createRange(), rot = ROT.on();
+    let nd;
+    while ((nd = wk.nextNode())) {
+      if (nd.nodeType === 1) { if (nd.tagName === 'BR') { ys.push([]); over.push([]); } else if (nd.classList.contains('nw') && nd.offsetWidth > cw + 0.5) over[over.length - 1].push(nd); continue; }
+      if (!nd.data.trim()) continue;
+      rg.selectNodeContents(nd);
+      for (const z of rg.getClientRects()) if (z.width > 0 && z.height > 0) ys[ys.length - 1].push(rot ? innerWidth - z.right : z.top);   // 轉過的畫面：畫面的上緣是螢幕的右邊（ROT.rect）
+    }
+    const lines = ys.map(a => { a.sort((x, y) => x - y); let c = 0, last = -1e9; for (const y of a) if (y - last > 4) { c++; last = y; } return c; });
+    return { w: q.width, h: q.height, lines, over, cw };
+  }
+  // 挑寫法：每一行照它自己挑，折的行數跟原本那一行一樣的最嚴那一級（3 → 2 → 1，都不行就照原本那一行）；
+  //   3 每一塊整塊（有一塊比整行還寬，那一塊照 2 斷）；2 英文、越南文的名字照空白斷；1 數與「·」照原本斷（名字照 2）；0 原本
+  // 一行一行挑（不是整個狀態框一起）：地名那一行得讓「·」到下一行開頭時，陣、敵、難度那一行照樣整塊。
+  // 挑完整個量一次，寬高跟原本一點不差才用（差了就照原本寫）：狀態框沒折行時寬會差 0.06–0.09 點（.nw 一塊的寬照 1/64 點往上進位），那時本來就沒有字斷開。
+  // 每一行挑到的記在 ui.statMemo：有一行折了，狀態框就是它能多寬（字比那一欄寬），這時每一行折幾行只看這一行的字與這個寬——
+  // 同一行字、同一個寬、同一套字型挑出來的一定一樣，下一次直接用（打仗時多半只有敵的數那一行變了；地名那一行要退到寫法 1 的，原本每次要排五次）。
+  // 照記的挑完照樣整個量一次比寬高。ui.statForce（測試用）指定一級就每一行都照那一級寫、不比、不記
+  // 同一套字型：文字、簡繁、狀態框的字型與字級、觸控、轉向、畫面大小、縮放（ui.hz、devicePixelRatio）都一樣
+  const statEnv = (cs) => [EN.lang, window.I18N && I18N.hans ? 1 : 0, cs.font, cs.letterSpacing, cs.wordSpacing, TOUCH.on ? 1 : 0, ROT.on() ? 1 : 0, VW() + 'x' + VH(), window.devicePixelRatio, ui.hz || 1].join(',');
+  function statPick(st, P) {
+    const f = ui.statForce, R = P.rows.length, all = (l) => Array.from({ length: 3 }, (_, r) => r < R ? l : 0), cs = getComputedStyle(st), pd = statPad(st, cs);
+    if (f === 0) { st.innerHTML = P.B; return all(0); }
+    if (f >= 1) { let r = statPut(st, statHtml(P, all(f)), pd); const sp = new Set(); if (f === 3) r.over.flat().forEach(e => { if (e.dataset.u) sp.add(+e.dataset.u); }); if (sp.size) statPut(st, statHtml(P, all(3), sp), pd); return all(f); }
+    const ref = statPut(st, P.B, pd);
+    if (ref.lines.every(n => n <= 1)) return all(0);   // 原本就沒折行：沒有字斷開，照原本（只排這一次；電腦、平板多半是這樣）
+    const lv = all(3), done = all(0).map((_, r) => r >= R), sp = new Set(), base = [], keys = [], env = statEnv(cs);
+    let memo = ui.statMemo; if (!memo || memo.size > 400) memo = ui.statMemo = new Map();
+    for (let k = 0, n = 0; k < R; n += P.rows[k].length, k++) {
+      base[k] = n; keys[k] = env + '|' + ref.cw.toFixed(3) + '|' + k + '|' + P.step + '|' + JSON.stringify(P.rows[k]) + '|' + P.b[k];
+      const m = memo.get(keys[k]);
+      if (m && m.ref === ref.lines[k]) { lv[k] = m.lv; m.sp.forEach(j => sp.add(n + j)); done[k] = true; }
+    }
+    let r = null, dirty = true;   // dirty：lv 改過、還沒照它量
+    if (!done.every(Boolean)) {
+      // 寫法 3：比整行還寬的那幾塊照 2 斷，再量一次（記著的行照記的寫）
+      r = statPut(st, statHtml(P, lv, sp), pd); dirty = false;
+      const sp0 = sp.size;
+      r.over.forEach((a, k) => { if (!done[k]) a.forEach(e => { if (e.dataset.u) sp.add(+e.dataset.u); }); });
+      if (sp.size > sp0) r = statPut(st, statHtml(P, lv, sp), pd);
+      const fresh = done.map(d => !d);
+      for (const next of [2, 1, 0]) {
+        for (let k = 0; k < R; k++) if (!done[k]) { if (r.lines[k] === ref.lines[k] && !r.over[k].length) done[k] = true; else { lv[k] = next; dirty = true; } }
+        if (done.every(Boolean)) break;
+        if (next === 2) for (let k = 0; k < R; k++) if (!done[k] && !P.rows[k].some(u => u.p2 && u.p2.length > 1)) lv[k] = 1;   // 這一行沒有可以照空白斷的名字：寫法 2 跟 3 一樣，直接試 1
+        if (next === 0) break;
+        r = statPut(st, statHtml(P, lv, sp), pd); dirty = false;
+      }
+      fresh.forEach((y, k) => { if (y) memo.set(keys[k], { ref: ref.lines[k], lv: lv[k], sp: [...sp].filter(i => i >= base[k] && i < base[k] + P.rows[k].length).map(i => i - base[k]) }); });
+    }
+    const fin = dirty ? statPut(st, statHtml(P, lv, sp), pd) : r;   // 最後量的就是現在這一種，不必再排一次
+    if (Math.abs(fin.w - ref.w) < 0.01 && Math.abs(fin.h - ref.h) < 0.01 && !fin.over.flat().length) return lv;
+    st.innerHTML = P.B; return all(0);
+  }
+  // 量版面的時候（touch.js 的 frame()、電腦的 fitTop()）照原本的寫，量完照排好的寬重挑
+  function statLoose(on) { if (!!ui.statLoose === !!on) return; ui.statLoose = !!on; ui.statSig = ''; syncStatus(); }
+  // 狀態框不是因為換字變大變小（別處改了它能多寬，量版面的 touch.js、fitTop() 以外）：下一幀照新的寬重挑。
+  // 最多半息一次（萬一字型、簡體轉換每次都差一點，不至於每幀重挑）；太快的那一次排到半息後（ui.statDue，hud() 看）
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    const st = $('status');
+    if (ui.statWH && st.offsetWidth + 'x' + st.offsetHeight !== ui.statWH) ui.statDue = Math.max(performance.now(), (ui.statROt || 0) + 500);
+  }).observe($('status'));
+  // 測試用：照現在的寬，三級各寫一次量寬高與伸出框外的片，量完放回原樣
+  function statProbe() {
+    const st = $('status'), P = ui.statP; if (!P || !st.getClientRects().length) return null;
+    const keep = st.innerHTML, m = (r) => ({ w: +r.w.toFixed(3), h: +r.h.toFixed(3), lines: r.lines, over: r.over.flat().map(e => e.textContent), t: st.textContent });
+    const L = (l) => [l, l, l], out = { lv: ui.statLv, B: m(statPut(st, P.B)) };
+    let r = statPut(st, statHtml(P, L(3))); out.W0 = m(r);
+    const sp = new Set(); r.over.flat().forEach(e => { if (e.dataset.u) sp.add(+e.dataset.u); });
+    if (sp.size) r = statPut(st, statHtml(P, L(3), sp));
+    out.W = m(r); out.S = m(statPut(st, statHtml(P, L(2)))); out.N = m(statPut(st, statHtml(P, L(1))));
+    st.innerHTML = keep;
+    return out;
   }
   function hud() {
     if (game.state !== 'reward' && !$('reward').classList.contains('hidden')) show('reward', false);   // 不在三選一就不留著三選一（v0.13.5：它曾蓋住下一關的說明卡）
@@ -1733,6 +1885,7 @@
     const ready = game.state === 'ascend';
     $('wei-bar').classList.toggle('full', ready);
     setT($('wei-num'), ready ? T('可升維', 'Ascend!', '上げられる', 'Thăng chiều!') : Math.floor(p.wei) + '%');
+    if (ui.statDue && performance.now() >= ui.statDue) { ui.statDue = 0; ui.statROt = performance.now(); ui.statSig = ''; }   // v0.14.15 狀態框能多寬變了：重挑寫法
     syncStatus();
     const fsig = ui.statSig + '|' + ui.barSig + '|' + ($('btn-view')._t || '') + '|' + [...document.querySelectorAll('#topright .hudbtns > button')].map(x => x.classList.contains('hidden') ? 0 : 1).join('') + '|' + EN.lang + '|' + VW() + 'x' + VH() + '|' + TOUCH.on;
     if (ui.fitSig !== fsig) { ui.fitSig = fsig; fitTop(); }
@@ -2740,7 +2893,7 @@
   });
 
   // ---------- 觸控（v0.13，src/touch.js） ----------
-  TOUCH.init({ game, render, T, canOrbit, toast: (s, k) => toast(s, k), blocked: () => !!ui.panel || ui.pauseOpen || game.paused, changed: () => { if (game.state === 'start') renderStart(); }, pause: () => { if ((game.state === 'play' || game.state === 'ascend') && !ui.pauseOpen && !ui.panel) setPause(true); }, statKey, statForm, statSync: syncStatus, bossSpan });   // pause：直拿時暫停（v0.13.3）；statKey、statForm、statSync、bossSpan：手機上狀態框的難度那一段挑寫法（v0.14.14）
+  TOUCH.init({ game, render, T, canOrbit, toast: (s, k) => toast(s, k), blocked: () => !!ui.panel || ui.pauseOpen || game.paused, changed: () => { if (game.state === 'start') renderStart(); }, pause: () => { if ((game.state === 'play' || game.state === 'ascend') && !ui.pauseOpen && !ui.panel) setPause(true); }, statKey, statForm, statSync: syncStatus, bossSpan, statLoose });   // pause：直拿時暫停（v0.13.3）；statKey、statForm、statSync、bossSpan：手機上狀態框的難度那一段挑寫法（v0.14.14）
 
   // ---------- 主迴圈 ----------
   let last = performance.now();
@@ -2830,5 +2983,5 @@
   if (params.get('autostart') === '1') begin(false, { prologue: params.get('pro') === '1', tutorial: params.get('tut') === '1' });
   requestAnimationFrame(frame);
 
-  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, nextStroke, sayCtx, setPause, pausePage, openCard, openSaves, goHome, begin, drill3, drill4, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, showDimCard, state: ui }, TUTOR_N: TUTOR.STEPS.length };
+  window.ZHAN = { game, render, R, ui: { openPanel, closePanel, nextStroke, sayCtx, setPause, pausePage, openCard, openSaves, goHome, begin, drill3, drill4, renderBook, toast, cn, where, strokeSvg, levelName, gridChar, renderPractice, openPractice, replayTeach, newChars, tip, slip, aimSpec, tagToast, tagClear, showDimCard, statProbe, statForce: (lv) => { ui.statForce = lv; ui.statSig = ''; }, state: ui }, TUTOR_N: TUTOR.STEPS.length };
 })();

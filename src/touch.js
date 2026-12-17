@@ -193,6 +193,8 @@
       root.classList.add('touch-land'); root.classList.toggle('tx13', x13);
       root.dataset.tdim = g.dim;
       if (g.state === 'start') { r.inset = null; r.mini = null; TOUCH.kept = null; r.layout(); return; }
+      // v0.14.15 量的時候狀態框照原本的寫（名字可能斷在字中間）：排法、紙都跟原本一模一樣；排好了（最後）再照這個寬挑不斷的寫法（ui.js 的 statPick()：寬高跟原本一樣才換）
+      if (api.statLoose) api.statLoose(true);
       // 量：版面先照新的 class 排好，再讀各塊的位置
       const rect = (el) => el && !el.classList.contains('hidden') && el.offsetParent !== null ? ROT.rect(el) : null;
       // 橫拿：右上那一排（鈕＋狀態框）不能伸到命墨條上，太長就讓狀態框折行
@@ -338,6 +340,7 @@
       }
       root.style.setProperty('--tt', top + 'px');
       r.layout();
+      if (api.statLoose) api.statLoose(false);
     },
   };
   window.TOUCH = TOUCH;

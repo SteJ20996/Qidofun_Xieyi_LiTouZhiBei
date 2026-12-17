@@ -3802,6 +3802,8 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       const st = $('status'), btns = document.querySelector('#topright .hudbtns'), P = R($('strokebar')), bars = R($('bars')), W = ROT.W(), H = ROT.H();
       // 排法各量一次（同 touch.js）：鈕不收窄、收窄各四種（鈕本來就放不下那一欄時只有收窄的四種）；疊在筆盤（連上緣 4 點）上的面積＋伸出畫面的面積
       const save = [root.classList.contains('tbtn'), root.classList.contains('tstack'), st.style.maxWidth], rr = W - P.left + 8, col = Math.max(120, rr - 14) + 'px', cap = parseFloat($('topright').style.maxWidth) || 0, arr = [];
+      // v0.14.15 狀態框照原本的寫再量（touch.js 排版面時也照原本的寫，statLoose）：現在的字是照這個寬挑好的整塊，換到別的寬折法不一樣
+      const keepH = st.innerHTML, PB = ZHAN.ui.state.statP && ZHAN.ui.state.statP.B; if (PB) st.innerHTML = PB;
       root.classList.remove('tbtn', 'tstack'); st.style.maxWidth = '';
       const forced = !!(cap && R(btns).width > cap + 0.5);
       for (const tb of forced ? [true] : [false, true]) for (const [stack, sw] of [[false, ''], [false, col], [true, ''], [true, col]]) {
@@ -3810,6 +3812,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
         arr.push({ tb, stack, sw, ok, cost: ok ? 0 : ov(q, { left: P.left, top: P.top - 4, right: P.right, bottom: P.bottom }) + q.width * Math.max(0, q.bottom - H) + q.height * Math.max(0, -q.left) });
       }
       root.classList.toggle('tbtn', save[0]); root.classList.toggle('tstack', save[1]); st.style.maxWidth = save[2];
+      if (PB) st.innerHTML = keepH;
       const q = R(st), b = R(btns), pick = arr.findIndex(a => a.tb === save[0] && a.stack === save[1] && a.sw === save[2]);
       const bs = [...btns.querySelectorAll('button')].filter(x => !x.classList.contains('hidden'));
       // 筆盤的每一顆鍵：鍵心與上緣往下 4 點（左、中、右）都點得到那一顆（狀態框疊上來也不擋）
@@ -3885,6 +3888,8 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       const l = I.l, rr = I.r, b = I.b, W0 = Math.max(60, W - l - rr), cap = parseFloat($('topright').style.maxWidth) || 0;
       const tOf = () => Math.max(0, ...[$('bars'), st, btns].map(R).filter(q => q && q.right > l + 1 && q.left < W - rr - 1).map(q => q.bottom)) + 6;
       const save = [root.classList.contains('tbtn'), root.classList.contains('tstack'), st.style.maxWidth], col = Math.max(120, rr - 14) + 'px';
+      // v0.14.15 狀態框照原本的寫再量（同上 M12）
+      const keepH = st.innerHTML, PB = ZHAN.ui.state.statP && ZHAN.ui.state.statP.B; if (PB) st.innerHTML = PB;
       root.classList.remove('tbtn', 'tstack'); st.style.maxWidth = '';
       const forced = !!(cap && R(btns).width > cap + 0.5);
       let old = null;
@@ -3895,6 +3900,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
         if (!old || (ok ? !old.ok || t < old.t - 1 : !old.ok && (cost < old.cost - 1 || (cost <= old.cost + 1 && t < old.t - 1)))) old = { ok, cost, t, st: q && [q.left, q.top, q.right, q.bottom] };
       }
       root.classList.toggle('tbtn', save[0]); root.classList.toggle('tstack', save[1]); st.style.maxWidth = save[2];
+      if (PB) st.innerHTML = keepH;
       const Hold = Math.max(60, H - old.t - b), Told = Math.max(8, Math.min(W0 / 24, Hold / 14)), oyOld = old.t + Math.max(0, (Hold - 14 * Told) / 2);
       // 畫出來的紙：一二維 24 格、三四維中間 14 格（零維只量大小）；命墨維、狀態框、右上的鈕橫向碰到它（左右各留 8 點）就要整個在紙上緣再上面 6 點
       const half = (g.dim >= 3 ? 14 : 24) / 2, cx = rd.ox + 12 * rd.T, x0 = cx - half * rd.T - 8, x1 = cx + half * rd.T + 8;
@@ -4098,6 +4104,114 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       if (dn !== null || formOf(c) !== 2) out.push('cancelled: ' + dn + ' ' + c.seg);
       same(a, c, out, 'cancelled:', false);
       ok('v0.14.14 …scheduling from the pause panel for real (Pixel 9, Vietnamese, Beginner, 3D: “Đổi sang Lô hỏa thuần thanh từ màn sau”) writes “Nhập môn → …” and the paper stays 13.7 px a cell; clicking Beginner again cancels it and restores the plain name', out.length === 0, out.length ? out : [a.T, b.seg, c.seg]);
+      errs.push(...t.errs); await t.ctx.close();
+    }
+    ok('…no page errors', errs.length === 0, errs.slice(0, 3));
+  }
+  // ---- v0.14.15 狀態框裡的名字不斷在字中間（§2.74，使用者：「要的 一次改好」）：狀態框切成幾塊（地名照「 · 」切開的每一段、陣、敵的數、難度名字、「（下一關」、眼觀六路），
+  //      每一行各挑一種寫法（3 每一塊整塊、2 外文照空白斷、1 數與「·」照原本斷、0 原本），挑折的行數跟原本一樣的最嚴那一級，整個寬高跟原本一點不差才用：
+  //      紙、排法、右上的鈕、--tt 跟照原本寫（statForce(0)）一模一樣，字一字不差；原本斷在字中間的名字不斷；擺不下的照原本（第一代 SE 英文莫比烏斯環「Chapter」「2」：不斷就多一行）；
+  //      電腦 900×540 越南文序章的紙照舊一格 23.43 點（地名一段一段整塊會多一行）；別處改了狀態框多寬，半息內照新的寬重挑。
+  //      比的是兩次整個重排（TOUCH.sig、TOUCH.ctx、fitSig 都清掉）：開場那一刻手機右上那一欄的寬有時差幾點、整個重排以後才對（v0.14.14 也一樣，字型晚到；紙不受影響），開場那一刻只查字與伸出框外 ----
+  {
+    const bad = [], seen = [], errs = [];
+    // [裝置（電腦寫 'desk 寬x高'；'iPhone 13' 是直拿、轉成橫的）, 文字, 網址, 現在的難度, 下一關的難度, 原本斷開、這一版不准斷的字, 照原本寫（擺不下或不折行）, 紙一格幾點, 原本有一行從「·」起、這一版沒有,
+    //  這一版要整塊的字（原本不一定斷：眼觀六路的名字原本就在一行的，不准改成斷開）]
+    const CASES = [
+      ['iPhone SE landscape', 'hant', 'dim=1&page=0', 'hard', null, ['爐火純青'], false, 0, true],   // 原本「爐火純」「青」、「第一段」後面換行、下一行從「· 起」起
+      ['iPhone SE landscape', 'hans', 'dim=1&page=0', 'hard', null, ['炉火纯青']],   // 簡體在顯示那一層轉
+      ['iPhone SE (3rd gen) landscape', 'ja', 'dim=3&page=0', 'normal', null, ['坤（こん）']],
+      ['Galaxy S9+ landscape', 'hant', 'dim=4&page=0', 'normal', null, ['樣板']],
+      ['iPhone SE landscape', 'hant', 'dim=3&page=0', 'story', null, ['第一胞', '故事']],
+      ['iPhone SE landscape', 'ja', 'dim=2&page=2', 'story', null, ['メビウスの帯']],
+      ['iPhone SE landscape', 'hant', 'dim=2&page=2', 'hard', 'story', ['莫比烏斯環']],   // 排了下一關（難度那一段是 v0.14.14 的寫法）
+      ['Moto G4 landscape', 'vi', 'dim=3&page=0', 'easy', null, ['0／6'], false, 0, false, ['Nhãn quan lục lộ']],   // 原本「Nhãn quan lục lộ 0／」「6」：數整塊、名字也整塊（在兩塊之間換行）
+      // 原本就是「Nhãn quan lục lộ」「0／6」：照舊，名字不准斷成「Nhãn quan」「lục lộ 0／6」（初版眼觀六路名字連著數是一整塊，放不下就斷在名字中間）；地名的「Chương 3」不斷
+      ['iPhone 13 landscape', 'vi', 'dim=3&page=0', 'easy', null, [], false, 0, false, ['Nhãn quan lục lộ', '0／6', 'Chương 3']],
+      ['iPhone 13', 'hant', 'dim=1&page=0', 'hard', null, ['爐火純青'], false, 0, true],   // 直拿轉橫
+      ['iPhone SE landscape', 'en', 'dim=2&page=2', 'easy', null, [], true],
+      ['desk 900x540', 'vi', 'pro=1', 'easy', null, [], true, 23.429],
+      ['desk 1280x720', 'ja', 'dim=1&page=0', 'story', 'hard', [], true]];
+    // 狀態框每一行（畫面上的一行）的字、版面（紙、排法、鈕、--tt）、伸出框外的塊
+    const M15 = () => {
+      const $ = (id) => document.getElementById(id), root = document.documentElement, rd = ZHAN.render, st = $('status'), rot = ROT.on();
+      const lines = [], it = document.createNodeIterator(st, NodeFilter.SHOW_TEXT); let n;
+      while ((n = it.nextNode())) for (let i = 0; i < n.data.length; i++) {
+        const rg = document.createRange(); rg.setStart(n, i); rg.setEnd(n, i + 1);
+        const z = [...rg.getClientRects()].find(z => z.width > 0 && z.height > 0); if (!z) continue;
+        const y = rot ? innerWidth - z.right + z.width / 2 : z.top + z.height / 2;   // 轉過的畫面：畫面的上緣是螢幕的右邊
+        let L = lines.find(l => Math.abs(l.y - y) < 5); if (!L) lines.push(L = { y, s: '' }); L.s += n.data[i];
+      }
+      lines.sort((a, b) => a.y - b.y);
+      const cs = getComputedStyle(st), cw = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const R4 = (b) => b ? [b.left, b.top, b.right, b.bottom].map(v => Math.round(v * 100) / 100) : null, Rc = (el) => el && el.offsetParent !== null && !el.classList.contains('hidden') ? ROT.rect(el) : null;
+      return { lv: ZHAN.ui.state.statLv, rows: lines.map(l => l.s.replace(/\u00a0/g, ' ').trim()), txt: st.textContent, st: R4(Rc(st)), btn: R4(Rc(document.querySelector('#topright .hudbtns'))),
+        T: +rd.T.toFixed(3), ox: +rd.ox.toFixed(2), oy: +rd.oy.toFixed(2), t: rd.inset ? +rd.inset.t.toFixed(2) : null, tt: getComputedStyle(root).getPropertyValue('--tt'),
+        stack: root.classList.contains('tstack'), tbtn: root.classList.contains('tbtn'), sw: st.style.maxWidth, over: [...st.querySelectorAll('.nw')].filter(e => e.offsetWidth > cw + 0.5).map(e => e.textContent) };
+    };
+    const frames = (p, n) => p.evaluate((n) => new Promise(res => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n || 8);
+    const LAY = ['st', 'btn', 'T', 'ox', 'oy', 't', 'tt', 'stack', 'tbtn', 'sw'];
+    const differ = (x, y) => LAY.filter(k => JSON.stringify(x[k]) !== JSON.stringify(y[k])).map(k => k + ' ' + JSON.stringify(x[k]) + ' vs ' + JSON.stringify(y[k]));
+    const cut = (r, w) => r.txt.replace(/\u00a0/g, ' ').includes(w) && !r.rows.some(x => x.includes(w));   // 這幾個字在狀態框裡、可是不在同一行
+    // 整個重排一次（f：照哪一級寫，undefined 照挑的）；mem：'cold' 記著的全丟掉，'row1' 只丟第二行（陣、敵、難度）記著的——打仗時敵的數一變就是這樣
+    const fresh = (p, f, mem) => p.evaluate(([f, mem]) => {
+      if (f !== null) ZHAN.ui.statForce(f);
+      const m = ZHAN.ui.state.statMemo;
+      if (mem === 'cold') ZHAN.ui.state.statMemo = null; else if (mem === 'row1' && m) for (const k of [...m.keys()]) if (k.split('|')[2] === '1') m.delete(k);
+      TOUCH.sig = ''; TOUCH.ctx = ''; ZHAN.ui.state.fitSig = '';
+    }, [f, mem]);
+    for (const [dev, lang, q, X, Y, names, orig, T0, dot, keep] of CASES) {
+      const desk = dev.startsWith('desk '), wh = desk ? dev.slice(5).split('x').map(Number) : null;
+      const t = await page8(desk ? { viewport: { width: wh[0], height: wh[1] } } : devs8[dev], lang, '?autostart=1' + (desk ? '' : '&touch=1') + '&diff=' + X + '&' + q), p = t.p, out = [];
+      const name = dev.replace(' landscape', '') + ' ' + lang + ' ' + q + ' ' + X + (Y ? '→' + Y : '');
+      await p.waitForTimeout(1200);
+      await p.evaluate(() => { ZHAN.ui.closePanel(); const g = ZHAN.game; if (g.tutor) TUTOR.skip(g); if (g.dim === 3 && g.run && !g.run.six) g.run.six = [0, 0, 0, 0, 0, 0]; });
+      if (Y) await p.evaluate((y) => { ZHAN.game.run.diffNext = y; }, Y);
+      await p.evaluate(() => ZHAN.ui.setPause(true)); await frames(p, 12);
+      const a = await p.evaluate(M15);   // 開場那一刻
+      await fresh(p, 0); await frames(p, 10);   // 照原本寫，整個重排
+      const b = await p.evaluate(M15);
+      await fresh(p, undefined); await frames(p, 10);   // 照挑的，整個重排
+      const c = await p.evaluate(M15);
+      await fresh(p, null, 'cold'); await frames(p, 10);   // 再整個重排一次，記著的寫法全丟掉
+      const d = await p.evaluate(M15);
+      await fresh(p, null, 'row1'); await frames(p, 10);   // 再一次，只有第二行重挑（第一、三行照記的）
+      const e = await p.evaluate(M15);
+      if (!b.lv || b.lv.join('') !== '000') out.push('statForce(0) did not write the original (' + JSON.stringify(b.lv) + ')');
+      const d1 = differ(c, b); if (d1.length) out.push('layout differs from the original: ' + d1.join('; '));
+      if (c.txt !== b.txt || a.txt !== b.txt) out.push('text differs from the original: ' + JSON.stringify(c.txt) + ' vs ' + JSON.stringify(b.txt));
+      const d2 = differ(c, d); if (d2.length || JSON.stringify(c.rows) !== JSON.stringify(d.rows) || JSON.stringify(c.lv) !== JSON.stringify(d.lv)) out.push('laid out again without the remembered picks it changed: ' + d2.join('; ') + ' ' + JSON.stringify(c.lv) + ' ' + JSON.stringify(d.lv) + ' ' + JSON.stringify(d.rows));
+      const d3 = differ(e, d); if (d3.length || JSON.stringify(e.rows) !== JSON.stringify(d.rows) || JSON.stringify(e.lv) !== JSON.stringify(d.lv)) out.push('picking only the second line again it changed: ' + d3.join('; ') + ' ' + JSON.stringify(e.lv) + ' ' + JSON.stringify(e.rows));
+      if (a.over.length || c.over.length) out.push('a block sticks out of the status: ' + JSON.stringify(a.over.concat(c.over)));
+      for (const w of names) { if (cut(c, w)) out.push(JSON.stringify(w) + ' split'); if (!cut(b, w)) out.push(JSON.stringify(w) + ' was not split in the original either (the case tests nothing)'); }
+      for (const w of keep || []) { if (!c.txt.replace(/\u00a0/g, ' ').includes(w)) out.push(JSON.stringify(w) + ' is not in the status'); else if (cut(c, w)) out.push(JSON.stringify(w) + ' split (it should stay on one line)'); }
+      if (dot && (c.rows.some(x => x.startsWith('·')) || !b.rows.some(x => x.startsWith('·')))) out.push('a line still starts with “·” (or none did in the original): ' + JSON.stringify(c.rows));
+      if (orig && JSON.stringify(c.rows) !== JSON.stringify(b.rows)) out.push('expected the original lines ' + JSON.stringify(b.rows) + ', got ' + JSON.stringify(c.rows));
+      if (T0 && Math.abs(c.T - T0) > 0.001) out.push('paper ' + c.T + ' (expected ' + T0 + ')');
+      seen.push(name + ' ' + JSON.stringify(c.lv) + ' ' + JSON.stringify(b.rows) + ' → ' + JSON.stringify(c.rows));
+      if (out.length) bad.push(name + ': ' + out.join(', '));
+      errs.push(...t.errs); await t.ctx.close();
+    }
+    ok('v0.14.15 the status no longer splits a name mid-word: each line picks the strictest of four ways that wraps to as many lines as before (blocks whole, foreign names at spaces, counts and “·” as before, the original), and only if the whole box keeps its width and height to 0.01 px — so the paper, the arrangement, the top-right buttons and --tt match a status written the original way (statForce(0)) exactly, and the text is the same to the letter; “爐火純青” (and no line starting with “·”), “炉火纯青”, “坤（こん）”, “樣板”, “第一胞”, “故事”, “メビウスの帯”, “莫比烏斯環” and Vietnamese “0／6” stay whole on first-gen SE, third-gen SE, Galaxy S9+, Moto G4 and a rotated iPhone 13; the Vietnamese “Eyes on Six Roads” name stays on one line with “0／6” under it (Moto G4, iPhone 13, where it never broke, with “Chương 3” whole too); where keeping a name whole takes another line it stays as before (first-gen SE English “Chapter” “2”); 900×540 Vietnamese prologue keeps 23.43 px a cell; laid out again it stays the same, also with the remembered picks thrown away or with only the second line picked afresh; no block sticks out of the box', bad.length === 0, bad.length ? bad : seen);
+    // 別處改了狀態框能多寬（不是 touch.js、fitTop() 排的）：狀態框一變大小，半息內照新的寬重挑，寬高照舊跟照原本寫一樣
+    {
+      const t = await page8({ viewport: { width: 1280, height: 720 } }, 'hant', '?autostart=1&diff=hard&dim=2&page=0'), p = t.p, out = [];
+      await p.waitForTimeout(1200);
+      await p.evaluate(() => { ZHAN.ui.closePanel(); const g = ZHAN.game; if (g.tutor) TUTOR.skip(g); ZHAN.ui.setPause(true); });
+      await frames(p, 12);
+      const a = await p.evaluate(M15);
+      await p.evaluate(() => { document.getElementById('status').style.maxWidth = '110px'; });
+      await p.waitForTimeout(800);
+      const b = await p.evaluate(M15);
+      await p.evaluate(() => ZHAN.ui.statForce(0)); await frames(p, 6);
+      const c = await p.evaluate(M15);
+      await p.evaluate(() => ZHAN.ui.statForce(undefined)); await frames(p, 6);
+      if (a.rows.length > 2) out.push('the wide status already wraps: ' + JSON.stringify(a.rows));
+      if (JSON.stringify(b.lv) === JSON.stringify(a.lv) || b.lv.join('') === '000') out.push('not picked again at the new width: ' + JSON.stringify(a.lv) + ' → ' + JSON.stringify(b.lv));
+      if (JSON.stringify(b.st) !== JSON.stringify(c.st) || b.txt !== c.txt) out.push('the re-picked status is not the size of the original at 110 px: ' + JSON.stringify(b.st) + ' vs ' + JSON.stringify(c.st));
+      if (b.over.length) out.push('a block sticks out: ' + JSON.stringify(b.over));
+      for (const w of ['第二章', '正面', '爐火純青']) { if (cut(b, w)) out.push(JSON.stringify(w) + ' split at 110 px'); if (!cut(c, w)) out.push(JSON.stringify(w) + ' was not split in the original at 110 px either'); }
+      ok('v0.14.15 …narrowed from elsewhere (110 px on a 1280×720 desktop, Chinese 2D), the status is picked again within 0.8 s at the new width, the size of a status written the original way, with “第二章”, “正面”, “爐火純青” whole', out.length === 0, out.length ? out : [a.rows, b.lv, b.rows, c.rows]);
       errs.push(...t.errs); await t.ctx.close();
     }
     ok('…no page errors', errs.length === 0, errs.slice(0, 3));
