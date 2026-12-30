@@ -1741,7 +1741,7 @@
       const st = $('status');
       st.toggleAttribute('data-noconv', EN.on);
       ui.statP = P;
-      ui.statLv = ui.statLoose ? (st.innerHTML = P.B, [0, 0, 0]) : statPick(st, P);
+      ui.statLv = ui.statLoose ? (statSet(st, P.B), [0, 0, 0]) : statPick(st, P);
       ui.statWH = st.offsetWidth + 'x' + st.offsetHeight;
     }
   }
@@ -1796,13 +1796,15 @@
   // 寫一次、量狀態框的寬高、每一行（<br> 隔開）折成幾行、每一行有沒有哪一片比整行還寬（white-space: nowrap 會伸出框外）
   // pd：狀態框左右的內距（一次挑寫法只讀一次）；回傳的 cw 是字能排多寬
   const statPad = (st, cs) => { cs = cs || getComputedStyle(st); return parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); };
-  function statPut(st, h, pd) {
-    st.innerHTML = h;
+  function statPut(st, h, pd) { statSet(st, h); return statMeas(st, pd); }
+  // 重寫狀態框：先放掉 statSeps 釘住的寬（v0.14.16），量的是字自己排出來的寬
+  function statSet(st, h) { if (st.style.minWidth) st.style.minWidth = ''; ui.statPin = null; st.innerHTML = h; }
+  function statMeas(st, pd) {   // 照現在框裡的字量（v0.14.16 拆出來：換行處的「·」藏起來、拿掉以後照樣量，不重寫）
     const q = st.getBoundingClientRect(), cw = st.clientWidth - (pd === undefined ? statPad(st) : pd);
     const ys = [[]], over = [[]], wk = document.createTreeWalker(st, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT), rg = document.createRange(), rot = ROT.on();
     let nd;
     while ((nd = wk.nextNode())) {
-      if (nd.nodeType === 1) { if (nd.tagName === 'BR') { ys.push([]); over.push([]); } else if (nd.classList.contains('nw') && nd.offsetWidth > cw + 0.5) over[over.length - 1].push(nd); continue; }
+      if (nd.nodeType === 1) { if (nd.tagName === 'BR') { if (!nd.classList.contains('sb')) { ys.push([]); over.push([]); } } else if (nd.classList.contains('nw') && nd.offsetWidth > cw + 0.5) over[over.length - 1].push(nd); continue; }
       if (!nd.data.trim()) continue;
       rg.selectNodeContents(nd);
       for (const z of rg.getClientRects()) if (z.width > 0 && z.height > 0) ys[ys.length - 1].push(rot ? innerWidth - z.right : z.top);   // 轉過的畫面：畫面的上緣是螢幕的右邊（ROT.rect）
@@ -1821,9 +1823,10 @@
   const statEnv = (cs) => [EN.lang, window.I18N && I18N.hans ? 1 : 0, cs.font, cs.letterSpacing, cs.wordSpacing, TOUCH.on ? 1 : 0, ROT.on() ? 1 : 0, VW() + 'x' + VH(), window.devicePixelRatio, ui.hz || 1].join(',');
   function statPick(st, P) {
     const f = ui.statForce, R = P.rows.length, all = (l) => Array.from({ length: 3 }, (_, r) => r < R ? l : 0), cs = getComputedStyle(st), pd = statPad(st, cs);
-    if (f === 0) { st.innerHTML = P.B; return all(0); }
+    if (f === 0) { statSet(st, P.B); return all(0); }
     if (f >= 1) { let r = statPut(st, statHtml(P, all(f)), pd); const sp = new Set(); if (f === 3) r.over.flat().forEach(e => { if (e.dataset.u) sp.add(+e.dataset.u); }); if (sp.size) statPut(st, statHtml(P, all(3), sp), pd); return all(f); }
     const ref = statPut(st, P.B, pd);
+    ui.statSeps = null;
     if (ref.lines.every(n => n <= 1)) return all(0);   // 原本就沒折行：沒有字斷開，照原本（只排這一次；電腦、平板多半是這樣）
     const lv = all(3), done = all(0).map((_, r) => r >= R), sp = new Set(), base = [], keys = [], env = statEnv(cs);
     let memo = ui.statMemo; if (!memo || memo.size > 400) memo = ui.statMemo = new Map();
@@ -1849,9 +1852,111 @@
       }
       fresh.forEach((y, k) => { if (y) memo.set(keys[k], { ref: ref.lines[k], lv: lv[k], sp: [...sp].filter(i => i >= base[k] && i < base[k] + P.rows[k].length).map(i => i - base[k]) }); });
     }
-    const fin = dirty ? statPut(st, statHtml(P, lv, sp), pd) : r;   // 最後量的就是現在這一種，不必再排一次
-    if (Math.abs(fin.w - ref.w) < 0.01 && Math.abs(fin.h - ref.h) < 0.01 && !fin.over.flat().length) return lv;
-    st.innerHTML = P.B; return all(0);
+    const html = statHtml(P, lv, sp), fin = dirty ? statPut(st, html, pd) : r;   // 最後量的就是現在這一種，不必再排一次
+    if (Math.abs(fin.w - ref.w) < 0.01 && Math.abs(fin.h - ref.h) < 0.01 && !fin.over.flat().length) { statSeps(st, ref, fin, html, pd); return lv; }
+    statSet(st, P.B); statSeps(st, ref, ref, P.B, pd); return all(0);
+  }
+  // v0.14.16 換行處不畫「·」（§2.75，使用者：「要的 一次改好」）：換了行本身就分開了。挑好寫法（或照原本寫）以後，看每一個「·」在不在換行的地方——
+  //   一行的開頭（前一個看得見的字在上一行）：藏起來（.sp.h，visibility: hidden：照樣佔它的位置，版面一點不動；狀態框靠右排，藏起來的那一點在左邊參差的那一側，看不出空）；
+  //   一行的結尾（後一個看得見的字在下一行）：連它前面那個空白一起拿掉（.sp.x，display: none：只藏的話右邊齊的那一側會空一塊）。
+  //     拿掉以後那一行短了一個「 ·」，原本只差不到這麼寬才換行的，下一行開頭的字就擠得上來——那它就不在換行的地方了。
+  //     所以拿掉的同時在原處放一個換行（<br class="sb">，讓下一塊照舊在下一行開頭；那一行的字不再連著下一行，整個框最寬可以多寬就少了一截——
+  //     別的行也不折的話框會變窄：所以框的寬釘在原本的寬，見下），整個量一次：每一行折的行數、寬高跟原本一點不差，
+  //     拿掉的那一點前後的字還在不同行、藏起來的還在一行的開頭，都對才留。不對（沒見過）就從頭一個一個試：先只藏行首的，行尾的先只拿掉、再拿掉並換行；
+  //     一行只有一塊的（「enemies 0 ·」），拿掉以後是它自己擠上前一行（前一行結尾的「·」也拿掉了）：前一行那一點也在原處換行。還是不行的照畫（ui.statSeps 記下幾個）。
+  //   自己一行只有一個「·」的不動（藏了是空一行，拿掉少一行）。字一個不少（textContent 照舊），只是不畫；量版面的時候（statLoose）照原本寫，不經這裡
+  const SEP = '·', SEP_Y = 6;   // 兩個字的中線差不到 6 點算同一行（「●」換了字型，中線高低差幾點）
+  // 字畫在哪一行用到才量（一個字一個 Range 量很慢：只量「·」與它前後最近的字）
+  const GLYPH = { get y() { if (this._y === undefined) this._y = this._m(this); return this._y; } };
+  function statGlyphs(st) {   // 框裡每一個字（空白不算）：{ n 文字節點, i 第幾個, c 字, y 畫面上的中線（用到才量，沒畫出來是 null）, hid 藏起來, row 第幾行（<br> 隔開） }
+    const out = [], wk = document.createTreeWalker(st, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT), rg = document.createRange(), rot = ROT.on();
+    const yOf = (g) => {
+      rg.setStart(g.n, g.i); rg.setEnd(g.n, g.i + 1);
+      for (const z of rg.getClientRects()) if (z.width > 0 && z.height > 0) return rot ? innerWidth - z.right + z.width / 2 : z.top + z.height / 2;   // 轉過的畫面：畫面的上緣是螢幕的右邊
+      return null;
+    };
+    let nd, row = 0;
+    while ((nd = wk.nextNode())) {
+      if (nd.nodeType === 1) { if (nd.tagName === 'BR' && !nd.classList.contains('sb')) row++; continue; }
+      const pe = nd.parentElement, hid = pe.classList.contains('sp') && pe.classList.contains('h');   // 藏起來（visibility: hidden）的只有行首的 .sp.h
+      for (let i = 0; i < nd.data.length; i++) {
+        const c = nd.data[i]; if (c === ' ' || c === '\u00a0') continue;
+        const g = Object.create(GLYPH); g.n = nd; g.i = i; g.c = c; g.hid = hid; g.row = row; g._m = yOf; out.push(g);
+      }
+    }
+    return out;
+  }
+  // 狀態框能多寬的條件（v0.14.16 釘住寬的時候每幀比）：觸控時 touch.js 給的最寬、電腦上 fitTop() 給的最寬（都寫在 #status 的 max-width）、排法、畫面大小、縮放、右上那一欄的寬
+  const statPinSig = (st) => { const r = document.documentElement; return [st.style.maxWidth, r.classList.contains('tstack') ? 1 : 0, r.classList.contains('tbtn') ? 1 : 0, VW() + 'x' + VH(), ui.hz || 1, r.style.getPropertyValue('--tr')].join(','); };   // 只讀寫在元素上的：getComputedStyle 會逼瀏覽器重算整頁的樣式，hud() 每幀都比
+  const sepNear = (G, k, d) => { for (let j = k + d; j >= 0 && j < G.length; j += d) { if (G[j].row !== G[k].row) return null; if (G[j].y !== null && !G[j].hid) return G[j]; } return null; };   // 同一行裡前後最近一個看得見的字
+  function statSeps(st, ref, base, html, pd) {
+    if (ui.statNoSeps) { ui.statSeps = null; return; }   // 測試用：照 v0.14.15 畫
+    const G = statGlyphs(st), cand = [], S = ui.statSeps = { h: 0, x: 0, br: 0, keep: 0, lone: 0, pin: 0 };
+    G.forEach((g, k) => {
+      if (g.c !== SEP || g.y === null) return;
+      const a = sepNear(G, k, -1), b = sepNear(G, k, 1), start = !!a && a.y < g.y - SEP_Y, end = !!b && b.y > g.y + SEP_Y;
+      if (start && end) S.lone++; else if (start || end) cand.push({ g, k: start ? 'h' : 'x' });
+    });
+    if (!cand.length) return;
+    const pin = Math.round(parseFloat(getComputedStyle(st).width) * 64) / 64 + 'px';   // 原本的寬：包起來以前量（版面剛量過，不必再排一次）
+    for (let j = cand.length - 1; j >= 0; j--) {   // 包起來：從後面包起，同一個文字節點裡前面的位置才不會跑掉
+      const c = cand[j], n = c.g.n, i = c.g.i, s = c.k === 'x' && i > 0 && (n.data[i - 1] === ' ' || n.data[i - 1] === '\u00a0') ? i - 1 : i, rg = document.createRange();
+      rg.setStart(n, s); rg.setEnd(n, i + 1); c.el = document.createElement('span'); c.el.className = 'sp'; rg.surroundContents(c.el);
+      for (const e of [c.el.previousSibling, c.el.nextSibling]) if (e && e.nodeType === 3 && !e.data) e.remove();   // 包的時候切出來的空文字節點（塊的最後一個才認得出來）
+    }
+    const set = (c, on) => {   // on：0 照畫、1 藏起來或拿掉、2 拿掉並在原處換行
+      c.on = on; c.el.classList.toggle(c.k, !!on);
+      if (on === 2 && !c.br) {   // 換行放在那一塊（.nw）外面：放在塊裡，塊跨兩行、量起來比整行還寬
+        let at = c.el; while (at.parentElement !== st && at.parentElement.classList.contains('nw') && at === at.parentElement.lastChild) at = at.parentElement;
+        c.br = document.createElement('br'); c.br.className = 'sb'; at.after(c.br);
+      }
+      else if (on !== 2 && c.br) { c.br.remove(); c.br = null; }
+    };
+    const good = () => {   // 整個量一次：行數、寬高跟原本一樣，每一個藏起來、拿掉的還在換行的地方
+      const m = statMeas(st, pd);
+      if (Math.abs(m.w - ref.w) >= 0.01 || Math.abs(m.h - ref.h) >= 0.01 || m.over.flat().length || m.lines.join() !== base.lines.join()) return false;
+      const H = statGlyphs(st);
+      return cand.every(c => {
+        if (!c.on) return true;
+        const k = H.findIndex(g => g.c === SEP && g.n.parentNode === c.el); if (k < 0) return false;
+        const a = sepNear(H, k, -1), b = sepNear(H, k, 1);
+        if (c.k === 'x') return H[k].y === null && !!a && !!b && b.y > a.y + SEP_Y;   // 拿掉的：前後兩個字在不同行
+        return H[k].y !== null && !!a && a.y < H[k].y - SEP_Y && !!b && Math.abs(b.y - H[k].y) < SEP_Y;   // 藏起來的：在一行的開頭、後面還有字
+      });
+    };
+    // 拿掉並換行，那一行就不再連著下一行，框最寬可以多寬就少了一截：別的行也不折的話，框會跟著變窄。
+    // 所以在原處換行的時候把框的寬釘在原本的寬（min-width，照算出來的寬取到 1/64 點）。
+    // 釘住的時候框不會跟著變窄：量版面的時候照原本寫（statLoose）、重寫框（statSet）都先放掉；框能多寬的條件（statPinSig）變了，hud() 也放掉、重挑
+    // 先全部藏起來、拿掉並在原處換行、釘住寬：換行都在原處、框是原本的寬，畫出來跟只拿掉一模一樣，多半一次就成（只排一次版面）；
+    // 釘住的寬用不到也留著（框照樣是原本的寬；試著放掉要多排一次）。不成（沒見過）才從頭一個一個試
+    cand.forEach(c => set(c, c.k === 'x' ? 2 : 1));
+    if (cand.some(c => c.k === 'x')) st.style.minWidth = pin;
+    let ok = good();
+    if (!ok) {   // 沒見過：放掉，從頭一個一個試
+      st.style.minWidth = '';
+      cand.forEach(c => set(c, 1));
+      ok = good();   // 只拿掉、不換行、不釘
+      if (!ok) {   // 先只藏行首的，再一個一個試行尾的（先只拿掉，再拿掉並換行）
+        st.style.minWidth = pin;
+        cand.forEach(c => { if (c.k === 'x') set(c, 0); });
+        ok = good();
+        if (!ok) cand.forEach(c => set(c, 0));
+        else for (const c of cand) if (c.k === 'x') {
+          set(c, 1); if (good()) continue;
+          set(c, 2); if (good()) continue;
+          // 這一行只有一塊（「enemies 0 ·」）：少了「 ·」它自己就擠得上前一行（前一行結尾的「·」已經拿掉了，「wave ●●」後面空出來）。
+          // 前一行拿掉的那一點也在原處換行，這一塊就留在這一行
+          const up = cand.filter(d => d !== c && d.k === 'x' && d.on === 1 && d.g.row === c.g.row);
+          up.forEach(d => set(d, 2)); if (up.length && good()) continue;
+          up.forEach(d => set(d, 1)); set(c, 0); ok = good();
+        }
+      }
+      if (ok && st.style.minWidth) { st.style.minWidth = ''; if (!good()) st.style.minWidth = pin; }   // 用不到釘住的寬就放掉
+    }
+    if (!ok && !good()) { statSet(st, html); cand.forEach(c => { c.on = 0; }); }   // 包了一層就不一樣（沒見過）：放回原樣
+    if (!ok || !cand.some(c => c.on)) st.style.minWidth = '';
+    ui.statPin = st.style.minWidth ? statPinSig(st) : null; S.pin = ui.statPin ? 1 : 0;
+    cand.forEach(c => { if (!c.on) S.keep++; else S[c.k]++; if (c.on === 2) S.br++; });
   }
   // 量版面的時候（touch.js 的 frame()、電腦的 fitTop()）照原本的寫，量完照排好的寬重挑
   function statLoose(on) { if (!!ui.statLoose === !!on) return; ui.statLoose = !!on; ui.statSig = ''; syncStatus(); }
@@ -1864,13 +1969,13 @@
   // 測試用：照現在的寬，三級各寫一次量寬高與伸出框外的片，量完放回原樣
   function statProbe() {
     const st = $('status'), P = ui.statP; if (!P || !st.getClientRects().length) return null;
-    const keep = st.innerHTML, m = (r) => ({ w: +r.w.toFixed(3), h: +r.h.toFixed(3), lines: r.lines, over: r.over.flat().map(e => e.textContent), t: st.textContent });
+    const keep = st.innerHTML, pinW = st.style.minWidth, pinS = ui.statPin, m = (r) => ({ w: +r.w.toFixed(3), h: +r.h.toFixed(3), lines: r.lines, over: r.over.flat().map(e => e.textContent), t: st.textContent });
     const L = (l) => [l, l, l], out = { lv: ui.statLv, B: m(statPut(st, P.B)) };
     let r = statPut(st, statHtml(P, L(3))); out.W0 = m(r);
     const sp = new Set(); r.over.flat().forEach(e => { if (e.dataset.u) sp.add(+e.dataset.u); });
     if (sp.size) r = statPut(st, statHtml(P, L(3), sp));
     out.W = m(r); out.S = m(statPut(st, statHtml(P, L(2)))); out.N = m(statPut(st, statHtml(P, L(1))));
-    st.innerHTML = keep;
+    st.innerHTML = keep; st.style.minWidth = pinW; ui.statPin = pinS;
     return out;
   }
   function hud() {
@@ -1885,6 +1990,7 @@
     const ready = game.state === 'ascend';
     $('wei-bar').classList.toggle('full', ready);
     setT($('wei-num'), ready ? T('可升維', 'Ascend!', '上げられる', 'Thăng chiều!') : Math.floor(p.wei) + '%');
+    if (ui.statPin && ui.statPin !== statPinSig($('status'))) { $('status').style.minWidth = ''; ui.statPin = null; ui.statSig = ''; }   // v0.14.16 釘住了寬，框能多寬的條件變了：放掉、重挑
     if (ui.statDue && performance.now() >= ui.statDue) { ui.statDue = 0; ui.statROt = performance.now(); ui.statSig = ''; }   // v0.14.15 狀態框能多寬變了：重挑寫法
     syncStatus();
     const fsig = ui.statSig + '|' + ui.barSig + '|' + ($('btn-view')._t || '') + '|' + [...document.querySelectorAll('#topright .hudbtns > button')].map(x => x.classList.contains('hidden') ? 0 : 1).join('') + '|' + EN.lang + '|' + VW() + 'x' + VH() + '|' + TOUCH.on;

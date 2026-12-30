@@ -4007,7 +4007,9 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       const nm = (k) => !k ? '' : EN.lang === 'en' ? R.DIFF[k].en : EN.lang === 'ja' ? R.DIFF[k].ja : EN.lang === 'vi' ? R.DIFF[k].vi : I18N.t(R.DIFF[k].name);
       const A = nm(g.run.diff), B = nm(g.run.diffNext);
       const long = !B ? A : A + (EN.lang === 'en' ? ' (next: ' + B + ')' : EN.lang === 'ja' ? '（次の面 ' + B + '）' : EN.lang === 'vi' ? ' (màn sau: ' + B + ')' : I18N.t('（下一關 ') + B + '）');
-      const row = (st.innerText.split('\n')[1] || '').replace(/\s+/g, ' ').trim(), seg = row.slice(row.lastIndexOf(' · ') + 3);
+      // 第二行（陣、敵、難度）：照原本的 <br> 分行、連 v0.14.16 換行處不畫的「·」一起讀（那一版在換行的地方另放 <br class="sb">、innerText 也不帶拿掉的「·」）
+      const rowsOf = () => { const out = [''], wk = document.createTreeWalker(st, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT); let n; while ((n = wk.nextNode())) { if (n.nodeType === 1) { if (n.tagName === 'BR' && !n.classList.contains('sb')) out.push(''); continue; } out[out.length - 1] += n.data; } return out.map(x => x.replace(/\s+/g, ' ').trim()); };
+      const row = rowsOf()[1] || '', seg = row.slice(row.lastIndexOf(' · ') + 3);
       const tt = parseFloat(getComputedStyle(root).getPropertyValue('--tt')) || 0, toastTop = parseFloat($('toasts').style.top) || 0;
       // 狀態框橫跨紙那一塊（l 到 W − r）時，--tt 要在它底下（教程框、正上方的提示、成就卡照 --tt 擺）
       const over = !!(q && I && q.right > I.l + 1 && q.left < W - I.r - 1);
@@ -4139,13 +4141,14 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       while ((n = it.nextNode())) for (let i = 0; i < n.data.length; i++) {
         const rg = document.createRange(); rg.setStart(n, i); rg.setEnd(n, i + 1);
         const z = [...rg.getClientRects()].find(z => z.width > 0 && z.height > 0); if (!z) continue;
+        if (getComputedStyle(n.parentElement).visibility === 'hidden') continue;   // v0.14.16 換行處藏起來的「·」（照樣佔位置、不畫）
         const y = rot ? innerWidth - z.right + z.width / 2 : z.top + z.height / 2;   // 轉過的畫面：畫面的上緣是螢幕的右邊
         let L = lines.find(l => Math.abs(l.y - y) < 5); if (!L) lines.push(L = { y, s: '' }); L.s += n.data[i];
       }
       lines.sort((a, b) => a.y - b.y);
       const cs = getComputedStyle(st), cw = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const R4 = (b) => b ? [b.left, b.top, b.right, b.bottom].map(v => Math.round(v * 100) / 100) : null, Rc = (el) => el && el.offsetParent !== null && !el.classList.contains('hidden') ? ROT.rect(el) : null;
-      return { lv: ZHAN.ui.state.statLv, rows: lines.map(l => l.s.replace(/\u00a0/g, ' ').trim()), txt: st.textContent, st: R4(Rc(st)), btn: R4(Rc(document.querySelector('#topright .hudbtns'))),
+      return { lv: ZHAN.ui.state.statLv, seps: ZHAN.ui.state.statSeps, rows: lines.map(l => l.s.replace(/\u00a0/g, ' ').trim()), txt: st.textContent, st: R4(Rc(st)), btn: R4(Rc(document.querySelector('#topright .hudbtns'))),
         T: +rd.T.toFixed(3), ox: +rd.ox.toFixed(2), oy: +rd.oy.toFixed(2), t: rd.inset ? +rd.inset.t.toFixed(2) : null, tt: getComputedStyle(root).getPropertyValue('--tt'),
         stack: root.classList.contains('tstack'), tbtn: root.classList.contains('tbtn'), sw: st.style.maxWidth, over: [...st.querySelectorAll('.nw')].filter(e => e.offsetWidth > cw + 0.5).map(e => e.textContent) };
     };
@@ -4153,6 +4156,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
     const LAY = ['st', 'btn', 'T', 'ox', 'oy', 't', 'tt', 'stack', 'tbtn', 'sw'];
     const differ = (x, y) => LAY.filter(k => JSON.stringify(x[k]) !== JSON.stringify(y[k])).map(k => k + ' ' + JSON.stringify(x[k]) + ' vs ' + JSON.stringify(y[k]));
     const cut = (r, w) => r.txt.replace(/\u00a0/g, ' ').includes(w) && !r.rows.some(x => x.includes(w));   // 這幾個字在狀態框裡、可是不在同一行
+    const bare = (rows) => rows.map(x => x.replace(/^· ?/, '').replace(/ ?·$/, ''));   // 一行頭尾的「·」拿掉（v0.14.16 換行處不畫）
     // 整個重排一次（f：照哪一級寫，undefined 照挑的）；mem：'cold' 記著的全丟掉，'row1' 只丟第二行（陣、敵、難度）記著的——打仗時敵的數一變就是這樣
     const fresh = (p, f, mem) => p.evaluate(([f, mem]) => {
       if (f !== null) ZHAN.ui.statForce(f);
@@ -4186,7 +4190,7 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       for (const w of names) { if (cut(c, w)) out.push(JSON.stringify(w) + ' split'); if (!cut(b, w)) out.push(JSON.stringify(w) + ' was not split in the original either (the case tests nothing)'); }
       for (const w of keep || []) { if (!c.txt.replace(/\u00a0/g, ' ').includes(w)) out.push(JSON.stringify(w) + ' is not in the status'); else if (cut(c, w)) out.push(JSON.stringify(w) + ' split (it should stay on one line)'); }
       if (dot && (c.rows.some(x => x.startsWith('·')) || !b.rows.some(x => x.startsWith('·')))) out.push('a line still starts with “·” (or none did in the original): ' + JSON.stringify(c.rows));
-      if (orig && JSON.stringify(c.rows) !== JSON.stringify(b.rows)) out.push('expected the original lines ' + JSON.stringify(b.rows) + ', got ' + JSON.stringify(c.rows));
+      if (orig && JSON.stringify(bare(c.rows)) !== JSON.stringify(bare(b.rows))) out.push('expected the original lines ' + JSON.stringify(b.rows) + ', got ' + JSON.stringify(c.rows));
       if (T0 && Math.abs(c.T - T0) > 0.001) out.push('paper ' + c.T + ' (expected ' + T0 + ')');
       seen.push(name + ' ' + JSON.stringify(c.lv) + ' ' + JSON.stringify(b.rows) + ' → ' + JSON.stringify(c.rows));
       if (out.length) bad.push(name + ': ' + out.join(', '));
@@ -4213,6 +4217,89 @@ ok('touch (v0.13.1): on a desktop the Beginner description has no phone note', a
       for (const w of ['第二章', '正面', '爐火純青']) { if (cut(b, w)) out.push(JSON.stringify(w) + ' split at 110 px'); if (!cut(c, w)) out.push(JSON.stringify(w) + ' was not split in the original at 110 px either'); }
       ok('v0.14.15 …narrowed from elsewhere (110 px on a 1280×720 desktop, Chinese 2D), the status is picked again within 0.8 s at the new width, the size of a status written the original way, with “第二章”, “正面”, “爐火純青” whole', out.length === 0, out.length ? out : [a.rows, b.lv, b.rows, c.rows]);
       errs.push(...t.errs); await t.ctx.close();
+    }
+    // ---- v0.14.16 換行處不畫「·」（§2.75，使用者：「要的 一次改好」）：一行開頭的藏起來（照樣佔位置）、一行結尾的連前面的空白拿掉；
+    //      拿掉以後下一行開頭的字擠得上來的（原本差不到一個「 ·」寬才換行），拿掉並在原處換行（<br class="sb">）。狀態框的框、紙、排法、鈕、--tt
+    //      跟照原本寫（statForce(0)）一模一樣，字一字不差（textContent），每一行還是斷在同一處（跟照 v0.14.15 畫（statNoSeps）比，只差頭尾的「·」）----
+    {
+      const bad = [], seen = [], kinds = { h: 0, x: 0, br: 0, pin: 0 };
+      // [裝置, 文字, 網址, 現在的難度, 下一關的難度, 至少要有的（h 行首藏、x 行尾拿掉、br 拿掉並換行、pin 框的寬釘在原本的寬）, 開場等幾毫秒才停（預設 1200）]
+      const C16 = [
+        ['iPhone 13 landscape', 'hant', 'dim=1&page=0', 'hard', null, ['x', 'br']],   // 「卷一 · 第一章 ·」「第一段 · 起」：拿掉「第一段」就擠得上來，在原處換行
+        ['Moto G4 landscape', 'vi', 'dim=4&page=1', 'easy', null, ['x', 'br']],   // 「Đoạn 2 · Dạo ·」「bản thử」
+        ['Moto G4 landscape', 'ja', 'dim=3&page=1', 'story', null, ['h']],   // 「巻一 · 第三章 · 第二胞」「· 震（しん）· 雷」
+        ['Moto G4 landscape', 'hant', 'dim=3&page=1', 'normal', null, ['x', 'br', 'pin']],   // 「卷一 · 第三章 · 第二胞 · 震 ·」「雷」：拿掉並換行，框最寬可以多寬就少了一截，釘住原本的寬
+        ['iPhone SE landscape', 'en', 'dim=3&page=3', 'story', null, ['x', 'br', 'pin']],   // 「Scroll 1 · Chapter 3 · Cell 4 · Gèn 艮 ·」「Mountain」
+        ['iPhone 13 landscape', 'en', 'dim=1&page=1', 'normal', null, ['x', 'h']],   // 「Scroll 1 · Chapter 1 ·」「Stretch 2 ·」……「· Advanced」
+        ['iPhone SE landscape', 'en', 'dim=2&page=2', 'easy', null, ['x']],   // 地名照原本（「Chapter」「2」），陣、敵那一行拿掉
+        ['iPhone SE landscape', 'hans', 'dim=1&page=0', 'hard', null, ['x']],   // 簡體在顯示那一層轉（拆開的文字節點照樣轉）
+        ['iPhone 13', 'hant', 'dim=1&page=0', 'hard', null, ['x']],   // 直拿轉橫
+        ['Pixel 9 landscape', 'vi', 'dim=3&page=0', 'easy', 'hard', []],   // 排了下一關（手機的兩個 .dn）
+        ['iPhone 11 Pro landscape', 'vi', 'dim=2&page=0', 'hard', null, ['x', 'br'], 700],   // 「đợt ●●●●● ·」「địch 0 ·」「Lô hỏa thuần thanh」：拿掉「địch 0」後面那一點，「địch 0」自己就擠上前一行——前一行那一點也在原處換行（敵還沒出來時：700 毫秒就停）
+        ['desk 900x540', 'vi', 'pro=1', 'easy', null, []]];
+      for (const [dev, lang, q, X, Y, need, wait] of C16) {
+        const desk = dev.startsWith('desk '), wh = desk ? dev.slice(5).split('x').map(Number) : null;
+        const t = await page8(desk ? { viewport: { width: wh[0], height: wh[1] } } : devs8[dev], lang, '?autostart=1' + (desk ? '' : '&touch=1') + '&diff=' + X + '&' + q), p = t.p, out = [];
+        const name = dev.replace(' landscape', '') + ' ' + lang + ' ' + q + ' ' + X + (Y ? '→' + Y : '');
+        await p.waitForTimeout(wait || 1200);
+        await p.evaluate(() => { ZHAN.ui.closePanel(); const g = ZHAN.game; if (g.tutor) TUTOR.skip(g); if (g.dim === 3 && g.run && !g.run.six) g.run.six = [0, 0, 0, 0, 0, 0]; });
+        if (Y) await p.evaluate((y) => { ZHAN.game.run.diffNext = y; }, Y);
+        await p.evaluate(() => ZHAN.ui.setPause(true)); await frames(p, 12);
+        await fresh(p, 0); await frames(p, 10); const b = await p.evaluate(M15);   // 照原本寫
+        await p.evaluate(() => { ZHAN.ui.state.statNoSeps = true; }); await fresh(p, undefined); await frames(p, 10); const v = await p.evaluate(M15);   // 照 v0.14.15 畫（先設、再整個重排）
+        await p.evaluate(() => { ZHAN.ui.state.statNoSeps = false; }); await fresh(p, null); await frames(p, 10); const c = await p.evaluate(M15);   // 這一版
+        await fresh(p, null, 'row1'); await frames(p, 10); const e = await p.evaluate(M15);   // 只有第二行重挑（打仗時敵的數一變就是這樣）
+        const html = await p.evaluate(() => document.getElementById('status').innerHTML);
+        const d1 = differ(c, b); if (d1.length) out.push('layout differs from the original: ' + d1.join('; '));
+        const d2 = differ(c, v); if (d2.length) out.push('layout differs from v0.14.15: ' + d2.join('; '));
+        if (c.txt !== b.txt || c.txt !== v.txt) out.push('text differs: ' + JSON.stringify(c.txt) + ' vs ' + JSON.stringify(b.txt));
+        if (JSON.stringify(c.lv) !== JSON.stringify(v.lv)) out.push('picked another way: ' + JSON.stringify(c.lv) + ' vs ' + JSON.stringify(v.lv));
+        if (JSON.stringify(c.rows) !== JSON.stringify(bare(v.rows))) out.push('lines are not v0.14.15’s minus the dots at the breaks: ' + JSON.stringify(v.rows) + ' → ' + JSON.stringify(c.rows));
+        if (c.rows.some(x => x.startsWith('·') || x.endsWith('·'))) out.push('a line still starts or ends with “·”: ' + JSON.stringify(c.rows));
+        const d3 = differ(e, c); if (d3.length || JSON.stringify(e.rows) !== JSON.stringify(c.rows)) out.push('picking only the second line again it changed: ' + d3.join('; ') + ' ' + JSON.stringify(e.rows));
+        if (c.over.length) out.push('a block sticks out: ' + JSON.stringify(c.over));
+        const sp = c.seps || { h: 0, x: 0, br: 0, keep: 0 };
+        for (const k of need) if (!sp[k]) out.push('expected some “' + k + '” here: ' + JSON.stringify(sp) + ' ' + JSON.stringify(v.rows));
+        if (sp.keep) out.push(sp.keep + ' dot(s) at a break kept (removing them moved the box): ' + JSON.stringify(c.rows));
+        // 框的寬釘住的：釘的就是原本的寬（照 1/64 點）；框能多寬的條件變了（別處收窄 30 點）就放掉、照新的寬重挑，放回去又跟原本一樣
+        const pin = await p.evaluate(() => document.getElementById('status').style.minWidth);
+        if (!!pin !== !!sp.pin) out.push('pinned width ' + JSON.stringify(pin) + ' but counted ' + sp.pin);
+        if (pin && Math.abs(parseFloat(pin) - (b.st[2] - b.st[0])) > 0.02) out.push('pinned at ' + pin + ', the original box is ' + (b.st[2] - b.st[0]).toFixed(3) + ' wide');
+        if (pin) {
+          const sw0 = await p.evaluate(() => document.getElementById('status').style.maxWidth);
+          await p.evaluate((w) => { document.getElementById('status').style.maxWidth = w + 'px'; }, parseFloat(pin) - 30); await frames(p, 4);
+          const n = await p.evaluate(() => { const st = document.getElementById('status'); return { pin: st.style.minWidth, w: ROT.rect(st).width, mw: parseFloat(st.style.maxWidth) }; });
+          if (n.w > n.mw + 0.5 || (n.pin && parseFloat(n.pin) > n.mw + 0.5)) out.push('still pinned after the status was narrowed from elsewhere: ' + JSON.stringify(n));
+          await p.evaluate((w) => { document.getElementById('status').style.maxWidth = w; }, sw0); await frames(p, 4); await p.waitForTimeout(600); await frames(p, 4);
+          const r = await p.evaluate(M15), d4 = differ(r, c);
+          if (d4.length || JSON.stringify(r.rows) !== JSON.stringify(c.rows)) out.push('not back to the same after the width came back: ' + d4.join('; ') + ' ' + JSON.stringify(r.rows));
+        }
+        if (lang === 'hans' && !/炉火纯青/.test(c.txt)) out.push('not converted to simplified: ' + JSON.stringify(c.txt));
+        if ((html.match(/<br class="sb">/g) || []).length !== (sp.br || 0)) out.push('line breaks put in (' + (html.match(/<br class="sb">/g) || []).length + ') are not the ones counted (' + (sp.br || 0) + ')');
+        for (const k of ['h', 'x', 'br', 'pin']) kinds[k] += sp[k] || 0;
+        seen.push(name + ' ' + JSON.stringify(sp) + ' ' + JSON.stringify(v.rows) + ' → ' + JSON.stringify(c.rows));
+        if (out.length) bad.push(name + ': ' + out.join(', '));
+        errs.push(...t.errs); await t.ctx.close();
+      }
+      ok('v0.14.16 no “·” is drawn where the status breaks a line: one starting a line is hidden (it keeps its place, so nothing moves; the box is right-aligned), one ending a line goes with the space before it, and where the next block would then fit up there the line breaks there instead (the box then keeps its width pinned, let go once it may get narrower); the box, the paper, the arrangement, the top-right buttons and --tt match a status written the original way and v0.14.15 exactly, the text is the same to the letter, every line breaks where v0.14.15 did (minus the dots at the breaks), picking the second line again keeps it, simplified text still converts — Chinese, Vietnamese, Japanese and English on iPhone 13, Moto G4, first-gen SE, a rotated iPhone 13, Pixel 9 (with the next level scheduled) and a 900×540 desktop; where taking a dot away lets the lone block on that line (“địch 0”) climb onto the line before, whose dot is gone too, that dot breaks the line in its place as well (iPhone 11 Pro, Vietnamese 2D)', bad.length === 0 && kinds.h > 0 && kinds.x > 0 && kinds.br > 0 && kinds.pin > 0, bad.length ? bad : seen);
+      // 別處改了狀態框能多寬：照新的寬重挑以後，換行處照樣不畫「·」，大小跟照原本寫一樣
+      {
+        const t = await page8({ viewport: { width: 1280, height: 720 } }, 'hant', '?autostart=1&diff=hard&dim=2&page=0'), p = t.p, out = [];
+        await p.waitForTimeout(1200);
+        await p.evaluate(() => { ZHAN.ui.closePanel(); const g = ZHAN.game; if (g.tutor) TUTOR.skip(g); ZHAN.ui.setPause(true); });
+        await frames(p, 12);
+        await p.evaluate(() => { document.getElementById('status').style.maxWidth = '110px'; });
+        await p.waitForTimeout(800);
+        const a = await p.evaluate(M15);
+        await p.evaluate(() => ZHAN.ui.statForce(0)); await frames(p, 6);
+        const o = await p.evaluate(M15);
+        await p.evaluate(() => ZHAN.ui.statForce(undefined)); await frames(p, 6);
+        if (a.rows.some(x => x.startsWith('·') || x.endsWith('·'))) out.push('a line starts or ends with “·” at 110 px: ' + JSON.stringify(a.rows));
+        if (!o.rows.some(x => x.startsWith('·') || x.endsWith('·'))) out.push('the original at 110 px has no dot at a break either (the case tests nothing): ' + JSON.stringify(o.rows));
+        if (JSON.stringify(a.st) !== JSON.stringify(o.st) || a.txt !== o.txt) out.push('not the size of the original at 110 px: ' + JSON.stringify(a.st) + ' vs ' + JSON.stringify(o.st));
+        ok('v0.14.16 …narrowed from elsewhere (110 px on a 1280×720 desktop, Chinese 2D), picked again at the new width with no “·” at a break, the size of a status written the original way', out.length === 0, out.length ? out : [a.rows, o.rows]);
+        errs.push(...t.errs); await t.ctx.close();
+      }
     }
     ok('…no page errors', errs.length === 0, errs.slice(0, 3));
   }
